@@ -290,7 +290,7 @@ async function scenarioMain(browser) {
   ok(strip.h <= 44 && strip.rows === 1 && Math.abs(strip.nameTop - strip.pipsTop) < 12, '상태 줄 한 줄 ≤44px (' + strip.h + 'px)');
   ok(/등불/.test(strip.txt) && /1\/8/.test(strip.txt) && !strip.demo && !strip.stat && !/여행|함께한 날/.test(strip.txt), "상태 줄: '등불 … 1/8', 예전 데모 두뇌 칩·여행·함께한 날 없음");
   /* 11-15 5차 (주인: 작은 글자도 받침이 안 뭉개지게 — Galmuri7 8px → Galmuri11 12px, 기기 배율에 맞추면 최대 약 13.7px): 작되 읽히는 크기 */
-  ok(strip.tag === '데모' && strip.tagSr === '데모 규칙이 움직이는 중' && strip.tagFs >= 10 && strip.tagFs <= 14, "상태 줄(좁으면 바로 아래)의 작은 '데모' 표시 (" + strip.tagFs + "px, 화면 낭독기 '데모 규칙이 움직이는 중')");
+  ok(strip.tag === '데모' && strip.tagSr === '데모 규칙이 움직이는 중' && strip.tagFs >= 16 && strip.tagFs <= 16 * 1.35 + 0.02, "상태 줄(좁으면 바로 아래)의 '데모' 표시 — 11-22 보이는 글자는 16 px 이상 (" + strip.tagFs + "px, 화면 낭독기 '데모 규칙이 움직이는 중')");
   ok(!(await page.$('#hint-in')) && !(await page.$('#hint-box')), '힌트 칸은 개발 화면에도 없다 (11-10 에 없앰)');
   ok((await page.$$('#log .lrow')).length >= 5, '로그 행 ≥5');
   await page.waitForTimeout(200);
@@ -2222,7 +2222,8 @@ async function scenarioFirst(browser) {
   var bag = []; bag.ignored = [];
   async function fresh(q, dpr) {
     var c = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: dpr || 2, locale: 'ko-KR', colorScheme: 'light' });
-    await c.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+    /* 11-23 (CI e41d779 · 11-23 에 FM 10/2): 데모 문어가 날짜 시드로 첫 초대에도 '집에 있기' 를 고르는 날이 있어 첫 산책 뒤 손 힌트가 안 떴다 — 이 시나리오는 늘 나가는 차례로 (forceKind, 스모크 K 와 같은 훅) */
+    await c.addInitScript({ content: "window.__ppolAwakeMs = 0; window.__ppolTest = Object.assign(window.__ppolTest || {}, { forceKind: 'out' });" });
     var pg = await c.newPage(); watchErrors(pg, bag);
     if (useStubs) { await pg.addInitScript({ path: path.join(ROOT, 'tools/stubs.js') }); if (haveReal) await pg.route(/\/js\/(world|brain)\.js$/, function (route) { return route.fulfill({ status: 200, contentType: 'application/javascript', body: '/* stubbed by tools/smoke.js */' }); }); }
     await routeWiki(pg, 'ok');
@@ -4938,13 +4939,17 @@ async function scenarioTapLine(browser) {
   var r3 = await page.evaluate(function () {
     return new Promise(function (res) {
       function flat(o, p, out) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { flat(o[k], p ? p + '.' + k : k, out); }); else out[p] = JSON.stringify(o); return out; }
-      function changed(a, b) { var A = flat(JSON.parse(a), '', {}), B = flat(JSON.parse(b), '', {}); return Object.keys(B).filter(function (k) { return A[k] !== B[k]; }).concat(Object.keys(A).filter(function (k) { return !(k in B); })).slice(0, 8); }
+      /* 11-23 (CI 1f443c8 · 스모크 T 42/1): 첫날 선물 타이머 (부팅 2.5 s · 첫인사 2.8 s · 1분 틱) 가 280 ms 창 안에 들면 settings.lastSeen · user.giftTell 이 바뀌어 톡과 무관하게 깨졌다 → 그날 선물 칸 (gift · days · shells · seeds) 과 lastSeen 은 빼고 본다. 톡이 바꾸는 다른 칸은 여전히 잡힌다 */
+      var BG = /^(settings\.lastSeen|user\.(giftTell|giftDay|days|shells|seeds)(\.|$))/;
+      function changedAll(a, b) { var A = flat(JSON.parse(a), '', {}), B = flat(JSON.parse(b), '', {}); return Object.keys(B).filter(function (k) { return A[k] !== B[k]; }).concat(Object.keys(A).filter(function (k) { return !(k in B); })); }
+      function changed(a, b) { return changedAll(a, b).slice(0, 8); }
+      function same(a, b) { if (a === b) return true; try { return changedAll(a, b).filter(function (k) { return !BG.test(k); }).length === 0; } catch (e) { return false; } }
       var rows = document.querySelectorAll('#log .lrow').length, st = JSON.stringify(APP.state), ls = localStorage.getItem('ppolppol_v2');
       window.__aud = []; APP.tapOct(); APP.tapOct(); APP.tapOct();
       var b = document.getElementById('oct-bubble'), text = b.hidden ? '' : b.textContent, sr = document.getElementById('oct-say');
       setTimeout(function () { var srText = sr ? sr.textContent : null; APP.tapOct(); setTimeout(function () { APP.tapOct();
         var st2 = JSON.stringify(APP.state);
-        res({ text: text, rows: document.querySelectorAll('#log .lrow').length - rows, sameState: st2 === st, sameLS: localStorage.getItem('ppolppol_v2') === ls, changed: st2 === st ? [] : changed(st, st2),
+        res({ text: text, rows: document.querySelectorAll('#log .lrow').length - rows, sameState: same(st, st2), sameLS: same(ls, localStorage.getItem('ppolppol_v2')), changed: st2 === st ? [] : changed(st, st2),
           voice: window.__aud.filter(function (a) { return a.n === 'bubble'; }).length, tag: !document.getElementById('brain-tag').hidden, tapAttr: b.getAttribute('data-tap'),
           sr: srText, srLive: sr ? sr.getAttribute('aria-live') + '/' + sr.getAttribute('role') + '/' + sr.className : null, srLog: !!(sr && sr.closest('#log')) });
       }, 120); }, 160);
@@ -5123,7 +5128,7 @@ async function scenarioTapFit(browser) {
           if (r.dy) slid++;
           /* 11-15 갈래 H (주인: 말풍선이 화면을 가린다) → 5차 (주인: 글자 조금 키움): 폭은 장면의 60% (150~220px) · 픽셀은 Galmuri11 을 기기 px 에 맞춘 약 17px
              (눈금 12 × 정수 n / 배율 — index.html 머리 스크립트의 --bub-fs, 배율 1 이면 12px) · 줄 높이 1.5 · 24+… 줄은 세 줄 안 */
-          var capW = Math.max(150, Math.min(220, Math.floor(r.sw * 0.6))), bubFs = Math.ceil(12 * Math.max(1, Math.round(17 * r.dpr / 12)) / r.dpr * 64) / 64;   /* 11-15 js/fs-snap.js 와 같은 식 (1/64 px 올림) */
+          var capW = Math.max(150, Math.min(220, Math.floor(r.sw * 0.6))), bubFs = (function (v) { return v > 17 * 1.35 ? 17 : v; })(Math.ceil(12 * Math.max(1, Math.ceil(17 * r.dpr / 12 - 1e-6)) / r.dpr * 64) / 64);   /* 11-24 js/fs-snap.js 그대로 (17 px 밑으로 안 내려감 · 다음 눈금이 너무 크면 17) */
           if (r.w > capW + 0.5) sizeBad.push(vp[0] + ' ' + theme + ' ' + a + ' L' + li + ' w ' + r.w + ' > ' + capW);
           if (theme === 'pixel' && (Math.abs(parseFloat(r.fs) - bubFs) > 0.01 || r.ff !== 'Galmuri11' || Math.abs(r.lh - bubFs * 1.5) > 0.6)) sizeBad.push(vp[0] + ' pixel font ' + r.fs + ' ' + r.ff + ' ' + r.lh + ' (바람 ' + bubFs + ')');
           if (li === 1 && r.lh && Math.round((r.h - r.bt) / r.lh) > 3) sizeBad.push(vp[0] + ' ' + theme + ' ' + a + ' lines ' + Math.round((r.h - r.bt) / r.lh));
@@ -5240,16 +5245,18 @@ async function scenarioBringBack(browser) {
      짧은 귀가인지는 프레임 수로 (긴 귀가 = 길 · 계단 · 현관 ≈ 8 s 장면 시간 = 80 프레임 넘게, 짧은 귀가 ≈ 0.7 s = 7~45 프레임), 벽시계는 순서와 넉넉한 상한만 */
   /* 11-14 (CI 스모크 K, 4313 ms 로 한 번 빨강): '곧' 은 프레임으로 잰다 — 폰(60 fps)에선 귀가 시작 ≈ 0.7 s ≈ 42 프레임, 느린 러너는 프레임이 띄엄띄엄이라
      벽시계로 몇 배가 된다. 데려오기가 안 되면 귀가는 산책이 다 끝난 뒤(장면 시간 수십 초 = 수백 프레임)라 90 프레임으로 가른다. 벽시계는 넉넉한 상한만 */
-  ok(tRet >= 0 && fRet >= 0 && fRet <= 90 && tRet <= 12000, '누르면 곧 다락 문으로 귀가가 시작된다 (' + fRet + ' 프레임 · ' + tRet + ' ms)');
+  ok(tRet >= 0 && fRet >= 0 && fRet <= 90 && tRet <= 30000, '누르면 곧 다락 문으로 귀가가 시작된다 (' + fRet + ' 프레임 · ' + tRet + ' ms)');   /* 11-23: '곧' 은 프레임 (fRet ≤ 90) 이 지킨다 — 러너가 누른 순간 10 ~ 18 s 멈춘 판이 셋 (37eb9b0 · db95288), 벽시계는 넉넉히 */
   /* 아래 한도: 짧은 귀가는 장면 시간 ≈ 0.55 s 이고 장면 dt 상한이 0.1 s 라 기계가 바빠도 5 프레임 넘게 걸린다 — 귀가 중 한 번 더 누른 게 의식을 감아 버리면 1~2 프레임 */
   ok(Bq.retFrames >= 5 && Bq.retFrames <= 45, '귀가 의식은 짧은 판 (다락 문 0.3 s 전환 + 문간에서 2배 걸음 — 길 · 계단 없음) · 귀가 중 한 번 더 눌러도 감기지 않는다: ' + Bq.retFrames + ' 프레임');
   /* 11-15 (CI K): 누른 순간 한 프레임이 느린 러너에선 5~6 s 멈춰 (로컬 1~3 s), 그 뒤 모든 벽시계가 밀렸다 — 귀가가 시작된 때부터 잰다.
      지키는 것은 그대로: 데려오면 짧은 귀가 (긴 귀가는 길 · 계단을 걸어 20 s 를 훌쩍 넘는다) */
-  ok(tToast > tRet && tToast - tRet <= 12000 && tPip >= tToast, "짧은 귀가에 '새 포스터 · …' 토스트 → 등불 칸 (귀가 시작부터 토스트 " + (tToast - tRet) + ' · 등불 ' + (tPip - tRet) + ' ms)');
-  ok(tDone >= tPip && tDone - tRet <= 16000, '버튼은 짧은 귀가 뒤 돌아온다 (귀가 시작부터 ' + (tDone - tRet) + ' ms · 귀가 중 한 번 더 눌러도 새 산책 없음: 차례 ' + Bq.ntrips + ')');
+  /* 11-23 (CI 37eb9b0 · 1f443c8): 소프트웨어 GL 러너가 3~6 fps 로 그리면 장면 시간 (dt 상한 0.1 s) 이 벽시계보다 느리게 흘러 짧은 귀가도 토스트 14.6 s · 버튼 18 s 가 된다
+     (같은 기계에서 552fe54 와 프레임 · 콜 수 같음 — 코드가 느려진 것 아님). '짧은 판' 은 위의 retFrames (5~45) 가 지킨다 — 벽시계는 순서와 넉넉한 상한만 (db95288: 토스트 25.7 s → 60 s · 버튼 70 s) */
+  ok(tToast > tRet && tToast - tRet <= 60000 && tPip >= tToast, "짧은 귀가에 '새 포스터 · …' 토스트 → 등불 칸 (귀가 시작부터 토스트 " + (tToast - tRet) + ' · 등불 ' + (tPip - tRet) + ' ms)');
+  ok(tDone >= tPip && tDone - tRet <= 70000, '버튼은 짧은 귀가 뒤 돌아온다 (귀가 시작부터 ' + (tDone - tRet) + ' ms · 귀가 중 한 번 더 눌러도 새 산책 없음: 차례 ' + Bq.ntrips + ')');
   ok(Bq.fly >= 1 && Bq.phase === 'awake' && Bq.sleeps === 0, '포스터가 앨범으로 날아가고 · 문어는 깨어 있다 (잠 훅 아직 0 · ' + Bq.phase + ')');
   ok(Bq.roomRow.length === 1 && Bq.roomRow[0].text === '창턱에 이끼 화분이 놓였어' && !Bq.roomRow[0].expr, "데려와도 '방' 줄 — 집 목소리 사실 문장, 문어 초상 없음 (" + JSON.stringify(Bq.roomRow) + ')');
-  var sl = await Bq.page.waitForFunction(function () { return window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length >= 1; }, null, { timeout: 15000 }).then(function () { return true; }, function () { return false; });
+  var sl = await Bq.page.waitForFunction(function () { return window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length >= 1; }, null, { timeout: 45000 }).then(function () { return true; }, function () { return false; });
   await Bq.page.waitForTimeout(800);
   var nSleep = await Bq.page.evaluate(function () { return window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length; });
   ok(sl && nSleep === 1, '틈이 끝나면 잠 훅 한 번 (' + nSleep + ')');
@@ -8193,6 +8200,36 @@ async function scenarioU7(browser) {
     await o5.ctx.close();
   }
   await o4.ctx.close();
+  /* 11-24 보이는 글자는 16 px 이상 — 픽셀 글꼴을 끈 (data-font=system) 화면 · 시트 전부 (HUD · 등불 말풍선 · 알림 · 설정 (다 펼침) · 앨범 · 오늘의 산책 · 가방 · 옷장) */
+  var sysRec = JSON.parse(JSON.stringify(rec)); sysRec.settings.pixelFont = false;
+  var o6 = await openApp(360, 740, sysRec), p6 = o6.page;
+  function small(tag) { return p6.evaluate(function (tag) {
+    var out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) {
+      var e = n.parentElement; if (!n.nodeValue.trim() || !e || e.closest('svg, .sr-only')) continue;
+      var r = e.getBoundingClientRect(); if (!r.width || !r.height) continue;
+      var p = e, vis = true; while (p) { var c = getComputedStyle(p); if (c.display === 'none' || c.visibility === 'hidden' || (p.tagName === 'DIALOG' && !p.open) || (p.tagName === 'DETAILS' && !p.open && !e.closest('summary'))) { vis = false; break; } p = p.parentElement; }
+      if (vis && parseFloat(getComputedStyle(e).fontSize) < 15.99) out.push(tag + ':' + (e.id || e.className || e.tagName) + ' ' + getComputedStyle(e).fontSize + ' «' + n.nodeValue.trim().slice(0, 8) + '»');
+    }
+    return out; }, tag); }
+  var sm = [].concat(await small('hud'));
+  await p6.click('#pips'); await p6.waitForTimeout(200); sm = sm.concat(await small('tip'));
+  for (var sh of [['set', function () { APP.openSettings(); [].forEach.call(document.querySelectorAll('#set-body details'), function (d) { d.open = true; }); }], ['album', function () { document.getElementById('btn-album').click(); }],
+    ['today', function () { var b = document.getElementById('btn-today'); if (b) b.click(); }], ['bag', function () { document.getElementById('btn-bag').click(); }], ['look', function () { APP.openLook(); }]]) {
+    await p6.evaluate(function () { [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); }); }); await p6.waitForTimeout(300);
+    await p6.evaluate(sh[1]); await p6.waitForTimeout(700); sm = sm.concat(await small(sh[0]));
+  }
+  ok(sm.length === 0, '픽셀 글꼴을 끈 화면 · 시트에 16 px 밑 글자 없음 (' + sm.length + ' · ' + sm.slice(0, 4).join(' / ') + ')');
+  await o6.ctx.close();
+  /* 11-24 모션 줄이기: '산책 갈래?' 를 빠르게 두 번 (110 ms) 톡 → 둘째는 데려오기가 아니다 (SKIP_GUARD 600 ms 는 모션과 상관없이) */
+  var rmRec = JSON.parse(JSON.stringify(rec)); rmRec.settings.motion = 'reduce';
+  var o7 = await openApp(360, 740, rmRec), p7 = o7.page;
+  await p7.route(/wikipedia\.org/, function (r) { return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); });   /* 나가는 산책의 위키 요청은 밖으로 보내지 않는다 */
+  await p7.emulateMedia({ reducedMotion: 'reduce' }); await p7.waitForTimeout(2600);
+  var dt = await p7.evaluate(function () { return new Promise(function (res) { var g = document.getElementById('btn-go'); g.click(); setTimeout(function () { g.click(); }, 110);
+    setTimeout(function () { res({ away: g.classList.contains('away'), running: APP.state.trips.filter(function (t) { return t.status === 'running'; }).length }); }, 450); }); });
+  ok(dt.away && dt.running === 1, '모션 줄이기: 빠른 두 번 톡의 둘째는 산책을 끝내지 않는다 (' + JSON.stringify(dt) + ')');
+  await o7.ctx.close();
   ok(bag.length === 0, 'U7: 페이지 오류 없음 (' + bag.join(' | ').slice(0, 200) + ')');
 }
 
@@ -8279,7 +8316,7 @@ async function scenarioEatServe(browser) {
   ok(a2.meals[0].ate && a2.meals[0].ate.oct === true && a2.meals[0].ate.fx === 'bubble' && a2.table === null, '기록: 같이 먹음 · 효과 bubble · 식탁 비움');
   ok(a2.aura.me === 'bubble' && a2.aura.oct === 'bubble', '효과: 둘 다 방울 (' + JSON.stringify(a2.aura) + ')');
   ok(a2.rows.join('|') === '뚜루도 같이 먹기로 했어. 데모 규칙|계란말이를 같이 먹었어. 오늘 하루 둘 다 방울이 따라다녀.', '로그 행 (' + a2.rows.join('|') + ')');
-  ok(!a2.close && a2.pieces === 0 && a2.sprite === false, '끝나면 큰 그림은 사라지고 식탁엔 빈 접시');
+  ok(!a2.close && a2.pieces === 0 && a2.sprite === true, '끝나면 큰 그림은 사라지고 식탁엔 그 요리의 빈 그릇 그림 (11-22: 회색 둥근 접시로 안 바뀐다)');
   var au = await pa.evaluate(function () { var x = APP.scene.auraInfo('me'); return { fx: x.fx, n: x.n, parts: x.parts, vis: x.visible }; });
   ok(au.fx === 'bubble' && au.vis && au.n > 0 && au.n <= 64, '방울 알갱이가 그려진다 (' + JSON.stringify(au) + ')');
   ok(ink0 > 0, '큰 그림에 그림이 있다 (' + ink0 + ' px)');
@@ -8447,7 +8484,7 @@ async function scenarioPlayer7(browser) {
     w.cats.forEach(function (c) { c.items.forEach(function (i) { all.push(c.key + ':' + i.id);
       if (!Array.isArray(i.tags) || i.tags.some(function (t) { return q.TAGS.indexOf(t) < 0; }) || i.tags.filter(function (t) { return t.indexOf('c-') === 0; }).length > 1 || typeof i.name !== 'string' || !i.name) bad.push(c.key + ':' + i.id);
       if (q.OLD.indexOf(i.id) >= 0 && (i.shop !== null || !i.owned)) bad.push('old ' + c.key + ':' + i.id);
-      if (i.shop && !(i.shop.price >= 12 && i.shop.price <= 36)) bad.push('price ' + i.id);
+      if (i.shop && !(i.shop.price >= 4 && i.shop.price <= 36)) bad.push('price ' + i.id);   /* 11-24 가게 갈래 S: 첫날 조개로도 하나는 사게 야구모자 4 · 목도리 5 */
       if (!!i.shop === i.owned) bad.push('owned ' + i.id); }); });
     var shop = []; w.cats.forEach(function (c) { c.items.forEach(function (i) { if (i.shop) shop.push(c.key + ':' + i.id); }); });
     var P = APP.playerParts();
@@ -8459,7 +8496,7 @@ async function scenarioPlayer7(browser) {
   }, { OLD: OLD, TAGS: TAGS });
   ok(a.look === 'tousle,octee,sneaker,none,a,soft' && a.scene === 'octee', 'P7 새로 시작한 사람의 기본 모습: 부스스 · 문어 티 · 운동화 · 장식 없음 · 몸 a · 둥근 눈썹 (' + a.look + ')');
   ok(a.keys === 'hair13,outfit17,shoes6,acc12' && a.n === '2,4,10,13,17,6,12' && !a.bad.length, 'P7 옷장 목록: 머리 13 · 옷 17 · 신발 6 · 장식 12 (몸 2 · 눈썹 4 · 눈 10) · 물건마다 이름 · 정해진 낱말만 · 색 갈래는 하나 · 예전 것은 전부 그냥 가진 것 ' + JSON.stringify([a.keys, a.n, a.bad]));
-  ok(a.shop.join() === 'outfit:sailor,outfit:fisher,outfit:windbreak,outfit:cardigan,outfit:suit,shoes:hightop,acc:cap,acc:headphones,acc:scarf,acc:bag', 'P7 가게 물건 열 가지 (조개 12~36) ' + a.shop.join());
+  ok(a.shop.join() === 'outfit:sailor,outfit:fisher,outfit:windbreak,outfit:cardigan,outfit:suit,shoes:hightop,acc:cap,acc:headphones,acc:scarf,acc:bag', 'P7 가게 물건 열 가지 (조개 4~36) ' + a.shop.join());
   ok(a.wearing === 'hair:tousle,outfit:octee,shoes:sneaker,acc:none' && a.wtags, 'P7 wearing(): 지금 입은 머리 · 옷 · 신발 · 장식과 낱말 (' + a.wearing + ')');
   ok(a.refuse === false && a.still === 'octee' && !a.user, 'P7 아직 없는 가게 옷은 입을 수 없다 (setPlayerPart false · 옷 그대로 · 가진 것 기록 없음)');
   if (a.mode === '3d') ok(a.sp && a.sp.walk === 2.2 && Math.abs(a.sp.run - 3.74) < 0.01 && a.thumb === '64x64', 'P7 scene.playerSpeeds() 걷기 2.2 · 뛰기 3.74 · itemThumb 64 px 그림 ' + JSON.stringify([a.sp, a.thumb]));

@@ -40,10 +40,10 @@ async function open(browser, o) {
 const U = page => page.evaluate(() => JSON.parse(JSON.stringify(APP.state.user)));
 const tiles = page => page.evaluate(() => [...document.querySelectorAll('#shop-body .shop-tile')].map(b => ({ key: b.dataset.key, own: !!b.querySelector('.sew-cost.own'), text: b.textContent, pic: !!b.querySelector('.shop-thumb, .shop-seed, .shop-dye') })));
 const setShells = (page, n) => page.evaluate(n => { APP.state.user.shells = n; APP.save(); APP.openShop(document.getElementById('shop-h').textContent === '옷가게' ? 'clothes' : 'goods'); }, n);
-const tile = (page, key) => page.click('#shop-body .shop-tile[data-key="' + key + '"]');
+const tile = async (page, key) => { await page.waitForTimeout(650); await page.click('#shop-body .shop-tile[data-key="' + key + '"]'); };   /* 앞의 '살래' · '그만' 뒤 0.6 s 칸 쉼이 지난 뒤 */
 const yes = async (page, wait) => { if (wait !== false) await page.waitForTimeout(700); await page.click('#shop-body .sew-yes'); };
 /* 같은 자리 두 번 톡: 칸을 누르자마자 (0.6 s 안) 살래를 누른다 */
-const dbl = (page, key) => page.evaluate(k => { document.querySelector('#shop-body .shop-tile[data-key="' + k + '"]').click(); const y = document.querySelector('#shop-body .sew-yes'); if (y) y.click(); }, key);
+const dbl = async (page, key) => { await page.waitForTimeout(650); return page.evaluate(k => { document.querySelector('#shop-body .shop-tile[data-key="' + k + '"]').click(); const y = document.querySelector('#shop-body .sew-yes'); if (y) y.click(); }, key); };
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
 async function goodsRun(browser) {
@@ -128,8 +128,9 @@ async function clothesRun(browser) {
   u = await U(page);
   ok(u.shells === 2 && u.owned[cheap.key] === DAY && u.shop.got[cheap.key] === DAY, '사기: 조개가 나가고 옷장에 들어온다');
   ok(new RegExp(cheap.name + '(을|를) 샀어. 내 모습에서 입어 봐.').test(await page.textContent('#toast')), '산 것을 한 줄로');
+  await page.waitForFunction(k => !!document.querySelector('#shop-body .shop-tile[data-key="' + k + '"] .sew-cost.own'), cheap.key, { timeout: 8000 }).catch(() => {});   /* 산 뒤 선반이 다시 그려질 때까지 */
   t = await tiles(page);
-  ok(t.length === 4 && t.find(x => x.key === cheap.key).own && t.filter(x => x.own).length === 1, '산 칸에 있음 표시 (선반은 그대로)');
+  ok(t.length === 4 && (t.find(x => x.key === cheap.key) || {}).own && t.filter(x => x.own).length === 1, '산 칸에 있음 표시 (선반은 그대로)');
   await shot(page, 'stamp-360');
   await tile(page, cheap.key);
   ok((await page.textContent('#shop-body .sew-yes')) === '입을래', '가진 옷은 입을지 묻는다');
@@ -141,7 +142,8 @@ async function clothesRun(browser) {
   await page.reload(); await page.waitForFunction(() => window.APP && APP.openShop, null, { timeout: 30000 }); await page.waitForTimeout(800);
   await page.evaluate(stub); await page.evaluate(() => APP.openShop('clothes'));
   t = await tiles(page); u = await U(page);
-  ok(u.owned[cheap.key] === DAY && u.shells === 2 && t.find(x => x.key === cheap.key).own, '새로고침해도 산 옷 · 표시 그대로');
+  if (!(u.owned[cheap.key] === DAY && u.shells === 2 && (t.find(x => x.key === cheap.key) || {}).own)) console.log('   (새로고침 뒤) ' + JSON.stringify({ owned: u.owned, shells: u.shells, tiles: t.map(x => x.key + (x.own ? '*' : '')), cheap: cheap.key, before: stock.map(x => x.key + ':' + x.price), after: await page.evaluate(() => ({ today: window.__ppolTest && window.__ppolTest.today, items: APP.shopStock('clothes').items.map(x => x.key + ':' + x.price + (x.owned ? '*' : '')), pr: sessionStorage.getItem('__pr') })) }));
+  ok(u.owned[cheap.key] === DAY && u.shells === 2 && (t.find(x => x.key === cheap.key) || {}).own, '새로고침해도 산 옷 · 표시 그대로');
   await page.evaluate(d => { sessionStorage.setItem('__day', d); window.__ppolTest.today = d; APP.openShop('clothes'); }, NEXT);
   t = await tiles(page);
   ok(t.length === 4 && !t.some(x => x.key === cheap.key) && t.every(x => !x.own), '다음 날: 산 옷은 빠지고 다른 것이 온다');
@@ -224,7 +226,7 @@ function roomStub() {
 }
 const enter = (page, key) => page.evaluate(k => document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: k } })), key);
 const R = page => page.evaluate(() => Object.assign({ mq: window.__room.mq.slice(-1)[0], log: window.__room, trying: Object.assign({}, window.__try), said: window.__said.slice() }, APP.shopRoom));
-const cardBtn = async (page, text, wait) => { if (wait !== false) await page.waitForTimeout(700); await page.click('#shop-card button:has-text("' + text + '")'); };
+const cardBtn = async (page, text, wait) => { if (wait !== false) await page.waitForTimeout(700); await page.click('#shop-card button:has-text("' + text + '")'); if (!(await page.$('#shop-card'))) await page.waitForTimeout(650); };   /* 카드가 닫혔으면 0.6 s 쉼 (빠른 두 번 톡 막이) 이 지난 뒤 다음 누름 */
 async function roomRun(browser) {
   console.log('== 가게 방');
   const { ctx, page } = await open(browser, { shells: 10, q: SHOTS ? '' : '&scene=2d' });
@@ -242,6 +244,10 @@ async function roomRun(browser) {
   ok(await page.evaluate(n => { const c = document.getElementById('shop-card'), t = [...c.querySelectorAll('button')].map(b => b.textContent).join(); const a = document.getElementById('btn-mq-0').getBoundingClientRect(), b = c.getBoundingClientRect(), s = document.getElementById('scene').getBoundingClientRect(); return t === '입어 보기,살래' && c.textContent.includes(n) && (s.height < 560 || ((b.bottom <= a.top + 1 || b.top >= a.bottom - 1) && b.left >= s.left && b.right <= s.right + 0.5 && b.top >= s.top));   /* 자리는 3D 장면 (방이 있는 쪽) 에서만 잰다 */ }, stock[0].name), '카드: 이름 · 값 · 입어 보기 / 살래, 마네킹 바로 위 · 장면 안');
   ok(await page.evaluate(() => { const c = document.getElementById('shop-card').getBoundingClientRect(), st = document.getElementById('status').getBoundingClientRect(), g = document.getElementById('btn-go'), gr = g.getBoundingClientRect(); const sc = document.getElementById('scene').getBoundingClientRect(), over = st.top <= sc.top + 8 && st.bottom > sc.top, goIn = g.offsetParent && gr.top > sc.top && gr.top < sc.bottom; if (sc.height < 560) return true;   /* 방은 3D 장면에만 있다 (2D 는 시트로 간다) */
     return (!over || c.top >= st.bottom) && (!goIn || c.bottom <= gr.top) && c.top >= sc.top && c.bottom <= sc.bottom + 0.5; }), '카드는 위 상태 줄 아래 · 큰 단추 위');
+  ok(await page.evaluate(() => { const sc = APP.scene; if (typeof sc.player !== 'function' || typeof sc.project !== 'function' || document.getElementById('scene').getBoundingClientRect().height < 560) return true;
+    const pi = sc.player(), f = sc.project(pi.at[0], 0, pi.at[2]), hd = sc.project(pi.at[0], pi.height || 1.5, pi.at[2]), s = document.getElementById('scene').getBoundingClientRect(), r = document.getElementById('shop-card').getBoundingClientRect();
+    const c = [r.left - s.left, r.top - s.top, r.right - s.left, r.bottom - s.top], half = Math.max(24, (f.y - hd.y) * 0.45);
+    return !(c[1] < f.y && c[3] > hd.y && c[0] < f.x + half && c[2] > f.x - half); }), '카드가 내 캐릭터 몸을 덮지 않는다');
   await shot(page, 'room-tag-360');
   await cardBtn(page, '입어 보기');
   r = await R(page);
@@ -271,6 +277,7 @@ async function roomRun(browser) {
   ok(u.shells === 5 && u.owned[stock[0].key] === DAY && u.owned[stock[1].key] === DAY && u.shop.got[stock[0].key] === DAY, '계산: 합계만큼 조개가 나가고 둘 다 내 것');
   ok(r.log.wear.length === 2 && r.basket.length === 0 && r.mq[0].sold && r.mq[0].parts === null && r.mq[1].sold && !r.mq[2].sold && r.said.includes('clothes|shop.pay'), '입은 채 · 마네킹엔 팔림 표 · 가게 주인 줄');
   ok(JSON.parse(await page.evaluate(() => localStorage.getItem('ppolppol_v2'))).user.owned[stock[1].key] === DAY, '저장됐다');
+  ok(await page.evaluate(() => { const c = document.getElementById('shop-card'); return !!c && c.classList.contains('receipt') && !c.querySelector('button') && /냈어/.test(c.textContent) && !/살까/.test(c.textContent); }), '값을 낸 영수증: 묻는 말 · 단추 없이 냈어');
   await page.waitForTimeout(900);
   await page.click('#btn-mq-0');
   ok(/입고 있어|입을래/.test(await page.textContent('#shop-card')) && !/살래/.test(await page.textContent('#shop-card')), '팔린 마네킹의 카드에는 살래가 없다');
@@ -305,6 +312,48 @@ async function roomRun(browser) {
   ok((await U(page)).shells === 3 && !!(await page.$('#shop-card')), '염료 (6) 는 모자라면 안 사진다');
   await page.mouse.click(8, 300);
   ok(!(await page.$('#shop-card')), '카드 밖을 누르면 접힌다');
+  /* 11-24 넷째 바퀴: 시스템 글꼴에서도 카드 글자 16px 이상 · 빠른 두 번 톡 · 움직임 줄이기에서도 방으로 · Esc */
+  await enter(page, 'clothes'); await page.waitForTimeout(150);
+  await page.evaluate(() => { APP.state.settings.pixelFont = false; document.documentElement.setAttribute('data-font', 'system'); });
+  await page.click('#btn-mq-2'); await page.waitForTimeout(300);
+  const fs1 = await page.evaluate(() => [...document.querySelectorAll('#shop-card .shop-card-name, #shop-card .shell-n, #shop-card .btn')].map(e => parseFloat(getComputedStyle(e).fontSize)));
+  ok(fs1.length >= 3 && fs1.every(f => f >= 16), '시스템 글꼴: 꼬리표 카드 글자 16px 이상 (' + fs1.join(',') + ')');
+  await page.keyboard.press('Escape');
+  ok(!(await page.$('#shop-card')), 'Esc 로 카드가 접힌다');
+  await page.click('#btn-mq-2'); await page.waitForTimeout(700);
+  const b1 = await page.evaluate(() => { const b = [...document.querySelectorAll('#shop-card button')].find(x => x.textContent === '입어 보기'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.evaluate(b => { const m = document.getElementById('btn-mq-3'); m.style.left = (b[0] - 22) + 'px'; m.style.top = (b[1] - 22) + 'px'; }, b1);   /* 입어 보기 바로 밑에 다른 마네킹 단추 */
+  await page.mouse.click(b1[0], b1[1]); await page.waitForTimeout(90); await page.mouse.click(b1[0], b1[1]);
+  await page.waitForTimeout(300);
+  r = await R(page);
+  ok(r.tried.length === 1 && r.card === null, '빠른 두 번 톡: 입어 보기만 되고 밑의 다른 마네킹 카드는 안 열린다');
+  await page.waitForTimeout(700); await page.click('#btn-mq-3'); await page.waitForTimeout(300);
+  ok(!!(await page.$('#shop-card')), '0.6 s 뒤에는 다시 누를 수 있다');
+  /* 꼬리표의 살래를 빠르게 두 번: 둘째 톡이 (영수증으로 바뀐 뒤) 밑의 마네킹을 열지 않는다 */
+  await page.waitForTimeout(700);
+  const sb2 = await page.evaluate(() => { const b = [...document.querySelectorAll('#shop-card button')].find(x => x.textContent === '살래'); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await page.evaluate(b => { const m = document.getElementById('btn-mq-0'); m.style.left = (b[0] - 22) + 'px'; m.style.top = (b[1] - 22) + 'px'; }, sb2);
+  await page.mouse.click(sb2[0], sb2[1]); await page.waitForTimeout(90); await page.mouse.click(sb2[0], sb2[1]); await page.waitForTimeout(300);
+  ok(await page.evaluate(() => { const c = document.getElementById('shop-card'); return !!c && c.classList.contains('receipt'); }), '꼬리표 살래 두 번 톡: 영수증이 남고 다른 카드는 안 열린다');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  await page.click('#btn-room-counter'); await page.waitForTimeout(300);
+  const fs2 = await page.evaluate(() => [...document.querySelectorAll('#shop-card .shop-rc-list li, #shop-card .shop-rc-sum, #shop-card .shell-n, #shop-card .btn')].map(e => parseFloat(getComputedStyle(e).fontSize)));
+  ok(fs2.length >= 4 && fs2.every(f => f >= 16), '시스템 글꼴: 영수증 글자 16px 이상 (' + fs2.join(',') + ')');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { APP.state.settings.pixelFont = true; document.documentElement.setAttribute('data-font', 'pixel'); });
+  await enter(page, null); await page.waitForTimeout(150);
+  /* 움직임 줄이기: 가게 문을 누르면 방으로 (시트 아님) */
+  await page.evaluate(() => { APP.state.settings.motion = 'reduce'; document.documentElement.setAttribute('data-motion', 'reduce'); window.__gi = []; window.__giOld = APP.goInside; APP.goInside = k => { window.__gi.push(k); document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: k } })); return Promise.resolve(true); }; });
+  await page.evaluate(() => { if (document.getElementById('scene').getBoundingClientRect().height < 560) { const b = document.getElementById('btn-in-clothes') || document.getElementById('btn-shop-clothes'); b.click(); } else APP.shopGo('clothes'); });   /* 3D 에선 건물 갈래가 문 단추를 먼저 잡아 걸어간다 — 같은 길 (shopGo) 을 바로 */
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => window.__gi.join() === 'clothes' && !document.getElementById('shop-sheet').open && APP.shopRoom.key === 'clothes'), '움직임 줄이기에서도 가게 문은 방으로');
+  await page.evaluate(() => { APP.goInside = () => Promise.resolve(false); document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: null } })); });
+  await page.waitForTimeout(100);
+  await page.evaluate(() => { if (document.getElementById('scene').getBoundingClientRect().height < 560) { const b = document.getElementById('btn-in-goods') || document.getElementById('btn-shop-goods'); b.click(); } else APP.shopGo('goods'); });
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.getElementById('shop-sheet').open), '못 들어가면 (2D 처럼) 예전 시트');
+  await page.evaluate(() => { document.getElementById('shop-sheet').close(); APP.goInside = window.__giOld; APP.state.settings.motion = 'auto'; document.documentElement.setAttribute('data-motion', 'auto'); });
   await ctx.close();
 }
 
