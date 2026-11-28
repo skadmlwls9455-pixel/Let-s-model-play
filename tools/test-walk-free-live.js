@@ -13,7 +13,7 @@
  *   7 탭 둘: 기다리는 동안 다른 탭이 저장해도 여행은 그대로 · 낡은 사본의 늦은 저장 (60 초 안) 엔 여행을 다시 얹는다 · 다른 탭이 전체 초기화하면 새 기록에 옛 산책을 다시 넣지 않는다
  *     · 돌아온 지 오래된 (60 초 뒤) 여행이 빠진 기록 (옛 파일 불러오기) 에도 다시 넣지 않는다 (검토 11-24)
  *   8 산책 중 놀이방에서 혼자 먹기: 요리를 들고 가서 앉아 먹는 것이 끊기지 않는다 (검토 11-24)
- *   9 출발 의식 중 마당에 나갔다 바로 돌아오기: 문간을 지나는 문어 위에 서지 않는다 · 그 뒤 산책은 다락에서 끝까지
+ *   9 출발 의식 중 마당에 나갔다 바로 돌아오기: 그 뒤 산책은 다락에서 끝까지 · 9b (장면만, 때를 맞춰): 문간을 지나는 문어 위에 서지 않는다 (멀리 있으면 예전 자리)
  *   위키 요청은 대역 (smoke 의 routeWiki 처럼) — 두뇌가 느린 망에 묶이지 않게
  */
 'use strict';
@@ -192,7 +192,7 @@ async function main() {
   var tA2 = (await st(a2)).tripId;
   await a2.evaluate(function (tid) { APP.state.trips.forEach(function (x) { if (x.id === tid) x.endedAt -= 120000; }); }, tA2);   /* 돌아온 지 2분 지난 것으로 (기다림은 몇 시간일 수도 있다) */
   var b2 = await page(ctx7b, bag7b, null);
-  await stale(b2, rec1);
+  ok(await b2.evaluate(function (raw) { return APP.importJSON(raw); }, rec1) === true, '탭 B: 그 여행이 없는 옛 파일을 불러옴 (설정의 불러오기와 같은 길)');
   ok(await until(a2, function () { return APP.homeWaiting === false && !document.getElementById('btn-go').classList.contains('away'); }, 30000), '탭 A: 기다림이 끝나고 큰 단추 원래대로');
   await a2.waitForTimeout(1500);
   var old = await stored(a2, tA2);
@@ -233,6 +233,36 @@ async function main() {
   ok(await until(q, function () { var t = APP.state.trips.slice(-1)[0]; return t && t.status === 'done' && !document.getElementById('btn-go').classList.contains('away') && !APP.ceremony; }, 180000), '다락에서 끝까지 (산책 · 귀가)');
   ok(bag9.errors.length === 0, '페이지 오류 없음' + (bag9.errors.length ? ': ' + bag9.errors.join(' | ') : ''));
   await ctx9.close();
+
+  console.log('== 9b. 문간을 지나는 문어와 같은 순간에 들어오기 (장면만 — 때를 맞춰서)');
+  /* 마당에서 다락으로 들어오는 프레임의 내 캐릭터 자리를 장면에서 바로 읽는다 (프레임마다). near = 출발 의식의 문어가 마당 문간 0.85 m 안에 왔을 때 들어온다 */
+  function enterProbe(pg, near) {
+    return pg.evaluate(function (near) {
+      return new Promise(function (res) {
+        var A = [1.9, -1.95], t0 = performance.now(), fired = false, out = { fired: false };
+        if (near) APP.scene.departCeremony(function () {});
+        (function tick() {
+          var m = APP.scene.motion(), o = m.gait.at, d = Math.hypot(o[0] - A[0], o[2] - A[1]);
+          if (!fired && (!near || (m.octVisible && d < 0.85))) { fired = true; out.fired = true; out.fireD = +d.toFixed(2); APP.goRoom('attic'); }
+          if (fired && !m.room) { var pl = m.player.at; out.vis = m.octVisible; out.pl = [+pl[0].toFixed(2), +pl[2].toFixed(2)]; out.oct = [+o[0].toFixed(2), +o[2].toFixed(2)]; out.dist = +Math.hypot(o[0] - pl[0], o[2] - pl[2]).toFixed(2); return res(out); }
+          if (performance.now() - t0 > 20000) return res(out);
+          requestAnimationFrame(tick);
+        })();
+      });
+    }, near);
+  }
+  function toYard(pg) { return pg.evaluate(function () { return APP.goRoom('yard'); }).then(function () { return pg.waitForFunction(function () { return APP.room === 'yard'; }, null, { timeout: 20000, polling: 50 }); }).then(function () { return pg.waitForTimeout(800); }).then(function () { return true; }, function () { return false; }); }
+  var bag9b = { errors: [] }, ctx9b = await context(browser), z = await page(ctx9b, bag9b, '뚜루');
+  ok(await toYard(z), '마당으로');
+  var e0 = await enterProbe(z, false);
+  ok(e0.pl && Math.hypot(e0.pl[0] - 1.9, e0.pl[1] + 1.95) < 0.1, '문어가 멀리 있으면: 문 앞 자리에 들어선다 (예전 그대로 · ' + JSON.stringify(e0) + ')');
+  await z.waitForFunction(function () { return !APP.room; }, null, { timeout: 20000, polling: 50 }).catch(function () {}); await z.waitForTimeout(1500);
+  ok(await toYard(z), '다시 마당으로');
+  var e1 = await enterProbe(z, true);
+  ok(e1.fired && e1.vis === true, '문어가 문간 0.85 m 안을 지나는 때에 들어옴 (' + JSON.stringify(e1) + ')');
+  ok(e1.pl && Math.hypot(e1.pl[0] - 0.95, e1.pl[1] + 0.55) < 0.1 && e1.dist >= 0.6, '…문어 위가 아니라 한 걸음 비킨 자리 (사이 ' + e1.dist + ' m)');
+  ok(bag9b.errors.length === 0, '페이지 오류 없음' + (bag9b.errors.length ? ': ' + bag9b.errors.join(' | ') : ''));
+  await ctx9b.close();
 
   await browser.close();
   console.log('\n산책 중 자유: 통과 ' + passes + ' · 실패 ' + failures);
