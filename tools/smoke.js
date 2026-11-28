@@ -4266,7 +4266,7 @@ async function scenarioWave8(browser) {
   ok(w0.running && w0.place === 'exterior' && w1.rows > w0.rows && w1.place === 'exterior' && hw1 && w1.view === 'play' && !w1.left.length, '산책은 놀이방에서도 그대로 (로그 행 ' + w0.rows + ' → ' + w1.rows + ') · 돌아오면 귀가 장면은 미룬다 (이야기 장소 바깥 그대로) · 화면은 한 번도 놀이방을 떠나지 않음');
   ok(w1.txt === '뚜루가 돌아왔어.' && w1.role === 'status' && w1.btn.t === '보러 가기' && w1.btn.h >= 44 && w1.btn.w >= 44 && w1.inside && !w1.ctl && !w1.bub, "구석 쪽지: '뚜루가 돌아왔어.' (조사 · 기호 없음 · role=status) + '보러 가기' (44px) · 장면 안 · 오른쪽 위 묶음과 안 겹침 · 문어 말풍선은 놀이방에 안 뜬다");
   var stN = await stickInfo();
-  if (stickApi) ok(!stN.hidden && !stN.note, '구석 쪽지가 떠 있어도 놀이방 스틱과 안 겹친다 (쪽지가 스틱 위로 올라간다) ' + JSON.stringify({ stick: { left: stN.left, bottom: stN.bottom }, overlap: stN.note }));
+  if (stickApi) ok(!stN.hidden && !stN.note, '구석 쪽지가 떠 있어도 놀이방 스틱과 안 겹친다 (11-24: 쪽지는 장면 왼쪽 위) ' + JSON.stringify({ stick: { left: stN.left, bottom: stN.bottom }, overlap: stN.note }));
   await page.locator('#scene').screenshot({ path: path.join(SHOTS, 'w8-note.png') });
   var plans = await page.evaluate(function () { return window.__plans.slice(); });
   /* 큰 도서관 (11-10): 입력에 '오늘의 서가' shelf (문서 제목 글자열 몇 개) 가 하나 더 있다 — 위키 문서 제목뿐, 놀이방 · 살림(조개) 은 여전히 모른다 */
@@ -6493,9 +6493,10 @@ async function scenarioLoft(browser) {
     var ph = s.cer === 'depart' ? '나가는 중' : s.cer === 'return' ? '돌아오는 중' : hw ? '귀가 기다림' : s.st === 'away' ? '나가 있음' : null;   /* 11-24: 위층에 있는 동안 돌아오면 귀가 장면은 다락에 내려올 때 (기다림) */
     if (ph && !seen[ph]) {
       seen[ph] = 1;
+      if (ph === '돌아오는 중') { lines.push('돌아오는 중: 내려와서 귀가 장면을 본다 (위층에 있으면 귀가는 미뤄진다 — 위층 거울로 볼 일은 없다)'); continue; }
       if (!s.room && s.stairVis === 'visible') await stair(pg, true);
       allGood = await mirror(ph + ' (' + ((await S(pg)).room || '다락') + ')', { hidden: true, toast: ph === '나가 있음' ? '지금은 산책 나가 있어.' : '' }) && allGood;
-      if (ph === '귀가 기다림') await stair(pg, false);   /* 내려가면 귀가 장면 → 그동안 다시 올라가 '돌아오는 중' 거울 */
+      if (ph === '귀가 기다림') { var sw = await S(pg); allGood = allGood && /돌아왔어/.test(sw.desc); lines.push('귀가 기다림 장면 설명: ' + sw.desc); await stair(pg, false); }   /* 장면 설명도 돌아왔다고 · 내려가면 귀가 장면 */
     }
     if (seen['돌아오는 중'] && !s.cer && s.st !== 'away') break;
   }
@@ -7355,7 +7356,7 @@ async function scenarioGarden(browser) {
   await c9.close();
 
   /* 13. 11-15 마당: 다락 뒷벽 문간(문어 산책 문)을 진짜 손가락으로 톡 → 마당 · 현관 톡 → 다락 · 함께한 날 6 → 세 칸, 7 → 넷, 15 → 다섯, 30 → 여섯 (잠긴 칸은 단추도 그림도 없다) ·
-     새 칸 한 줄은 한 번 (알린 칸 수를 기록에) · 마당에서 심기 · 물 · 거두기 → 염료 · 주간 할 일이 센다 · 세 칸에 심어 둔 옛 기록은 자리 · 내용 그대로 (뒤에 빈 칸만) · 출발 의식 동안 마당 문은 기다린다 */
+     새 칸 한 줄은 한 번 (알린 칸 수를 기록에) · 마당에서 심기 · 물 · 거두기 → 염료 · 주간 할 일이 센다 · 세 칸에 심어 둔 옛 기록은 자리 · 내용 그대로 (뒤에 빈 칸만) · 출발 의식 동안에도 마당 문이 열려 있고 (11-24) 귀가 의식 동안은 기다린다 */
   function DAYS(n) { var out = []; for (var i = 0; i < n; i++) out.push(new Date(Date.UTC(2026, 8, 1) + i * 864e5).toISOString().slice(0, 10)); return out; }
   var Y3 = [{ color: 'red', water: 2, wateredDay: '' }, { color: 'blue', water: 1, wateredDay: '' }, { color: 'green', water: 0, wateredDay: '' }];
   var WK0 = { key: WK, q: ['ask', 'run', 'water', 'plant', 'harvest', 'furn', 'loft'].map(function (id) { return { id: id, n: 0, rr: 0 }; }), claimed: false };
