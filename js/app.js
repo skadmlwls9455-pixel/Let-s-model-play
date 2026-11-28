@@ -2184,7 +2184,7 @@ var APP = (function () {
     if (F) { if (same && (F.status !== 'done' || !!tripById(F.id) || now - (F.endedAt || 0) <= MINE_MS)) T = F; else tripAway(F); }
     var redo = !!T && carry(T);
     mine = !same ? [] : mine.filter(function (m) {
-      if (now - m.at > MINE_MS) return false;
+      if (now - m.at > MINE_MS || m.trip === foreignTrip) return false;   /* 11-24: 얹지 않기로 한 여행 (tripAway) 은 mine 으로도 얹지 않는다 (60 초 경계에서 두 규칙이 엇갈리지 않게) */
       if (T && m.trip.id === T.id) return true;
       var theirs = tripById(m.trip.id);
       if (!(theirs && theirs.status === 'done') && carry(m.trip)) redo = true;   /* 그쪽도 반영했으면 그쪽 것 그대로 */
