@@ -1148,7 +1148,7 @@ html.intro-reveal .scene-spot, html.intro-reveal .back-note { transition: opacit
 #play2d { position: absolute; inset: 0; z-index: 5; }
 #play2d[hidden] { display: none; }
 #play2d svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-/* 구석 쪽지 (놀이방에 있는 동안 문어가 돌아오면): 장면 아래 왼쪽 (오른쪽 위 묶음과 안 겹친다) · 글 한 줄 + 보러 가기 (누르는 곳 44px). 기호 · 숫자 없음.
+/* 구석 쪽지 (놀이방에 있는 동안 문어가 돌아오면): 장면 아래 왼쪽 (오른쪽 위 묶음과 안 겹친다 — 11-24: 한 화면 배치에서는 장면 왼쪽 위, 아래 [7-C] 칸이 덮는다) · 글 한 줄 + 보러 가기 (누르는 곳 44px). 기호 · 숫자 없음.
    모션 줄이기면 그냥 나타난다. 픽셀 테마 = 종이 판 + 2px 선 + 베벨 */
 .back-note {
   position: absolute; left: 8px; bottom: 8px; z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
@@ -2016,7 +2016,8 @@ dialog.travel-pick .dp-chip canvas { position: absolute; left: var(--dp-icp, 8px
 :root[data-font="pixel"] #toast.top.show { transform: translate(-50%, 0); }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) #toast.top { transform: translate(-50%, 0); } }
 :root[data-motion="reduce"] #toast.top { transform: translate(-50%, 0); }
-#scene .back-note, #scene.stick-on .back-note, :root[data-layout="one"] #scene .back-note, :root[data-layout="one"].dlg-on #scene .back-note { top: var(--note-t, 8px); bottom: auto; }
+/* 쪽지의 위 자리는 한 화면 배치 (3D) 에서만 — 쌓인 2D 배치는 장면 상자가 낮아 (240px) 예전 자리 (장면 아래 왼쪽) 그대로. 한 화면 배치의 옛 bottom 값들 (위쪽 줄들) 은 여기서 auto 로 덮인다 */
+:root[data-layout="one"] #scene .back-note, :root[data-layout="one"] #scene.stick-on .back-note, :root[data-layout="one"].dlg-on #scene .back-note { top: var(--note-t, 8px); bottom: auto; }
 /* 11-21: 메뉴 시트 · 쟁반 · 레코드 시트. 그림은 canvas (그림 px = 기기 px 의 정수 배 — app.js cafeCanvas), 눌림은 2px 내림 (크기는 안 바뀐다).
    UI 둘째 다듬기 (주인 11-21 "ui가 너무 조잡한데"): 맨 위 그림 띠 (벽 · 선반 · 카운터 · 지킴이 · 간판) → 칠판 메뉴 (분필 테두리 · 가격표 · 카운터 위 접시 · 도장 카드) · 나무 레코드 선반 · 큰 턴테이블.
    칠판 · 나무 · 종이 색은 낮밤 테마와 무관하게 고정 (물건의 색) */

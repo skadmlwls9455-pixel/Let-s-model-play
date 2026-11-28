@@ -294,7 +294,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <!-- 미용실 거울 (docs/SALON.md §2 · §3.1): 다락 뒷벽 거울 코너(등불 2칸부터) 위 투명 단추 — 자리 · hidden 은 장면이 (앱이 setSalonOpen 으로 허락할 때만: 산책 · 나감 · 연출 중엔 숨김).
        누르면 미용실 시트 (자는 중이면 '쿨쿨…' · 오늘 이미 물었으면 토스트). 장면 설명을 같이 읽힌다 -->
   <button type="button" id="btn-salon" class="scene-spot" aria-label="미용실" title="미용실" aria-haspopup="dialog" aria-controls="salon-sheet" aria-describedby="scene-desc" hidden></button>
-  <!-- 구석 쪽지 (8물결): 놀이방에 있는 동안 문어가 돌아오면 "뚜루가 돌아왔어." + 보러 가기 (놀이방 문으로 다락에). 장면 아래 왼쪽 · 놀이방을 나가면 사라진다 -->
+  <!-- 구석 쪽지 (8물결): 놀이방에 있는 동안 문어가 돌아오면 "뚜루가 돌아왔어." + 보러 가기 (놀이방 문으로 다락에). 놀이방을 나가면 사라진다.
+       11-24: 자리는 장면 왼쪽 위 (위 띠 밑 — 한 화면 배치. 쌓인 2D 배치는 예전처럼 장면 아래 왼쪽) · 놀이방뿐 아니라 바깥 (마당 · 마을) 에서도 · 귀가 장면을 기다리는 동안엔 다시 뜬다 (app.js homeWait) -->
   <div id="back-note" class="back-note" hidden>
     <p id="back-note-txt" class="bn-txt" role="status" aria-live="polite"></p>
     <button type="button" id="btn-back-see" class="btn sm pressable bn-go">보러 가기</button>
@@ -319,7 +320,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 
 <!-- ══ INVITE (§7.3) ══ -->
 <section id="invite" aria-label="초대">
-  <!-- 큰 버튼 하나 (주인 11-07): 나가 있는 동안엔 "다녀오는 중…" (글자만, 기호 없음) — 누르면 바로 데려온다 (예전 건너뛰기). 따로 된 건너뛰기·방 보기 버튼은 없다 -->
+  <!-- 큰 버튼 하나 (주인 11-07): 나가 있는 동안엔 "다녀오는 중…" (글자만, 기호 없음) — 누르면 바로 데려온다 (예전 건너뛰기). 따로 된 건너뛰기·방 보기 버튼은 없다.
+       11-24: 문어가 돌아왔는데 내 캐릭터가 다락 밖이면 "보러 갈래?" — 누르면 다락으로만 데려간다 (거기서 귀가 장면 전부 · 줄이지 않는다) -->
   <div class="btn-row">
     <button type="button" class="btn primary pressable" id="btn-go"><span class="go-txt">산책 갈래?</span></button>
   </div>
