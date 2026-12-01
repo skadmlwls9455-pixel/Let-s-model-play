@@ -47,6 +47,11 @@ const lsBuy = page => page.click('#shop-list .ls-buy');
 const lsMsg = page => page.evaluate(() => (APP.shopList && APP.shopList.msg) || '');   /* 알림 줄 (aria-live) 은 한 박자 뒤에 채워진다 — 상태에서 읽는다 */
 const purse = page => page.evaluate(() => { const p = document.querySelector('#shop-list .ls-purse'); return p ? p.textContent.replace(/\s+/g, ' ').trim() : ''; });
 const setShells = (page, n) => page.evaluate(n => { APP.state.user.shells = n; APP.save(); }, n);
+/* 12-01 (UI 피로 P0-5): 값 낸 순간의 알림 — '#toast' 가 뜨는지 지켜본다 (뜬 수 · 글) · 계산 대사에 넘긴 값 · 그 값으로 나올 수 있는 대본 줄 */
+const toastWatch = page => page.evaluate(() => { const t = document.getElementById('toast'); window.__toastN = 0; window.__toastTxt = []; if (window.__toastMo) window.__toastMo.disconnect(); window.__toastMo = new MutationObserver(() => { if (t.classList.contains('show')) { window.__toastN++; window.__toastTxt.push(t.textContent); } }); window.__toastMo.observe(t, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true }); });
+const toastQuiet = async (page, ms) => { await page.waitForTimeout(ms || 2000); return page.evaluate(() => ({ n: window.__toastN, txt: window.__toastTxt, show: document.getElementById('toast').classList.contains('show') })); };
+const payPlain = (page, kind) => page.evaluate(k => { const v = (window.__saidV || []).filter(x => x[0] === k && x[1] === 'shop.pay').slice(-1)[0]; if (!v || 'shells' in v[2]) return false; for (let n = 0; n < 6; n++) { const l = NPC.line(k, 'shop.pay', v[2], n); if (!l || /\d|\{/.test(l.bubbles.join(' '))) return false; } return true; }, kind);
+const sumNames = (page, names) => page.evaluate(ns => { const s = document.querySelector('#shop-list .shop-rc-sum'); return !!s && document.activeElement === s && ns.every(n => s.textContent.includes(n)); }, names);
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
 async function goodsRun(browser) {
@@ -142,12 +147,14 @@ async function clothesRun(browser) {
   let u = await U(page);
   ok(u.shells === cheap.price + dear.price - 1 && !(u.owned || {})[cheap.key] && /못 샀어/.test(await lsMsg(page)), '옷장이 받지 않으면 조개도 안 나간다');
   await page.evaluate(() => { APP.ownItem = window.__own; });
+  await toastWatch(page);
   await lsBuy(page);
   u = await U(page);
   ok(u.shells === dear.price - 1 && u.owned[cheap.key] === DAY && u.shop.got[cheap.key] === DAY, '사기: 조개가 나가고 옷장에 들어온다');
-  ok(new RegExp(cheap.name + '(을|를) 샀어').test(await page.textContent('#toast')), '산 것을 한 줄로');
+  ok(await sumNames(page, [cheap.name]) && /냈어/.test(await page.textContent('#shop-list .shop-rc-sum')), '영수증 합계 줄 (포커스) 이 산 것 이름까지 읽힌다 (낭독기 — 눈에는 영수증 줄)');
   ok(await page.evaluate(() => window.__said.slice(-1)[0]) === 'clothes|shop.thanks', '가게 주인 줄 (산 뒤)');
-  await page.waitForTimeout(1700);
+  const q1 = await toastQuiet(page);
+  ok(!q1.n && !q1.show, "산 뒤 2 s 동안 '… 샀어' 알림 없음 (영수증 · 가게 주인 줄이 말한다)", q1);
   rows = await lsRows(page);
   ok(rows.find(x => x.key === cheap.key).off && rows.filter(x => x.off).length === 1, '산 줄은 가짐 표시 (담기 안 됨)');
   await shot(page, 'stamp-360');
@@ -188,7 +195,7 @@ async function roomRun(browser) {
   ok(r.trying[stock[0].cat] === stock[0].id && r.tried.join() === stock[0].key && r.mq[0].parts === null && r.log.pose.join() === 'twirl', '입어 보기: 내가 갈아입고 · 그 마네킹은 민몸');
   ok(await page.evaluate(() => JSON.stringify(APP.state.settings.player)) === look0 && await page.evaluate(() => localStorage.getItem('ppolppol_v2')) === raw0, '입어 보기는 아무것도 저장하지 않는다');
   await page.click('#btn-room-mirror'); await page.waitForTimeout(300);
-  ok((await R(page)).log.close.join() === 'true,false' && (await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴');
+  ok((await R(page)).log.close.join() === 'true,false' && !(await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴 (12-01 P0-6: 말 없음 — 거울 앞 자세가 대답)');
   /* 계산대 → 목록 */
   await page.waitForTimeout(700);
   await page.click('#btn-room-counter'); await page.waitForTimeout(200);
@@ -212,13 +219,17 @@ async function roomRun(browser) {
   await lsAdd(page, stock[0].key); await lsAdd(page, stock[1].key);
   ok(/담으면 5 남아/.test(await purse(page)), '담으면 5 남아');
   await shot(page, 'room-cart-360');
+  await toastWatch(page);
   await page.evaluate(() => { const b = document.querySelector('#shop-list .ls-buy'); b.click(); b.click(); });
   let u = await U(page); r = await R(page);
   ok(u.shells === 5 && u.owned[stock[0].key] === DAY && u.owned[stock[1].key] === DAY, '사기: 합계만큼 한 번 (두 번 톡해도) · 둘 다 내 것');
   ok(r.log.wear.length === 1 && r.log.wear[0] === stock[0].key && r.mq[0].sold && r.mq[1].sold && !r.mq[2].sold && r.said.includes('clothes|shop.pay'), '입어 보던 것은 입은 채 · 마네킹엔 팔림 · 가게 주인 줄');
   ok(await page.evaluate(() => { const c = document.getElementById('shop-card'); return !!c && /냈어/.test(c.textContent) && !c.querySelector('button'); }), '같은 카드가 영수증 (냈어 · 단추 없음)');
+  ok(await payPlain(page, 'clothes'), '계산 대사에 조개 수를 안 넘긴다 — 나올 수 있는 줄 어디에도 수가 없다 (영수증이 같은 수를 보인다)');
+  ok(await sumNames(page, [stock[0].name, stock[1].name]), '영수증 합계 줄 (포커스) 에 산 두 벌 이름 (낭독기)');
   await shot(page, 'room-paid-360');
-  await page.waitForTimeout(1700);
+  const q2 = await toastQuiet(page);
+  ok(!q2.n && !q2.show, "산 뒤 2 s 동안 '… 샀어' 알림 없음 (값 낸 순간: 영수증 카드 + 직원 줄 하나)", q2);
   ok(!(await page.$('#shop-card')), '1.5 s 뒤 영수증이 닫힌다');
   /* 안 사고 나가기 */
   await page.waitForTimeout(700); await page.click('#btn-mq-2'); await cardBtn(page, '입어 보기');
@@ -241,6 +252,7 @@ async function roomRun(browser) {
   await lsBuy(page);
   u = await U(page);
   ok(u.shells === 1 && u.seeds === 3 && (await R(page)).said.slice(-1)[0] === 'goods|shop.pay', '잡화점: 씨앗 둘을 한 번에');
+  ok(await payPlain(page, 'goods') && await sumNames(page, ['씨앗 2개']), '잡화점: 계산 대사에 조개 수 없음 · 합계 줄에 산 것 (씨앗 2개)');
   sh = await page.evaluate(() => window.__room.shelf.slice(-1)[0]);
   ok(sh && sh[0].type === 'seed' && sh[0].left === 1, '산 뒤 선반도 (씨앗 남은 하나)');
   await page.waitForTimeout(1700);
@@ -293,7 +305,10 @@ async function roomRun(browser) {
   await lsWait(page);
   await lsAdd(page, hs); await lsAdd(page, hs2);
   ok(!(await saidV('salon.pick')).length, '머리 모양을 고를 땐 미용사가 말하지 않는다 (대본이 색 이야기)');
+  await page.evaluate(() => { const f = APP.tryOn; window.__tryOnOld = f; window.__tryDrawn = []; APP.tryOn = (c, id) => { const e = document.querySelector('#shop-list .ls-item[data-key="' + c + ':' + id + '"]'); window.__tryDrawn.push(c + ':' + id + ':' + !!(e && e.classList.contains('on'))); return f(c, id); }; });
   await lsAdd(page, hc);
+  ok(await page.evaluate(k => window.__tryDrawn.includes(k + ':false'), hc), '고른 색은 줄을 다시 그리기 전에 입혀 본다 (머리 모양 줄 그림이 그 색으로 — 캐릭터 갈래 검토, 12-01)', await page.evaluate(() => window.__tryDrawn));
+  await page.evaluate(() => { APP.tryOn = window.__tryOnOld; });
   const hcName = await page.evaluate(id => APP.playerParts().hairColor.find(x => x.id === id).name, hc.split(':')[1]);
   ok(await saidV('salon.pick').then(v => v.length === 1 && v[0][0] === 'stylist' && v[0][2].color === hcName), '색을 고르면 salon.pick { color: 색 이름 }');
   L = await LS(page);

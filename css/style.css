@@ -1157,7 +1157,7 @@ html.intro-reveal .scene-spot, html.intro-reveal .back-note { transition: opacit
 #play2d { position: absolute; inset: 0; z-index: 5; }
 #play2d[hidden] { display: none; }
 #play2d svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; shape-rendering: crispEdges; }
-/* 구석 쪽지 (놀이방에 있는 동안 문어가 돌아오면): 장면 아래 왼쪽 (오른쪽 위 묶음과 안 겹친다) · 글 한 줄 + 보러 가기 (누르는 곳 44px). 기호 · 숫자 없음.
+/* 구석 쪽지 (놀이방에 있는 동안 문어가 돌아오면): 장면 아래 왼쪽 (오른쪽 위 묶음과 안 겹친다 — 11-24: 한 화면 배치에서는 장면 왼쪽 위, 아래 [7-C] 칸이 덮는다) · 글 한 줄 + 보러 가기 (누르는 곳 44px). 기호 · 숫자 없음.
    모션 줄이기면 그냥 나타난다. 픽셀 테마 = 종이 판 + 2px 선 + 베벨 */
 .back-note {
   position: absolute; left: 8px; bottom: 8px; z-index: 9; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
@@ -1834,6 +1834,10 @@ dialog[open]::backdrop { animation: dlg-bd-in var(--t-ui) var(--ease-enter) both
 .look-tile.locked .look-lock { min-height: 0; }
 .look-lock { display: flex; align-items: center; justify-content: center; min-height: 20px; }
 .look-tile .look-lock .shell-amt .shell-ico, :root[data-font="pixel"] .look-tile .look-lock .shell-amt .shell-ico { display: block; width: 16px; height: 16px; margin: 0 2px 0 0; }
+/* 11-28 옷장 머리 → 색: 아직 없는 미용실 색은 색 동그라미 없이 이름 + 자물쇠 (위의 잠긴 칸 그대로) — 가진 색 동그라미 묶음 아래의 타일 격자 (.look-tiles 두 줄) */
+.look-hc-locks { margin-top: 8px; }
+/* 11-28 (검증): 2D 장면 (그림 없는 글자 타일) 에서도 잠긴 칸의 자물쇠가 이름을 덮지 않게 — 위 .no-shot 의 padding 4px 이 잠긴 칸의 30px 을 이겨 픽셀 글꼴 (기본) 에서 14 px 겹쳤다 (옷 · 신발 · 장식의 잠긴 칸도) */
+.look-body.no-shot .look-tile.locked, :root[data-font="pixel"] .look-body.no-shot .look-tile.locked { padding-top: 30px; }
 
 
 /* [7-W] 바깥 한 장 · 해안가 · 이동 */
@@ -2016,6 +2020,17 @@ dialog.travel-pick .dp-chip canvas { position: absolute; left: var(--dp-icp, 8px
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .shop-grid.enter .shop-tile, :root:is([data-motion="auto"], :not([data-motion])) .shop-tile .sew-cost.new { animation: none; } }
 
 /* [7-C] 카페 (메뉴 · 레코드 · 레시피 선물) */
+/* 11-24 (주인: 뚜루 관련 메세지는 아래가 아니라 위에): 문어 이야기 알림 (#toast.top — app.js octToast · 산책 행 알림) 과 '돌아왔어' 쪽지는 화면 위.
+   자리 (--toast-t · --note-t) 는 app.js topClear 가 위 띠 (상태 줄 · 아이콘 · 데모 · D+N · 조개 · 달리기 점수 띠) 밑으로 잰다 */
+#toast.top { top: var(--toast-t, 8px); bottom: auto; transform: translate(-50%, -12px); }
+#toast.top.show { transform: translate(-50%, 0); }
+:root[data-layout="one"] body > #toast.top { top: var(--toast-t, 8px); bottom: auto; }
+:root[data-font="pixel"] #toast.top { transform: translate(-50%, -8px); }
+:root[data-font="pixel"] #toast.top.show { transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) #toast.top { transform: translate(-50%, 0); } }
+:root[data-motion="reduce"] #toast.top { transform: translate(-50%, 0); }
+/* 쪽지의 위 자리는 한 화면 배치 (3D) 에서만 — 쌓인 2D 배치는 장면 상자가 낮아 (240px) 예전 자리 (장면 아래 왼쪽) 그대로. 한 화면 배치의 옛 bottom 값들 (위쪽 줄들) 은 여기서 auto 로 덮인다 */
+:root[data-layout="one"] #scene .back-note, :root[data-layout="one"] #scene.stick-on .back-note, :root[data-layout="one"].dlg-on #scene .back-note { top: var(--note-t, 8px); bottom: auto; }
 /* 11-21: 메뉴 시트 · 쟁반 · 레코드 시트. 그림은 canvas (그림 px = 기기 px 의 정수 배 — app.js cafeCanvas), 눌림은 2px 내림 (크기는 안 바뀐다).
    UI 둘째 다듬기 (주인 11-21 "ui가 너무 조잡한데"): 맨 위 그림 띠 (벽 · 선반 · 카운터 · 지킴이 · 간판) → 칠판 메뉴 (분필 테두리 · 가격표 · 카운터 위 접시 · 도장 카드) · 나무 레코드 선반 · 큰 턴테이블.
    칠판 · 나무 · 종이 색은 낮밤 테마와 무관하게 고정 (물건의 색) */
@@ -2141,6 +2156,21 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 .npc-next:active::after { transform: translateY(2px); }
 :root[data-font="pixel"] .npc-tag { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
 :root[data-font="pixel"] .npc-box .npc-text { font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 30px; min-height: 60px; }
+/* 12-01 말풍선 꼴 (주인: 말하는 문어가 보이면 머리 위 말풍선 · app.js npcBubble). 같은 상자 — 이름표 '이름 · 대본' 그대로, 초상은 숨김, 한 줄 14자쯤.
+   꼬리는 2px 계단 (번짐 없는 픽셀) — 바깥 짙은 선 (::before) 위에 종이 (::after). --tail-x 는 문어 머리의 가로 자리 */
+.npc-box.bubble { min-height: 0; padding: 6px 10px; gap: 0; width: max-content; max-width: calc(100vw - 16px); box-shadow: inset 0 0 0 2px #fbf4e6, inset -2px -2px 0 2px #c9b892, 3px 3px 0 #2a1d16; }
+.npc-box.bubble .npc-frame { display: none; }
+.npc-box.bubble .npc-text, :root[data-font="pixel"] .npc-box.bubble .npc-text { margin: 0; min-height: 0; max-width: 14em; padding-right: 10px; }
+.npc-box.bubble .npc-tag { left: 6px; }
+.npc-box.bubble::before, .npc-box.bubble::after { content: ''; position: absolute; top: 100%; pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 6px) 6px, calc(100% - 6px) 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.npc-box.bubble::before { left: calc(var(--tail-x, 50%) - 8px); width: 16px; height: 10px; margin-top: 2px; background: #3b2a20; }
+.npc-box.bubble::after { left: calc(var(--tail-x, 50%) - 6px); width: 12px; height: 8px; margin-top: 0; background: var(--paper0); }
+.npc-box.bubble .npc-next::after { right: 4px; bottom: 4px; width: 6px; height: 6px; }
+.npc-box.bubble:not([hidden]) { animation: npc-pop .12s steps(2) both; }
+@keyframes npc-pop { from { translate: 0 2px; } to { translate: 0 0; } }
+:root[data-motion="reduce"] .npc-box.bubble:not([hidden]) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .npc-box.bubble:not([hidden]) { animation: none; } }
 /* 게시판 · UI 둘째 다듬기: 나무 팻말 제목 + 코르크 판에 핀으로 꽂은 종이 쪽지 (2×2) — 쪽지마다 그림 + 한 줄, 아래는 찢긴 가장자리 */
 .story-sheet .story-h { display: table; margin: 0 auto 8px; padding: 2px 20px; font-size: 16px; font-weight: 600; font-family: 'Noto Serif KR', serif; color: #f3ead6; background: #7a4e2c; border: 2px solid #3b2a20; box-shadow: inset 2px 2px 0 #9a6a40, inset -2px -2px 0 #5a3820, 0 4px 0 rgba(42, 29, 22, .35); }
 .story-sheet .story-h:focus { outline: none; }
@@ -2244,8 +2274,13 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 :root[data-font="pixel"] .ct-place, :root[data-font="pixel"] .ct-line .shell-amt { font-family: var(--f-ui); font-size: var(--fs-u24, 24px); line-height: 36px; }
 /* 시스템 글꼴 (픽셀 글꼴 끔) 에서도 콘테스트 안의 글은 16 px 이상 (단추 · 조개 수 · 지갑 · 간판) — 픽셀 글꼴은 --fs-* 그대로 */
 :root:not([data-font="pixel"]) :is(.contest-sheet, .ct-world) :is(.btn, .shell-amt, .ct-purse, .ct-sign, .ct-title, .ct-closed, .ct-pts, .ct-jname, .ct-rank, .ct-total) { font-size: 16px; }
-.ct-rule { font-size: 16px; font-weight: 500; color: #6a5a5a; padding: 0 6px; background: var(--ct-paper); box-shadow: 0 0 0 1px var(--ct-ink); white-space: nowrap; }
-:root[data-font="pixel"] .ct-rule { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; box-shadow: 0 0 0 2px var(--ct-ink); }
+/* 12-01 P0-8: '채점 규칙' 은 정직 꼬리표 — 윗줄 '데모' 꼬리표 (#brain-tag) 와 같은 틀 (같은 테 · 그림자 없음 · 같은 글꼴) 로, 단추 (넘기기) 처럼 보이지 않게.
+   판 바탕은 지킨다 (쇼 띠는 장면 위라 바탕이 없으면 맨글자가 된다) */
+.ct-rule { display: inline-block; padding: 0 3px; border: 1px solid var(--rim); border-radius: 6px; font-size: 16px; line-height: 20px; font-weight: 500; color: var(--muted); background: var(--panel); white-space: nowrap; }
+:root[data-font="pixel"] .ct-rule { padding: 1px 2px; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--line); font-family: var(--f-meta); font-weight: 400; font-size: var(--fs-m16, 16px); line-height: calc(var(--fs-m16, 16px) + 2px); color: var(--muted); }
+/* 금빛 리본 (결과 · 늘 밝은 종이 색) 안: 같은 틀에 리본의 고정 색 (어두운 테마에서도 읽히게) */
+.ct-line .ct-rule { color: #602c2c; border-color: #602c2c; background: var(--ct-paper); }
+:root[data-font="pixel"] .ct-line .ct-rule { box-shadow: inset 0 0 0 1px #602c2c; }
 /* 단상 (무대 위): 금 · 은 · 동 띠가 있는 계단, 4등은 낮은 발판 */
 .ct-podium { flex: 1 1 auto; min-height: 168px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin: 0 -14px 16px; padding: 24px 6px 0; }
 .ct-pod { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 0 1 80px; min-width: 0; }
@@ -2306,6 +2341,8 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 .ct-wrow { margin-top: 0; justify-content: flex-end; flex-wrap: nowrap; }
 .ct-wrow .btn.primary { flex: 1 1 auto; min-height: 44px; }
 .ct-whud { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* 12-01 P0-8: 쇼 띠가 뜬 동안 (JS 가 html.contest-live 를 단다 · html.card-up 과 같은 꼴) 윗줄 오늘 · 앨범 · 망치 · 등불은 자리를 둔 채 숨긴다. '데모' 꼬리표 · 설정은 그대로 */
+html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips) { visibility: hidden !important; }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .ct-wcard, :root:is([data-motion="auto"], :not([data-motion])) .ct-wplac .ct-card { animation: none; } }
 @keyframes ct-in { from { transform: translateY(8px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .ct-show [data-at].on { animation: none; } }

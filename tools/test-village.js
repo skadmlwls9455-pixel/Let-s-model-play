@@ -59,7 +59,7 @@ V.NPCS.forEach(function (n) {
 });
 ['clothes', 'goods', 'cafe'].forEach(function (id) { var n = V.npc(id), s = V.spot('npc' + id.charAt(0).toUpperCase() + id.slice(1)); ok(s && near(s.s, n.s) && near(s.t, n.t) && s.npc === id, id + ' 단추 자리 = 문어 자리'); });
 ok(V.npc('nobody') === null && V.spot('nothing') === null, '모르는 id 는 null');
-ok(V.HATS.join() === 'none,beret,apron,cap' && V.POSES.join() === 'stand,sleep', '모자 · 자세 목록 = C6');
+ok(V.HATS.join() === 'none,beret,apron,cap,pencil,toque,rope,combs' && V.POSES.join() === 'stand,sleep', '모자 (C6 의 넷 + 11-28 새 머리 넷) · 자세 목록');
 
 /* 5. 카페: 가구가 덱 안 · 내 자리와 통로가 비어 있음 */
 var D = V.DECK, CF = V.CAFE;

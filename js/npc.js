@@ -215,12 +215,26 @@ var NPC = (function () {
      가게 문어 셋은 장면 (V) 이 가게 앞과 그 방 안 keeper 칸에 그린다. 집에 사는 넷은 room · slot 없이 넘긴다 — 자리는 장면의 시간표 (VILLAGE.where).
      자세만 시각으로: 밤 (21~7) 엔 'sleep', 그 밖엔 'stand'. 미용사는 장면이 미용실 안에 그린다. hour 를 안 주면 낮 (12 시) */
   function phase(hour) { var h = typeof hour === 'number' && isFinite(hour) ? ((hour % 24) + 24) % 24 : 12; return h >= 21 || h < 7 ? 'night' : h >= 17 ? 'evening' : 'day'; }
-  function list(dateKey, hour) {
-    var ph = phase(hour);
+  function list(dateKey, hour) {   /* 12-01 (갈래 V 넘겨받음): 집에 사는 넷도 늘 'stand' — 저녁 식탁 (sit) · 밤 침대 (sleep) 는 장면의 시간표 자세가 이긴다.
+       예전엔 밤에 'sleep' 을 넘겨서, 07:00 에 장면 시간표가 먼저 바뀌고 이 목록이 1 분 뒤에 따라오는 사이 집 안 주민이 누운 채 남았다 */
     var out = KEEPERS.map(function (id) { var r = ROSTER[id]; return { id: id, color: r.color, hat: r.hat, pose: 'stand' }; });
-    RESIDENTS.forEach(function (id) { var r = ROSTER[id]; out.push({ id: id, color: r.color, hat: r.hat, pose: ph === 'night' ? 'sleep' : 'stand' }); });
+    RESIDENTS.forEach(function (id) { var r = ROSTER[id]; out.push({ id: id, color: r.color, hat: r.hat, pose: 'stand' }); });
     out.push({ id: 'stylist', color: ROSTER.stylist.color, hat: ROSTER.stylist.hat, pose: 'stand' });
     return out;
+  }
+  /* 12-01 (P0-6 · 주인 "UI 피로"): 직원 말 줄이기 — 플레이어 행동 하나에 직원 줄 하나, 같은 문어 · 같은 열쇠는 들름마다 한 번 (방에 들고 날 때 새로 센다).
+     정보가 든 줄 (cafe.gift · salon.short · shop.none) · 누른 문어의 한마디 (talk · 집 문어의 home.*) 는 세지 않는다. cafe.hello 는 그날 처음 한 번만.
+     gate(st, id, key, dateKey) → 말해도 되나 (되면 st 에 적는다). st = { visit: {}, day: '', daySaid: {} } (앱이 쥔다 — 방에 들고 나면 visit 을 비운다) */
+  var GATE_FREE = { 'cafe.gift': 1, 'salon.short': 1, 'shop.none': 1, talk: 1, 'home.first': 1, 'home.again': 1, 'home.in': 1 }, GATE_DAY = { 'cafe.hello': 1 };
+  function gate(st, id, key, dateKey) {
+    if (!isObj(st)) return true;
+    if (!isObj(st.visit)) st.visit = {};
+    if (!isObj(st.daySaid) || st.day !== dateKey) { st.day = dateKey; st.daySaid = {}; }
+    if (GATE_FREE[key]) return true;
+    var k = id + ' ' + key;
+    if (GATE_DAY[key]) { if (st.daySaid[k]) return false; st.daySaid[k] = 1; }
+    if (st.visit[k]) return false;
+    st.visit[k] = 1; return true;
   }
   /* 집에 사는 문어를 눌렀다 → 할 말의 열쇠 (null = 자고 있다: 집 목소리 '자고 있어.'). 처음이면 home.first, 그날 처음이면 home.again, 저녁엔 home.in, 그 밖엔 talk.
      u = S.user (story.met 에 처음 만난 날 · story.metDay 에 그날 만난 날을 적는다) */
@@ -261,7 +275,7 @@ var NPC = (function () {
   }
 
   return {
-    LABEL: LABEL, roster: ROSTER, keepers: KEEPERS, residents: RESIDENTS, phase: phase, residentKey: residentKey, sleepers: SLEEPERS, lines: LINES, notices: NOTICES, intro: INTRO, SLEEP_SAY: SLEEP_SAY,
+    LABEL: LABEL, roster: ROSTER, keepers: KEEPERS, residents: RESIDENTS, phase: phase, residentKey: residentKey, gate: gate, sleepers: SLEEPERS, lines: LINES, notices: NOTICES, intro: INTRO, SLEEP_SAY: SLEEP_SAY,
     who: who, tag: tag, keys: keys, variants: variants, line: line, list: list, normalize: normalize, seeNotices: seeNotices, allText: allText, hash: hash
   };
 })();
