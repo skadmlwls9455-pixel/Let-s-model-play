@@ -158,6 +158,19 @@ Object.keys(MARK).forEach(function (name) {
 NPC.residents.forEach(function (id) { NPC.variants(id, 'home.first').forEach(function (v, i) { ok(v.join(' ').indexOf(NPC.roster[id].name) >= 0, id + ' home.first ' + i + ' 제 이름을 댄다: ' + v.join(' / ')); }); });
 var twice = {}; EIGHT.forEach(function (id) { NPC.keys(id).forEach(function (k) { NPC.variants(id, k).forEach(function (v) { var w = v.join(' / '); ok(!twice[w] || twice[w] === id + k, '같은 줄이 두 번: ' + w); twice[w] = id + k; }); }); });
 ok(EIGHT.map(function (id) { return NPC.roster[id].hat; }).join() === 'beret,pencil,toque,cap,apron,none,rope,combs', '머리 여덟이 다 다르다 (시침 · 모아 · 느루 · 토리 · 소금 · 몽돌 · 뱃고동 · 소라)');
+/* 12-01 (주인): 마을 사람 여덟은 종부터 다르다 — 몸 틀 · 종 이름 · 겉모습 글 */
+var BODIES8 = 'cuttle,lobster,nautilus,squid,crab,dumbo,octopus,hermit';
+ok(EIGHT.map(function (id) { return NPC.roster[id].body; }).join() === BODIES8, '몸 틀 여덟 (시침 갑오징어 · 모아 랍스터 · 느루 앵무조개 · 토리 오징어 · 소금 게 · 몽돌 덤보문어 · 뱃고동 문어 · 소라 소라게)');
+ok(EIGHT.every(function (id) { var r = NPC.roster[id]; return /^[가-힣]+$/.test(r.kind) && r.look && r.look.length > 10; }), '종 이름 · 겉모습 글');
+try { var VIL = require('../js/village.js'); if (VIL && VIL.BODY) ok(EIGHT.every(function (id) { return VIL.BODY[id] === NPC.roster[id].body; }), '몸 틀이 장면 (VILLAGE.BODY) 과 같다'); } catch (e) { /* 장면 표가 아직 없다 */ }
+/* 몸을 말하는 줄은 그 종에 맞게 — 먹물 · 빨판은 문어 · 오징어 · 갑오징어 줄에만, 집게는 집게 있는 셋 (랍스터 · 게 · 소라게) 에만 */
+EIGHT.forEach(function (id) {
+  var b = NPC.roster[id].body, all = []; NPC.keys(id).forEach(function (k) { NPC.variants(id, k).forEach(function (v) { all.push(v.join(' / ')); }); });
+  all.forEach(function (t) {
+    if (/먹물|빨판/.test(t)) ok(/octopus|squid|cuttle|dumbo/.test(b), id + ' 먹물 · 빨판은 두족류만: ' + t);
+    if (/집게/.test(t)) ok(/lobster|crab|hermit/.test(b), id + ' 집게는 집게 있는 몸만: ' + t);
+  });
+});
 ok(NPC.roster['sleep-3'].name === '몽돌' && NPC.roster['sleep-4'].name === '뱃고동', '이름 둘 (11-28 주인): sleep-3 몽돌 · sleep-4 뱃고동');
 
 /* 처음 세 줄: 다락 문어에 대해서는 사실 한 가지만 (깨어 있었다) */

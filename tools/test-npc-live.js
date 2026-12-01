@@ -253,8 +253,20 @@ function box(p) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         return '#' + [d[0], d[1], d[2]].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
       }
-      return { pencil: px('goods', 12, 4), eraser: px('goods', 15, 4), toque: px('cafe', 9, -1), rope: px('sleep-4', 0, 4), combs: px('stylist', 8, -1), beret: px('clothes', 6, 1) };
+      function mask(id) {   /* 그림의 꼴 (빈칸 · 찬칸) 만 — 몸 틀이 다른지 */
+        APP.npcSay(id, 'talk');
+        var cv = document.getElementById('npc-face'), k = cv.width / 16, g = cv.getContext('2d'), m = '';
+        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) m += g.getImageData(Math.floor(x * k + k / 2), Math.floor(y * k + k / 2), 1, 1).data[3] > 0 ? '1' : '0';
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return m;
+      }
+      var ids = ['clothes', 'goods', 'cafe', 'sleep-1', 'sleep-2', 'sleep-3', 'sleep-4', 'stylist'], masks = ids.map(mask);
+      return { pencil: px('goods', 12, 3), eraser: px('goods', 15, 3), toque: px('cafe', 9, -1), rope: px('sleep-4', 1, 2), combs: px('stylist', 7, -1), beret: px('clothes', 6, 0),
+        shapes: masks.filter(function (m, i) { return masks.indexOf(m) === i; }).length,
+        aria: ['btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-npc-stylist', 'btn-npc-sleep-1'].map(function (id) { var b = document.getElementById(id); return b ? b.getAttribute('aria-label') : null; }), box: document.getElementById('npc-box').getAttribute('aria-label') };
     });
+    ok(hats.shapes === 8, '초상 여덟의 꼴이 다 다르다 (몸 틀마다 — 갑오징어 · 랍스터 · 앵무조개 · 오징어 · 게 · 덤보문어 · 문어 · 소라게): ' + hats.shapes);
+    ok(hats.aria.filter(Boolean).every(function (a) { return !/문어/.test(a); }) && hats.aria[0] === '시침' && hats.box === '마을 이웃의 말', '단추 · 대사창 이름에 마을 사람을 문어라 부르지 않는다: ' + JSON.stringify([hats.aria, hats.box]));
     ok(hats.pencil === '#e8b04a' && hats.eraser === '#e88a9a' && hats.toque === '#efe3c8' && hats.rope === '#c9a45e' && hats.combs === '#9fc7e8' && hats.beret === '#2a3f6a', '초상의 머리: 연필 · 구름 모자 · 밧줄 매듭 · 빗 · 베레: ' + JSON.stringify(hats));
 
     /* 12-01 (주인): 말하는 문어가 보이면 머리 위 말풍선 ('이름 · 대본' 그대로) · 안 보이거나 카드에 가리면 대사창 */
