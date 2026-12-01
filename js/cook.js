@@ -1621,6 +1621,13 @@ var COOK = (function () {
       L.stats.sloppy++;
     } else if (st.kind === 'swipe' && st.n === k.n && Math.abs(dx) >= 12) { fxAdd({ k: 'bump' }, run.si); L.stats.sloppy++; }
   }
+  /* the one thing to touch breathes after IDLE_GLOW ms without progress. 12-01 r5 P0-10: not while the fire or the oven is on
+     and the food is still cooking (waiting is the step then): from the hand's own moment, crisp + 5 s (hintAt) */
+  function glowOn(run, st) {
+    if (run.phase !== 'step' || !st || st.done || L.hint || Object.keys(L.down).length) return false;
+    var el = run.t - run.t0, heated = (st.kind === 'flip' || st.kind === 'bake') && st.heat, due = heated ? hintAt(run) : st.prog + IDLE_GLOW;
+    return due !== null && el >= due;
+  }
   function glideNow(t) {   /* the item sliding home: { i, x, y } (art px) for 3 frames, else null */
     var g = L.glide2; if (!g || !L.run || !L.run.st || !L.run.st.items) return null;
     var k = Math.floor((t - g.at) / FMS), it = L.run.st.items[g.i];
@@ -1986,7 +1993,7 @@ var COOK = (function () {
         if (run.phase === 'reveal') P.revealScene(b, { id: run.recipe, look: lk, t: fx.t, still: L.reduced });
         else P.stepScene(b, { step: r2.steps[Math.min(run.si, r2.steps.length - 1)], st: st, band: lk.band, J: { flash: J.flash, squash: J.squash, bump: J.bump, arc: J.arc, cut: c },
           hit: st.kind === 'tap' ? lastHit(st, t) : null, finger: L.finger, f: f, still: L.reduced,
-          idle: run.phase === 'step' && !st.done && !L.hint && !Object.keys(L.down).length && (run.t - run.t0) - st.prog >= IDLE_GLOW,   /* 11-24 r5: the thing to touch breathes */
+          idle: glowOn(run, st),   /* 11-24 r5: the thing to touch breathes */
           dust: L.dust, glide: glideNow(t) });
         return true;
       }
@@ -2303,7 +2310,7 @@ var COOK = (function () {
       stick: !D.stick.hidden, chip: L.chipOn, t0: run ? run.t0 : null, revealAt: L.screen === 'reveal' ? L.revealAt : null,
       k: L.k, css: L.css, tight: false, reduced: L.reduced, slow: L.slow, frames: L.frames, err: L.err, said: L.said.slice(),
       stats: clone(L.stats), seed: run ? run.seed : null, id: run ? run.id : null, look: run ? lookOf(run) : null,
-      st: st ? clone(st) : null, pending: !!(run && !run.done), key: curKey, seen: L.seen.slice(), bell: bellNow(L.lastT) };
+      st: st ? clone(st) : null, glow: run && st ? glowOn(run, st) : false, pending: !!(run && !run.done), key: curKey, seen: L.seen.slice(), bell: bellNow(L.lastT) };
   }
   function auto(on) { if (!isOpen()) return false; L.auto = on ? { next: 0 } : null; return true; }
 
