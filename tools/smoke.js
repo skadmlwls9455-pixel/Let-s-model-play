@@ -5293,7 +5293,7 @@ async function scenarioBringBack(browser) {
   var c0f = clicks.length ? clicks[0].fr : 0;
   function firstF(f) { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'tick' && tl[i].t >= c0 && f(tl[i])) return tl[i].fr - c0f; return -1; }   /* 누른 뒤 그 일이 보일 때까지 그린 프레임 수 */
   var fRet = firstF(function (x) { return x.cer === 'return'; });
-  var tRet = first(function (x) { return x.cer === 'return'; }), tToast = first(function (x) { return /^새 포스터 · /.test(x.toast); }), tPip = first(function (x) { return x.pip; }), tDone = (function () { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'flip' && tl[i].t >= c0 && !tl[i].away) return Math.round(tl[i].t - c0); return -1; })();
+  var tRet = first(function (x) { return x.cer === 'return'; }), tToast = first(function (x) { return /돌아왔어 · .*포스터 1/.test(x.toast); })   /* 12-01 (주인): 새 포스터 알림은 귀가 요약 한 장 ('<이름>가 돌아왔어 · 등불 +1 · … 포스터 1') 에 합쳤다 — 등불 칸 뒤에 뜬다 */, tPip = first(function (x) { return x.pip; }), tDone = (function () { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'flip' && tl[i].t >= c0 && !tl[i].away) return Math.round(tl[i].t - c0); return -1; })();
   console.log('   데려오기 시간표 (ms, 누른 뒤): 귀가 ' + tRet + ' · 토스트 ' + tToast + ' · 등불 ' + tPip + ' · 버튼 ' + tDone + ' · 누름 ' + clicks.length);
   ok(clicks.length >= 2, '나가 있는 동안 두 번 눌렀다 (데려오기 + 귀가 중 한 번 더)');
   /* 폰(60 fps)에선 귀가 ≈ 0.7 s · 토스트 ≈ 1 s · 버튼 ≈ 2 s. 헤드리스 소프트웨어 GL · 다른 일로 바쁜 기계에선 프레임과 타이머가 늦어(장면 dt 상한 0.1 s) 벽시계로는 몇 배까지 늘어난다 →
@@ -5307,7 +5307,7 @@ async function scenarioBringBack(browser) {
      지키는 것은 그대로: 데려오면 짧은 귀가 (긴 귀가는 길 · 계단을 걸어 20 s 를 훌쩍 넘는다) */
   /* 11-23 (CI 37eb9b0 · 1f443c8): 소프트웨어 GL 러너가 3~6 fps 로 그리면 장면 시간 (dt 상한 0.1 s) 이 벽시계보다 느리게 흘러 짧은 귀가도 토스트 14.6 s · 버튼 18 s 가 된다
      (같은 기계에서 552fe54 와 프레임 · 콜 수 같음 — 코드가 느려진 것 아님). '짧은 판' 은 위의 retFrames (5~45) 가 지킨다 — 벽시계는 순서와 넉넉한 상한만 (db95288: 토스트 25.7 s → 60 s · 버튼 70 s) */
-  ok(tToast > tRet && tToast - tRet <= 60000 && tPip >= tToast, "짧은 귀가에 '새 포스터 · …' 토스트 → 등불 칸 (귀가 시작부터 토스트 " + (tToast - tRet) + ' · 등불 ' + (tPip - tRet) + ' ms)');
+  ok(tToast > tRet && tToast - tRet <= 60000 && tPip >= 0 && tToast >= tPip, "짧은 귀가 → 등불 칸 → 귀가 요약 한 장 '… 돌아왔어 · … 포스터 1' (귀가 시작부터 등불 " + (tPip - tRet) + ' · 요약 ' + (tToast - tRet) + ' ms)');
   ok(tDone >= tPip && tDone - tRet <= 70000, '버튼은 짧은 귀가 뒤 돌아온다 (귀가 시작부터 ' + (tDone - tRet) + ' ms · 귀가 중 한 번 더 눌러도 새 산책 없음: 차례 ' + Bq.ntrips + ')');
   ok(Bq.fly >= 1 && Bq.phase === 'awake' && Bq.sleeps === 0, '포스터가 앨범으로 날아가고 · 문어는 깨어 있다 (잠 훅 아직 0 · ' + Bq.phase + ')');
   ok(Bq.roomRow.length === 1 && Bq.roomRow[0].text === '창턱에 이끼 화분이 놓였어' && !Bq.roomRow[0].expr, "데려와도 '방' 줄 — 집 목소리 사실 문장, 문어 초상 없음 (" + JSON.stringify(Bq.roomRow) + ')');
@@ -5319,7 +5319,7 @@ async function scenarioBringBack(browser) {
   await A.ctx.close(); await Bq.ctx.close();
   /* 모션 줄이기: 날아가지 않아도 토스트 · 등불 칸 · 방 줄은 보인다 */
   var R = await run('reduce');
-  var toastR = R.tl.some(function (x) { return x.k === 'tick' && /^새 포스터 · /.test(x.toast); }), pipR = R.tl.some(function (x) { return x.k === 'tick' && x.pip; });
+  var toastR = R.tl.some(function (x) { return x.k === 'tick' && /돌아왔어 · .*포스터 1/.test(x.toast); }), pipR = R.tl.some(function (x) { return x.k === 'tick' && x.pip; });   /* 12-01: 토스트 = 귀가 요약 한 장 */
   ok(R.fly === 0 && toastR && pipR && R.roomRow.length === 1, "모션 줄이기 + 데려오기: 앨범으로 날지 않지만 토스트 · 등불 칸 · '방' 줄은 보인다 (fly " + R.fly + ')');
   ok(R.dbl && R.dbl.second >= 0 && R.dbl.second < 900 && R.dbl.n === R.dbl.n0 && !R.dbl.away && R.ntrips === 1, '모션 줄이기 + 두 번 톡: 둘째 톡(버튼이 돌아온 바로 그때)은 새 산책이 되지 않는다 ' + JSON.stringify(R.dbl));
   ok(!R.bag.length, '[K 모션 줄이기] 페이지 에러 0' + (R.bag.length ? ': ' + R.bag.join(' | ') : ''));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* tools/test-ui-calm-live.js — 다섯째 바퀴 UI 줄이기 (11-28 · wip/round7/r5/ui/P0.md 갈래 U) 를 진짜 브라우저에서.
  *   NODE_PATH=$(npm root -g) node tools/test-ui-calm-live.js
- * 본다: ① 장소 따라 윗줄 — 놀이방 · 마당 · 가게에서 망치 없음 · 마을 · 가게에서 등불 칸 없음 · '데모' 꼬리표는 어디서나
+ * 본다: ① 장소 따라 윗줄 — 놀이방 · 마당 · 가게에서 망치 없음 · 마당 · 마을 · 가게에서 등불 칸 없음 · '데모' 꼬리표는 어디서나
  *         집 밖 (마을 · 가게) 에선 큰 단추 대신 글 없는 작은 문어 얼굴 종이 단추 (보이는 52 · 이름 '산책 갈래?') · 집 안 (마당 포함) 은 큰 단추 (12-01 주인)
  *       ② 계산대 목록이 뜨면 큰 단추 (작은 단추) · 조개 꼬리표 숨음 · 닫으면 돌아옴 · 목록 자리가 숨은 단추를 비키지 않음
  *       ③ 데모 산책 한 번의 알림 (예전 새 줄 알림 9 + 포스터 1 → 둘: 출발 줄 + 귀가 요약 한 장 '뚜루가 돌아왔어 · 등불 +1 · 포스터 1')
@@ -66,7 +66,7 @@ async function zones(browser) {
   ok((await page.evaluate(() => APP.goRoom('yard').then(r => r.ok))) === true, '마당으로'); await page.waitForTimeout(1200);
   z = await calm(page);
   let g = await goBtn(page);
-  ok(z.zone === 'yard' && !(await vis(page, 'btn-furn')) && await vis(page, 'pips') && await vis(page, 'brain-tag'), '집 마당: 망치 없음 · 등불 칸 · 데모 꼬리표 보임', z);
+  ok(z.zone === 'yard' && !(await vis(page, 'btn-furn')) && !(await vis(page, 'pips')) && await vis(page, 'brain-tag'), '집 마당: 망치 · 등불 칸 없음 (마당 장면은 바깥) · 데모 꼬리표 보임', z);
   ok(!g.small && g.w >= 160 && g.txt === '산책 갈래?', '집 마당 (집 안): 큰 단추 그대로', g);
   ok((await page.evaluate(() => APP.goPlace('village'))) === true, '마을로 (표지판 길)');
   await page.waitForFunction(() => APP.calm.zone === 'out', null, { timeout: 5000 }).catch(() => {});

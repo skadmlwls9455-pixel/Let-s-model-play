@@ -185,7 +185,7 @@ var APP = (function () {
     var moved = raiseToast(t);
     if (moved && !t.classList.contains('show')) void t.offsetWidth;   /* 옮긴 직후에도 나타나는 전환이 돌게 */
     t.textContent = ''; (Array.isArray(msg) ? msg : partRaw(msg, raw && raw.part, raw && raw.by)).forEach(function (n) { if (n != null) t.appendChild(typeof n === 'string' ? document.createTextNode(n) : n); }); toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastTopOff(t); }, toastMs(t));   /* [7-U] 11-28 P0: 13자까지 2.5 s · 넘으면 1 s + 글자 수 / 9 s (toastMs) */
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastTopOff(t); annGone(); }, toastMs(t));   /* [7-U] 11-28 P0: 13자까지 2.5 s · 넘으면 1 s + 글자 수 / 9 s (toastMs) · 붙잡아 둔 알림은 그 뒤에 */
   }
   /* 알림 글 시작을 기기 px 에 (UIART.snapLeft) — 11-18: 글 뒤에 오는 조개 그림 + 수 (.shell-amt) 도 따로 맞춘다. 앞 글 ('오늘 선물: ') 의 폭이 기기 px 정수가 아닌 환경
      (글자 폭을 CSS px 로 반올림하는 곳 — CI 기계가 그렇다: 100 CSS px = 262.5 기기 px @2.625) 에선 그림과 수가 반 px 에 걸려 흐렸다. 그림 32 + 여백 4 + 틈 4 = 40 CSS px 라 묶음의 시작만 맞추면 수도 맞는다 */
@@ -722,7 +722,7 @@ var APP = (function () {
     t.textContent = ''; t.classList.add('row'); t.classList.add('top');   /* 11-24 (주인: 뚜루 관련 메세지는 위에): 산책 행 알림은 화면 위 */
     if (src) { var ic = src.cloneNode(true); ic.setAttribute('class', 't-ico'); ic.setAttribute('width', '16'); ic.setAttribute('height', '16'); ic.setAttribute('aria-hidden', 'true'); t.appendChild(ic); }
     t.appendChild(body); toastRow = true; toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; toastTopOff(t); }, toastMs(t));
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; toastTopOff(t); annGone(); }, toastMs(t));
   }
   /* 알림 자리 (아래 알림): 기본은 바닥 줄 바로 위(--stack-b). 떠 있는 대사 · (2D 배치의) '돌아왔어' 쪽지와 겹치면 그 위로 올린다 (--toast-b). 11-24: 문어 이야기 알림은 위 (.top — toastTopPlace), 한 화면 배치의 쪽지도 장면 왼쪽 위 (noteTopPlace).
      등장 애니메이션(transform)에 속지 않게 자리는 offset 으로 잰다. 시트 안으로 옮겨 간 알림은 건드리지 않는다 */
@@ -2015,7 +2015,7 @@ var APP = (function () {
   function homeLine() { var nm = S.octopus.name || ''; return typeof STR.backNote === 'function' ? STR.backNote(nm) : (nm || '문어') + ' 돌아왔어.'; }
   function homeGo(waiting) {   /* 기다리는 동안 큰 버튼: '보러 갈래?' (누르면 다락으로 — 거기서 귀가 장면). 끝나면 '다녀오는 중…' 으로 (귀가 장면이 도는 동안) */
     var go = $('btn-go'); if (!go || !busy) return;
-    go.innerHTML = '<span class="go-txt">' + (waiting ? '보러 갈래?' : '다녀오는 중…') + '</span>';
+    go.innerHTML = '<span class="go-txt">' + (waiting ? '보러 갈래?' : '다녀오는 중…') + '</span>'; go.classList.toggle('go-see', !!waiting);   /* [7-U] 12-01: 집 밖의 작은 얼굴 단추는 글이 없어 기다림을 색으로 (css) */
     go.setAttribute('aria-label', waiting ? '보러 갈래? ' + homeLine() + ' 누르면 다락으로' : '다녀오는 중. 누르면 바로 돌아오게');   /* 보이는 글이 이름 맨 앞에 (음성 조작 · 화면 낭독기가 같은 말을 듣게) */
   }
   function homeWait() {
@@ -2025,6 +2025,7 @@ var APP = (function () {
       var t = setInterval(function () {
         if (!skipFlag && inPlay()) {   /* 쪽지는 놀이방 · 마당에서 늘 (가게 · 카페에 들어갔다 나와도 다시) */
           var n = $('back-note'), w = sceneView(); if ((w === 'play' || w === 'yard') && !roomJob && n && n.hidden) noteBack();
+          else if (w !== 'play' && w !== 'yard') walkNotice(revealing && revealing.trip);   /* [7-U] 12-01: 쪽지가 없는 곳 (가게 · 카페 안) 으로 들어가면 귀가 요약 한 장 (한 번만) */
           return;
         }
         clearInterval(t); homeWaitOn = false; homeGo(false); updateSceneDesc(); res();
@@ -2288,7 +2289,7 @@ var APP = (function () {
     PORT.refresh = setTimeout(function () {
       PORT.cache = {};
       document.querySelectorAll('#log canvas.lport-cv, #album-diary canvas.lport-cv').forEach(function (cv) { PORT.queue.push(cv); });
-      schedulePortraits();
+      schedulePortraits(); goFace();   /* [7-U] 12-01: 집 밖 작은 단추의 얼굴도 새 몸 색으로 */
     }, 150);
   }
   /* 대화창 행이 나타나면 장면 얼굴도 같은 표정 → 4 s 뒤 상태의 기본 표정으로 (자는 중이면 그대로) */
@@ -5698,7 +5699,7 @@ var APP = (function () {
      차례: answer 3 = 누가 골랐나 꼬리 (.lby) 가 든 줄 (미용실 결과 · 식탁) > state 2 = 상태가 바뀐 것 (귀가 · 새 포스터 · 방 · 선물 · 옷장 · 몸 색) > story 1 = 그 밖 (출발 · 집 · 물음 · 대답 …).
      열린 창 (모달) 이 있으면 띄우지 않는다 — 줄은 점 + 창을 닫을 때 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴), 귀가 요약은 창을 닫을 때로 미룬다 (#say-live 는 모달이 열린 동안 inert).
      플레이어가 방금 누른 것의 대답 (복사 · 저장 · '조개가 모자라' · '오늘은 이미 물어봤어' — toast() 를 바로 부른 것) 은 이 문을 지나지 않는다: 지금처럼 바로, 열린 창 안에 */
-  var ANN = { on: false, at: -1e9, rank: 0, gap: 4000, held: null, miss: null, home: false, n: 0 };
+  var ANN = { on: false, at: -1e9, until: -1e9, rank: 0, gap: 4000, held: null, ht: 0, miss: null, home: false, n: 0 };
   var ANN_RANK = { answer: 3, state: 2, story: 1 };
   var ANN_STATE = ['귀가', '방', '선물', '옷장', '몸 색'];
   var WALK_TALE = ['기웃', '기억', '포스터', '마무리', '…', '요약'];   /* P0-3 (나) 검은 목록: 산책 이야기 줄. 미용실 · 식탁 · 선물 · 방 줄은 여기 없다 — 그 꼬리 ('데모 규칙') 가 화면에 나오는 길이다 */
@@ -5712,11 +5713,12 @@ var APP = (function () {
     if (openDialog()) { ANN.miss = text; return; }
     var sl = $('say-live'); if (sl) sl.textContent = text;
   }
-  function rowTale(row) {   /* 12-01: 산책을 공개하는 동안의 귀가 · 방 줄도 — 귀가 요약 한 장 (walkNotice) 에 든다 */
-    var lab = rowLab(row);
-    if (WALK_TALE.indexOf(lab) < 0 && !(revealing && (lab === '귀가' || lab === '방'))) return false;
-    if (lab === '귀가' && openDialog()) ANN.home = true;
-    annSay(rowSay(row)); return true;
+  function rowTale(row) {   /* 12-01: 산책을 공개하는 동안의 귀가 · 방 · 요약 줄도 — 귀가 요약 한 장 (walkNotice) 에 든다. 그 셋은 낭독기에도 요약 한 번만 (같은 말을 두 번 읽지 않게) */
+    var lab = rowLab(row), sum = !!revealing && (lab === '귀가' || lab === '방' || lab === '요약');
+    if (WALK_TALE.indexOf(lab) < 0 && !sum) return false;
+    if (lab === '귀가' && annBlocks()) ANN.home = true;
+    if (!sum) annSay(rowSay(row));
+    return true;
   }
   /* 12-01 (주인): 산책 한 번의 알림은 둘 — 출발 + 귀가 요약 한 장 ('뚜루가 돌아왔어 · 등불 +1 · 포스터 1' — summaryText 를 그대로 쓴다). 집에 있던 차례는 '오늘 바뀐 것 · …' 그대로.
      한 산책에 한 번 (집 밖에서 귀가를 기다리게 되면 그때 — 다락에서 귀가 장면이 끝나도 다시 안 띄운다). 다른 탭의 기록이 된 산책은 알리지 않는다 */
@@ -5731,34 +5733,49 @@ var APP = (function () {
     if (!trip || trip === foreignTrip) return false;
     if (walkTold === trip.id) return true;
     var text = walkSumText(trip); if (!text) return false;
-    walkTold = trip.id; announce('state', { msg: text, top: true }); return true;
+    walkTold = trip.id; announce('state', { msg: text, top: true, trip: trip.id }); return true;
   }
-  function announce(kind, node) {
+  function annBlocks() { var d = openDialog(); return !!d && d.id !== 'runner-dlg'; }   /* 열린 창 (모달). 달리기 창은 빼고 — 갈래 C: 문어 알림은 달리기 점수 띠 밑에 뜬다 (C-r5.md 3절 · tools/test-top-notice-live.js) */
+  function announce(kind, node, again) {   /* again: 붙잡아 둔 것을 다시 (사이 4 s 는 이미 지났다) */
     var t = $('toast'), isRow = !!(node && node.nodeType === 1), r = ANN_RANK[kind] || 1;
     if (!t || (isRow && !node.querySelector('.ltext'))) return false;
-    var line = isRow ? rowSay(node) : annPlain(node);
-    if (openDialog()) {   /* (가) 창 안으로 올라가지 않는다 */
-      if (!isRow) ANN.held = { kind: kind, node: node };
+    var line = isRow ? rowSay(node) : annPlain(node), must = !isRow || r >= 3;   /* 귀가 요약 · 누가 골랐나 꼬리 든 대답 줄 ('… 데모 규칙') 은 놓치지 않는다 — 막히면 하나만 붙잡아 두었다가 띄운다 */
+    if (annBlocks()) {   /* (가) 창 안으로 올라가지 않는다 */
+      if (must) annHold(kind, node);
       if (isRow && rowLab(node) === '귀가') ANN.home = true;
       ANN.miss = line; return false;
     }
-    if (t.classList.contains('show') && !ANN.on) { annSay(line); return false; }   /* 플레이어가 누른 것의 대답이 떠 있으면 밀어내지 않는다 */
-    var now = performance.now();
-    if (now - ANN.at < ANN.gap && r <= ANN.rank) { annSay(line); return false; }
+    var now = performance.now(), wait = t.classList.contains('show') && !ANN.on;   /* 플레이어가 누른 것의 대답이 떠 있으면 밀어내지 않는다 */
+    if (!wait && !again && now < ANN.until && r <= ANN.rank) wait = true;   /* 한 번에 하나 · 사이 4 s (긴 알림은 떠 있는 동안 내내) — 높은 것만 밀어낸다 */
+    if (wait) { if (!isRow) annHold(kind, node); else annSay(line); return false; }
     ANN.at = now; ANN.rank = r; ANN.n++;
     if (isRow) rowShow(node); else toast(node.msg, node.raw, node.top);
+    ANN.until = now + Math.max(ANN.gap, toastMs(t));
     annMark(true);
     return true;
   }
-  function annHide(t) {   /* 창이 열릴 때 떠 있던 스스로 뜬 알림은 걷는다 (창 안의 알림은 플레이어가 누른 것의 대답만) */
-    if (!ANN || !ANN.on || !t.classList.contains('show')) return false;
-    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); return true;
+  function annHold(kind, node) {
+    var h0 = ANN.held; if (!h0 || (ANN_RANK[kind] || 1) >= (ANN_RANK[h0.kind] || 1)) ANN.held = { kind: kind, node: node };
+    clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, Math.max(300, ANN.until - performance.now() + 50));
   }
-  function annClosed() {   /* 마지막 창이 닫힌 뒤: 미룬 귀가 요약은 문으로 (알림 글 자체가 낭독기에 읽힌다) · 없으면 그 사이 못 읽힌 것 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴) */
-    if (openDialog()) return;
-    var line = ANN.home ? homeLine() : ANN.miss, held = ANN.held;
-    ANN.home = false; ANN.miss = null; ANN.held = null;
-    if (held) { announce(held.kind, held.node); return; }
+  function annFlush() {   /* 붙잡아 둔 것: 창이 닫히고 · 떠 있던 알림이 사라진 뒤 */
+    var h0 = ANN.held, t = $('toast'); if (!h0 || annBlocks()) return;
+    if (t && t.classList.contains('show')) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 600); return; }
+    ANN.held = null;
+    var row = h0.node && h0.node.nodeType === 1;
+    if (row ? !document.body.contains(h0.node) : !!(h0.node.trip && !S.trips.some(function (x) { return x.id === h0.node.trip; }))) return;   /* 그새 지워진 줄 · 바뀐 기록 (전체 초기화 · 불러오기) 의 요약은 버린다 */
+    announce(h0.kind, h0.node, true);
+  }
+  function annGone() { annMark(false); if (ANN && ANN.held) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 350); } }   /* 알림이 사라질 때 (스스로 뜬 것 표시도 같이 내린다) */
+  function annHide(t) {   /* 창이 열릴 때 떠 있던 스스로 뜬 알림은 걷는다 (창 안의 알림은 플레이어가 누른 것의 대답만 — 달리기 창은 빼고) */
+    if (!ANN || !ANN.on || !t.classList.contains('show') || !annBlocks()) return false;
+    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); annMark(false); return true;
+  }
+  function annClosed() {   /* 창이 닫힌 뒤: 붙잡아 둔 것 (귀가 요약 · 대답 줄) 은 문으로 — 그 글이 낭독기에 읽힌다 · 없으면 그 사이 못 읽힌 것 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴) */
+    if (annBlocks()) return;
+    var line = ANN.home ? homeLine() : ANN.miss;
+    ANN.home = false; ANN.miss = null;
+    if (ANN.held) { annFlush(); return; }
     if (line) { var sl = $('say-live'); if (sl) sl.textContent = line; }
   }
   /* 알림 길이: 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s (선물 대답 40자가 2.5 s 에 사라지고 정직 꼬리가 맨 끝이던 것). 낭독기 전용 글 (sr-only) 은 세지 않는다 */
@@ -6432,7 +6449,7 @@ var APP = (function () {
   }
   function roomHop(from) {   /* 산 물건이 가방 (조개 꼬리표) 으로 폴짝 — 움직임 줄이기면 없음 */
     var bag = $('btn-bag'), mo = document.documentElement.getAttribute('data-motion');
-    if (!from || !bag || bag.hidden || mo === 'reduce' || (mo !== 'full' && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (!from || !bag || bag.hidden || getComputedStyle(bag).visibility === 'hidden' || mo === 'reduce' || (mo !== 'full' && window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     var a = from.getBoundingClientRect(), b = bag.getBoundingClientRect(), g = from.cloneNode(true); if (from.getContext && g.getContext) g.getContext('2d').drawImage(from, 0, 0);
     g.classList.add('shop-hop'); g.style.left = a.left + 'px'; g.style.top = a.top + 'px'; document.body.appendChild(g);
     requestAnimationFrame(function () { g.style.transform = 'translate(' + Math.round(b.left + b.width / 2 - a.left - a.width / 2) + 'px,' + Math.round(b.top + b.height / 2 - a.top - a.height / 2) + 'px)'; g.style.opacity = '0.2'; });
