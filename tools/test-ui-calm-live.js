@@ -91,6 +91,8 @@ async function zones(browser) {
   ok(z.cardUp && z.purse && !z.go && !(await vis(page, 'btn-go')) && !(await vis(page, 'btn-bag')) && await page.evaluate(() => document.documentElement.classList.contains('card-up')), '목록이 뜬 동안: html.card-up · 큰 단추 · 조개 꼬리표 숨음 (주황 하나 · 조개 수 하나)', z);
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('btn-go')).visibility === 'hidden' && getComputedStyle(document.getElementById('btn-go')).display !== 'none'), '큰 단추는 visibility 로 숨는다 (자리 · 포커스 차례는 그대로)');
   ok(card && card.bottom > goR.top + 1 && card.bottom <= card.sb, '목록 카드가 숨은 큰 단추 자리를 비키지 않는다 (카드 아래 ' + (card && Math.round(card.bottom)) + ' > 큰 단추 위 ' + Math.round(goR.top) + ')', { card, goR });
+  const under = await page.evaluate(g => { const e = document.elementFromPoint((g.left + g.right) / 2, (g.top + g.bottom) / 2); return e ? (e.closest('#shop-card') ? 'card' : e.closest('#invite') ? 'invite' : e.id || e.tagName) : null; }, goR);
+  ok(under === 'card', '숨은 큰 단추 자리를 누르면 카드가 받는다 (큰 단추 줄이 가로채지 않음 — ' + under + ')');
   await page.evaluate(() => { const x = document.querySelector('#shop-list .ls-close'); if (x) x.click(); }); await page.waitForTimeout(500);
   z = await calm(page);
   ok(!z.cardUp && !z.purse && z.go && await vis(page, 'btn-go') && await vis(page, 'btn-bag') && !(await page.evaluate(() => document.documentElement.classList.contains('card-up'))), '목록을 닫으면 큰 단추 · 조개 꼬리표가 돌아온다', z);

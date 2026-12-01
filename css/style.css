@@ -1804,6 +1804,7 @@ dialog[open]::backdrop { animation: dlg-bd-in var(--t-ui) var(--ease-enter) both
 :root:is([data-zone="yard"], [data-zone="out"], [data-zone="in"]) #pips { display: none; }   /* 마당 장면 전부 (P0-1: 바깥) · 가게 안 */
 /* 판이 뜨면 큰 단추가 물러남 (html.card-up · card-purse, app.js cardUpSync): 주황 2 → 1 · 조개 수 2 → 1. visibility 라 판이 닫히면 포커스 차례에 그대로 돌아온다 */
 html.card-up #btn-go { visibility: hidden; }
+:root.card-up #invite .btn-row { pointer-events: none !important; }   /* 숨은 큰 단추의 줄이 그 자리에 내려온 카드의 단추 (콘테스트 '닫기' · 계산대 목록) 를 가로채지 않게 */
 html.card-purse #btn-bag { visibility: hidden; }
 /* 주말 콘테스트 포스터 (광장 무대 옆): 보이는 판 38 × 38 → 누르는 곳 44 × 44 */
 .ct-wposter::before { content: ''; position: absolute; inset: -3px; }
