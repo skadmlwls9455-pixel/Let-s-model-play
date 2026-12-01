@@ -184,6 +184,10 @@ jobs:
           - { key: village-live, name: 마을 · 방, cmd: node tools/test-village-live.js }
           # 7차 (11-21) 가게: 시트 (2D) · 옷가게 방 (마네킹 · 꼬리표 · 입어 보기 · 거울 · 영수증) · 잡화점 · 조개 줍기 · 두 탭
           - { key: shop-live, name: 가게, cmd: node tools/test-shop-live.js }
+          # 7차 다섯째 바퀴 (12-01) 갈래 C: 문어를 산책 보낸 뒤에도 캐릭터는 마당 · 마을 · 가게 · 카페 · 공연장 · 놀이방을 다님 · 귀가 장면은 다락에 들어설 때
+          - { key: walk-free-live, name: 산책 동안 자유, cmd: node tools/test-walk-free-live.js }
+          # 문어 알림은 화면 위 (위 띠 밑) — 말상자 · 계산대 카드 · 콘테스트 카드 · 큰 요리 그림을 피함, 문어와 상관없는 알림은 아래 그대로
+          - { key: top-notice-live, name: 위 알림, cmd: node tools/test-top-notice-live.js }
           # 배포 묶음만 띄워 놀아 보기 (export-site.js 로 임시 폴더에 내보낸 것만 127.0.0.1 빈 포트에) — 우리 주소로 간 요청이 하나도 실패하지 않는지
           - { key: export-crawl, name: 배포 묶음 놀아 보기, cmd: node tools/test-export.js --crawl }
           - { key: intro, name: 입장 화면, cmd: node tools/intro-shots.js }

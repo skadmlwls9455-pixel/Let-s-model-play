@@ -1227,8 +1227,8 @@ async function scenario2D(browser) {
       saved: APP.state.settings.player.hair, stored: JSON.parse(localStorage.getItem('ppolppol_v2')).settings.player.hair, look: p ? p.look.hair : null };
   });
   ok(p2s.note && !p2s.port && p2s.sum === '부스스 · 문어 티', '2D 내 모습 (설정): 안내 한 줄 · 미리보기 캔버스 없음 · 요약 줄 ' + JSON.stringify(p2s));
-  ok(p2d.tabs === 6 && p2d.tiles === 18 && p2d.names && p2d.canvases === 0 && /미리보기가 없어/.test(p2d.note || '') && p2d.noShot && !p2d.stage && p2d.over <= 0 && p2d.vover <= 0 && p2d.doc <= 0,
-    '2D 옷장: 갈래 탭 6 · 그림 없는 글자 타일 11 (머리 6 + 앞머리 5, 11-10) + 안내 한 줄 · 전신 칸 없음 · 넘침 없음 ' + JSON.stringify(p2d));
+  ok(p2d.tabs === 6 && p2d.tiles === 24 && p2d.names && p2d.canvases === 0 && /미리보기가 없어/.test(p2d.note || '') && p2d.noShot && !p2d.stage && p2d.over <= 0 && p2d.vover <= 0 && p2d.doc <= 0,
+    '2D 옷장: 갈래 탭 6 · 그림 없는 글자 타일 24 (머리 13 + 앞머리 5 + 11-28 미용실 색의 잠긴 칸 6) + 안내 한 줄 · 전신 칸 없음 · 넘침 없음 ' + JSON.stringify(p2d));
   ok(p2d.on === 'twin' && p2d.saved === 'twin' && p2d.stored === 'twin' && p2d.look === 'twin', '2D 옷장: 타일을 누르면 켜지고 저장 (2D 장면도 look 기억) ' + JSON.stringify([p2d.on, p2d.saved, p2d.stored, p2d.look]));
   await page.screenshot({ path: path.join(SHOTS, 'phone-2d-look.png') });
   await page.click('#look-close'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
@@ -2835,7 +2835,8 @@ async function scenarioWave7(browser) {
   await clickSpot(page, '#btn-machine');
   await page.waitForSelector('#runner-dlg[open]');
   ok(await page.evaluate(function () { return RUNNER.live() && RUNNER.live().state === 'ready'; }), '오락기 → 다락방 달리기 창 (준비)');
-  await page.waitForFunction(function () { return APP.state.trips.every(function (t) { return t.status === 'done'; }) && !document.getElementById('btn-go').classList.contains('away'); }, null, { timeout: 120000 });
+  /* 11-24: 놀이방 (달리기 창) 에 있는 동안 돌아오면 기록은 그 시각에 저장 (done) · 귀가 장면은 다락에 들어설 때 (APP.homeWaiting) — 잠들기 · 그 소리 훅도 그 뒤 */
+  await page.waitForFunction(function () { return APP.state.trips.every(function (t) { return t.status === 'done'; }) && APP.homeWaiting === true; }, null, { timeout: 120000 });
   await page.waitForTimeout(300);
   var d1 = await page.evaluate(function () {
     var t = APP.state.trips[APP.state.trips.length - 1], r = t.reaction !== undefined ? t.reaction : (t.receipt || {}).reaction, four = ['폴짝', '우쭐', '덤덤', '졸림'].indexOf(r) >= 0;
@@ -2844,17 +2845,27 @@ async function scenarioWave7(browser) {
     return { open: document.getElementById('runner-dlg').open, rows: document.querySelectorAll('#log .lrow').length, st: t.status, oct: APP.state.octopus.state, sleep: sl.length, has: sl.length ? sl[sl.length - 1].has : false, got: sl.length ? sl[sl.length - 1].d.reaction : undefined, want: want, view: APP.scene.view() };
   });
   console.log('   door walk:', JSON.stringify(Object.assign({ rows0: r0 }, d1)));
-  ok(d1.open && d1.st === 'done' && d1.rows > r0 + 2 && d1.view === 'play', '달리기 창을 연 채로 산책이 끝까지 (로그 행 ' + r0 + ' → ' + d1.rows + ' · 창은 그대로 · 놀이방 그대로)');
-  ok(d1.oct === 'sleep' && d1.sleep >= 1 && d1.has && d1.got === d1.want, "잠들 때 소리 훅 state { state: 'sleep', reaction: " + JSON.stringify(d1.got) + ' } = 이 차례의 반응');
+  ok(d1.open && d1.st === 'done' && d1.rows > r0 && d1.view === 'play', '달리기 창을 연 채로 산책이 끝까지 (로그 행 ' + r0 + ' → ' + d1.rows + ' · 창은 그대로 · 놀이방 그대로)');
+  /* 미루는 동안: 새 잠들기 훅 없음 · 마무리 행도 아직 (앞 단계의 낮잠 훅이 __aud 에 남아 있을 수 있어 수를 세어 둔다) */
+  await page.waitForTimeout(2000);
+  var d1b = await page.evaluate(function () { return { sleep: window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length, rows: document.querySelectorAll('#log .lrow').length, wait: APP.homeWaiting }; });
+  ok(d1b.wait && d1b.sleep === d1.sleep && d1b.rows === d1.rows, '귀가 장면을 미루는 동안 (2초): 잠들지 않고 마무리 행도 아직 ' + JSON.stringify(d1b));
   await page.screenshot({ path: path.join(SHOTS, 'runner-over-walk.png') });
   await page.keyboard.press('Escape'); await page.waitForSelector('#runner-dlg[open]', { state: 'hidden' });
   var d2 = await page.evaluate(function () { var n = document.getElementById('back-note'); return { focus: document.activeElement && document.activeElement.id, view: APP.scene.view(), note: !n.hidden, txt: document.getElementById('back-note-txt').textContent }; });
   ok(d2.focus === 'btn-machine' && d2.view === 'play', '달리기 창을 닫으면 포커스는 오락기로 · 놀이방 그대로 ' + JSON.stringify(d2));
   ok(d2.note && d2.txt === '뚜루가 돌아왔어.', "놀이방에 있는 동안 문어가 돌아옴 → 구석 쪽지 '뚜루가 돌아왔어.' " + JSON.stringify(d2.txt));
   await page.click('#btn-back-see');
-  await page.waitForFunction(function () { return APP.scene.view() === 'attic' && !APP.scene.room() && document.activeElement && document.activeElement.id === 'btn-door'; }, null, { timeout: 20000 }).catch(function () {});
+  await page.waitForFunction(function () { return APP.scene.view() === 'attic' && !APP.scene.room() && !APP.scene.ceremony() && document.activeElement && document.activeElement.id === 'btn-door'; }, null, { timeout: 60000 }).catch(function () {});
   var d3 = await page.evaluate(function () { return { view: APP.scene.view(), focus: document.activeElement && document.activeElement.id, note: !document.getElementById('back-note').hidden, door: window.__aud.filter(function (a) { return a.n === 'door'; }).length }; });
-  ok(d3.view === 'attic' && d3.focus === 'btn-door' && !d3.note && d3.door === 4, '보러 가기 → 문으로 다락 (쪽지는 걷힘 · 포커스는 다락 문 · 문 소리 넷) ' + JSON.stringify(d3));
+  ok(d3.view === 'attic' && d3.focus === 'btn-door' && !d3.note && d3.door === 4, '보러 가기 → 문으로 나와 귀가 장면 → 다락 (쪽지는 걷힘 · 포커스는 다락 문 · 문 소리 넷) ' + JSON.stringify(d3));
+  await page.waitForFunction(function () { return !document.getElementById('btn-go').classList.contains('away'); }, null, { timeout: 60000 });
+  var d4 = await page.evaluate(function (want) {
+    var sl = window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; });
+    return { oct: APP.state.octopus.state, sleep: sl.length, has: sl.length ? sl[sl.length - 1].has : false, got: sl.length ? sl[sl.length - 1].d.reaction : undefined, want: want, rows: document.querySelectorAll('#log .lrow').length };
+  }, d1.want);
+  ok(d4.oct === 'sleep' && d4.sleep > d1.sleep && d4.has && d4.got === d4.want, "귀가 장면 뒤 (새로) 잠들 때 소리 훅 state { state: 'sleep', reaction: " + JSON.stringify(d4.got) + ' } = 이 차례의 반응 (' + d1.sleep + ' → ' + d4.sleep + ')');
+  ok(d4.rows > r0 + 2, '귀가 장면 뒤 로그 행 ' + r0 + ' → ' + d4.rows + ' (산책 행 + 마무리 행)');
 
   /* 6. 자정 넘김: 1분 틱(여기선 화면 돌아옴)에 오늘 칸만 · 지난 날은 앨범 › 일기 (새 날 먼저 · 읽기만) · 문어의 요즘
      6a. 다른 탭(B): 자정 뒤 이 탭이 산책이 아닌 것(문어 색)을 저장하면 B 는 저장 이벤트로 다시 그리며 넘긴다 → 인사 · 어제 메모가 1분 틱으로 넘긴 이 탭과 같다
@@ -4250,10 +4261,12 @@ async function scenarioWave8(browser) {
       inside: q.left >= sc.left && q.right <= sc.right && q.bottom <= sc.bottom + 0.5, ctl: q.left < ctl.right && q.right > ctl.left && q.top < ctl.bottom && q.bottom > ctl.top, oct: getComputedStyle(document.getElementById('oct')).display, bub: !document.getElementById('oct-bubble').hidden && getComputedStyle(document.getElementById('oct')).display !== 'none' };
   });
   console.log('   in play during walk:', JSON.stringify({ w0: w0, w1: w1 }));
-  ok(w0.running && w0.place === 'exterior' && w1.rows > w0.rows && w1.place === 'attic' && w1.view === 'play' && !w1.left.length, '산책은 놀이방에서도 그대로 (로그 행 ' + w0.rows + ' → ' + w1.rows + ' · 이야기 장소 바깥 → 다락) · 화면은 한 번도 놀이방을 떠나지 않음');
+  var hw1 = await page.evaluate(function () { return APP.homeWaiting === true; });
+  /* 11-24 (주인: "문어 산책 보낸 뒤에 … 캐릭터는 캐릭터대로 할 일"): 놀이방에 있는 동안 돌아오면 귀가 장면은 다락에 들어설 때 — 이야기 장소는 바깥 그대로 · 기다림 표시 */
+  ok(w0.running && w0.place === 'exterior' && w1.rows > w0.rows && w1.place === 'exterior' && hw1 && w1.view === 'play' && !w1.left.length, '산책은 놀이방에서도 그대로 (로그 행 ' + w0.rows + ' → ' + w1.rows + ') · 돌아오면 귀가 장면은 미룬다 (이야기 장소 바깥 그대로) · 화면은 한 번도 놀이방을 떠나지 않음');
   ok(w1.txt === '뚜루가 돌아왔어.' && w1.role === 'status' && w1.btn.t === '보러 가기' && w1.btn.h >= 44 && w1.btn.w >= 44 && w1.inside && !w1.ctl && !w1.bub, "구석 쪽지: '뚜루가 돌아왔어.' (조사 · 기호 없음 · role=status) + '보러 가기' (44px) · 장면 안 · 오른쪽 위 묶음과 안 겹침 · 문어 말풍선은 놀이방에 안 뜬다");
   var stN = await stickInfo();
-  if (stickApi) ok(!stN.hidden && !stN.note, '구석 쪽지가 떠 있어도 놀이방 스틱과 안 겹친다 (쪽지가 스틱 위로 올라간다) ' + JSON.stringify({ stick: { left: stN.left, bottom: stN.bottom }, overlap: stN.note }));
+  if (stickApi) ok(!stN.hidden && !stN.note, '구석 쪽지가 떠 있어도 놀이방 스틱과 안 겹친다 (11-24: 쪽지는 장면 왼쪽 위) ' + JSON.stringify({ stick: { left: stN.left, bottom: stN.bottom }, overlap: stN.note }));
   await page.locator('#scene').screenshot({ path: path.join(SHOTS, 'w8-note.png') });
   var plans = await page.evaluate(function () { return window.__plans.slice(); });
   /* 큰 도서관 (11-10): 입력에 '오늘의 서가' shelf (문서 제목 글자열 몇 개) 가 하나 더 있다 — 위키 문서 제목뿐, 놀이방 · 살림(조개) 은 여전히 모른다 */
@@ -4263,8 +4276,12 @@ async function scenarioWave8(browser) {
   await page.click('#btn-back-see');
   await inAttic();
   await page.evaluate(function () { window.__inPlay = false; });
+  var hw2 = await page.waitForFunction(function () { return !APP.homeWaiting && (APP.scene.ceremony() === 'leave' || APP.scene.ceremony() === 'return'); }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
+  ok(hw2, '보러 가기 → 놀이방을 나서자 귀가 장면 (퇴장 · 귀가 의식)');
+  await page.waitForFunction(function () { return APP.scene.view() === 'attic' && !APP.scene.ceremony(); }, null, { timeout: 60000 });
+  await page.waitForTimeout(300);
   var w2 = await spots(), n2 = await page.evaluate(function () { return !document.getElementById('back-note').hidden; });
-  ok(w2.view === 'attic' && w2.oct && !n2 && w2.focus === 'btn-door', '보러 가기 → 문으로 다락 (쪽지는 걷힘 · 문어가 보인다 · 포커스는 다락 문)');
+  ok(w2.view === 'attic' && w2.oct && !n2 && w2.focus === 'btn-door', '보러 가기 → 귀가 장면 뒤 다락 (쪽지는 걷힘 · 문어가 보인다 · 포커스는 다락 문)');
   await page.waitForFunction(function () { return !document.getElementById('btn-go').classList.contains('away'); }, null, { timeout: 60000 });
 
   /* 7. 모션 줄이기: 열린 문 한 장 → 컷 (미끄럼 없음) · 문 소리 open · close 는 그대로 */
@@ -6472,16 +6489,19 @@ async function scenarioLoft(browser) {
   var seen = {}, guard = 0;
   while (guard++ < 400) {
     await tick(pg, 0.5); s = await S(pg);
-    var ph = s.cer === 'depart' ? '나가는 중' : s.cer === 'return' ? '돌아오는 중' : s.st === 'away' ? '나가 있음' : null;
+    var hw = await pg.evaluate(function () { return APP.homeWaiting === true; });
+    var ph = s.cer === 'depart' ? '나가는 중' : s.cer === 'return' ? '돌아오는 중' : hw ? '귀가 기다림' : s.st === 'away' ? '나가 있음' : null;   /* 11-24: 위층에 있는 동안 돌아오면 귀가 장면은 다락에 내려올 때 (기다림) */
     if (ph && !seen[ph]) {
       seen[ph] = 1;
+      if (ph === '돌아오는 중') { lines.push('돌아오는 중: 내려와서 귀가 장면을 본다 (위층에 있으면 귀가는 미뤄진다 — 위층 거울로 볼 일은 없다)'); continue; }
       if (!s.room && s.stairVis === 'visible') await stair(pg, true);
       allGood = await mirror(ph + ' (' + ((await S(pg)).room || '다락') + ')', { hidden: true, toast: ph === '나가 있음' ? '지금은 산책 나가 있어.' : '' }) && allGood;
+      if (ph === '귀가 기다림') { var sw = await S(pg); allGood = allGood && /돌아왔어/.test(sw.desc); lines.push('귀가 기다림 장면 설명: ' + sw.desc); await stair(pg, false); }   /* 장면 설명도 돌아왔다고 · 내려가면 귀가 장면 */
     }
     if (seen['돌아오는 중'] && !s.cer && s.st !== 'away') break;
   }
   console.log('   거울 한 줄:', lines.join(' | '));
-  ok(allGood && seen['나가 있음'], '위층의 거울: 문어 상태마다 시트 아니면 사실 한 줄 (깨우지 않음 · 물음 · 행 · 미용실 소리 0) — ' + Object.keys(seen).join(' · '));
+  ok(allGood && seen['나가 있음'] && seen['귀가 기다림'] && seen['돌아오는 중'], '위층의 거울: 문어 상태마다 시트 아니면 사실 한 줄 (깨우지 않음 · 물음 · 행 · 미용실 소리 0) — ' + Object.keys(seen).join(' · '));
   reportErrors(bag, 'Z-3'); await A.ctx.close();
   }
 
@@ -7336,7 +7356,7 @@ async function scenarioGarden(browser) {
   await c9.close();
 
   /* 13. 11-15 마당: 다락 뒷벽 문간(문어 산책 문)을 진짜 손가락으로 톡 → 마당 · 현관 톡 → 다락 · 함께한 날 6 → 세 칸, 7 → 넷, 15 → 다섯, 30 → 여섯 (잠긴 칸은 단추도 그림도 없다) ·
-     새 칸 한 줄은 한 번 (알린 칸 수를 기록에) · 마당에서 심기 · 물 · 거두기 → 염료 · 주간 할 일이 센다 · 세 칸에 심어 둔 옛 기록은 자리 · 내용 그대로 (뒤에 빈 칸만) · 출발 의식 동안 마당 문은 기다린다 */
+     새 칸 한 줄은 한 번 (알린 칸 수를 기록에) · 마당에서 심기 · 물 · 거두기 → 염료 · 주간 할 일이 센다 · 세 칸에 심어 둔 옛 기록은 자리 · 내용 그대로 (뒤에 빈 칸만) · 출발 의식 동안에도 마당 문이 열려 있고 (11-24) 귀가 의식 동안은 기다린다 */
   function DAYS(n) { var out = []; for (var i = 0; i < n; i++) out.push(new Date(Date.UTC(2026, 8, 1) + i * 864e5).toISOString().slice(0, 10)); return out; }
   var Y3 = [{ color: 'red', water: 2, wateredDay: '' }, { color: 'blue', water: 1, wateredDay: '' }, { color: 'green', water: 0, wateredDay: '' }];
   var WK0 = { key: WK, q: ['ask', 'run', 'water', 'plant', 'harvest', 'furn', 'loft'].map(function (id) { return { id: id, n: 0, rr: 0 }; }), claimed: false };
@@ -7379,11 +7399,15 @@ async function scenarioGarden(browser) {
   await pY.reload(); await pY.waitForSelector('#btn-go:not(.away)', { timeout: WAIT });
   var y3 = await pY.evaluate(function () { return { told: APP.state.user.plotTold, open: APP.scene.garden().length }; });
   ok(y3.told === 4 && y3.open === 4, '다시 열어도 알린 칸 ' + y3.told + ' = 열린 칸 ' + y3.open + ' (그 한 줄은 다시 없다)');
-  /* 출발 의식 동안: 마당 문 단추는 숨고 goRoom('yard') 은 기다린다 · 스틱으로 문간에 밀어도 안 나간다 */
+  /* 출발 의식 동안 (11-24 바뀜 — 주인: "문어 산책 보낸 뒤에 … 캐릭터는 캐릭터대로 할 일"): 마당 문 단추가 보이고 goRoom('yard') 로 나간다. 문어는 다락에서 제 걸음으로 나간다 */
   await pY.waitForFunction(function () { return !APP.goResting && !document.querySelector('dialog[open]'); }, null, { timeout: WAIT });
-  var dep = await pY.evaluate(function () { window.__dep = new Promise(function (r) { APP.scene.departCeremony(r); }); return new Promise(function (res) { requestAnimationFrame(function () { requestAnimationFrame(function () { var b = document.getElementById('btn-yard'); Promise.resolve(APP.goRoom('yard')).then(function (r) { res({ cer: APP.scene.ceremony(), hidden: b.hidden, r: r, view: APP.scene.view() }); }); }); }); }); });
+  var dep = await pY.evaluate(function () { window.__dep = new Promise(function (r) { APP.scene.departCeremony(r); }); return new Promise(function (res) { requestAnimationFrame(function () { requestAnimationFrame(function () { var b = document.getElementById('btn-yard'), hid = b.hidden, cer0 = APP.scene.ceremony(); Promise.resolve(APP.goRoom('yard')).then(function (r) { res({ cer: cer0, hidden: hid, r: r, view: APP.scene.view() }); }); }); }); }); });
   await pY.evaluate(function () { return window.__dep; });
-  ok(dep.cer === 'depart' && dep.hidden && dep.r && dep.r.ok === false && dep.r.reason === 'ceremony' && dep.view === 'attic', '문어 출발 의식 동안 마당 문은 숨고 · 나가지 않는다 (' + JSON.stringify(dep.r) + ')');
+  ok(dep.cer === 'depart' && !dep.hidden && dep.r && dep.r.ok === true && dep.view === 'yard', '문어 출발 의식 동안에도 마당 문이 보이고 · 마당으로 나간다 (' + JSON.stringify(dep.r) + ')');
+  /* 귀가 의식 동안 (문어가 그 문간으로 들어온다) 은 그대로 막는다 (11-24 검토: 남은 문 잠금도 시험): 마당 현관 단추는 숨고 goRoom('attic') 은 'ceremony' 로 기다리라고 돌려준다 */
+  var ret = await pY.evaluate(function () { window.__ret = new Promise(function (r) { APP.scene.returnCeremony(r); }); return new Promise(function (res) { requestAnimationFrame(function () { requestAnimationFrame(function () { var b = document.getElementById('btn-yard-door'), hid = !b || b.hidden, cer0 = APP.scene.ceremony(); Promise.resolve(APP.goRoom('attic')).then(function (r) { res({ cer: cer0, hidden: hid, r: r, view: APP.scene.view() }); }); }); }); }); });
+  await pY.evaluate(function () { return window.__ret; });
+  ok(ret.cer === 'return' && ret.hidden && ret.r && ret.r.ok === false && ret.r.reason === 'ceremony' && ret.view === 'yard', '문어 귀가 의식 동안엔 마당 현관이 기다린다 (단추 숨음 · ' + JSON.stringify(ret.r) + ')');
   await cY.close();
   reportErrors(bag, 'X');
 }
@@ -8572,7 +8596,7 @@ async function scenarioPlayer7(browser) {
   ok(a.shop.join() === 'outfit:sailor,outfit:fisher,outfit:windbreak,outfit:cardigan,outfit:suit,shoes:hightop,acc:cap,acc:headphones,acc:scarf,acc:bag', 'P7 가게 물건 열 가지 (조개 4~36) ' + a.shop.join());
   ok(a.wearing === 'hair:tousle,outfit:octee,shoes:sneaker,acc:none' && a.wtags, 'P7 wearing(): 지금 입은 머리 · 옷 · 신발 · 장식과 낱말 (' + a.wearing + ')');
   ok(a.refuse === false && a.still === 'octee' && !a.user, 'P7 아직 없는 가게 옷은 입을 수 없다 (setPlayerPart false · 옷 그대로 · 가진 것 기록 없음)');
-  if (a.mode === '3d') ok(a.sp && a.sp.walk === 2.2 && Math.abs(a.sp.run - 3.74) < 0.01 && a.thumb === '64x64', 'P7 scene.playerSpeeds() 걷기 2.2 · 뛰기 3.74 · itemThumb 64 px 그림 ' + JSON.stringify([a.sp, a.thumb]));
+  if (a.mode === '3d') ok(a.sp && a.sp.walk === 3.3 && Math.abs(a.sp.run - 5.6) < 0.01 && a.thumb === '64x64', 'P7 scene.playerSpeeds() 걷기 3.3 · 뛰기 5.6 · itemThumb 64 px 그림 ' + JSON.stringify([a.sp, a.thumb]));
   /* 옷장의 잠긴 칸: 옷 갈래에 다섯 · 누르면 한 줄 · 입은 옷은 그대로. 가지면 (ownItem) 풀리고 입을 수 있다 · 새로 열어도 남는다 */
   await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');
   await page.click('#set-look-open'); await page.waitForSelector('#look-sheet[open]');
@@ -8646,6 +8670,73 @@ async function scenarioPlayer7(browser) {
     return [a, b];
   });
   if (bt) ok(bt[0].ward === 'c-green' && bt[0].worn === 'c-green' && bt[1].ward === 'c-red' && bt[1].worn === 'c-red', 'P7 베레모 색 꼬리표 = 그려진 색: 밤갈색 머리 → 초록 · 금발 → 빨강 (옷장 목록 · 입은 것) ' + JSON.stringify(bt));
+  /* 11-28 미용실 머리 색 (주인 결정 '마을에 미용실, 조개로' · "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서"):
+     처음 여섯은 그대로 공짜 · 새 여섯은 미용실에서만 (값 8~12) · 가진 것 기록은 옷과 같은 자리 · 옷장 머리 → 색 에서 가진 색은 동그라미, 없는 색은 이름 + 자물쇠만 (색 값이 마디에 없다) */
+  var hc = await page.evaluate(async function () {
+    var A = APP, r = {}, threeD = A.sceneMode === '3d', NEW = ['scarlet', 'tangerine', 'sky', 'violet', 'pine', 'plum'];
+    function saved() { return JSON.parse(localStorage.getItem('ppolppol_v2')); }
+    function wait(ms) { return new Promise(function (f) { setTimeout(f, ms); }); }
+    function fam(t) { return (t || []).filter(function (q) { return q.indexOf('c-') === 0; }).join(); }
+    function grp() { return document.querySelector('#look-items .look-colors[data-part="hairColor"]'); }
+    function lockBox() { return document.querySelector('#look-items .look-hc-locks[data-part="hairColor"]'); }
+    function cells() { var g = grp(), lb = lockBox(); return { circles: [].map.call(g.querySelectorAll('[data-id]'), function (b) { return (b.classList.contains('preset') && b.classList.contains('pl-color') ? '' : '?') + b.dataset.id; }).join(), locked: lb ? [].map.call(lb.querySelectorAll('.look-tile.locked'), function (b) { return b.dataset.id + '=' + b.querySelector('.look-name').textContent; }).join() : '', after: !!lb && lb.previousElementSibling === g && lb.classList.contains('look-tiles') && !lb.getAttribute('role') }; }
+    A.setPlayerPart('hairColor', 'blonde'); A.setPlayerPart('acc', 'none');
+    var cat = A.salonCatalogue(), P = A.playerParts();
+    r.keys = Object.keys(cat).sort().join(); r.styles = cat.styles.length === P.hair.length && cat.styles.every(function (x) { return x.price === 0 && x.owned === true && typeof x.name === 'string' && !!x.name; });
+    r.colors = cat.colors.map(function (x) { return x.id + ':' + x.price + ':' + (x.owned ? 1 : 0); }).join(' '); r.hex = cat.colors.every(function (x) { return /^#[0-9a-f]{6}$/.test(x.hex) && typeof x.name === 'string' && x.name.length >= 2 && x.name.length <= 4; });
+    r.names = cat.colors.slice(6).map(function (x) { return x.name; }).join();
+    r.refuse = A.setPlayerPart('hairColor', 'sky'); r.still = A.state.settings.player.hairColor;
+    r.bad = [A.salonBuy('hairColor', 'nope'), A.salonBuy('outfit', 'suit'), A.salonBuy('hairColor'), A.salonBuy('toString', 'sky')].join();
+    /* 입어 보기: 머리 색 · 모양 · 앞머리를 받는다 (없는 색도) · 저장은 그대로 · 방을 나오면 벗는다 */
+    r.tryOn = [A.tryOn('hairColor', 'sky'), A.tryOn('hair', 'long'), A.tryOn('bangs', 'center'), A.tryOn('skin', 'fair'), A.tryOn('hairColor', 'nope')].join(); r.trying = JSON.stringify(A.trying());
+    var lk = threeD ? A.scene.player().look : { hairColor: 'sky', hair: 'long', bangs: 'center' }, sv = saved().settings.player;
+    r.tryScene = [lk.hairColor, lk.hair, lk.bangs].join(); r.trySaved = sv.hairColor === A.state.settings.player.hairColor && sv.hairColor === 'blonde' && !(saved().user.owned || {})['hairColor:sky'];
+    document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: null } })); r.tryOff = JSON.stringify(A.trying()) + (threeD ? A.scene.player().look.hairColor : 'blonde');
+    A.tryOn('hairColor', 'plum'); A.tryOn('outfit', 'sailor'); document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })); r.seatOn = JSON.stringify(A.trying());
+    document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })); r.seatOff = JSON.stringify(A.trying()); A.tryOff(); var sl = document.getElementById('shop-list'); r.seatList = !sl || !sl.querySelector('.ls-item');
+    /* 옷장 머리 → 색 */
+    var d = document.getElementById('look-sheet'); if (d.open) d.close(); A.openLook(); document.getElementById('look-tab-hair').click(); await wait(250);
+    var g = grp(), html = (g.outerHTML + lockBox().outerHTML).toLowerCase(), locks = [].slice.call(lockBox().querySelectorAll('.look-tile.locked'));
+    r.cells0 = cells();
+    r.noHex = cat.colors.slice(6).every(function (x) { return html.indexOf(x.hex.toLowerCase()) < 0; }) && locks.every(function (b) { return !b.dataset.hex && !b.getAttribute('style') && !b.title && !b.querySelector('canvas') && !!b.querySelector('.look-lock .sr-only') && b.getAttribute('aria-pressed') === null; });
+    r.size = locks.every(function (b) { var q = b.getBoundingClientRect(); return q.width >= 44 && q.height >= 44; });
+    document.getElementById('toast').textContent = ''; lockBox().querySelector('.look-tile.locked[data-id="sky"]').click(); await wait(80);
+    r.toast = document.getElementById('toast').textContent; r.lockLook = A.state.settings.player.hairColor;
+    /* 사기 (미용실이 값을 받은 뒤 부른다): 가짐에 산 날 · 조개는 안 건드린다 · 옷장에 동그라미로 */
+    var sh0 = (A.state.user || {}).shells; r.buy = A.salonBuy('hairColor', 'sky'); r.day = (saved().user.owned || {})['hairColor:sky']; r.shells = (A.state.user || {}).shells === sh0;
+    r.again = A.salonBuy('hairColor', 'sky') && (saved().user.owned || {})['hairColor:sky'] === r.day; r.free = A.salonBuy('hairColor', 'pink') && !(saved().user.owned || {})['hairColor:pink'] && A.salonBuy('hair', 'long') && !(saved().user.owned || {})['hair:long'];
+    await wait(80); r.cells1 = cells();
+    grp().querySelector('.preset.pl-color[data-id="sky"]').click(); await wait(120);
+    r.worn = A.state.settings.player.hairColor + ',' + saved().settings.player.hairColor; r.on = [].map.call(grp().querySelectorAll('.on[aria-pressed="true"]'), function (b) { return b.dataset.id; }).join();
+    r.cat1 = A.salonCatalogue().colors.filter(function (x) { return x.id === 'sky'; }).map(function (x) { return x.price + ':' + x.owned; }).join();
+    r.famSky = fam((A.wearing().filter(function (x) { return x.cat === 'hair'; })[0] || {}).tags);
+    r.fams = P.hairColor.map(function (x) { A.state.settings.player.hairColor = x.id; var f = fam((A.wearing().filter(function (q) { return q.cat === 'hair'; })[0] || {}).tags); return f; }).join(); A.state.settings.player.hairColor = 'sky';
+    /* 빨강 쪽 머리 (다홍 · 귤빛 · 자두빛): 빨간 베레모 · 리본이 머리에 묻히지 않게 베레모는 초록 · 리본은 흰색 — 꼬리표도 그 색 */
+    if (threeD) {
+      A.salonBuy('hairColor', 'scarlet'); A.setPlayerPart('hairColor', 'scarlet');
+      A.setPlayerPart('acc', 'beret'); r.beret = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags);
+      A.setPlayerPart('acc', 'ribbon'); r.ribbon = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags);
+      A.setPlayerPart('hairColor', 'sky'); r.ribbonSky = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags); A.setPlayerPart('acc', 'none');
+    }
+    document.getElementById('look-sheet').close();
+    return r;
+  });
+  ok(hc.keys === 'colors,styles' && hc.styles && hc.hex && hc.colors === 'blonde:0:1 brown:0:1 ink:0:1 silver:0:1 pink:0:1 lime:0:1 scarlet:8:0 tangerine:8:0 sky:10:0 violet:10:0 pine:10:0 plum:12:0' && hc.names === '다홍,귤빛,하늘빛,보랏빛,솔잎색,자두빛',
+    'P7 미용실 목록 (APP.salonCatalogue): 머리 모양은 전부 공짜 · 처음 여섯 색은 가진 것 (값 0) · 새 여섯 색은 값 8~12 · 이름 2~4 자 ' + JSON.stringify([hc.colors, hc.names]));
+  ok(hc.refuse === false && hc.still === 'blonde' && hc.bad === 'false,false,false,false', 'P7 없는 색은 setPlayerPart 가 안 받는다 · salonBuy 는 모르는 색 · 다른 갈래를 안 받는다 ' + JSON.stringify([hc.refuse, hc.still, hc.bad]));
+  ok(hc.tryOn === 'true,true,true,false,false' && hc.trying === '{"hairColor":"sky","hair":"long","bangs":"center"}' && hc.tryScene === 'sky,long,center' && hc.trySaved && hc.tryOff === '{}blonde' && hc.seatOn === '{"hairColor":"plum","outfit":"sailor"}' && hc.seatOff === '{"outfit":"sailor"}',
+    'P7 입어 보기: 머리 색 (없는 색도) · 모양 · 앞머리를 받는다 · 장면만 바뀌고 저장 · 가짐은 그대로 · 방을 나오면 벗는다 · 미용 의자에서 일어나면 머리만 벗는다 (옷은 그대로) ' + JSON.stringify([hc.tryOn, hc.trying, hc.tryScene, hc.trySaved, hc.tryOff, hc.seatOn, hc.seatOff]));
+  ok(hc.cells0.circles === 'blonde,brown,ink,silver,pink,lime' && hc.cells0.locked === 'scarlet=다홍,tangerine=귤빛,sky=하늘빛,violet=보랏빛,pine=솔잎색,plum=자두빛' && hc.cells0.after && hc.noHex && hc.size,
+    'P7 옷장 머리 → 색: 가진 여섯은 색 동그라미 (묶음) · 없는 여섯은 그 아래 타일 격자에 이름 + 자물쇠만 (색 값 · 그림이 마디에 없다 · 44px 이상) ' + JSON.stringify([hc.cells0, hc.noHex, hc.size]));
+  ok(hc.toast === '마을 미용실에서 팔아.' && hc.lockLook === 'blonde', 'P7 잠긴 색을 누르면 «' + hc.toast + '» 한 줄 · 모습은 그대로');
+  ok(hc.buy === true && /^\d{4}-\d\d-\d\d$/.test(hc.day || '') && hc.shells && hc.again && hc.free && hc.cells1.circles === 'blonde,brown,ink,silver,pink,lime,sky' && hc.cells1.locked === 'scarlet=다홍,tangerine=귤빛,violet=보랏빛,pine=솔잎색,plum=자두빛' && hc.worn === 'sky,sky' && hc.on === 'sky' && hc.cat1 === '10:true',
+    'P7 salonBuy: 가짐에 산 날 (조개는 부른 쪽이 낸다 · 다시 불러도 그 날 그대로 · 공짜 색 · 모양은 적지 않는다) → 옷장에 동그라미로 들어와 고를 수 있다 ' + JSON.stringify([hc.buy, hc.day, hc.cells1, hc.worn, hc.on, hc.cat1]));
+  ok(hc.famSky === 'c-blue' && hc.fams === 'c-yellow,c-brown,c-black,c-white,c-pink,c-green,c-red,c-orange,c-blue,c-purple,c-green,c-red', 'P7 머리 색의 색 낱말 (콘테스트 색 심사가 읽는다): 열두 색마다 하나 ' + hc.fams);
+  if (hc.beret !== undefined) ok(hc.beret === 'c-green' && hc.ribbon === 'c-white' && hc.ribbonSky === 'c-red', 'P7 빨강 쪽 머리 (다홍): 베레모 초록 · 리본 흰색으로 그려지고 꼬리표도 그 색 · 하늘빛 머리의 리본은 빨강 ' + JSON.stringify([hc.beret, hc.ribbon, hc.ribbonSky]));
+  await page.reload();
+  await page.waitForFunction(function () { return window.APP && APP.state && APP.scene; }, null, { timeout: 20000 });
+  var hr = await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('ppolppol_v2')); return { worn: APP.state.settings.player.hairColor, scene: APP.sceneMode === '3d' ? APP.scene.player().look.hairColor : 'sky', owned: APP.isOwned('hairColor', 'sky') && !APP.isOwned('hairColor', 'plum'), later: o.user.owned['outfit:later-thing'] }; });
+  ok(hr.worn === 'sky' && hr.scene === 'sky' && hr.owned && hr.later === '2027-01-01', 'P7 새로 열어도 산 머리 색 · 고른 색 그대로 · 모르는 owned 열쇠도 그대로 ' + JSON.stringify(hr));
   ok(s.bag.length === 0, '[P7] 페이지 에러/콘솔 에러 0' + (s.bag.length ? ' → ' + s.bag.join(' | ') : ''));
   await s.ctx.close();
 }

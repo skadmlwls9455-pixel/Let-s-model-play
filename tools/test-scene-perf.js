@@ -490,18 +490,18 @@ function harness() {
     var AX = await page.evaluate(function () { return __axes(); });
     var t7a = await page.evaluate(function () {
       var n0 = __pi.length, allowed = SC.playerInputAllowed();
-      SC.debugPlayerAt(0.9, 0.9); __st(1); var a = SC.player().at; SC.setPlayerInput({ x: 1, y: 0 }); var mid = __st(15), b = __st(15);
+      SC.debugPlayerAt(-0.3, 1.9); __st(1); var a = SC.player().at, f0 = SC.player().footprints; SC.setPlayerInput({ x: 1, y: 0 });   /* f0 = 앞 단계 (문을 지나 비켜선 걸음) 가 남긴 자국 — 이 걸음의 자국만 센다 */   /* 11-24: 1.5 배 (1.65 m) 가 문어 (r 0.6 + 0.25) · 상자 둘레에 안 닿는 줄 */ var mid = __st(15), b = __st(15);
       var dur = { walking: mid.walking, moving: mid.moving, input: mid.input, foot: mid.footprints, steps: __steps };
       SC.setPlayerInput(null); var s1 = __st(1), s2 = __st(1);
-      var feet = s2.footprints; __st(140); var gone = SC.player().footprints;
+      var feet = s2.footprints - f0; __st(140); var gone = SC.player().footprints;
       return { allowed: allowed, pi0: __pi.slice(0, n0), from: a, to: b.at, d: [b.at[0] - a[0], b.at[2] - a[2]], dur: dur, stop1: { walking: s1.walking, moving: s1.moving }, stop2: { walking: s2.walking, moving: s2.moving, input: s2.input }, feet: feet, gone: gone, pi: __pi.slice(n0) };
     });
     var dl = Math.hypot(t7a.d[0], t7a.d[1]), dotR = (t7a.d[0] * AX.r[0] + t7a.d[1] * AX.r[1]) / (dl || 1);
     ok(t7a.allowed === true && t7a.pi0.length >= 1 && t7a.pi0[0] === true && t7a.pi0.every(function (v, i) { return i === 0 || v !== t7a.pi0[i - 1]; }), 'T7 다락이 보일 때 playerInputAllowed() true · on.playerInput 은 부팅 때 true 로 시작해 바뀔 때만 (T1~T6 동안 ' + t7a.pi0.length + ' 번, 같은 값 연속 없음)');
-    ok(Math.abs(dl - 1.1) < 0.05 && dotR > 0.995 && t7a.d[0] > 0 && t7a.d[1] < 0, 'T7 setPlayerInput({x:1,y:0}) 0.5 s → 화면 오른쪽(+x −z) 으로 ' + dl.toFixed(3) + ' m (≈ 1.1 = 2.2 m/s · 방향 일치 ' + dotR.toFixed(4) + ') ' + JSON.stringify(t7a.d.map(function (v) { return +v.toFixed(3); })));
+    ok(Math.abs(dl - 1.65) < 0.06 && dotR > 0.995 && t7a.d[0] > 0 && t7a.d[1] < 0, 'T7 setPlayerInput({x:1,y:0}) 0.5 s → 화면 오른쪽(+x −z) 으로 ' + dl.toFixed(3) + ' m (≈ 1.65 = 3.3 m/s, 11-24 1.5 배 · 방향 일치 ' + dotR.toFixed(4) + ') ' + JSON.stringify(t7a.d.map(function (v) { return +v.toFixed(3); })));
     ok(t7a.dur.walking && t7a.dur.moving && JSON.stringify(t7a.dur.input) === '[1,0]' && t7a.dur.foot >= 1 && t7a.dur.steps >= 1, 'T7 걷는 동안 player().walking · moving · input [1,0] · 발자국 ' + t7a.dur.foot + ' · on.playerStep ' + t7a.dur.steps);
     ok(!t7a.stop1.walking && !t7a.stop2.walking && !t7a.stop2.moving && t7a.stop2.input === null, 'T7 null 로 놓으면 바로 walking · moving false · input null (' + JSON.stringify(t7a.stop2) + ')');
-    ok(t7a.feet >= 3 && t7a.feet <= 5 && t7a.gone === 0, 'T7 발자국: 1.1 m 에 ' + t7a.feet + ' 개 (달리기 보폭 0.55 m 의 절반마다, 3~5) → 2.3 s 뒤 0 개 (' + t7a.gone + ')');
+    ok(t7a.feet >= 3 && t7a.feet <= 5 && t7a.gone === 0, 'T7 발자국: 1.65 m 에 ' + t7a.feet + ' 개 (걷기 보폭 0.82 m 의 절반마다, 3~5) → 2.3 s 뒤 0 개 (' + t7a.gone + ')');
     /* 11-21 뛰기: 반 넘게 민 채 0.6 s 가 지나면 3.74 m/s (걷기의 1.7 배) · 반 아래로 늦추거나 놓으면 바로 걷기 · scene.playerSpeeds() */
     var t7r = await page.evaluate(function () {
       SC.debugPlayerAt(2.6, -0.6); __st(1); SC.setPlayerInput({ x: -1, y: 0 });   /* 화면 왼쪽 (−x +z): 문어 · 상자를 비켜 가는 빈 바닥 5 m */
@@ -509,8 +509,8 @@ function harness() {
       SC.setPlayerInput({ x: -0.4, y: 0 }); var slow = __st(2); SC.setPlayerInput({ x: -1, y: 0 }); var again = __st(10); SC.setPlayerInput(null); var off = __st(2);
       return { sp: SC.playerSpeeds ? SC.playerSpeeds() : null, w: w.run, r0: r0.run, r1: r1.run, d: Math.hypot(b[0] - a[0], b[2] - a[2]), slow: slow.run, again: again.run, off: off.run };
     });
-    ok(t7r.sp && t7r.sp.walk === 2.2 && Math.abs(t7r.sp.run - 3.74) < 0.01, 'T7 뛰기: playerSpeeds() = 걷기 2.2 · 뛰기 3.74 (' + JSON.stringify(t7r.sp) + ')');
-    ok(t7r.w === false && t7r.r0 === true && t7r.r1 === true && Math.abs(t7r.d - 3.74 * 0.25) < 0.05, 'T7 뛰기: 0.5 s 엔 걷기 · 0.67 s 부터 뛰기 · 뛰는 0.25 s 에 ' + t7r.d.toFixed(3) + ' m (≈ 0.935)');
+    ok(t7r.sp && t7r.sp.walk === 3.3 && Math.abs(t7r.sp.run - 5.6) < 0.01, 'T7 뛰기: playerSpeeds() = 걷기 3.3 · 뛰기 5.6 (' + JSON.stringify(t7r.sp) + ')');
+    ok(t7r.w === false && t7r.r0 === true && t7r.r1 === true && Math.abs(t7r.d - 5.6 * 0.25) < 0.06, 'T7 뛰기: 0.5 s 엔 걷기 · 0.67 s 부터 뛰기 · 뛰는 0.25 s 에 ' + t7r.d.toFixed(3) + ' m (≈ 1.4)');
     ok(t7r.slow === false && t7r.again === false && t7r.off === false, 'T7 뛰기: 반 아래로 늦추면 바로 걷기 · 다시 밀어도 0.6 s 전엔 걷기 · 놓으면 걷기 (' + JSON.stringify([t7r.slow, t7r.again, t7r.off]) + ')');
     ok(t7a.pi.length === 0, 'T7 다락 안에서 움직이는 동안 on.playerInput 알림 없음 (바뀔 때만: ' + JSON.stringify(t7a.pi) + ')');
     var t7b = await page.evaluate(function () {
@@ -527,11 +527,11 @@ function harness() {
       return { up: up, up2: up2, wall: wall, slide: slide, crate: crate, crateIn: crateIn, rest: rest, restX: restX, oct: oct, octAt: octAt, doorA: doorA, crateBox: (function () { var m = SC.scene.getObjectByName('attic').children.filter(function (o) { return o.userData && o.userData.decalR === 0.8; })[0]; return m ? [m.position.x, m.position.z] : null; })() };
     });
     var du = [t7b.up2[0] - 0.9, t7b.up2[2] - 0.9], dul = Math.hypot(du[0], du[1]), dotF = (du[0] * AX.f[0] + du[1] * AX.f[1]) / (dul || 1);
-    ok(Math.abs(dul - 1.1) < 0.05 && dotF > 0.995 && du[0] < 0 && du[1] < 0, 'T7 {x:0,y:1} 0.5 s → 카메라에서 멀어지는 쪽(−x −z) ' + dul.toFixed(3) + ' m (방향 일치 ' + dotF.toFixed(4) + ')');
+    ok(Math.abs(dul - 1.65) < 0.06 && dotF > 0.995 && du[0] < 0 && du[1] < 0, 'T7 {x:0,y:1} 0.5 s → 카메라에서 멀어지는 쪽(−x −z) ' + dul.toFixed(3) + ' m (방향 일치 ' + dotF.toFixed(4) + ')');
     ok(Math.hypot(t7b.up[0], t7b.up[2] - 0.2) >= 0.59, 'T7 같은 입력이라도 가운데 문어(r 0.6) 앞에선 멈춘다: 문어까지 ' + Math.hypot(t7b.up[0], t7b.up[2] - 0.2).toFixed(3) + ' m');
     ok(Math.abs(t7b.wall[0] - 3.15) < 0.011 && Math.abs(t7b.wall[2] - 0.5) < 1e-6, 'T7 +x 벽 쪽으로 3 s 밀어도 방 안쪽 0.35 m (x ' + t7b.wall[0] + ', z 그대로 ' + t7b.wall[2] + ')');
     ok(Math.abs(t7b.slide[0] - 3.15) < 0.011 && t7b.slide[2] > 0.5 + 0.1, 'T7 벽에 비스듬히 밀면 벽을 따라 미끄러진다 (x ' + t7b.slide[0] + ' · z 0.5 → ' + t7b.slide[2] + ')');
-    var STEP = 2.2 / 60 + 0.0011;   /* 장애물 앞에서는 한 프레임 걸음(2.2 m/s ÷ 60)보다 가까이 못 붙는다 — plMove 는 겹치는 걸음을 통째로 버린다 */
+    var STEP = 3.3 / 60 + 0.0011;   /* 장애물 앞에서는 한 프레임 걸음(2.2 m/s ÷ 60)보다 가까이 못 붙는다 — plMove 는 겹치는 걸음을 통째로 버린다 */
     var cb = t7b.crateBox, crateZ = cb ? cb[1] + 0.44 + 0.25 : -0.06, crateX = cb ? cb[0] - 0.52 - 0.25 : 1.23;
     ok(!!cb && t7b.crate[2] >= crateZ - 0.0011 && t7b.crate[2] <= crateZ + STEP && Math.abs(t7b.crate[0] - 1.9) < 1e-6, 'T7 상자 쪽(−z)으로 밀어도 상자 둘레 +0.25 에서 멈춤 (z ' + t7b.crate[2] + ' ≥ ' + crateZ.toFixed(3) + ')');
     ok(!!cb && t7b.crateIn[0] <= crateX + 0.0011 && t7b.crateIn[0] >= crateX - STEP && Math.abs(t7b.crateIn[2] + 0.7) < 1e-6, 'T7 상자 쪽(+x)으로 밀어도 x ' + t7b.crateIn[0] + ' ≤ ' + crateX.toFixed(3) + ' (상자 안으로 못 들어감)');
@@ -562,8 +562,8 @@ function harness() {
       'T7 문 앞까지 걷는 동안(DQ.pending) 스틱(−x) 무시 · playerInputAllowed false → 문 앞 앵커 도착 ' + JSON.stringify(t7c.arrived));
     ok(t7c.res && t7c.res.ok && t7c.view === 'play' && t7c.entered.place === 'play' && t7c.entered.group === 'play' && t7c.entered.foot === 0, 'T7 문을 지나 놀이방: 방이 바뀌면 발자국 0 (' + JSON.stringify(t7c.entered) + ')');
     ok(JSON.stringify(t7c.piDoor) === JSON.stringify([false, true]), 'T7 on.playerInput: 문 앞 걷기 시작에 false → 문이 닫히고 true, 그 사이 알림 없음 (' + JSON.stringify(t7c.piDoor) + ')');
-    ok(!t7c.resting.walking && t7c.resting.pending === '' && !t7c.stay.walking && !t7c.stay.moving && t7c.stay.pending === '' && Math.abs(t7c.stay.at[0] + 2.45) < 1e-6 && Math.abs(t7c.stay.at[2] + 0.33) < 1e-6,
-      'T7 문을 지난 뒤 들어온 문 앞(−2.45, −0.33)에 그대로 선다 — 쉬는 자리로 혼자 걸어가지 않는다 (11-10 · 1 s 뒤 ' + JSON.stringify(t7c.stay) + ')');
+    ok(t7c.stay.pending === '' && (Math.hypot(t7c.stay.at[0] + 1.55, t7c.stay.at[2] - 0.25) < 0.05 || t7c.stay.walking) && Math.hypot(t7c.stay.at[0] - 0.15, t7c.stay.at[2] - 0.45) > 1,
+      'T7 문을 지난 뒤 문 그림 앞에서 한 걸음 비켜선다 (−1.55, 0.25: 11-24 문 옆 잘못 누른 톡이 되돌아가지 않게) — 쉬는 자리 (0.15, 0.45) 로 혼자 걸어가지는 않는다 (11-10 · 1 s 뒤 ' + JSON.stringify(t7c.stay) + ')');
     ok(!t7c.cut.walking && t7c.cut.pending === '' && t7c.cut.input === null, 'T7 문 앞에서 스틱을 밀었다 놓으면 바로 선다 (walking ' + t7c.cut.walking + ' · 남은 걷기 없음)');
     ok(t7c.maxCalls <= 60 && t7c.foot >= 2, 'T7 놀이방에서 발자국 ' + t7c.foot + ' 개 보이며 걸어도 드로우콜 최대 ' + t7c.maxCalls + ' ≤ 60');
     ok(Math.abs(t7c.door[0] + 2.45) < 0.011 && Math.abs(t7c.door[2] + 0.33) < 1e-6, 'T7 놀이방 문 앞 앵커 (−2.45, −0.33) = 안쪽 경계까지 간다 (' + JSON.stringify(t7c.door) + ')');
@@ -580,7 +580,7 @@ function harness() {
       SC.setOctState('idle'); SC.jumpTo('center'); __st(2); SC.resume();
       return { red: red, ext: ext, back: back, place: SC.player().place, view: SC.view() };
     });
-    ok(Math.abs(t7d.red.d - 1.1) < 0.05 && t7d.red.foot === 0 && t7d.red.moving === false, 'T7 모션 감소: 스틱으로 움직이되(' + t7d.red.d.toFixed(3) + ' m) 자국 없음 · 걸음 동작 없음');
+    ok(Math.abs(t7d.red.d - 1.65) < 0.06 && t7d.red.foot === 0 && t7d.red.moving === false, 'T7 모션 감소: 스틱으로 움직이되(' + t7d.red.d.toFixed(3) + ' m) 자국 없음 · 걸음 동작 없음');
     ok(t7d.ext.allowed === false && t7d.ext.input === null && JSON.stringify(t7d.ext.pi) === '[false]' && t7d.back.allowed === true && JSON.stringify(t7d.back.pi) === '[false,true]' && t7d.view === 'attic',
       'T7 바깥이 보이면 playerInputAllowed false · 누르던 입력 놓음 · on.playerInput(false) → 다락으로 돌아오면 true (' + JSON.stringify(t7d.back.pi) + ')');
 
@@ -690,7 +690,7 @@ function harness() {
       var G = t8.geom, tol = 0.01;
       ok(t8.built && t8.view === 'play', 'T8 놀이방 식탁 자리 지음 (geom ' + JSON.stringify({ table: G.table, seats: G.seats, aisles: G.aisles }) + ')');
       ok(t8.cut.every(function (c) { return c[1] && c[1].every(Boolean); }), 'T8 돌려 보기 12 각 모두 식탁 · 소파 둘이 보인다 ' + JSON.stringify(t8.cut.filter(function (c) { return !(c[1] && c[1].every(Boolean)); })));
-      var STEP = 2.2 / 60 + 0.0011, ob = G.obstacle;   /* [x0, y0, z0, x1, y1, z1] */
+      var STEP = 3.3 / 60 + 0.0011, ob = G.obstacle;   /* [x0, y0, z0, x1, y1, z1] */
       var zStop = ob[5] + 0.25, xE = ob[3] + 0.25, xW = ob[0] - 0.25;
       ok(t8.push.meZ[2] >= zStop - 0.0011 && t8.push.meZ[2] <= zStop + STEP && t8.push.octZ[2] >= zStop - 0.0011 && t8.push.octZ[2] <= zStop + STEP, 'T8 두 통로에서 식탁 쪽(−z)으로 밀면 상자 둘레 +0.25 에서 멈춤 (z ' + t8.push.meZ[2] + ' · ' + t8.push.octZ[2] + ' ≥ ' + zStop.toFixed(2) + ')');
       ok(t8.push.east[0] <= xE + STEP && t8.push.east[0] >= xE - 0.0011 && t8.push.west[0] >= xW - STEP && t8.push.west[0] <= xW + 0.0011, 'T8 옆에서 밀어도 둘레에서 멈춤 (동 x ' + t8.push.east[0] + ' ≈ ' + xE.toFixed(2) + ' · 서 x ' + t8.push.west[0] + ' ≈ ' + xW.toFixed(2) + ')');
