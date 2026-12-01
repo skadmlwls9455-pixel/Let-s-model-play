@@ -1480,8 +1480,8 @@ async function scenarioAlbumIcon(browser) {
       corner: r.right <= sc.right + 0.5 && r.top >= sc.top - 0.5 && sc.right - r.right < 50 + 88 && r.top - sc.top < 50 && document.getElementById('scene-ctl').getBoundingClientRect().right > sc.right - 10, fly: window.__fly.slice(), font: document.documentElement.getAttribute('data-font') };
   });
   console.log('   album icon:', JSON.stringify({ w: a1.w, h: a1.h, dot: a1.dot, fly: a1.fly }));
-  /* 11-10 위쪽 바: 아이콘이 넷이라 360 폭에선 한 칸 40×44 (css ≤379 — 이름이 안 잘리게), 380 부터 44×44. 폭마다 재는 건 아래 '좁은 폭' 검사 */
-  ok(!a1.hidden && a1.w === 40 && a1.h >= 44 && a1.label === '추억 앨범' && a1.corner, "앨범 아이콘: 장면 오른쪽 위 · 누르는 곳 40×44 (360 폭 · " + a1.w + '×' + a1.h + ") · aria-label '추억 앨범'");
+  /* 11-28 P0 (반박 S1): 아이콘은 어느 폭에서나 누르는 곳 44×44 (예전 360 폭은 40×44 — 이제 바 안의 등불 칸이 작아진다). 폭마다 재는 건 아래 '좁은 폭' 검사 */
+  ok(!a1.hidden && a1.w >= 44 && a1.h >= 44 && a1.label === '추억 앨범' && a1.corner, "앨범 아이콘: 장면 오른쪽 위 · 누르는 곳 44×44 (360 폭 · " + a1.w + '×' + a1.h + ") · aria-label '추억 앨범'");
   ok(a1.dot && a1.desc === '새로 붙은 포스터가 있어', '산책 뒤 새 포스터 점 (숫자 없음) + 화면 낭독기 설명');
   var f = a1.fly[0] || {}, g = a1.font === 'pixel' ? 2 : 1;
   var snapped = (f.kf || []).length >= 4 && f.kf.every(function (t) { var m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(t || ''); return m && +m[1] % g === 0 && +m[2] % g === 0; });
@@ -2360,7 +2360,7 @@ async function scenarioWave7(browser) {
   });
   console.log('   player:', JSON.stringify(nv));
   ok(!nv.text && !nv.ids.length && nv.api === 'undefined' && nv.inv.join() === 'btn-go' && nv.demo, "플레이어 화면: '방 보기' 글자·버튼·시트 없음 · 따로 된 건너뛰기 없음 · 초대 바는 큰 버튼 하나");
-  ok(nv.gear.label === '설정' && nv.gear.inCtl && nv.gear.w === 40 && nv.gear.h >= 44, "⚙ 설정 아이콘: 장면 오른쪽 위 묶음 · aria-label '설정' · 누르는 곳 40×44 (360 폭 — 아이콘 넷, 380 부터 44×44 · 시나리오 L 이 폭마다 잰다) " + nv.gear.w + '×' + nv.gear.h);
+  ok(nv.gear.label === '설정' && nv.gear.inCtl && nv.gear.w >= 44 && nv.gear.h >= 44, "⚙ 설정 아이콘: 장면 오른쪽 위 묶음 · aria-label '설정' · 누르는 곳 44×44 (11-28 P0: 어느 폭에서나 — 시나리오 L 이 폭마다 잰다) " + nv.gear.w + '×' + nv.gear.h);
   ok(nv.door.label === '놀이방' && nv.door.w >= 44 && nv.door.h >= 44 && nv.door.spot === 'over' && nv.door.over && nv.door.inside && !nv.door.popup && nv.door.img, "놀이방 문 (8물결): 다락 안 3D 문 위 투명 단추 (data-spot over · 장면 안 · aria-label '놀이방' · 44px 이상 · 창을 여는 단추가 아님) · 바깥용 16×16 픽셀 그림은 그대로 실림 " + JSON.stringify(nv.door));
   /* 1b. 문 앞(장면 오른쪽 위 묶음 바로 아래)에서 긴 말: 비켜 서도 말풍선과 겹치는 버튼은 말풍선이 보이는 동안 숨는다 (투명 · 탭 통과) — 겹치지 않는 버튼은 그대로.
          예전엔 묶음 전체를 0.3 으로 옅게만 해서 아이콘(이번 물결에 ⚙ 이 늘어 셋)이 말풍선 글자 위에 그려졌다. 말풍선이 사라지면 모두 돌아온다 */
