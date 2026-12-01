@@ -489,7 +489,7 @@ async function village(page) {
         /* 걷는 사이에 그 문어가 집에 들어가면 (17 시) 누름을 다시 보내지 않는다 (11-28 재검토: 숨겨진 단추에 누름이 가서 없는 문어의 말 상자가 떴다) */
         var b3 = document.getElementById('btn-npc-sleep-3'), c3 = 0; b3.addEventListener('click', function () { c3++; });
         __V.clock(16.95); await __V.run(4); __V.at(51.5, -5.5); await __V.run(4); __V.frame(); r.g3 = { hidden0: b3.hidden, near0: sc.villageNear('btn-npc-sleep-3') };
-        b3.click(); await __V.run(12); r.g3.walking = !!sc.player().walking; __V.clock(17.05); await __V.run(6); __V.frame(); r.g3.hidden1 = b3.hidden; r.g3.where = sc.npcWhere ? sc.npcWhere('sleep-3') : null;
+        b3.click(); await __V.run(3); r.g3.walking = !!sc.player().walking; __V.clock(17.05);   /* 12-01: 걸음 1.5 배 (갈래 P) 뒤엔 이 길 (약 3 m) 이 1.1 s 에 끝난다 — 예전처럼 1.2 s (run 12) 를 기다리면 문어가 들어가기 전에 이미 도착해 눌렀다. 걷기 시작 0.3 s 에 17 시로 */ await __V.run(6); __V.frame(); r.g3.hidden1 = b3.hidden; r.g3.where = sc.npcWhere ? sc.npcWhere('sleep-3') : null;
         await __V.run(600, function () { return !sc.player().walking; }); await __V.run(10); r.g3.clicks = c3; r.g3.end = sc.debugVillageWalk().end;
         __V.clock(12); await __V.run(4);
         /* 겨울: 새 지붕 넷에도 눈 (가게 두 줄 + 집 넷 = 눈 메시 여섯) */
