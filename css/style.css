@@ -2235,8 +2235,13 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 :root[data-font="pixel"] .ct-place, :root[data-font="pixel"] .ct-line .shell-amt { font-family: var(--f-ui); font-size: var(--fs-u24, 24px); line-height: 36px; }
 /* 시스템 글꼴 (픽셀 글꼴 끔) 에서도 콘테스트 안의 글은 16 px 이상 (단추 · 조개 수 · 지갑 · 간판) — 픽셀 글꼴은 --fs-* 그대로 */
 :root:not([data-font="pixel"]) :is(.contest-sheet, .ct-world) :is(.btn, .shell-amt, .ct-purse, .ct-sign, .ct-title, .ct-closed, .ct-pts, .ct-jname, .ct-rank, .ct-total) { font-size: 16px; }
-.ct-rule { font-size: 16px; font-weight: 500; color: #6a5a5a; padding: 0 6px; background: var(--ct-paper); box-shadow: 0 0 0 1px var(--ct-ink); white-space: nowrap; }
-:root[data-font="pixel"] .ct-rule { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; box-shadow: 0 0 0 2px var(--ct-ink); }
+/* 12-01 P0-8: '채점 규칙' 은 정직 꼬리표 — 윗줄 '데모' 꼬리표 (#brain-tag) 와 같은 틀 (같은 테 · 그림자 없음 · 같은 글꼴) 로, 단추 (넘기기) 처럼 보이지 않게.
+   판 바탕은 지킨다 (쇼 띠는 장면 위라 바탕이 없으면 맨글자가 된다) */
+.ct-rule { display: inline-block; padding: 0 3px; border: 1px solid var(--rim); border-radius: 6px; font-size: 16px; line-height: 20px; font-weight: 500; color: var(--muted); background: var(--panel); white-space: nowrap; }
+:root[data-font="pixel"] .ct-rule { padding: 1px 2px; border: 0; border-radius: 0; box-shadow: inset 0 0 0 1px var(--line); font-family: var(--f-meta); font-weight: 400; font-size: var(--fs-m16, 16px); line-height: calc(var(--fs-m16, 16px) + 2px); color: var(--muted); }
+/* 금빛 리본 (결과 · 늘 밝은 종이 색) 안: 같은 틀에 리본의 고정 색 (어두운 테마에서도 읽히게) */
+.ct-line .ct-rule { color: #602c2c; border-color: #602c2c; background: var(--ct-paper); }
+:root[data-font="pixel"] .ct-line .ct-rule { box-shadow: inset 0 0 0 1px #602c2c; }
 /* 단상 (무대 위): 금 · 은 · 동 띠가 있는 계단, 4등은 낮은 발판 */
 .ct-podium { flex: 1 1 auto; min-height: 168px; display: flex; align-items: flex-end; justify-content: center; gap: 4px; margin: 0 -14px 16px; padding: 24px 6px 0; }
 .ct-pod { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 0 1 80px; min-width: 0; }
@@ -2297,6 +2302,8 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 .ct-wrow { margin-top: 0; justify-content: flex-end; flex-wrap: nowrap; }
 .ct-wrow .btn.primary { flex: 1 1 auto; min-height: 44px; }
 .ct-whud { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* 12-01 P0-8: 쇼 띠가 뜬 동안 (JS 가 html.contest-live 를 단다 · html.card-up 과 같은 꼴) 윗줄 오늘 · 앨범 · 망치 · 등불은 자리를 둔 채 숨긴다. '데모' 꼬리표 · 설정은 그대로 */
+html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips) { visibility: hidden !important; }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .ct-wcard, :root:is([data-motion="auto"], :not([data-motion])) .ct-wplac .ct-card { animation: none; } }
 @keyframes ct-in { from { transform: translateY(8px); } to { transform: none; } }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .ct-show [data-at].on { animation: none; } }
