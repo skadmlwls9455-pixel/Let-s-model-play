@@ -8,7 +8,7 @@
  *   L8 (11-18 시험판) 넓은 바깥 (?wide=1): 끄면 마당은 예전 그대로 · 켜면 땅이 화면을 채우고 · 울타리는 앞 모서리의 문으로만 나가고 · 문 밖 띠 안에서만 걷고 · 화면이 따라오고 ·
  *      돌려 봐도 캐릭터가 그 자리 (돌린 뒤 빈 땅 톡 · 키우기 · 손 떼기에도 · 천천히 돌려도) · 드로우콜 · 셰이더 프로그램 그대로 · 문 밖에서 집 문을 톡하면 울타리 문을 거쳐 들어온다
  *   L7 (11-18) 톡 격자: 다락 계단 그림 위 톡은 계단으로 · 뒷벽 문간 위 톡은 마당으로 (계단이 문 옆이던 때는 계단 톡이 마당 문으로 갔다) · 가장자리 단추가 뜬 동안에도 보이는 계단은 눌린다
- *   L14 (11-24 갈래 P) 방금 들어온 놀이방 ↔ 다락 문: 스틱을 살짝 밀어도 안 되돌아간다 · 문 쪽으로 0.4 s 넘게 밀면 (방향키 하나도) 넘어간다 · 마당 현관도 · 몸 위 톡은 문이 아니다
+ *   L15 (11-24 갈래 P) 방금 들어온 놀이방 ↔ 다락 문: 스틱을 살짝 밀어도 안 되돌아간다 · 문 쪽으로 0.4 s 넘게 밀면 (방향키 하나도) 넘어간다 · 마당 현관도 · 몸 위 톡은 문이 아니다
  *   L6 (11-18 검증) 쥔 채로 들어온 문으로 되튀지 않는다 (마당 → 다락, 60 fps 걸음)
  *   L5 (11-18) 다락 계단 단추 (가장자리) · 걸음 따라오기 · 내려오면 계단이 보임 · 방을 옮겨도 방향키가 이어짐
  *   L4 계단 표시: 다락 · 위층 모두 밤엔 켜짐 · 낮엔 꺼짐 · 20시 등불 0 에서 계단 칸의 루마 대비 ≥ 바닥값 · 위층 다녀와도 셰이더 프로그램 그대로
@@ -623,7 +623,63 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
     else { var bad13 = dr.filter(function (q) { return !(q[2] === true && q[3] <= 6 && q[4] <= 0.2); });
       ok(bad13.length === 0, 'L13 집 문 넷 · 출발 자리 ' + dr.length + ' 곳: 서는 자리 (20 cm 안) 까지 걸어가 6 s 안에 들어간다 — [단추, 출발 (s, t), 들어감, 초, 서는 자리까지 m] ' + JSON.stringify(bad13.length ? bad13 : dr.map(function (q) { return [q[0].replace('btn-in-', ''), q[3], q[4]]; }))); }
     await o.ctx.close();
-    /* ── L14 (11-24 갈래 P · 주인 "게임 요리 방이랑 실제 거실이랑 자꾸 잘못 누르면 사이 와리가리 하게 잘못 들어가게 되는") 방금 들어온 놀이방 ↔ 다락 문 ──
+    /* ── L14 (7차 다섯째 바퀴 갈래 W · 주인 11-24 '길 찾기 + 막히면 폴짝') 문어가 가구를 뚫고 걷지 않는다 ──
+       프레임마다 (1/60 s) 문어 가운데에서 가구 발자국까지의 틈 < 0.15 m 인데 몸이 그 가구 키보다 낮으면 '뚫음'.
+       ① 소파 · 상자로 문을 둘러싼 배치에서 출발 의식 (예전: 소파 · 상자를 뚫고 문으로) ② 문어 둘레로 가구를 바짝 붙인 뒤 문으로 ③ 가구 모드로 옮긴 소파 (칸 지도를 다시 짓는다) ④ 위층 거울로 */
+    o = await open(browser, 8, { hour: 13, weather: 'clear' }); page = o.page;
+    var nv = await page.evaluate(async function () {
+      var sc = APP.scene, tick = function () { return new Promise(function (q) { setTimeout(q, 0); }); }, out = {};
+      async function pump(p, n) { var v = null, f = 0; p.then(function (q) { v = q; }, function () { v = false; }); await tick(); for (; f < (n || 300) && v === null; f++) { sc.debugSim(0.05, 1); await tick(); } return v; }
+      function rd(x, z, b) { var dx = Math.max(b[0] - x, 0, x - b[1]), dz = Math.max(b[2] - z, 0, z - b[3]); return Math.hypot(dx, dz); }
+      async function watch(act, frames) {
+        var B = sc.octNav().rects || [], bad = 0, minC = 9, maxHop = 0, fr = 0, done = false, p = act(); if (p && p.then) p.then(function () { done = true; });
+        for (; fr < frames && !done; fr++) {
+          sc.debugSim(1 / 60, 1); var o2 = sc.octNav(); if (!o2.attic && !o2.up) break;
+          B.forEach(function (r) { if (r[5]) return; var d = rd(o2.at[0], o2.at[2], r); if (d < minC) minC = d; if (d < 0.15 && o2.hop < r[4]) bad++; }); maxHop = Math.max(maxHop, o2.hop);
+          if (fr % 60 === 59) await tick();
+        }
+        return { bad: bad, minC: +minC.toFixed(3), hop: +maxHop.toFixed(2), frames: fr, last: sc.octNav().last };
+      }
+      var DEF = { sofa: [-1.9, 2.0, 0, 1], crate: [2.0, -0.75, 0, 1] };
+      /* ④ 위층 먼저 (의식이 남기 전에) */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      await pump(APP.goRoom('loft'), 200); sc.debugSim(0.05, 20);
+      out.loftUp = sc.octNav().up; out.loft = out.loftUp ? await watch(function () { return sc.moveTo('salon'); }, 600) : null;
+      await pump(APP.goRoom('attic'), 200); sc.debugSim(0.05, 20);
+      /* ② 문어 둘레로 가구를 바짝 (저장된 배치를 불러온 것처럼 — 가구 모드는 문어 몸 둘레엔 못 놓는다) */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      var c0 = sc.octNav().at; sc.setLayout({ sofa: [c0[0] - 0.7, c0[2], 0, 1], crate: [c0[0] + 0.8, c0[2] - 0.3, 90, 1] }); sc.debugSim(1 / 60, 2);
+      out.tight = sc.octNav().rects.filter(function (r) { return !r[5]; }).map(function (r) { return +rd(c0[0], c0[2], r).toFixed(2); });
+      out.gap = await watch(function () { return sc.moveTo('door'); }, 900);
+      /* ③ 가구 모드: 소파를 골라 방향키로 네 칸 옮기고 저장 → 칸 지도를 다시 짓고 그 둘레로 */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('window'); sc.debugSim(1 / 60, 2); sc.octNav([0, 0], [1, 1]);
+      var b0 = sc.octNav().builds, k0 = JSON.stringify(sc.octNav().rects);
+      out.fm = sc.furnMode(true); sc.furnSelect('crate'); var moved = 0, tries = [[0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [1, 0]];   /* 상자를 창가 → 문 곧은 길 위로 (방향키 (0, −1) = 바닥 −x · (1, 0) = −z) */
+      for (var i = 0; i < tries.length; i++) if (sc.furnNudge(tries[i][0], tries[i][1])) moved++; sc.furnSave(); sc.debugSim(1 / 60, 2);
+      out.moved = moved; out.fmLayout = sc.layout().crate;
+      out.fmWalk = await watch(function () { return sc.moveTo('door'); }, 900);
+      out.rebuilt = sc.octNav().builds > b0 && JSON.stringify(sc.octNav().rects) !== k0;
+      /* ⑤ 막힌 주머니 (가구 모드로 놓을 수 있는 배치 — 소파를 왼벽 가운데 · 상자를 뒷벽 왼쪽): 상자 옆 자리가 소파 · 상자 · 벽 사이에 갇힌다 (예전: 길이 없어 상자를 뚫고 곧장) */
+      sc.setLayout({ sofa: [-1.92, -0.5, 0, 1], crate: [-0.6, -1.9, 0, 1] }); sc.debugSim(1 / 60, 2); sc.jumpTo('crate'); sc.debugSim(1 / 60, 2); out.pocketAt = sc.octNav().at;
+      out.pocket = await watch(function () { return sc.moveTo('door'); }, 900);
+      /* ⑥ 계단 곁 (가구 모드 규칙 안 — 작게 돌린 소파 · 크게 한 상자를 계단 앞에): 예전 자리 정하기는 계단을 몰라 상자 옆 자리가 계단 발치 0.06 m 에 놓였고 길이 없어 소파를 뚫었다 */
+      sc.setLayout({ sofa: [-1.75, 2.0, 90, 0.7], crate: [0, 2.75, 0, 1.4] }); sc.debugSim(1 / 60, 2); sc.jumpTo('window'); sc.debugSim(1 / 60, 2);
+      out.stairTo = await watch(function () { return sc.moveTo('crate'); }, 900); out.stairAt = sc.octNav().at;
+      out.stairBack = await watch(function () { return sc.moveTo('window'); }, 900);
+      /* ① 문을 둘러싼 배치 (가구 모드 규칙 안 — 문 앞 금지 구역 둘레: 상자를 왼쪽 · 소파를 돌려 크게 앞을 막고 오른쪽 벽까지) 에서 출발 */
+      sc.setLayout({ crate: [0.78, -1.95, 0, 1], sofa: [2.2, -1.09, 90, 1.2] }); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      out.depart = await watch(function () { return sc.departCeremony(); }, 900);
+      sc.cancelCeremony(); sc.setLayout(DEF); sc.debugSim(1 / 60, 2);
+      return out;
+    });
+    ok(nv.depart.bad === 0 && nv.depart.hop >= 0.79, 'L14 문을 둘러싼 배치에서 출발: 가구를 뚫은 프레임 ' + nv.depart.bad + ' · 가장 낮은 가구 (1.2 배 소파 — 등받이 0.98 m) 위로 폴짝 (몸이 ' + nv.depart.hop + ' m 까지) ' + JSON.stringify(nv.depart.last));
+    ok(nv.stairTo.bad === 0 && nv.stairBack.bad === 0 && nv.stairTo.last && nv.stairTo.last.mode !== 'none' && nv.stairBack.last && nv.stairBack.last.mode !== 'none', 'L14 계단 곁 배치: 상자 옆 자리 ' + JSON.stringify(nv.stairAt) + ' 오가며 뚫은 프레임 ' + nv.stairTo.bad + ' · ' + nv.stairBack.bad + ' ' + JSON.stringify([nv.stairTo.last, nv.stairBack.last]));
+    ok(nv.pocket.bad === 0 && nv.pocket.minC >= 0.15, 'L14 막힌 주머니 (상자 옆 자리 ' + JSON.stringify(nv.pocketAt) + ') 에서 문으로: 뚫은 프레임 ' + nv.pocket.bad + ' · 가장 좁은 틈 ' + nv.pocket.minC + ' m (폴짝 중 포함 · 0.38 m 틈은 몸보다 좁아 비집지 않고 소파 쪽으로 넘는다) · ' + JSON.stringify(nv.pocket.last));
+    ok(nv.gap.bad === 0 && Math.min.apply(null, nv.tight) < 0.42 && nv.gap.last && nv.gap.last.mode !== 'none', 'L14 문어 둘레로 가구를 바짝 붙여도 (틈 ' + JSON.stringify(nv.tight) + ' m) 문으로 가는 길에 뚫은 프레임 ' + nv.gap.bad + ' · 가장 좁은 틈 ' + nv.gap.minC + ' m · ' + JSON.stringify(nv.gap.last));
+    ok(nv.fm === true && nv.moved >= 6 && nv.rebuilt === true && nv.fmWalk.bad === 0 && nv.fmWalk.last && nv.fmWalk.last.mode === 'walk', 'L14 가구 모드로 옮긴 상자 (' + nv.moved + ' 칸 → ' + JSON.stringify(nv.fmLayout) + ' — 창가에서 문으로 가는 곧은 길 위): 칸 지도를 다시 짓고 (' + nv.rebuilt + ') 돌아서 가며 뚫은 프레임 ' + nv.fmWalk.bad + ' · ' + JSON.stringify(nv.fmWalk.last));
+    ok(nv.loftUp === true && nv.loft && nv.loft.bad === 0, 'L14 위층 거울로 가는 길도 가구를 안 뚫는다 (뚫은 프레임 ' + (nv.loft && nv.loft.bad) + ' · ' + JSON.stringify(nv.loft && nv.loft.last) + ')');
+    await o.ctx.close();
+    /* ── L15 (11-24 갈래 P · 주인 "게임 요리 방이랑 실제 거실이랑 자꾸 잘못 누르면 사이 와리가리 하게 잘못 들어가게 되는") 방금 들어온 놀이방 ↔ 다락 문 ──
        ① 도착해 선 자리에서 스틱을 0.1 · 0.3 s 밀어도 (여덟 방향) 되돌아가지 않는다 — 예전엔 벽 쪽 ±75° 인 세 방향이 곧장 되돌아갔다 (선 자리가 문 구역 5 ~ 15 cm 밖)
        ② 문 쪽으로 0.6 s 밀면 넘어간다 — 똑바로 · 방향키 하나 (화면 축, 벽에 45°) · 다락에서 문 그림이 그려진 쪽 (화면 오른쪽) 모두 (11-10 주인 "부엌 → 방이 안 넘어감" 이 되살아나지 않게)
        ③ 문 앞을 한 번 벗어났다 오면 비스듬히 밀어도 넘어간다 ③' 마당: 집에서 나와 계단 발치로 비켜선 뒤 여덟 방향 0.3 · 0.6 s 밀어도 집으로 안 되돌아간다
@@ -665,13 +721,13 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
       await go('attic'); await bodyTaps('attic-from-yard', null);
       return out;
     });
-    ok(d14.flick.length === 0, 'L14 방금 들어온 문: 선 자리에서 스틱을 0.1 s · 0.3 s 밀어도 여덟 방향 모두 그 방 그대로 (놀이방 · 다락 32 번) ' + JSON.stringify(d14.flick));
-    ok(d14.straight_play === 'attic' && d14.straight_attic === 'play', 'L14 들어오자마자 문을 똑바로 0.6 s 밀면 넘어간다 (놀이방 → ' + d14.straight_play + ' · 다락 → ' + d14.straight_attic + ')');
-    ok(d14.keys_play.join() === 'left→attic,up→attic' && d14.keys_attic.join() === 'right→play,down→play', 'L14 들어오자마자 방향키 하나로 0.8 s 밀어도 넘어간다 (벽에 45° — 벽을 타고 미끄러져도 · 다락 오른쪽 = 문 그림 쪽) ' + JSON.stringify([d14.keys_play, d14.keys_attic]));
-    ok(d14.yard.length === 0, 'L14 마당: 집에서 나와 계단 발치로 비켜선 뒤 여덟 방향 0.3 · 0.6 s 밀어도 집으로 안 되돌아간다 (저절로 내려간 걸음은 현관 잠금을 안 푼다) ' + JSON.stringify(d14.yard));
-    ok(d14.leave_play === 'play → attic' && d14.leave_attic === 'attic → play', 'L14 문 앞을 한 번 벗어났다 오면 비스듬히 밀어도 넘어간다 (' + d14.leave_play + ' · ' + d14.leave_attic + ')');
-    ok(d14.body.length === 0, 'L14 내 캐릭터 몸 위 톡 (가운데 · 발 · 양 어깨) 은 문 · 계단이 아니다 (놀이방 · 다락 · 마당 · 마당에서 들어온 다락) ' + JSON.stringify(d14.body));
-    ok(d14.art_play && d14.art_play[1] >= 6 && d14.art_play[0] === d14.art_play[1] && d14.art_attic && d14.art_attic[1] >= 6 && d14.art_attic[0] === d14.art_attic[1], 'L14 그래도 문 그림 (몸 밖) 은 0.9 s 뒤 문이다 (놀이방 ' + JSON.stringify(d14.art_play) + ' · 다락 ' + JSON.stringify(d14.art_attic) + ' 점)');
+    ok(d14.flick.length === 0, 'L15 방금 들어온 문: 선 자리에서 스틱을 0.1 s · 0.3 s 밀어도 여덟 방향 모두 그 방 그대로 (놀이방 · 다락 32 번) ' + JSON.stringify(d14.flick));
+    ok(d14.straight_play === 'attic' && d14.straight_attic === 'play', 'L15 들어오자마자 문을 똑바로 0.6 s 밀면 넘어간다 (놀이방 → ' + d14.straight_play + ' · 다락 → ' + d14.straight_attic + ')');
+    ok(d14.keys_play.join() === 'left→attic,up→attic' && d14.keys_attic.join() === 'right→play,down→play', 'L15 들어오자마자 방향키 하나로 0.8 s 밀어도 넘어간다 (벽에 45° — 벽을 타고 미끄러져도 · 다락 오른쪽 = 문 그림 쪽) ' + JSON.stringify([d14.keys_play, d14.keys_attic]));
+    ok(d14.yard.length === 0, 'L15 마당: 집에서 나와 계단 발치로 비켜선 뒤 여덟 방향 0.3 · 0.6 s 밀어도 집으로 안 되돌아간다 (저절로 내려간 걸음은 현관 잠금을 안 푼다) ' + JSON.stringify(d14.yard));
+    ok(d14.leave_play === 'play → attic' && d14.leave_attic === 'attic → play', 'L15 문 앞을 한 번 벗어났다 오면 비스듬히 밀어도 넘어간다 (' + d14.leave_play + ' · ' + d14.leave_attic + ')');
+    ok(d14.body.length === 0, 'L15 내 캐릭터 몸 위 톡 (가운데 · 발 · 양 어깨) 은 문 · 계단이 아니다 (놀이방 · 다락 · 마당 · 마당에서 들어온 다락) ' + JSON.stringify(d14.body));
+    ok(d14.art_play && d14.art_play[1] >= 6 && d14.art_play[0] === d14.art_play[1] && d14.art_attic && d14.art_attic[1] >= 6 && d14.art_attic[0] === d14.art_attic[1], 'L15 그래도 문 그림 (몸 밖) 은 0.9 s 뒤 문이다 (놀이방 ' + JSON.stringify(d14.art_play) + ' · 다락 ' + JSON.stringify(d14.art_attic) + ' 점)');
     await o.ctx.close();
   } catch (e) {
     fails++; console.error('CRASH ' + (e && e.stack || e));
