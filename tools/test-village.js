@@ -60,6 +60,14 @@ V.NPCS.forEach(function (n) {
 ['clothes', 'goods', 'cafe'].forEach(function (id) { var n = V.npc(id), s = V.spot('npc' + id.charAt(0).toUpperCase() + id.slice(1)); ok(s && near(s.s, n.s) && near(s.t, n.t) && s.npc === id, id + ' 단추 자리 = 문어 자리'); });
 ok(V.npc('nobody') === null && V.spot('nothing') === null, '모르는 id 는 null');
 ok(V.HATS.join() === 'none,beret,apron,cap,pencil,toque,rope,combs' && V.POSES.join() === 'stand,sleep', '모자 (C6 의 넷 + 11-28 새 머리 넷) · 자세 목록');
+/* 12-01 주인: 마을 사람 여덟은 종부터 다르다 (몸 틀) */
+(function () {
+  var IDS = ['clothes', 'goods', 'cafe', 'sleep-1', 'sleep-2', 'sleep-3', 'sleep-4', 'stylist'], bs = IDS.map(function (id) { return V.bodyOf(id); });
+  ok(V.BODIES[0] === 'basic' && V.BODIES.length === 9, '몸 틀 아홉 (basic = 예전 문어 + 여덟): ' + V.BODIES.join(' · '));
+  ok(bs.every(function (b) { return V.BODIES.indexOf(b) > 0; }) && bs.filter(function (b, i) { return bs.indexOf(b) === i; }).length === 8, '마을 사람 여덟의 몸 틀이 다 다르다: ' + IDS.map(function (id, i) { return id + ' ' + bs[i]; }).join(' · '));
+  ok(V.bodyOf('judge0') === V.bodyOf('clothes') && V.bodyOf('judge1') === V.bodyOf('goods') && V.bodyOf('judge2') === V.bodyOf('cafe'), '심사 셋은 바이블의 첫째 · 둘째 · 셋째 심사 (시침 · 모아 · 느루) 의 몸');
+  ok(V.bodyOf('rival0') === 'basic' && V.bodyOf('nobody') === 'basic' && V.bodyOf('goods', 'crab') === 'crab' && V.bodyOf('goods', 'nope') === V.bodyOf('goods'), 'bodyOf: 표에 없는 id 는 basic · 준 body 가 있으면 그것 · 모르는 body 는 그 사람 기본');
+})();
 
 /* 5. 카페: 가구가 덱 안 · 내 자리와 통로가 비어 있음 */
 var D = V.DECK, CF = V.CAFE;
