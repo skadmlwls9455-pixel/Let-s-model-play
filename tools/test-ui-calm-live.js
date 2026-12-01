@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /* tools/test-ui-calm-live.js — 다섯째 바퀴 UI 줄이기 (11-28 · wip/round7/r5/ui/P0.md 갈래 U) 를 진짜 브라우저에서.
  *   NODE_PATH=$(npm root -g) node tools/test-ui-calm-live.js
- * 본다: ① 장소 따라 윗줄 — 놀이방 · 가게에서 망치 없음 · 마당 · 가게에서 등불 칸 없음 · '데모' 꼬리표는 어디서나
- *       ② 계산대 목록이 뜨면 큰 단추 · 조개 꼬리표 숨음 · 닫으면 돌아옴 · 목록 자리가 숨은 단추를 비키지 않음
- *       ③ 데모 산책 한 번 동안 #toast.row 가 뜬 수 (예전 9 → 2: '출발' · '귀가')
- *       ④ 부엌 창을 연 채 산책 → 창 안 산책 알림 0 · 닫을 때 낭독기 한 줄 · 미룬 포스터 알림
+ * 본다: ① 장소 따라 윗줄 — 놀이방 · 마당 · 가게에서 망치 없음 · 마을 · 가게에서 등불 칸 없음 · '데모' 꼬리표는 어디서나
+ *         집 밖 (마을 · 가게) 에선 큰 단추 대신 글 없는 작은 문어 얼굴 종이 단추 (보이는 52 · 이름 '산책 갈래?') · 집 안 (마당 포함) 은 큰 단추 (12-01 주인)
+ *       ② 계산대 목록이 뜨면 큰 단추 (작은 단추) · 조개 꼬리표 숨음 · 닫으면 돌아옴 · 목록 자리가 숨은 단추를 비키지 않음
+ *       ③ 데모 산책 한 번의 알림 (예전 새 줄 알림 9 + 포스터 1 → 둘: 출발 줄 + 귀가 요약 한 장 '뚜루가 돌아왔어 · 등불 +1 · 포스터 1')
+ *       ④ 부엌 창을 연 채 산책 → 창 안 산책 알림 0 · 닫을 때 낭독기 한 줄 · 다락에서 귀가 장면 뒤 귀가 요약 한 장
  *       ⑤ 미용실에서 물은 뒤 #toast 글에 '데모 규칙' 한 번 (미용실 결과 줄의 정직 꼬리가 화면에 나오는 길은 새 줄 알림 하나뿐)
  *       ⑥ 윗줄 아이콘 넷 · 주말 콘테스트 포스터의 누르는 곳 44 이상 (::before 포함) — 320 · 360 · 412 폭
  *       ⑦ 알림 길이 — 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s */
@@ -45,6 +46,9 @@ const calm = page => page.evaluate(() => { const c = APP.calm || {}; return { zo
 const walkDone = page => page.waitForFunction(() => { const n = document.querySelectorAll('#log .lrow').length, now = performance.now(), w = window.__wd || (window.__wd = { n: -1, at: now });
   if (n !== w.n) { w.n = n; w.at = now; } return !document.getElementById('btn-go').classList.contains('away') && !APP.goResting && !APP.ceremony && now - w.at > 4000; }, null, { timeout: 120000, polling: 250 }).then(() => true, () => false);
 const toasts = page => page.evaluate(() => window.__tst.slice());
+/* 큰 단추의 모양: 작은 얼굴 단추인가 · 상자 · 보이는 글 · 낭독기 이름 · 얼굴 그림 */
+const goBtn = page => page.evaluate(() => { const b = document.getElementById('btn-go'), r = b.getBoundingClientRect(), t = b.querySelector('.go-txt'), tr = t ? t.getBoundingClientRect() : { width: 0 }, cs = getComputedStyle(b);
+  return { small: /^(out|in)$/.test(document.documentElement.getAttribute('data-zone')), w: Math.round(r.width), h: Math.round(r.height), seen: tr.width > 2, txt: t ? t.textContent : '', name: (b.getAttribute('aria-label') || (t ? t.textContent : '')).trim(), face: /url\(/.test(cs.backgroundImage) }; });
 
 async function zones(browser) {
   console.log('== ① 장소 따라 윗줄 · ② 판이 뜨면 큰 단추가 물러남');
@@ -61,7 +65,14 @@ async function zones(browser) {
   await page.evaluate(() => APP.goRoom('attic')); await page.waitForTimeout(1200);
   ok((await page.evaluate(() => APP.goRoom('yard').then(r => r.ok))) === true, '마당으로'); await page.waitForTimeout(1200);
   z = await calm(page);
-  ok(z.zone === 'out' && !(await vis(page, 'btn-furn')) && !(await vis(page, 'pips')) && await vis(page, 'brain-tag'), '마당 (마을): 망치 · 등불 칸 없음 · 데모 꼬리표 보임', z);
+  let g = await goBtn(page);
+  ok(z.zone === 'yard' && !(await vis(page, 'btn-furn')) && await vis(page, 'pips') && await vis(page, 'brain-tag'), '집 마당: 망치 없음 · 등불 칸 · 데모 꼬리표 보임', z);
+  ok(!g.small && g.w >= 160 && g.txt === '산책 갈래?', '집 마당 (집 안): 큰 단추 그대로', g);
+  ok((await page.evaluate(() => APP.goPlace('village'))) === true, '마을로 (표지판 길)');
+  await page.waitForFunction(() => APP.calm.zone === 'out', null, { timeout: 5000 }).catch(() => {});
+  z = await calm(page); g = await goBtn(page);
+  ok(z.zone === 'out' && !(await vis(page, 'btn-furn')) && !(await vis(page, 'pips')) && await vis(page, 'brain-tag'), '마을: 망치 · 등불 칸 없음 · 데모 꼬리표 보임', z);
+  ok(g.small && g.w === 52 && g.h === 52 && !g.seen && g.name === '산책 갈래?' && g.face, '마을 (집 밖): 글 없는 작은 문어 얼굴 종이 단추 (보이는 52 · 이름 «산책 갈래?» · 얼굴 그림)', g);
   ok((await page.evaluate(() => APP.goInside('goods'))) === true, '잡화점 안으로'); await page.waitForTimeout(1500);
   z = await calm(page);
   ok(z.zone === 'in' && !(await vis(page, 'btn-furn')) && !(await vis(page, 'pips')) && await vis(page, 'brain-tag'), '가게 안: 망치 · 등불 칸 없음 · 데모 꼬리표 보임', z);
@@ -87,15 +98,18 @@ async function zones(browser) {
 }
 
 async function walkCount(browser) {
-  console.log('== ③ 데모 산책 한 번의 새 줄 알림 수');
+  console.log('== ③ 데모 산책 한 번의 알림 수');
   const { ctx, page } = await open(browser, { q: '&slow=0.3' });
   await page.evaluate(() => { window.__tst.length = 0; });
   await page.click('#btn-go'); await page.waitForSelector('#btn-go.away', { timeout: 10000 });
   ok(await walkDone(page), '산책이 끝난다');
   await page.waitForTimeout(1500);
   const T = await toasts(page), rows = T.filter(x => x.row), log = await page.evaluate(() => [...document.querySelectorAll('#log .lrow .ltool')].map(e => e.textContent));
-  console.log('   기록 줄 ' + log.length + ' (' + log.join(' · ') + ') · 새 줄 알림 ' + rows.length + ' (' + rows.map(x => x.txt.split(' · ')[0]).join(' · ') + ') · 그 밖 알림 ' + (T.length - rows.length));
-  ok(rows.length >= 1 && rows.length <= 2 && rows.every(x => /^(출발|귀가)/.test(x.txt)), '새 줄 알림은 출발 · 귀가만 (예전엔 이야기 줄마다 — 9) · 산책 이야기 줄은 점 + 낭독기', rows.map(x => x.txt));
+  const sum = T.filter(x => !x.row && /^뚜루가 돌아왔어/.test(x.txt)), trip = await page.evaluate(() => { const t = APP.state.trips.slice(-1)[0]; return t ? { kind: t.kind, poster: !!t.poster, sm: t.summary || null } : null; });
+  console.log('   기록 줄 ' + log.length + ' (' + log.join(' · ') + ') · 알림 ' + T.length + ' (' + T.map(x => (x.row ? '[줄] ' : '') + x.txt).join(' / ') + ')');
+  ok(rows.length === 1 && /^출발/.test(rows[0].txt), '새 줄 알림은 출발 하나 (예전엔 이야기 줄마다 — 9) · 산책 이야기 · 귀가 · 방 줄은 점 + 낭독기', rows.map(x => x.txt));
+  ok(sum.length === 1 && T.length === 2, "귀가 요약 한 장 «" + (sum[0] && sum[0].txt) + "» — 산책 한 번의 알림은 둘 (예전엔 새 포스터 알림이 따로)", T.map(x => x.txt));
+  ok(!trip || !trip.poster || (sum[0] && / · 포스터 1/.test(sum[0].txt)), '요약에 포스터 수 (summaryText)', { trip, sum: sum[0] && sum[0].txt });
   ok(log.some(x => x === '기웃') && log.some(x => x === '귀가'), '기록엔 이야기 줄이 그대로 남는다', log);
   ok(await page.evaluate(() => !document.querySelector('#btn-today .ib-dot').hidden), '오늘 아이콘에 점');
   ok(await page.evaluate(() => document.getElementById('say-live').textContent.length > 0), '낭독기 한 줄 (#say-live)');
@@ -114,19 +128,25 @@ async function kitchenWalk(browser) {
   const opened = await page.waitForSelector('#cook-overlay[open]', { timeout: 8000 }).then(() => true, () => false);
   ok(opened, '부엌 창이 열린다');
   await page.evaluate(() => { window.__tst.length = 0; });
-  ok(await walkDone(page), '창이 열린 채 산책이 끝난다');
+  /* 문어가 돌아온다 — 캐릭터가 집 (다락) 밖이라 귀가 장면은 다락에 들어설 때 (갈래 C: 큰 단추 '보러 갈래?') */
+  const back = await page.waitForFunction(() => [...document.querySelectorAll('#log .lrow .ltool')].some(e => e.textContent === '귀가') && /보러 갈래/.test(document.getElementById('btn-go').textContent), null, { timeout: 120000, polling: 250 }).then(() => true, () => false);
+  ok(back, '창이 열린 채 문어가 돌아온다 (귀가 줄 · 큰 단추 «보러 갈래?»)');
   await page.waitForTimeout(1200);
-  const inDlg = (await toasts(page)).filter(x => x.inDlg && (x.row || /^(새 포스터|쪽지 한 장)/.test(x.txt)));   /* 산책이 스스로 띄운 것만 센다 (부엌에서 누른 것의 대답은 창 안에 뜨는 게 맞다) */
-  const st = await page.evaluate(() => ({ open: document.getElementById('cook-overlay').open, held: APP.calm.held, poster: APP.state.trips.slice(-1)[0] && !!APP.state.trips.slice(-1)[0].poster }));
-  ok(st.open && inDlg.length === 0, '창 안에 뜬 산책 알림 0 (새 줄 · 귀가 의식 모두)', inDlg.map(x => x.txt));
-  ok(!st.poster || st.held, '포스터 알림은 창을 닫을 때로 미룬다', st);
+  const inDlg = (await toasts(page)).filter(x => x.inDlg && (x.row || /^(뚜루가 돌아왔어|새 포스터|쪽지 한 장)/.test(x.txt)));   /* 산책이 스스로 띄운 것만 센다 (부엌에서 누른 것의 대답은 창 안에 뜨는 게 맞다) */
+  ok(await page.evaluate(() => document.getElementById('cook-overlay').open) && inDlg.length === 0, '창 안에 뜬 산책 알림 0 (새 줄 · 귀가 모두)', inDlg.map(x => x.txt));
   await page.evaluate(() => { window.__tst.length = 0; document.getElementById('say-live').textContent = ''; });
   await page.evaluate(() => { const c = document.getElementById('cook-close'); if (c && c.offsetParent) c.click(); else document.getElementById('cook-overlay').close(); });
   await page.waitForFunction(() => !document.getElementById('cook-overlay').open, null, { timeout: 5000 }).catch(() => {});
   await page.waitForTimeout(500);
-  const after = await page.evaluate(() => ({ say: document.getElementById('say-live').textContent, t: window.__tst.slice() }));
-  ok(after.say === '뚜루가 돌아왔어.', '창을 닫으면 낭독기 한 줄 «' + after.say + '»');
-  ok(!st.poster || after.t.some(x => !x.inDlg && /^새 포스터 · /.test(x.txt)), '창을 닫은 뒤 미룬 포스터 알림이 한 번', after.t.map(x => x.txt));
+  const say = await page.evaluate(() => document.getElementById('say-live').textContent);
+  ok(say === '뚜루가 돌아왔어.', '창을 닫으면 낭독기 한 줄 «' + say + '»');
+  /* 보러 가기 → 다락에서 귀가 장면 → 귀가 요약 한 장 (창 밖 · 위) */
+  await page.waitForFunction(() => !APP.goResting, null, { timeout: 5000 }).catch(() => {});
+  await page.click('#btn-go');
+  ok(await walkDone(page), '다락에서 귀가 장면이 끝난다');
+  await page.waitForTimeout(800);
+  const T = await toasts(page), sum = T.filter(x => !x.row && /^뚜루가 돌아왔어 · /.test(x.txt));
+  ok(sum.length === 1 && !sum[0].inDlg && T.filter(x => x.row).length === 0, '귀가 요약 한 장 «' + (sum[0] && sum[0].txt) + '» (새 줄 알림 없음)', T.map(x => x.txt));
   await ctx.close();
 }
 
@@ -158,7 +178,7 @@ async function hits(browser) {
     const r = await page.evaluate(() => {
       document.getElementById('btn-album').hidden = false;   /* 첫 포스터 뒤의 아이콘 넷 (가장 좁은 때) */
       const hit = e => { const q = e.getBoundingClientRect(), b = getComputedStyle(e, '::before'); let L = q.left, T = q.top, R = q.right, B = q.bottom;
-        if (b.content !== 'none' && b.position === 'absolute') { L = Math.min(L, q.left - parseFloat(b.left || 0)); T = Math.min(T, q.top - parseFloat(b.top || 0)); R = Math.max(R, q.right + parseFloat(b.right || 0)); B = Math.max(B, q.bottom + parseFloat(b.bottom || 0)); }
+        if (b.content !== 'none' && b.position === 'absolute') { L = Math.min(L, q.left + parseFloat(b.left || 0)); T = Math.min(T, q.top + parseFloat(b.top || 0)); R = Math.max(R, q.right - parseFloat(b.right || 0)); B = Math.max(B, q.bottom - parseFloat(b.bottom || 0)); }   /* inset 이 음수면 상자 밖으로 넓어진다 */
         return { id: e.id, L: L, T: Math.max(0, T), R: R, B: B, w: R - L, h: B - Math.max(0, T) }; };
       const icons = [...document.querySelectorAll('#scene-ctl .icon-btn')].filter(e => !e.hidden && getComputedStyle(e).display !== 'none').map(hit);
       const st = Math.max(...['oct-name', 'pips'].map(id => document.getElementById(id).getBoundingClientRect().right));
@@ -177,11 +197,12 @@ async function hits(browser) {
     ok(r.poster.seen[0] === 38 && r.poster.hit[0] >= 44 && r.poster.hit[1] >= 44, w + ' px: 주말 콘테스트 포스터 — 보이는 판 38 · 누르는 곳 ' + r.poster.hit.join('x'), r.poster);
   }
   /* ⑦ 알림 길이 (플레이어가 누른 것의 대답 — 바로 뜬다) */
-  const dur = async text => page.evaluate(text => new Promise(res => { const t = document.getElementById('toast'); APP.toast(text); const t0 = performance.now(); (function tick() { if (!t.classList.contains('show')) return res(Math.round(performance.now() - t0)); setTimeout(tick, 50); })(); }), text);
+  /* 떠 있던 시간 = 'show' 가 빠지는 순간 (MutationObserver — 장면이 바빠 타이머가 늦게 도는 만큼은 너그럽게) */
+  const dur = async text => page.evaluate(text => new Promise(res => { const t = document.getElementById('toast'), t0 = performance.now(); const mo = new MutationObserver(() => { if (!t.classList.contains('show')) { mo.disconnect(); res(Math.round(performance.now() - t0)); } }); APP.toast(text); mo.observe(t, { attributes: true, attributeFilter: ['class'] }); }), text);
   const SHORT = '복사했어', LONG = '모자 (데모 규칙이 고름) 내 옷장엔 있어. 내일 또 물어볼 수 있어';
   const d1 = await dur(SHORT), d2 = await dur(LONG), want = 1000 + Array.from(LONG).length * 1000 / 9;
-  ok(d1 >= 2300 && d1 <= 2900, '짧은 알림 (' + Array.from(SHORT).length + '자) 2.5 s — ' + d1 + ' ms');
-  ok(Math.abs(d2 - want) < 400, '긴 알림 (' + Array.from(LONG).length + '자) 1 s + 글자 수 / 9 s = ' + Math.round(want) + ' ms — ' + d2 + ' ms');
+  ok(d1 >= 2450 && d1 <= 3100, '짧은 알림 (' + Array.from(SHORT).length + '자) 2.5 s — ' + d1 + ' ms');
+  ok(d2 >= want - 50 && d2 <= want + 600, '긴 알림 (' + Array.from(LONG).length + '자) 1 s + 글자 수 / 9 s = ' + Math.round(want) + ' ms — ' + d2 + ' ms');
   await ctx.close();
 }
 

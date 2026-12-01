@@ -1807,6 +1807,18 @@ html.card-up #btn-go { visibility: hidden; }
 html.card-purse #btn-bag { visibility: hidden; }
 /* 주말 콘테스트 포스터 (광장 무대 옆): 보이는 판 38 × 38 → 누르는 곳 44 × 44 */
 .ct-wposter::before { content: ''; position: absolute; inset: -3px; }
+/* 12-01 (주인): 집 밖 (data-zone out · in — 마을 · 광장 · 바닷가 · 가게 · 카페 · 공연장 · 남의 집) 에선 '산책 갈래?' 큰 주황 단추 대신 글 없는 작은 문어 얼굴 종이 단추 — 보이는 52 = 누르는 곳 52.
+   같은 #btn-go 라 누름 · 상태 · 판이 뜨면 물러남 (card-up) 이 그대로다. 글 (산책 갈래? · 다녀오는 중… · 보러 갈래?) 은 낭독기 이름으로만 남고, 얼굴은 문어 평소 얼굴 (app.js goFace — 감정 얼굴 아님).
+   나가 있는 동안은 오른쪽 위 모서리에 숨 쉬는 점 하나 (큰 단추의 '다녀오는 중…' 앞 점과 같은 것). 집 안 (다락 · 마당 · 놀이방 · 위층) 은 큰 단추 그대로 (주인 11-07 '큰 단추 하나') */
+:root[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go {
+  position: relative; flex: 0 0 auto; width: 52px; min-width: 52px; height: 52px; min-height: 52px; padding: 0; border: 0; border-radius: 0; color: transparent;
+  background: rgba(235, 237, 233, .94) var(--go-face, none) center / 48px 48px no-repeat; image-rendering: pixelated; box-shadow: inset 0 0 0 2px #2b1d22, 2px 2px 0 rgba(27, 21, 34, .45);
+}
+:root[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go:active { transform: translate(2px, 2px); box-shadow: inset 0 0 0 2px #2b1d22; }
+:root[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go .go-txt { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go.away::after { content: ''; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; background: var(--amber-fill, #e8c170); box-shadow: 0 0 0 1px #2b1d22; animation: pill-breathe var(--t-breathe) ease-in-out infinite; }
+:root[data-motion="reduce"]:is([data-zone="out"], [data-zone="in"]) #btn-go.away::after { animation: none; }
+:root[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
 
 /* [7-T] 요리 → 식탁 잇기 · 레시피 */
