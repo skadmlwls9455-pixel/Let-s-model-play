@@ -6278,7 +6278,7 @@ var APP = (function () {
     if (nx > n) { var swap = 0; if (x.group) listLines().forEach(function (l) { if (l.x.group === x.group && l.x.key !== x.key) swap += l.n * l.x.price; });   /* 갈래마다 하나: 이걸 담으면 빠질 같은 갈래 것은 빼고 센다 (값 있는 새 색 A 를 담은 채 B 로 바꿀 때 A 값까지 더해 '모자라' 던 것) */
       var need = listTotal() - swap + (nx - n) * x.price, have = shopU().shells; if (need > have) { listSay('조개가 ' + (need - have) + '개 모자라'); var t = document.querySelector('#shop-list [data-key="' + x.key + '"] .ls-price'); furnShake(t || el); listHook('onShort', x, need - have); return; } }
     if (nx && x.group) LST.o.items().forEach(function (y) { if (y.group === x.group && y.key !== x.key) delete LST.cart[y.key]; });   /* 갈래마다 하나 (머리 모양 · 색) */
-    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listRender(); listHook('onChange');
+    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listHook('onChange'); listRender();   /* 12-01 (캐릭터 갈래 검토): 미리 입혀 본 (onChange — 미용실) 뒤에 줄을 그린다 — 머리 모양 줄 그림 (itemThumb) 이 지금 입어 보는 색으로 (예전엔 한 번 늦게: 하늘빛을 골라도 모양 그림은 금발) */
     if (nx > n) listHook('onPick', x);
   }
   function listHook(name, a, b) { var f = LST && LST.o[name]; if (typeof f === 'function') { try { f(a, b); } catch (e) { console.warn('[app] list ' + name, e); } } }   /* 목록을 쓰는 쪽의 고리 (onChange · onPick 담은 것 · onShort 모자란 것 · 모자란 수) */
