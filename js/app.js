@@ -7169,15 +7169,39 @@ var APP = (function () {
     combs: [['#efe3c8', 6, -1, 1, 3], ['#9fc7e8', 8, -1, 1, 3], ['#9fe0c4', 10, -1, 1, 3]]
   };
   function npcShade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
+  /* 12-01 (주인: "애들이 생김새 다 똑같고 … 두족류를 섞어서" — 몸 틀은 V 의 vilOctGeo · docs/VILLAGE.md): 초상도 몸 틀마다 따로 그린다 (16×16, 얼굴은 뜬 눈뿐 · 기분 표정 없음).
+     글자: b 몸 색 · s 그늘 (0.78) · k 짙은 줄 (0.55) · d 눈동자 · w 흰자 · c 껍데기 크림 · o 호박색 눈 · g 금빛 눈 · p 분홍 띠. hat = 그 사람의 머리를 그 몸 위 자리에 (색 'k' = 몸의 짙은 색).
+     몸 틀이 없거나 모르는 머리면 예전 문어 그림 (NPC_ART) 과 NPC_HAT 로 그린다 */
+  var NPC_BODY = {
+    cuttle: { art: ['................', '....bbbbbbbb....', '..sbbkkbbkkbbs..', '.sbbbbbbbbbbbbs.', '.sbkkbbkkbbkkbs.', 'sbbbbbbbbbbbbbbs', 'sodbbbbbbbbbbdos', 'sbbbbbbbbbbbbbbs', '.sbbbbbbbbbbbbs.', '..ssbbbbbbbbss..', '.....bbbbbb.....', '.....b.bb.b.....', '....s..ss..s....', '................', '................'],
+      hat: [['#2a3f6a', 5, -1, 6, 1], ['#2a3f6a', 4, 0, 8, 1], ['#1f2f50', 4, 1, 8, 1]] },
+    lobster: { art: ['k..............k', '.k............k.', '..k..d....d..k..', '...k.s....s.k...', 'bb..sbbbbbbs..bb', 'b.b.bbbbbbbb.b.b', 'bbb.bkbbbbkb.bbb', 'sbbbbbbbbbbbbbbs', '....sbbbbbbs....', '....bkbbbbkb....', '....sbbbbbbs....', '...s.s.ss.s.s...', '..s..s....s..s..', '................', '................'],
+      hat: [['#7a5a20', 11, 4, 5, 1], ['#e8b04a', 11, 3, 4, 1], ['#e88a9a', 15, 3, 1, 1]] },
+    nautilus: { art: ['................', '.....cccccc.....', '...cckcckcckc...', '..ccckcckcckcc..', '..cbbkbbkbbkbc..', '.cbbbbbbbbbbbbc.', '.cbbbbbbbbbbbbc.', '.cbbbbbbbbbbbbc.', '..bwdbbbbbbdwb..', '..ssssssssssss..', '..s.s.s.ss.s.s..', '..s.s.s.ss.s.s..', '................', '................', '................'],
+      hat: [['#f7f2e6', 4, 1, 8, 1], ['#efe3c8', 4, 0, 8, 1], ['#efe3c8', 5, -1, 6, 1], ['#fbf8f0', 6, -1, 2, 1], ['k', 4, 2, 8, 1]] },
+    squid: { art: ['......bbbb......', '...ssbbbbbbss...', '.ssssbbbbbbssss.', '...ssbbbbbbss...', '.....bbbbbb.....', '.....bbbbbb.....', '.....bbbbbb.....', '....bbbbbbbb....', '...bwdbbbbdwb...', '...bwwbbbbwwb...', '....bbbbbbbb....', '....s.ssss.s....', '...s..s..s..s...', '...b........b...', '..bb........bb..'],
+      hat: [['#b04a3c', 5, -1, 6, 1], ['#b04a3c', 5, 0, 6, 1], ['#6a2c2c', 4, 1, 8, 1]] },
+    crab: { art: ['................', '....d......d....', '....s......s....', '..sbbbbbbbbbbs..', '.bbbbbbbbbbbbbb.', 'bbbbbbbbbbbbbbbb', 'bkbkbbbbbbbbkbkb', '.bbbbbbbbbbbbbb.', 'bbs.ssbbbbss.sbb', 'b.b..s....s..b.b', 's.s.s......s.s.s', '................', '................', '................', '................'],
+      hat: [['#7a6a4a', 4, 5, 8, 1], ['#efe3c8', 5, 6, 6, 3], ['#c5bda8', 7, 7, 2, 1]] },
+    dumbo: { art: ['................', '.ss..........ss.', '.sss.bbbbbb.sss.', '..ssbbbbbbbbss..', '...bbbbkbbbbb...', '..bbkbbbbbbkbb..', '..bdbbbbbbbbdb..', '..bbbbbbbbbbbb..', '.bbbbbkbbbbbbbb.', '.sbbbbbbbbbbbbs.', 'sbsbsbsbsbsbsbsb', '................', '................', '................', '................'],
+      hat: [] },
+    octopus: { art: ['.....bbbbbb.....', '....bbbbbbbb....', '....bbbbbbbb....', '....bbbbbbbb....', '...bbbbbbbbbb...', '..bgddbbbbgddb..', '..bbbbbbbbbbbb..', '.bbbbbbbbbbbbbb.', 'bb.bb.bbbb.bb.bb', 'b..b..b..b..b..b', 'bb.b..b..b..b.bb', '...bb.b..b.bb...', '................', '................', '................'],
+      hat: [['#dcb878', 3, 2, 10, 1], ['#9a7a48', 4, 2, 1, 1], ['#9a7a48', 6, 2, 1, 1], ['#9a7a48', 8, 2, 1, 1], ['#9a7a48', 10, 2, 1, 1], ['#9a7a48', 12, 2, 1, 1], ['#c9a45e', 1, 2, 2, 2]] },
+    hermit: { art: ['......cc........', '.....cccc.......', '....pppppp......', '...cccccccc.....', '..cccppppccc....', '..cccccccccccc..', '...cccccccccc...', '....d.....d.....', '....s.....s.....', '..bbsbbbbbsbb...', '.bbbbbbbbbbbbbb.', 'bb.b.b..b.b.bbbb', 'b..b.b..b.b..bb.', '................', '................'],
+      hat: [['#efe3c8', 5, -1, 1, 3], ['#9fc7e8', 7, -1, 1, 3], ['#9fe0c4', 9, -1, 1, 3]] }
+  };
+  var NPC_BODY_HAT = { cuttle: 'beret', lobster: 'pencil', nautilus: 'toque', squid: 'cap', crab: 'apron', dumbo: 'none', octopus: 'rope', hermit: 'combs' };   /* 몸 틀마다 그려 둔 머리 (그 사람의 머리) — 다른 머리면 예전 NPC_HAT */
   function npcFace(cv, who) {   /* 그림 16×16 px, 그림 px 하나 = 기기 px 정수 (또렷하게) */
     var dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(3.5 * dpr)), c = cv.getContext('2d'), x, y, ch;   /* 11-21 UI 둘째: 초상 56px 쯤 (그림 px = 기기 px 정수) */
     cv.width = cv.height = 16 * k; cv.style.width = cv.style.height = (16 * k / dpr) + 'px';
     c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
-    for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
-      ch = NPC_ART[y].charAt(x); if (ch === '.') continue;
-      c.fillStyle = ch === 'b' ? who.color : ch === 's' ? npcShade(who.color, 0.78) : '#2a2620'; c.fillRect(x * k, (y + 1) * k, k, k);
+    var bd = who.body && NPC_BODY[who.body], art = bd ? bd.art : NPC_ART, hat = bd && who.hat === NPC_BODY_HAT[who.body] ? bd.hat : NPC_HAT[who.hat] || [];
+    var COL = { b: who.color, s: npcShade(who.color, 0.78), k: npcShade(who.color, 0.55), d: '#2a2620', w: '#f3ead6', c: '#efe3c8', o: '#e8a93a', g: '#d8b040', p: '#e88a9a' };
+    for (y = 0; y < art.length; y++) for (x = 0; x < 16; x++) {
+      ch = art[y].charAt(x); if (ch === '.') continue;
+      c.fillStyle = COL[ch] || '#2a2620'; c.fillRect(x * k, (y + 1) * k, k, k);
     }
-    (NPC_HAT[who.hat] || []).forEach(function (r) { c.fillStyle = r[0]; c.fillRect(r[1] * k, (r[2] + 1) * k, r[3] * k, r[4] * k); });
+    hat.forEach(function (r) { c.fillStyle = r[0] === 'k' ? COL.k : r[0]; c.fillRect(r[1] * k, (r[2] + 1) * k, r[3] * k, r[4] * k); });
   }
   function npcPlace(box) {   /* 장면 아래 가장자리 안쪽 8px · 모달 안이면 그 창 바로 위 (자리가 없으면 화면 위쪽). 기기 px 에 맞춘다 */
     var dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, sc = $('scene'), r = sc ? sc.getBoundingClientRect() : { left: 0, right: vw, bottom: vh };
@@ -7480,7 +7504,7 @@ var APP = (function () {
   function npcInit() {
     npcSync();
     ['clothes', 'goods', 'cafe', 'stylist'].forEach(function (id) {   /* 가게 문어 · 미용사 (11-24) 를 누르면 한마디 (V 갈래의 단추 — 없으면 건너뛴다). 말하는 중에 다시 누르면 다음으로 */
-      var b = $('btn-npc-' + id); if (b) b.addEventListener('click', function () { if (npcNow && npcNow.ln.id === id) npcNext(); else npcSay(id, 'talk'); });
+      var b = $('btn-npc-' + id); if (b) { b.addEventListener('click', function () { if (npcNow && npcNow.ln.id === id) npcNext(); else npcSay(id, 'talk'); }); if (NPCR && NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 12-01: 단추 이름은 그 사람의 이름 (마을 사람은 종이 다 달라서 '가게 문어' 라 부르지 않는다) */
     });
     [1, 2, 3, 4].forEach(function (i) {   /* 11-24: 집에 사는 문어 넷 — 낮 · 저녁엔 대본 한마디 (처음 · 그날 처음 · 집 안), 밤엔 자고 있다 (말하지 않는다 — 집 목소리 한 줄) */
       var id = 'sleep-' + i, b = $('btn-npc-' + id); if (b && NPCR) { b.addEventListener('click', function () { npcResident(id); }); if (NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 11-24: 단추 이름을 그 문어의 이름으로 (넷 모두 '집 문어' 였다) */
