@@ -275,8 +275,8 @@ three.js r128 UMD(`vendor/three.min.js`, 없으면 cdnjs `onerror` 폴백) 로 �
   360~430px 폭의 기본 구도에선 그 구석이 왼쪽 가장자리 밖이다 → `spotInfo('atticStair')` 가 `{ mode: 'edge', side, y }` 를 주고 `#btn-stair` 가 그쪽 가장자리의
   작은 계단 그림 단추가 된다 (CSS `#btn-stair[data-spot="edge"]`, 세로 자리 = 발치 높이). 계단이 40px 넘게 보이면 예전처럼 그림 위 투명 칸 (`over`). 계단 자르기는 270° 근처 (예전 90°).
 - **톡해서 걷는 동안에도 화면이 따라온다**: `playerWalkTo(anchor)` 가 걷는 동안 `PL.camGap` (문 0.5 m · 계단 1.5 m) 만큼 캐릭터가 화면 안에 들게 민다 (`plFollow`). 기본 구도의 문들은 이미 안이라 안 민다.
-- **마당 현관**: 마루와 계단 세 칸을 실제로 걷는다 (`plGroundY` — 통로 z = HZC ± 0.55). 집에서 나오면 마루 위 문 앞 (`yardAttic` (0.42, −1.1)) 에 서고,
-  계단을 한 칸 넘게 내려갔다 와야 (`PL.yardArm`) 문 앞에서 −x 로 밀어 들어간다. 문을 톡하면 계단 발치를 거쳐 올라간다.
+- **마당 현관**: 마루와 계단 세 칸을 실제로 걷는다 (`plGroundY` — 통로 z = HZC ± 0.55). 집에서 나오면 마루 위 문 앞 (`yardAttic` (0.42, −1.1)) 에 섰다가 문이 닫히면 계단 발치 (1.55, −0.95) 로 한 걸음 비켜서고 (11-24 `PL_CLEAR` — 쥔 채 나오면 비키지 않는다),
+  계단을 내려가 집에서 1.75 m 넘게 걸어갔다 와야 (`PL.yardArm` · 비키지 않았으면 예전처럼 한 칸 넘게 내려갔다 와야) 문 앞에서 −x 로 밀어 들어간다. 문을 톡하면 계단 발치를 거쳐 올라간다.
 - **위층 마네킹**: 흰 원피스 (몸판 · 어깨 · 분홍 허리 띠 · 퍼지는 치마 · 밑단). 톡 = 재봉틀과 같은 창 (단추 칸 `sewDoll` — `#btn-sew-doll`).
 - **물들이기는 물건마다**: `setPlayerDyes({ outfit: { id: '#hex' }, shoes: {…}, acc: {…} })` · `playerDyes()` · `dyeable(cat, id)`. 옷은 예전 범위 (`OUTFIT_MAIN`), 신발 (`SHOES_MAIN`) · 머리 장식 (`ACC_MAIN`) 은 그 물건의 주색만.
   예전 `setPlayerDye(hex)` 는 지금 입은 옷 하나에만 듣는다.

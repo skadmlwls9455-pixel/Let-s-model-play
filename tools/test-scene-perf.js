@@ -562,8 +562,8 @@ function harness() {
       'T7 문 앞까지 걷는 동안(DQ.pending) 스틱(−x) 무시 · playerInputAllowed false → 문 앞 앵커 도착 ' + JSON.stringify(t7c.arrived));
     ok(t7c.res && t7c.res.ok && t7c.view === 'play' && t7c.entered.place === 'play' && t7c.entered.group === 'play' && t7c.entered.foot === 0, 'T7 문을 지나 놀이방: 방이 바뀌면 발자국 0 (' + JSON.stringify(t7c.entered) + ')');
     ok(JSON.stringify(t7c.piDoor) === JSON.stringify([false, true]), 'T7 on.playerInput: 문 앞 걷기 시작에 false → 문이 닫히고 true, 그 사이 알림 없음 (' + JSON.stringify(t7c.piDoor) + ')');
-    ok(!t7c.resting.walking && t7c.resting.pending === '' && !t7c.stay.walking && !t7c.stay.moving && t7c.stay.pending === '' && Math.abs(t7c.stay.at[0] + 2.45) < 1e-6 && Math.abs(t7c.stay.at[2] + 0.33) < 1e-6,
-      'T7 문을 지난 뒤 들어온 문 앞(−2.45, −0.33)에 그대로 선다 — 쉬는 자리로 혼자 걸어가지 않는다 (11-10 · 1 s 뒤 ' + JSON.stringify(t7c.stay) + ')');
+    ok(t7c.stay.pending === '' && (Math.hypot(t7c.stay.at[0] + 1.55, t7c.stay.at[2] - 0.25) < 0.05 || t7c.stay.walking) && Math.hypot(t7c.stay.at[0] - 0.15, t7c.stay.at[2] - 0.45) > 1,
+      'T7 문을 지난 뒤 문 그림 앞에서 한 걸음 비켜선다 (−1.55, 0.25: 11-24 문 옆 잘못 누른 톡이 되돌아가지 않게) — 쉬는 자리 (0.15, 0.45) 로 혼자 걸어가지는 않는다 (11-10 · 1 s 뒤 ' + JSON.stringify(t7c.stay) + ')');
     ok(!t7c.cut.walking && t7c.cut.pending === '' && t7c.cut.input === null, 'T7 문 앞에서 스틱을 밀었다 놓으면 바로 선다 (walking ' + t7c.cut.walking + ' · 남은 걷기 없음)');
     ok(t7c.maxCalls <= 60 && t7c.foot >= 2, 'T7 놀이방에서 발자국 ' + t7c.foot + ' 개 보이며 걸어도 드로우콜 최대 ' + t7c.maxCalls + ' ≤ 60');
     ok(Math.abs(t7c.door[0] + 2.45) < 0.011 && Math.abs(t7c.door[2] + 0.33) < 1e-6, 'T7 놀이방 문 앞 앵커 (−2.45, −0.33) = 안쪽 경계까지 간다 (' + JSON.stringify(t7c.door) + ')');

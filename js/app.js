@@ -4661,7 +4661,7 @@ var APP = (function () {
       /* 스틱 가운데를 누른 자리로 (장면 안쪽으로 반 칸 여유) */
       var host = el.offsetParent || document.body, hr = host.getBoundingClientRect(), half = el.offsetWidth / 2;
       var cx = Math.max(hr.left + half + 4, Math.min(hr.right - half - 4, e.clientX)), cy = Math.max(hr.top + half + 4, Math.min(hr.bottom - half - 4, e.clientY));
-      stk.ox = cx; stk.oy = cy;
+      stk.ox = e.clientX; stk.oy = e.clientY;   /* 11-24 (갈래 P · 검증): 벡터는 진짜 누른 자리에서 잰다 — 그림만 장면 안쪽으로 당긴다. 당긴 자리에서 재면 왼쪽 · 아래 가장자리 40 px 안을 누르기만 해도 (끌지 않아도) 끝까지 민 것이 되어, 90 ms 톡이 문으로 걸어 들어가 되돌아갔다 */
       el.style.left = Math.round(cx - hr.left - half) + 'px'; el.style.top = Math.round(cy - hr.top - half) + 'px'; el.style.bottom = 'auto';
       el.classList.add('on');
       stickFromPointer(el, e);
