@@ -244,13 +244,13 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
     await yardGo(page);
     var d9 = await page.evaluate(async function () {
       var sc = APP.scene, A = sc.doorAnchors.yardAttic, rows = [], tick = function () { return new Promise(function (r) { setTimeout(r, 0); }); };
-      function stand(x, z) {   /* 세 걸음 (0.33 m) 을 다 나간 방향만 본다 — 벽에 막혀 덜 나간 방향은 되돌아올 때 지나쳐서 가릴 수 없다 */
+      function stand(x, z) {   /* 두 걸음 (0.33 m) 을 다 나간 방향만 본다 — 벽에 막혀 덜 나간 방향은 되돌아올 때 지나쳐서 가릴 수 없다. 11-24 (갈래 P · 걸음 1.5 배): 세 걸음 → 두 걸음 (3.3 m/s 면 0.05 s 두 번이 예전 세 번과 같은 0.33 m — 세 번이면 0.495 m 라 설 자리가 25 → 5 로 줄었다) */
         var full = 0;
         for (var k = 0; k < 8; k++) {
           var ix = Math.cos(k * Math.PI / 4), iy = Math.sin(k * Math.PI / 4);
-          sc.debugPlayerAt(x, z); sc.setPlayerInput(null); sc.debugSim(0.05, 1);   /* 11-22: 빈 입력 한 프레임 — 뛰기 (P 갈래: 0.6 s 넘게 쥐면 3.74 m/s) 의 쥔 시간이 방향마다 이어 쌓이지 않게 (쌓이면 나갈 때 · 올 때 걸음새가 달라 되돌아오지 못한다) */
-          sc.setPlayerInput({ x: ix, y: iy }); sc.debugSim(0.05, 3); var a = sc.player().at, went = Math.hypot(a[0] - x, a[2] - z);
-          sc.setPlayerInput({ x: -ix, y: -iy }); sc.debugSim(0.05, 3); sc.setPlayerInput(null); a = sc.player().at;
+          sc.debugPlayerAt(x, z); sc.setPlayerInput(null); sc.debugSim(0.05, 1);   /* 11-22: 빈 입력 한 프레임 — 뛰기 (P 갈래: 0.6 s 넘게 쥐면 5.6 m/s · 11-24 전 3.74) 의 쥔 시간이 방향마다 이어 쌓이지 않게 (쌓이면 나갈 때 · 올 때 걸음새가 달라 되돌아오지 못한다) */
+          sc.setPlayerInput({ x: ix, y: iy }); sc.debugSim(0.05, 2); var a = sc.player().at, went = Math.hypot(a[0] - x, a[2] - z);
+          sc.setPlayerInput({ x: -ix, y: -iy }); sc.debugSim(0.05, 2); sc.setPlayerInput(null); a = sc.player().at;
           if (went >= 0.3) { full++; if (Math.hypot(a[0] - x, a[2] - z) > 0.05) return false; }
         }
         return full >= 4;
@@ -587,7 +587,7 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
       await trial('yard', function () { sc.debugPlayerAt(6 * K, 6 * K); sc.wideFocus(); }, function () { return { x: 0, y: -1 }; }, 150, function (f) { return f % 9 === 4 ? 0.1 : 1 / 60; });
       await trial('village', function () { sc.debugPlayerAt(25 * K, 25 * K); sc.wideFocus(); }, function (f) { return f % 60 < 30 ? { x: 0.7, y: -0.7 } : { x: -0.7, y: -0.7 }; }, 180);
       await pump(APP.goRoom('attic')); sc.debugSim(0.05, 20);
-      await trial('attic', function () { }, function (f) { return f < 80 ? { x: -1, y: 0.2 } : { x: 1, y: -0.4 }; }, 160);
+      await trial('attic', function () { sc.debugPlayerAt(2.6, -0.6); }, function (f) { return f < 55 ? { x: -1, y: 0 } : { x: 1, y: 0 }; }, 110);   /* 11-24 (갈래 P · 걸음 1.5 배): 가구에 안 닿는 줄에서 잰다 — 예전 길 (80 프레임씩 비스듬히) 은 빨라진 걸음으로 상자 모서리와 뒷벽에 닿아, 미끄러지기 시작할 때 · 벗어날 때의 진짜 방향 틀기가 떨림으로 세어졌다 (3 번). 카메라는 그때도 0 번 */
       return out;
     });
     ['yard', 'village', 'attic'].forEach(function (k) { var v = sh[k], lim = k === 'village' ? 8 : 2;   /* 마을은 0.5 s 마다 방향을 튼다 (여섯 번) — 틀 때 한 번씩까지 (고치기 전 같은 길 100 번 남짓) */

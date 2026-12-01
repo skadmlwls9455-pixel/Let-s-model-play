@@ -8572,7 +8572,7 @@ async function scenarioPlayer7(browser) {
   ok(a.shop.join() === 'outfit:sailor,outfit:fisher,outfit:windbreak,outfit:cardigan,outfit:suit,shoes:hightop,acc:cap,acc:headphones,acc:scarf,acc:bag', 'P7 가게 물건 열 가지 (조개 4~36) ' + a.shop.join());
   ok(a.wearing === 'hair:tousle,outfit:octee,shoes:sneaker,acc:none' && a.wtags, 'P7 wearing(): 지금 입은 머리 · 옷 · 신발 · 장식과 낱말 (' + a.wearing + ')');
   ok(a.refuse === false && a.still === 'octee' && !a.user, 'P7 아직 없는 가게 옷은 입을 수 없다 (setPlayerPart false · 옷 그대로 · 가진 것 기록 없음)');
-  if (a.mode === '3d') ok(a.sp && a.sp.walk === 2.2 && Math.abs(a.sp.run - 3.74) < 0.01 && a.thumb === '64x64', 'P7 scene.playerSpeeds() 걷기 2.2 · 뛰기 3.74 · itemThumb 64 px 그림 ' + JSON.stringify([a.sp, a.thumb]));
+  if (a.mode === '3d') ok(a.sp && a.sp.walk === 3.3 && Math.abs(a.sp.run - 5.6) < 0.01 && a.thumb === '64x64', 'P7 scene.playerSpeeds() 걷기 3.3 · 뛰기 5.6 · itemThumb 64 px 그림 ' + JSON.stringify([a.sp, a.thumb]));
   /* 옷장의 잠긴 칸: 옷 갈래에 다섯 · 누르면 한 줄 · 입은 옷은 그대로. 가지면 (ownItem) 풀리고 입을 수 있다 · 새로 열어도 남는다 */
   await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');
   await page.click('#set-look-open'); await page.waitForSelector('#look-sheet[open]');
