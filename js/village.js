@@ -226,7 +226,9 @@ var VILLAGE = (function () {
   /* ── 들어가는 방 (11-21 밤, 주인: "옷가게 맵을 아예 따로 만들고 마네킹에 입혀진 거를 입어보고 살 수 있는" — 계약 C10). 방 좌표 [m]: 원점 = 바닥 가운데 · 바닥 y 0 ·
      뒷벽 = −x · −z (기본 각에서 보이는 두 벽) · 문은 앞벽 (+z). half = 반폭 [hx, hz] · door = 들어와 서는 자리 · face = 그때 보는 쪽 ·
      slots = 이름 붙은 자리 [x, y, z, 보는 쪽] (마네킹 받침 · 문어 · 거울 …: 다른 갈래가 여기에 그리거나 세운다) ·
-     spots = 누르는 자리 { key, btn, label, x, y, z, r, stand: [x, z] } · boxes [x0, z0, x1, z1] · circles [x, z, r] = 부딪힘 · lights = 등 둘 ── */
+     spots = 누르는 자리 { key, btn, label, x, y, z, r, stand: [x, z] } · boxes [x0, z0, x1, z1] · circles [x, z, r] = 부딪힘 · lights = 등 둘.
+     '밖으로' (roomExit) 의 누르는 상자는 문 깔개 위 (앞벽 hz − 0.25 · 높이 0.15 · r 0.3) — 들어와 선 자리 (door) 를 덮지 않게: 12-01 (갈래 P 발견) 예전 문 앞 1 m 상자는 막 들어온 캐릭터 몸을 통째로 덮어
+     몸 둘레 톡 절반이 밖으로 나갔다 (장면의 vilExitTapBlocked 가 몸 위 · 막 들어온 뒤 톡도 거른다) ── */
   var HP = Math.PI / 2;
   function mqSpots() { return [0, 1, 2, 3].map(function (i) { var x = -1.2 + i * 1.05; return { key: 'mq' + i, btn: 'btn-mq-' + i, label: ['첫째', '둘째', '셋째', '넷째'][i] + ' 마네킹', x: x, y: 0.95, z: -1.95, r: 0.42, stand: [x, -1.05] }; }); }
   function shelfSpots() { return [0, 1, 2, 3, 4, 5].map(function (i) { var back = i < 3, x = back ? [-1.75, -0.7, 1.95][i] : -2.3, z = back ? -2.1 : -0.95 + (i - 3) * 1.05; return { key: 'shelf' + i, btn: 'btn-shelf-' + i, label: ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'][i] + ' 선반', x: x, y: 0.95, z: z, r: 0.42, stand: back ? [i === 2 ? x - 0.25 : x, -1.3] : [-1.5, z] }; }); }
@@ -238,7 +240,7 @@ var VILLAGE = (function () {
         { key: 'roomMirror', btn: 'btn-room-mirror', label: '거울', x: -2.72, y: 0.95, z: 0.9, r: 0.5, stand: [-1.85, 0.9] },
         { key: 'roomCounter', btn: 'btn-room-counter', label: '계산대', x: -1.83, y: 0.7, z: -1.75, r: 0.4, stand: [-2.25, -1.2] },   /* 계산대 앞 왼쪽 (옷걸이와 사이) (문어 · 계산대와 한 줄로 겹치지 않게) */
         { key: 'roomKeeper', btn: 'btn-npc-clothes', label: '가게 문어', x: -2.6, y: 1.1, z: -2.25, r: 0.4, stand: [-1.6, -1.2] },
-        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.2, y: 0.5, z: 2.5, r: 0.5, stand: [1.2, 2.0] }]),
+        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.2, y: 0.15, z: 2.35, r: 0.3, stand: [1.2, 2.0] }]),
       boxes: [[-2.95, -2.0, -1.45, -1.5], [-2.95, -0.95, -2.55, 0.35], [2.0, 0.25, 2.9, 0.95], [-1.5, 2.2, -0.1, 2.55], [-2.95, 0.6, -2.6, 1.2], [-2.95, 1.55, -1.75, 2.55]],
       circles: [[-1.2, -1.95, 0.4], [-0.15, -1.95, 0.4], [0.9, -1.95, 0.4], [1.95, -1.95, 0.4], [2.7, -2.3, 0.22], [2.7, -0.6, 0.18], [2.75, 1.4, 0.15]] },   /* … 화분 · 모자걸이 · 스탠드 등 */
     cafe: { name: '카페', half: [3.2, 2.6], wallH: 2.2, door: [0.5, 2.0], face: Math.PI, lights: [[0.9, 1.9, -0.9], [-1.2, 1.9, 0.8]],
@@ -250,7 +252,7 @@ var VILLAGE = (function () {
         { key: 'cafeSeat', btn: 'btn-cafe-seat', label: '카페 자리', x: -0.88, y: 0.45, z: 0.3, r: 0.4, stand: [-0.88, 0.95] },
         { key: 'cafeLp', btn: 'btn-cafe-lp', label: '레코드', x: -2.82, y: 0.85, z: 1.1, r: 0.55, stand: [-2.0, 1.1] },
         { key: 'roomKeeper', btn: 'btn-npc-cafe', label: '가게 문어', x: 0.2, y: 1.0, z: -2.25, r: 0.4, stand: [-0.15, -1.1] },
-        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 0.5, y: 0.5, z: 2.5, r: 0.5, stand: [0.5, 2.0] }],
+        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 0.5, y: 0.15, z: 2.35, r: 0.3, stand: [0.5, 2.0] }],
       boxes: [[-0.2, -2.0, 3.15, -1.5], [-3.15, -0.25, -2.6, 2.2]],
       circles: [[-1.6, 0.3, 0.36], [1.9, 0.3, 0.36], [2.45, 1.7, 0.36], [-0.88, 0.3, 0.16], [-2.2, 0.3, 0.16], [1.9, -0.4, 0.16], [2.62, 0.3, 0.16], [2.45, 1.05, 0.16], [-2.85, -2.25, 0.25], [-2.85, -0.05, 0.2]] },
     goods: { name: '잡화점', half: [2.6, 2.4], wallH: 2.2, door: [1.9, 1.8],   /* 문은 앞벽 오른쪽 (들어서면 계산대의 문어가 화면에 든다) */ face: Math.PI, lights: [[-0.4, 1.9, -0.4], [1.2, 1.9, 0.6]],
@@ -259,7 +261,7 @@ var VILLAGE = (function () {
       spots: shelfSpots().concat([
         { key: 'roomCounter', btn: 'btn-room-counter', label: '계산대', x: 1.05, y: 0.7, z: -1.55, r: 0.4, stand: [1.05, -0.85] },
         { key: 'roomKeeper', btn: 'btn-npc-goods', label: '가게 문어', x: 0.45, y: 1.0, z: -2.05, r: 0.4, stand: [0.35, -0.85] },
-        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.9, y: 0.5, z: 2.3, r: 0.5, stand: [1.9, 1.8] }]),
+        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.9, y: 0.15, z: 2.15, r: 0.3, stand: [1.9, 1.8] }]),
       boxes: [[-0.2, -1.8, 1.35, -1.3], [-2.25, -2.35, -0.2, -1.95], [1.45, -2.35, 2.45, -1.95], [-2.55, -1.45, -2.15, 1.65]],
       circles: [[2.35, 0.6, 0.24], [2.4, 1.15, 0.2], [-0.9, 2.0, 0.24], [-0.45, 2.1, 0.24], [0.3, 2.05, 0.15], [-2.25, 2.05, 0.2]] },   /* 통 둘 · 자루 둘 · 물뿌리개 · 화분 */
     /* 공연장 (주인 11-22 00:05: "카페나 콘테스트도 아예 맵을 따로") — 뒷벽 앞의 높인 무대 (0.3 m) 와 방 안으로 뻗은 길 (캣워크), 막, 조명 둘, 길을 보는 심사석 셋, 구경 벤치 둘, 무대 뒤 구석 (옷걸이 · 거울), 벽의 결과판 */
@@ -271,7 +273,7 @@ var VILLAGE = (function () {
         { key: 'hallStage', btn: 'btn-hall-stage', label: '무대', x: 0, y: 0.6, z: 0.9, r: 0.55, stand: [-0.95, 1.55] },
         { key: 'hallRack', btn: 'btn-hall-rack', label: '옷걸이와 거울', x: -2.9, y: 0.9, z: 1.6, r: 0.5, stand: [-2.1, 1.6] },
         { key: 'hallBoard', btn: 'btn-hall-board', label: '결과판', x: -3.44, y: 1.45, z: -0.2, r: 0.55, stand: [-2.55, 0.9] },
-        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 2.6, y: 0.5, z: 2.9, r: 0.5, stand: [2.6, 2.4] }],
+        { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 2.6, y: 0.15, z: 2.75, r: 0.3, stand: [2.6, 2.4] }],
       boxes: [[-2.3, -2.95, -0.5, -1.55], [0.5, -2.95, 2.3, -1.55], [1.9, -1.15, 2.4, 1.05], [-3.3, -1.1, -2.85, 0.35], [-2.5, -1.1, -2.05, 0.35], [-3.45, 1.15, -2.7, 2.05], [-2.65, 2.5, -1.3, 2.85]],   /* … 무대 뒤 옷걸이 · 가림막 */
       circles: [[-1.25, -1.3, 0.14], [1.25, -1.3, 0.14], [2.75, -0.75, 0.2], [2.75, -0.05, 0.2], [2.75, 0.65, 0.2], [-3.22, 2.45, 0.22], [3.15, 1.6, 0.22]] }
   };
@@ -280,7 +282,7 @@ var VILLAGE = (function () {
   function homeRoom(name, look, num) {
     return { name: name, home: true, look: look, half: [2.2, 2.0], wallH: 2.2, door: [1.3, 1.4], face: Math.PI, lights: [[-0.7, 1.9, -0.3], [1.2, 1.9, 0.7]],
       slots: { bed: [-1.45, 0.44, -1.5, HP], table: [-1.55, 0.32, 0.45, HP], tableTop: [-0.85, 0.5, 0.45, 0], job: [1.85, 0, -0.6, -HP], exit: [1.3, 0, 1.85, 0] },
-      spots: [{ key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.3, y: 0.5, z: 1.9, r: 0.5, stand: [1.3, 1.4] },
+      spots: [{ key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.3, y: 0.15, z: 1.75, r: 0.3, stand: [1.3, 1.4] },
         { key: 'roomResident', btn: 'btn-npc-sleep-' + num, label: '집 문어', x: -1.55, y: 0.75, z: 0.45, r: 0.42, stand: [-0.45, -0.55] }],   /* 사는 문어 (식탁 · 침대 — 장면이 따라 옮기고, 집에 없으면 끈다) */
       boxes: [[-2.15, -1.95, -0.75, -1.05], [1.75, -1.75, 2.15, 0.45]],   /* 침대 · 일 자리 선반 (오른쪽 벽) */
       circles: [[-0.85, 0.45, 0.42], [-1.55, 0.45, 0.17], [-0.85, 1.15, 0.17], [-1.75, 1.55, 0.2], [1.4, -1.6, 0.24]] };   /* 식탁 · 걸상 둘 · 화분 · 바닥의 일 물건 (상자 · 바구니 · 통) */
@@ -295,7 +297,7 @@ var VILLAGE = (function () {
     spots: [
       { key: 'salonChair', btn: 'btn-salon-chair', label: '미용 의자', x: -0.3, y: 0.8, z: -1.15, r: 0.45, stand: [-0.3, -0.35] },
       { key: 'roomKeeper', btn: 'btn-npc-stylist', label: '미용사 문어', x: 0.55, y: 1.0, z: -1.2, r: 0.4, stand: [0.75, -0.3] },
-      { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.5, y: 0.5, z: 2.0, r: 0.5, stand: [1.5, 1.5] }],
+      { key: 'roomExit', btn: 'btn-room-exit', label: '밖으로', x: 1.5, y: 0.15, z: 1.85, r: 0.3, stand: [1.5, 1.5] }],
     boxes: [[-0.75, -1.5, 0.15, -0.8], [-2.35, -2.05, -1.05, -1.45], [1.95, -1.6, 2.35, -0.6], [1.75, -0.45, 2.15, 0.75]],   /* 의자 · 세면대 · 병 선반 · 벤치 */
     circles: [[0.55, -1.2, 0.28], [-2.05, 1.65, 0.22]] };   /* 미용사 · 화분 */
   var CAFE_DOOR = [36.95, 4.4];   /* 카페 입구: 덱의 앞 (광장 쪽) 가장자리에 선 문틀 — 길을 걸어 내려오면 정면으로 보인다 (리드 검토 11-22) */
@@ -313,7 +315,7 @@ var VILLAGE = (function () {
       homeDoor('inHome1', 'btn-in-home-1', '숲길 집 들어가기', 'home1', 'home1'), homeDoor('inHome2', 'btn-in-home-2', '마을 길 집 들어가기', 'home2', 'empty'),   /* 예전 '빈 집' (터 이름 empty 는 그대로) — 이제 문어가 산다 */
       homeDoor('inHome3', 'btn-in-home-3', '광장 집 들어가기', 'home3', 'home3'), homeDoor('inHome4', 'btn-in-home-4', '숲길 건너 집 들어가기', 'home4', 'home4'),
       homeDoor('inSalon', 'btn-in-salon', '미용실 들어가기', 'salon', 'salon'),
-      { key: 'inHall', btn: 'btn-in-hall', label: '공연장 들어가기', room: 'hall', s: STAGE.c[0] + 2.4 * K, t: STAGE.c[1] + 1.9 * K, y: 0.9, r: 0.5, stand: [STAGE.c[0] + 3.3 * K, STAGE.c[1] + 1.0 * K] }];
+      { key: 'inHall', btn: 'btn-in-hall', label: '공연장 들어가기', room: 'hall', s: STAGE.c[0] + 2.4 * K - 0.3, t: STAGE.c[1] + 1.9 * K + 0.3, y: 0.85, r: 0.45, stand: [STAGE.c[0] + 3.3 * K, STAGE.c[1] + 1.0 * K] }];   /* 12-01 검토: 문짝 쪽으로 0.3 m (서는 자리에서 먼 쪽) — 공연장에서 나와 선 캐릭터의 몸 · 머리를 덮어, 내 캐릭터를 누르면 도로 들어갔다 (다른 문 여덟은 몸을 안 덮는다) */
   })();
   /* 광장 무대 (주말 콘테스트): 기다리는 자리 · 걷는 길 넷 · 심사 자리 셋 · 시상대 넷 — (s, t) */
   /* 콘테스트의 자리 (공연장 방 안 좌표): 기다리는 곳 (무대 뒤 구석) · 걷는 길 넷 (계단 → 길 끝 → 무대 앞 → 무대 가운데) · 심사 자리 셋 · 시상대 넷 (무대 위, y = 바닥에서) · 경쟁 문어가 기다리는 줄 */

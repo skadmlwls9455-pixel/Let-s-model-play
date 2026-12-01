@@ -420,6 +420,88 @@ async function village(page) {
       ok(tB.roomBody && tB.roomBody.goods && tB.roomBody.hall && tB.roomBody.home, '방 안 메시도 바꾼 몸 틀로 다시 굽는다 (가게 keeper → 게 · 공연장 심사 → 오징어 · 집 4 식탁 → 랍스터: ' + JSON.stringify(tB.roomBody) + ')');
       ok(tB.squidSleepTop != null && tB.squidSleepTop < tB.squidTop * 0.6, '자는 오징어는 반듯이 눕는다 (꼭대기 ' + (tB.squidSleepTop || 0).toFixed(2) + ' < 선 몸 ' + tB.squidTop.toFixed(2) + ' × 0.6 — 선 채 눌리거나 머리판에 기댄 꼴이 아니다)');
     }
+    /* A11. 12-01 (갈래 P 발견 · 리드 — 주인의 '와리가리' 와 같은 병): 방에 들어서면 내 캐릭터가 문 안 자리에 서는데 '밖으로' 칸 (문 앞 1 m 상자 — 107×121 px) 이 그 몸을 덮어,
+       몸 둘레 톡 절반이 밖으로 나갔다 (아홉 방 모두). 다락 문과 같은 규칙: ① 몸 위 톡 (가운데 · 발 · 양옆 · 머리) 은 '밖으로' 가 아니다 ② 방이 보이고 0.8 s 안의 톡은 '밖으로' 가 아니다
+       ③ 그래도 문 깔개 ('밖으로' 그림 상자의 몸 밖) 는 0.9 s 뒤 '밖으로' · 캐릭터 둘레 7×7 격자의 몸 밖 점 가운데 '밖으로' 는 여덟 이하 (예전 13).
+       진짜 손가락 (터치): 들어서고 1.5 s 뒤 몸 가운데 · 발을 눌러도 방 그대로, 문 깔개를 누르면 나간다 */
+    if (hasRooms) {
+      lap('A11. 밖으로 톡');
+      var tX = await page.evaluate(async function () {
+        var sc = APP.scene, r = { rooms: {}, bad: [] }, KEYS = ['clothes', 'goods', 'cafe', 'salon', 'hall', 'home1', 'home2', 'home3', 'home4'];
+        __V.clock(13); __V.at(30, 0);
+        for (var k of KEYS) {
+          var e = null; sc.enterRoom(k).then(function (x) { e = x; }); await __V.run(600, function () { return e !== null; });
+          if (!e || !e.ok) { r.bad.push(k + ' 못 들어감 ' + JSON.stringify(e)); continue; }
+          var s, cx, ty, fy, H, hw, q = {};
+          var geo = function () { s = document.getElementById('scene').getBoundingClientRect(); var p = sc.player(), top = sc.project(p.at[0], p.height + 0.08, p.at[2]), foot = sc.project(p.at[0], -0.05, p.at[2]); cx = s.left + top.x; ty = s.top + top.y; fy = s.top + foot.y; H = fy - ty; hw = Math.max(10, H * 0.3); };   /* 잴 때마다 새로 — 방 화면이 들어선 뒤 몇 px 따라 움직인다 */
+          geo();
+          var isExit = function (x, y) { var kk = sc.pickAt(x, y); return !!(kk && kk.kind === 'spot' && kk.id === k + '.roomExit'); };
+          var onBody = function (x, y) { return y >= ty - 8 && y <= fy + 8 && Math.abs(x - cx) <= hw + 7; };   /* 장면의 몸 상자 (키의 0.3 + 5 px · 위아래 6 px) 밖이 확실한 점만 '몸 밖' */
+          var clear = function (x, y) { return !(y >= ty - 12 && y <= fy + 12 && Math.abs(x - cx) <= hw + 12); };   /* 몸 상자에서 넉넉히 떨어진 점 (장면 상자와 시험의 셈이 몇 px 어긋나도 몸이 아니게) */
+          var matPt = function () { var b = sc.spotRect(k + '.roomExit'), best = null, bd = 1e9; if (!b || !b.art) return null; for (var yy = b.art.t + 3; yy < b.art.b - 2; yy += 3) for (var xx = b.art.l + 3; xx < b.art.r - 2; xx += 3) { var X = s.left + xx, Y = s.top + yy, dd = Math.hypot(X - cx, Y - fy); if (clear(X, Y) && X > s.left + 2 && X < s.right - 2 && dd < bd) { bd = dd; best = [X, Y]; } } return best; };   /* 문 깔개에서 발에 가장 가까운 몸 밖 점 */
+          var m0 = matPt(); q.early = m0 ? isExit(m0[0], m0[1]) : null;
+          await new Promise(function (res) { setTimeout(res, 900); });   /* ② 은 진짜 시각 (performance.now) — 시뮬레이션 (debugSim) 만 밀어선 0.8 s 가 안 지난다. '밖으로' 톡을 기대하는 검사는 들어선 뒤 진짜 0.8 s 를 기다린다 */
+          geo(); q.body = [['mid', cx, (ty + fy) / 2], ['feet', cx, fy - 2], ['left', cx - hw * 0.6, (ty + fy) / 2], ['right', cx + hw * 0.6, (ty + fy) / 2], ['head', cx, ty + H * 0.15], ['armL', cx - hw - 2, ty + H * 0.65], ['armR', cx + hw + 2, ty + H * 0.65], ['toe', cx, fy + 4]].filter(function (b) { return isExit(b[1], b[2]); }).map(function (b) { return b[0]; });
+          var m1 = matPt(); q.mat = m1 ? isExit(m1[0], m1[1]) : null;
+          var n = 0, hit = 0; for (var j = 0; j < 7; j++) for (var i = 0; i < 7; i++) { var x = cx - 2.5 * hw + i * (5 * hw / 6), y = ty - 0.3 * H + j * (1.6 * H / 6); if (onBody(x, y)) continue; n++; if (isExit(x, y)) hit++; }
+          q.grid = [hit, n];
+          var lv = null; sc.leaveRoom().then(function (x) { lv = x; }); await __V.run(500, function () { return lv !== null; }); await __V.run(10);
+          /* 나와서 문 앞 (stand) 에 선 내 캐릭터의 몸 위 톡은 그 문 (들어가기) 이 아니다 — 12-01 검토: 공연장 문 칸이 나온 캐릭터의 몸 · 머리를 덮어 도로 들어갔다 (반대쪽 와리가리) */
+          var dk = VILLAGE.DOORS.filter(function (d) { return d.room === k; })[0].key, s2 = document.getElementById('scene').getBoundingClientRect(), p2 = sc.player(), t2 = sc.project(p2.at[0], p2.height + 0.08, p2.at[2]), f2 = sc.project(p2.at[0], -0.05, p2.at[2]);
+          var c2 = s2.left + t2.x, y0 = s2.top + t2.y, y1 = s2.top + f2.y, w2 = Math.max(6, (y1 - y0) * 0.3);
+          q.door = [['mid', c2, (y0 + y1) / 2], ['feet', c2, y1 - 2], ['left', c2 - w2, (y0 + y1) / 2], ['right', c2 + w2, (y0 + y1) / 2], ['head', c2, y0 + (y1 - y0) * 0.1]].filter(function (b) { var kk = sc.pickAt(b[1], b[2]); return !!(kk && kk.id === dk); }).map(function (b) { return dk + ':' + b[0]; });
+          r.rooms[k] = q;
+        }
+        return r;
+      });
+      var RX = tX.rooms, ks = Object.keys(RX);
+      ok(tX.bad.length === 0 && ks.length === 9, '아홉 방에 들어선다' + (tX.bad.length ? ' — ' + tX.bad.join(' | ') : ''));
+      ok(ks.every(function (k) { return RX[k].early === false; }), '방이 보이고 0.8 s 안: 문 깔개 톡도 밖으로가 아니다 (' + ks.map(function (k) { return k + ' ' + RX[k].early; }).join(' · ') + ')');
+      ok(ks.every(function (k) { return RX[k].body.length === 0; }), '몸 위 톡 (가운데 · 발 · 양옆 · 머리 · 팔 끝 · 발끝) 은 밖으로가 아니다 ' + JSON.stringify(ks.map(function (k) { return k + ':' + RX[k].body.join('/'); })));
+      ok(ks.every(function (k) { return RX[k].door && RX[k].door.length === 0; }), '나와서 문 앞에 선 캐릭터의 몸 위 톡은 그 방 문 (들어가기) 이 아니다 ' + JSON.stringify(ks.map(function (k) { return RX[k].door; }).filter(function (d) { return d && d.length; })));
+      ok(ks.every(function (k) { return RX[k].mat === true; }), '0.9 s 뒤 문 깔개 (밖으로 그림 상자의 몸 밖) 는 밖으로 (' + ks.map(function (k) { return k + ' ' + RX[k].mat; }).join(' · ') + ')');
+      ok(ks.every(function (k) { return RX[k].grid[0] <= 8; }), '캐릭터 둘레 7×7 격자의 몸 밖 점 가운데 밖으로는 여덟 이하 (예전 13): ' + ks.map(function (k) { return k + ' ' + RX[k].grid.join('/'); }).join(' · '));
+      for (var rk2 of ['home1', 'clothes']) {   /* 진짜 손가락 — 누를 자리는 누르기 바로 전에 잰다 (방 화면이 캐릭터 쪽으로 천천히 따라가 몇 초 사이에 자리가 옮겨진다) */
+        var inOk = await page.evaluate(async function (k) { var sc = APP.scene, e = null; sc.enterRoom(k).then(function (x) { e = x; }); await __V.run(600, function () { return e !== null; }); await new Promise(function (res) { setTimeout(res, 1500); }); return !!(e && e.ok); }, rk2);
+        var ptsAt = function (k) {
+          return page.evaluate(function (k) {
+            var sc = APP.scene, s = document.getElementById('scene').getBoundingClientRect(), p = sc.player(), top = sc.project(p.at[0], p.height + 0.08, p.at[2]), foot = sc.project(p.at[0], -0.05, p.at[2]);
+            var cx = s.left + top.x, ty = s.top + top.y, fy = s.top + foot.y, hw = Math.max(10, (fy - ty) * 0.3), b = sc.spotRect(k + '.roomExit'), mat = null, bd = 1e9;
+            if (b && b.art) for (var yy = b.art.t + 3; yy < b.art.b - 2; yy += 3) for (var xx = b.art.l + 3; xx < b.art.r - 2; xx += 3) {   /* 문 깔개에서 발에 가장 가까운 몸 밖 점 — 장면 그림 위 (스틱 구역 같은 앱 칸 위가 아닌) 를 먼저: 스틱 구역은 0.4 s 안에 뗀 톡만 장면에 넘기는데 이 시험 브라우저는 그 사이에 그리기가 끼어 넘길 수 있다 */
+              var X = s.left + xx, Y = s.top + yy, e0 = document.elementFromPoint(X, Y), dd = Math.hypot(X - cx, Y - fy) + (e0 && e0.tagName === 'CANVAS' ? 0 : 1000);
+              if (!(Y >= ty - 12 && Y <= fy + 12 && Math.abs(X - cx) <= hw + 12) && X > s.left + 2 && X < s.right - 2 && dd < bd) { bd = dd; mat = [X, Y]; }
+            }
+            var el = mat && document.elementFromPoint(mat[0], mat[1]);
+            return { mid: [cx, (ty + fy) / 2], feet: [cx, fy - 2], mat: mat, under: el ? (el.id || el.tagName) : null, pick: mat ? (sc.pickAt(mat[0], mat[1]) || {}).id : null };
+          }, k);
+        };
+        if (!inOk) { ok(false, rk2 + ' 진짜 손가락: 방에 못 들어감'); continue; }
+        var stay = [], tp;
+        for (var wh of ['mid', 'feet']) { tp = await ptsAt(rk2); await page.touchscreen.tap(tp[wh][0], tp[wh][1]); stay.push(wh + ':' + await page.evaluate(async function () { await __V.run(60); return APP.scene.inRoom(); })); }
+        tp = await ptsAt(rk2); if (!tp.mat) { ok(false, rk2 + ' 진짜 손가락: 문 깔개 점 없음 ' + JSON.stringify(tp)); continue; }
+        await page.touchscreen.tap(tp.mat[0], tp.mat[1]);
+        var gone = await page.evaluate(async function () { await __V.run(500, function () { return APP.scene.inRoom() === null; }); await __V.run(10); return APP.scene.inRoom(); });
+        if (gone !== null) await page.evaluate(async function () { var lv = null; APP.scene.leaveRoom().then(function (x) { lv = x; }); await __V.run(500, function () { return lv !== null; }); await __V.run(10); });
+        ok(stay.join() === 'mid:' + rk2 + ',feet:' + rk2 && gone === null, rk2 + ' 진짜 손가락: 몸 가운데 · 발 톡은 방 그대로 (' + stay.join(' ') + ') · 문 깔개 톡은 밖으로 (' + gone + ' · 누른 곳 ' + tp.under + ' · ' + tp.pick + ')');
+      }
+      /* 스틱 (다락 문과 같은 규칙 — 갈래 P 의 PL.backDoor): 들어선 자리가 문 밀기 선에서 0.3 m 라 문 쪽 (화면 왼쪽 아래) 으로 0.1 s 만 밀어도 나갔다.
+         들어서자마자 여덟 방향 0.1 s · 문 쪽 셋 0.3 s 밀어도 그 방 그대로 · 문 쪽으로 0.7 s 밀면 나간다 (잠그지 않고 늦출 뿐) · 한 번 1.6 m 벗어나면 예전대로 — 60 fps */
+      var tS = await page.evaluate(async function () {
+        var sc = APP.scene, tick = function () { return new Promise(function (q) { setTimeout(q, 0); }); }, out = { flick: [], straight: {} };
+        var DIRS = { right: [1, 0], 'up-right': [0.707, 0.707], up: [0, 1], 'up-left': [-0.707, 0.707], left: [-1, 0], 'down-left': [-0.707, -0.707], down: [0, -1], 'down-right': [0.707, -0.707] };
+        async function enter(k) { if (sc.inRoom() === k) return true; var e = null; sc.enterRoom(k).then(function (x) { e = x; }); await __V.run(600, function () { return e !== null; }); return !!(e && e.ok); }
+        async function leave() { if (!sc.inRoom()) return; var lv = null; sc.leaveRoom().then(function (x) { lv = x; }); await __V.run(500, function () { return lv !== null; }); await __V.run(4); }
+        async function push(v, frames) { for (var f = 0; f < frames; f++) { sc.setPlayerInput({ x: v[0], y: v[1] }); sc.debugSim(1 / 60, 1); if (f % 6 === 5) await tick(); } sc.setPlayerInput(null); for (f = 0; f < 60; f++) { sc.debugSim(1 / 60, 1); if (f % 10 === 9) await tick(); } }
+        var tries = [['home1', 6, Object.keys(DIRS)], ['home1', 18, ['left', 'down-left', 'down']], ['clothes', 6, ['left', 'down-left', 'down']], ['clothes', 18, ['left', 'down-left', 'down']]];
+        for (var t of tries) for (var d of t[2]) { await leave(); if (!(await enter(t[0]))) { out.flick.push(t[0] + ' 못 들어감'); continue; } await push(DIRS[d], t[1]); if (sc.inRoom() !== t[0]) out.flick.push(t[0] + ' ' + d + ' ' + t[1] + 'f → ' + sc.inRoom()); }
+        for (var k of ['home1', 'clothes']) { await leave(); await enter(k); await push(DIRS['down-left'], 42); out.straight[k] = sc.inRoom(); }
+        await leave(); await enter('home1'); await push(DIRS['up-right'], 66); out.away = sc.roomReg.home1.pushOut; await leave();
+        return out;
+      });
+      ok(tS.flick.length === 0, '스틱: 들어서자마자 여덟 방향 0.1 s · 문 쪽 셋 0.3 s 밀어도 그 방 그대로 (집 · 옷가게) ' + JSON.stringify(tS.flick));
+      ok(tS.straight.home1 === null && tS.straight.clothes === null, '스틱: 문 쪽으로 0.7 s 밀면 나간다 (집 ' + tS.straight.home1 + ' · 옷가게 ' + tS.straight.clothes + ')');
+      ok(tS.away === true, '스틱: 들어선 자리를 한 번 1.6 m 벗어나면 문 밀기는 예전대로 (pushOut ' + tS.away + ')');
+    }
     ok(o.errs.length === 0, '오류 없음 (낮): ' + o.errs.slice(0, 3).join(' | '));
     await o.ctx.close();
 
