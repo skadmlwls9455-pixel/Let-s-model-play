@@ -1753,6 +1753,7 @@ var SCENE3D = (function () {
        → 바닥을 0.1 m 칸으로 나눠 칸마다 '가장 가까운 가구 · 계단까지의 틈' 을 재 두고 (navBuild — 가구 배치 열쇠가 바뀌면 다시), A* 로 간다 (navPlan):
          · 틈 ≥ 0.42 m (몸 반지름 OCT_PAD) 은 그냥 · 0.2 ~ 0.42 m 는 비싸게 (가구에 붙어 가지 않되, 상자 옆 자리 · 좁은 틈에서 출발 · 도착은 된다) · 0.2 m 아래 = 막힘
          · 길이 없으면 가장 낮은 가구부터 하나씩 '넘어도 됨' 으로 다시 → 그 가구 위 칸들이 폴짝 한 번 (높이 = 가구 키 + 0.12 m)
+         · 걸어갈 길이 곧은 거리 × 2 + 1.5 m 보다 멀어도 (리드 11-24) 같은 차례로 폴짝 길을 보고, 1 s 넘게 빠르면 그쪽 (navPlan)
          · 칸 길은 당겨서 줄이고 (곧은 마디가 끝점에서 멀어질수록 틈이 늘어야 — 좁은 자리는 마디 끝으로 남는다) 꺾인 곳은 2차 곡선으로 둥글린다 (틈을 줄이지 않는 데까지)
        걸음 빠르기 · 의식 박자 · 소리는 그대로 — 길만 바뀐다 (길이 길어지면 그만큼 더 걷는다). 다락 · 위층 (문어가 미용실에 올라가 있을 때) */
     var NAV = { key: '', nav: null, builds: 0, last: null, hopNow: false, hopSq: 0, decal: false, warm: 0 }, NAV_CELL = 0.1, NAV_RMIN = 0.2, NAV_HOP_TOP = 0.12;   /* hopNow = 이 프레임에 가구 위로 폴짝 중 (접지 그림자를 줄인다) · hopSq = 그 폴짝의 몸 눌림 (+ 웅크림 · 내려앉음 / − 늘어남) */
@@ -1778,20 +1779,20 @@ var SCENE3D = (function () {
     function navCellOf(nav, x, z) { var s = nav.spec, i = Math.round((x - s.x0) / nav.c), j = Math.round((z - s.z0) / nav.c); i = Math.max(0, Math.min(nav.nx - 1, i)); j = Math.max(0, Math.min(nav.nz - 1, j)); return j * nav.nx + i; }
     function navXZ(nav, id) { var s = nav.spec, i = id % nav.nx, j = (id - i) / nav.nx; return [s.x0 + i * nav.c, s.z0 + j * nav.c]; }
     /* 칸 비용: 틈이 rIn 넘으면 1 · rMin ~ rIn 이면 1 ~ 9 (가구에 붙어 가지 않게) · rMin 아래 = 막힘 (hop 이면 무른 가구는 지나되 비싸게) */
-    function cellCost(nav, id, hop) {   /* hop = 넘어도 되는 가장 높은 가구 키 (0 = 안 넘는다) */
+    function cellCost(nav, id, hop, wt) {   /* hop = 넘어도 되는 가장 높은 가구 키 (0 = 안 넘는다) · wt = 먼 돌아가기 찾기의 값 { band, top, takeoff } (없으면 곁 무게 8 · 가구 위 12) */
       if (nav.hard[id]) return -1;
       var s = nav.spec, d = nav.clr[id];
       if (d >= s.rIn) return 1;
-      if (d >= s.rMin) return 1 + 8 * (s.rIn - d) / (s.rIn - s.rMin);
+      if (d >= s.rMin) return 1 + (wt ? wt.band : 8) * (s.rIn - d) / (s.rIn - s.rMin);
       if (!hop || !(nav.soft[id] > 0) || nav.soft[id] > hop + 1e-6) return -1;
-      return 12;   /* 가구 위 칸은 비싸게 — 넘는 거리를 짧게 */
+      return wt ? wt.top : 12;   /* 가구 위 칸은 비싸게 — 넘는 거리를 짧게 (먼 돌아가기 찾기에선 걸리는 시간대로: 아래 NAV_DETOUR_WT) */
     }
     function heapPush(h, f, id) { h.push([f, id]); var i = h.length - 1; while (i > 0) { var p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; var t = h[p]; h[p] = h[i]; h[i] = t; i = p; } }
     function heapPop(h) { var top = h[0], last = h.pop(); if (h.length) { h[0] = last; var i = 0; for (;;) { var l = 2 * i + 1, r = l + 1, m = i; if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; var t = h[m]; h[m] = h[i]; h[i] = t; i = m; } } return top; }
-    function navAStar(nav, sId, gId, hop) {
+    function navAStar(nav, sId, gId, hop, wt) {
       var n = nav.nx * nav.nz, g = new Float32Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n), H = [], nx = nav.nx;
-      var gx = gId % nx, gz = (gId - gx) / nx;
-      function hh(id) { var x = id % nx, z = (id - x) / nx, dx = Math.abs(x - gx), dz = Math.abs(z - gz); return (Math.max(dx, dz) + 0.41421356 * Math.min(dx, dz)); }
+      var gx = gId % nx, gz = (gId - gx) / nx, lo = wt ? Math.min(1, wt.top) : 1, tk = wt ? wt.takeoff : 0, rMin = nav.spec.rMin;   /* lo = 가장 싼 칸 값 (어림값이 넘치지 않게) · tk = 바닥 → 가구 위로 뛰어오르기 값 */
+      function hh(id) { var x = id % nx, z = (id - x) / nx, dx = Math.abs(x - gx), dz = Math.abs(z - gz); return lo * (Math.max(dx, dz) + 0.41421356 * Math.min(dx, dz)); }
       g[sId] = 0; heapPush(H, hh(sId), sId);
       var D = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.41421356], [1, -1, 1.41421356], [-1, 1, 1.41421356], [-1, -1, 1.41421356]];
       while (H.length) {
@@ -1801,9 +1802,10 @@ var SCENE3D = (function () {
         for (var k = 0; k < 8; k++) {
           var vx = ux + D[k][0], vz = uz + D[k][1]; if (vx < 0 || vz < 0 || vx >= nx || vz >= nav.nz) continue;
           var v = vz * nx + vx; if (done[v]) continue;
-          var cv = v === gId ? 1 : cellCost(nav, v, hop); if (cv < 0) continue;   /* 도착 칸은 늘 들어간다 (자리는 앵커가 정한다) */
-          if (k >= 4) { var a = uz * nx + vx, b = vz * nx + ux; if (cellCost(nav, a, hop) < 0 || cellCost(nav, b, hop) < 0) continue; }   /* 모서리 자르기 없음 */
-          var cu = u === sId ? 1 : Math.max(1, cellCost(nav, u, hop)), nd = g[u] + D[k][2] * (cu + cv) / 2;
+          var cv = v === gId ? 1 : cellCost(nav, v, hop, wt); if (cv < 0) continue;   /* 도착 칸은 늘 들어간다 (자리는 앵커가 정한다) */
+          if (k >= 4) { var a = uz * nx + vx, b = vz * nx + ux; if (cellCost(nav, a, hop, wt) < 0 || cellCost(nav, b, hop, wt) < 0) continue; }   /* 모서리 자르기 없음 */
+          var cu = u === sId ? 1 : Math.max(lo, cellCost(nav, u, hop, wt)), nd = g[u] + D[k][2] * (cu + cv) / 2;
+          if (tk && v !== gId && nav.clr[v] < rMin && !(nav.clr[u] < rMin)) nd += tk;   /* 먼 돌아가기 찾기: 폴짝 한 번 (0.68 s) 의 값을 뛰어오르는 칸에서 */
           if (nd < g[v]) { g[v] = nd; prev[v] = u; heapPush(H, nd + hh(v), v); }
         }
       }
@@ -1861,12 +1863,46 @@ var SCENE3D = (function () {
         return best;
       }
       var s0 = navCellOf(nav, from[0], from[1]), g0 = navCellOf(nav, to[0], to[1]), sId = dock(s0), gId = dock(g0);
-      var cells = navAStar(nav, sId, gId, 0), mode = 'walk', hopLim = 0;
-      if (!cells) {   /* 막혔다: 가장 낮은 가구부터 하나씩 넘어도 되게 (주인 11-24: '막히면 가장 낮은 가구 위로 폴짝') */
-        var hs = s.rects.filter(function (r) { return !r.hard && r.h > 0; }).map(function (r) { return r.h; }).sort(function (a, b) { return a - b; }).filter(function (h, i, A) { return !i || h > A[i - 1] + 1e-6; });   /* 같은 키는 한 번만 */
-        for (var q0 = 0; q0 < hs.length && !cells; q0++) { cells = navAStar(nav, sId, gId, hs[q0]); mode = 'hop'; hopLim = hs[q0]; }
+      var hs = s.rects.filter(function (r) { return !r.hard && r.h > 0; }).map(function (r) { return r.h; }).sort(function (a, b) { return a - b; }).filter(function (h, i, A) { return !i || h > A[i - 1] + 1e-6; });   /* 넘어도 되는 키 — 낮은 것부터 · 같은 키는 한 번만 */
+      var cells = navAStar(nav, sId, gId, 0), q0;
+      if (cells) {
+        var w = navShape(nav, from, to, cells, sId, s0, gId, g0, 0);
+        /* [7-W] 리드 11-24 (주인 결정 '막히면 폴짝' 의 '막힘' 을 '너무 먼 돌아가기' 까지): 걷는 길이 곧은 거리 × 2 + 1.5 m 보다 길면
+           폴짝 길도 찾는다 — 가장 낮은 가구부터 (막혔을 때와 같은 규칙), 걸리는 시간이 1 s 넘게 짧아지는 첫 높이에서. 아니면 걷는다.
+           이 찾기의 칸 값은 걸리는 시간대로 (NAV_DETOUR_WT): 보통 값 (가구 위 12) 이면 가구 곁 좁은 통로를 지나는 걷기 길이나 9 m 돌아가는 쪽이 싸게 나와
+           넘는 길을 놓치거나 (검토: 무작위 배치에서 넘어야 할 길의 25 %) 더 높은 가구를 넘었다 */
+        if (navLen(from, w.pts) > 2 * Math.hypot(to[0] - from[0], to[1] - from[1]) + NAV_DETOUR_M) {
+          var tw = navTime(from, w), lim = Infinity;
+          for (q0 = 0; q0 < hs.length && hs[q0] <= lim + 1e-6; q0++) {
+            var c2 = navAStar(nav, sId, gId, hs[q0], NAV_DETOUR_WT); if (!c2) continue;
+            var h2 = navShape(nav, from, to, c2, sId, s0, gId, g0, hs[q0]);
+            if (!(h2.hops.length && navTime(from, h2) + NAV_DETOUR_SAVE < tw)) continue;
+            if (navHopClean(nav, from, h2)) { h2.detour = true; return h2; }
+            if (lim === Infinity) lim = Math.max(hs[q0] + NAV_DETOUR_DH, NAV_DETOUR_LOW);   /* 가장 낮은 빠른 폴짝이 가구 틈에 끼면 (꼭 해야 하는 폴짝이 아니니) 0.35 m 안쪽으로 높은 것 · 1.2 m 까지의 낮은 것까지만 더 보고, 없으면 걷는다 */
+          }
+        }
+        return w;
       }
-      if (!cells) return { pts: [to.slice()], hops: [], ok: false, mode: 'none' };
+      for (q0 = 0; q0 < hs.length; q0++) { cells = navAStar(nav, sId, gId, hs[q0]); if (cells) return navShape(nav, from, to, cells, sId, s0, gId, g0, hs[q0]); }   /* 막혔다: 가장 낮은 가구부터 하나씩 넘어도 되게 (주인 11-24: '막히면 가장 낮은 가구 위로 폴짝') */
+      return { pts: [to.slice()], hops: [], ok: false, mode: 'none' };
+    }
+    var NAV_DETOUR_M = 1.5, NAV_DETOUR_SAVE = 1.0;   /* 먼 돌아가기: 곧은 거리 × 2 + 1.5 m 넘게 걸을 때만 폴짝 길을 보고, 1 s 넘게 빨라야 고른다 */
+    var NAV_DETOUR_WT = { band: 8, top: 0.264, takeoff: 8.16 };   /* 그 찾기의 칸 값 = 걸리는 시간 (걷는 칸 0.1 m ÷ 1.2 m/s = 1): 가구 위 칸 0.22 s/m → 0.264 · 뛰어오르기 0.68 s → 8.16 · 가구 곁 무게는 보통 그대로 */
+    var NAV_DETOUR_CLR = 0.3, NAV_DETOUR_DH = 0.35, NAV_DETOUR_LOW = 1.2;   /* 먼 돌아가기 폴짝은 뛰는 · 내리는 자리가 가구에서 0.3 m 넘게 트여야 (좁은 틈에 끼어 웅크리면 몸이 가구에 묻혀 보였다 — 검토) · 그게 아니면 0.35 m 안쪽으로 높은 것이나 1.2 m 까지의 낮은 것 (소품 · 작은 소파 · 기본 크기 상자) 까지만 — 큰 상자로 넘어가지 않게 */
+    function navHopClean(nav, from, r) { var s = nav.spec; return r.hops.every(function (H) { var a = H.i0 > 0 ? r.pts[H.i0 - 1] : from, b = r.pts[H.i1]; return rectsClear(s, a[0], a[1]) >= NAV_DETOUR_CLR && rectsClear(s, b[0], b[1]) >= NAV_DETOUR_CLR; }); }
+    function navLen(from, pts) { var a = from, L = 0; for (var i = 0; i < pts.length; i++) { L += Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); a = pts[i]; } return L; }
+    function navTime(from, r) {   /* 길에 걸리는 시간 (s): 걷기 1.2 m/s (moveTo) · 폴짝 묶음마다 planHopT (웅크림 · 공중 · 내려앉음) */
+      var t = 0, a = from, g = 0, gl = 0;
+      for (var i = 0; i < r.pts.length; i++) {
+        var b = r.pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), H = r.hops[g];
+        if (H && i >= H.i0 && i <= H.i1) { gl += l; if (i === H.i1) { t += planHopT(gl); gl = 0; g++; } } else t += l / 1.2;
+        a = b;
+      }
+      return t;
+    }
+    /* 칸 길 → 점 · 폴짝 구간 (navPlan). hopLim = 넘어도 되는 가장 높은 키 (0 = 걷기만) */
+    function navShape(nav, from, to, cells, sId, s0, gId, g0, hopLim) {
+      var s = nav.spec, mode = hopLim > 0 ? 'hop' : 'walk';
       var P = cells.map(function (id) { return navXZ(nav, id); });
       if (sId !== s0) P.unshift(from.slice()); else P[0] = from.slice();   /* 댄 칸은 남긴다 (그 칸까지 곧장 · 거기서부터 길) */
       if (gId !== g0) P.push(to.slice()); else P[P.length - 1] = to.slice();
@@ -1938,7 +1974,7 @@ var SCENE3D = (function () {
       var midY = Math.min(from.y, to.y);   /* 가운데 점은 낮은 쪽 높이 — 담요 (0.12) 로 가는 길은 마지막 마디에서만 올라선다 (예전엔 길 내내 떠서 걸었다) */
       r.pts.forEach(function (q, i) { var p = i === r.pts.length - 1 ? to.clone() : new T.Vector3(q[0], midY, q[1]); plan.pts.push(p); plan.len.push(Math.hypot(p.x - a.x, p.z - a.z)); plan.grp.push(-1); plan.yaw.push(q.length > 2 ? q[2] : null); a = p; });
       r.hops.forEach(function (h, g) { var L = 0; for (var i = h.i0; i <= h.i1; i++) { plan.grp[i] = g; L += plan.len[i]; } plan.groups.push({ i0: h.i0, i1: h.i1, len: L, h: h.h + NAV_HOP_TOP }); });
-      NAV.last = { from: [from.x, from.z], to: [to.x, to.z], mode: r.mode, pts: r.pts.length, hops: r.hops.map(function (h) { return +h.h.toFixed(2); }) };
+      NAV.last = { from: [from.x, from.z], to: [to.x, to.z], mode: r.mode, pts: r.pts.length, hops: r.hops.map(function (h) { return +h.h.toFixed(2); }), detour: !!r.detour };   /* detour = 걸어갈 길은 있었지만 너무 멀어 폴짝을 골랐다 */
       return plan;
     }
     function octRoute(from, to) { return octPlan(from, to).pts; }   /* (예전 이름 — 점만) */
@@ -2888,7 +2924,7 @@ var SCENE3D = (function () {
       if (st.reduced || ctxLost() || dist < 0.05) { oct.pos.copy(to); snapScreen(octG.position.copy(to)); oct.wantYaw = camYaw(); done(); return Promise.resolve(val); }   /* 컨텍스트를 잃으면 프레임이 안 돌아 걸음이 안 끝난다 → 바로 도착 */
       var plan = octPlan(from, to);   /* [7-W] 다섯째 바퀴: 칸 지도 길 (가구를 돌아서 · 막히면 가장 낮은 가구 위로 폴짝) */
       d.set(plan.pts[0].x - from.x, 0, plan.pts[0].z - from.z); if (d.x * d.x + d.z * d.z > 1e-8) oct.wantYaw = Math.atan2(d.x, d.z);
-      var endHop = plan.groups.length && plan.groups[plan.groups.length - 1].i1 === plan.pts.length - 1;   /* 폴짝으로 끝나는 길이면 도착 통통은 건너뛴다 (두 번 연달아 뛰지 않게) */
+      var endHop = false; if (plan.groups.length) { var gl = plan.groups[plan.groups.length - 1], rest = 0; for (var ri = gl.i1 + 1; ri < plan.pts.length; ri++) rest += plan.len[ri]; endHop = rest < 0.3; }   /* 폴짝으로 끝나거나 내린 뒤 0.3 m 안쪽만 걸으면 도착 통통은 건너뛴다 (두 번 연달아 뛰지 않게 — [7-W] 검토: 문 앞 0.14 m 에 내려 한 번 더 통통) */
       var pdur = planDur(plan, 1.2), dur = pdur * st.speed, hopDur = endHop ? 0 : 0.3 * st.speed, hold = anticHold(), k = 0, cancelled = false;   /* hold = 서 있다 출발할 때 120 ms 예비 동작 (뒤뚱 걸음) */
       return new Promise(function (resolve) {
         var land = null;   /* [7-W] 폴짝 중이면 내리는 자리 — 걷기가 끊기면 (새 걸음 · 의식 · 순간 이동) 가구 위 공중에 남지 않고 거기 내려앉는다 */
@@ -2903,7 +2939,7 @@ var SCENE3D = (function () {
           w.gait = false;
           var hk = (kw - dur) / hopDur;
           if (hk < 1) { oct.pos.copy(to); oct.hop = Math.sin(hk * Math.PI) * 0.4; return; }
-          oct.hop = 0; oct.walking = null; oct.wantYaw = camYaw(); done(); resolve(val);
+          oct.pos.copy(to); oct.hop = 0; oct.walking = null; oct.wantYaw = camYaw(); done(); resolve(val);   /* [7-W] 끝은 늘 그 자리에 (도착 통통을 건너뛰면 마지막 프레임이 1 ~ 4 cm 못 미친 채 남았다 — 검토) */
         } };
       });
     }
@@ -3498,9 +3534,9 @@ var SCENE3D = (function () {
     function plRouteAll(from, to, boxes, circles) {   /* 11-18 (검증): '상자 하나 돌기' 로 길이 안 나올 때 — 상자 여럿이 겹쳐 막는 자리 (마당 왼쪽 · 집 뒤에서 집 문: 집 몸통 · 현관 옆 · 우체통 · 나무).
                                                        장애물 모서리 (상자는 둘레 +0.05 · 둥근 것은 감싸는 네모의 모서리) 가운데 서로 보이는 것끼리 이어 가장 짧은 길 (다익스트라). 없으면 null → 예전처럼
                                                        (출발 · 도착이 둘레 안 · 가구로 둘러싸인 칸). 넓은 바깥에선 마당 안에서만 (울타리 밖은 걷는 곳이 띠뿐이라 playerWalkTo 가 울타리 문을 먼저 거친다) */
-      var wide = YARD_WIDE && PL.place === 'yard', m = 0.05, e = 0.01, P = [[from.x, from.z], [to.x, to.z]], i, j, band = false;
+      var wide = YARD_WIDE && PL.place === 'yard', m = 0.05, e = 1e-4, P = [[from.x, from.z], [to.x, to.z]], i, j, band = false;   /* e = 둘레 스침 여유 ([7-W] 예전 1 cm — 아래 free) */
       if (wide && (yardOut(from.x, from.z) || yardOut(to.x, to.z))) {
-        if (!yardOut(from.x, from.z) || !yardOut(to.x, to.z)) return null;   /* 울타리 안 ↔ 밖은 playerWalkTo 가 울타리 문을 먼저 거친다 */
+        if (!yardOut(from.x, from.z) || !yardOut(to.x, to.z)) return plRouteGate(from, to, boxes, circles);   /* [7-W] 울타리 안 ↔ 밖: 앞 모서리의 울타리 문을 거쳐 두 구간으로 (예전: null → 곧장 걸어 숲길 소품에 막혀 섰다 — 숲길 (12, 1.5) → 마당 안이 9.5 에서 섬 · 갈래 V 알림) */
         /* [7-W] 다섯째 바퀴 (갈래 V 알림: 숲길에서 집 1 문 2 m 앞에서 멈춤): 울타리 밖 띠에서도 장애물을 돌아간다 — 예전엔 곧장 걸어 숲길 소품 (그루터기 · 통나무) 에 막혀 섰다.
            곧은 길에서 2 m 안의 장애물만 넣고 (마을 · 해변 등록부가 70 개 넘는다), 돌아가는 모서리는 걷는 곳 (WIDE.AREAS) 안이어야 한다 */
         band = true;
@@ -3513,10 +3549,12 @@ var SCENE3D = (function () {
       function corner(x, z) { if ((band ? inBand(x, z) : plInRoom(x, z) && !(wide && yardOut(x, z))) && plPen(x, z, boxes, circles) <= 0) P.push([x, z]); }
       boxes.forEach(function (b) { corner(b[0] - m, b[2] - m); corner(b[1] + m, b[2] - m); corner(b[1] + m, b[3] + m); corner(b[0] - m, b[3] + m); });
       circles.forEach(function (c) { var q = c[2] + m; corner(c[0] - q, c[1] - q); corner(c[0] + q, c[1] - q); corner(c[0] + q, c[1] + q); corner(c[0] - q, c[1] + q); });
-      function free(p, q) {   /* 둘레에 닿기만 하는 선분 (둘레에 붙어 선 출발 자리) 은 막힌 것이 아니다 → 1 cm 안쪽부터 막힌 것으로 */
-        var k, b, c, dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz, t;
-        for (k = 0; k < boxes.length; k++) { b = boxes[k]; if (plSegHits(p[0], p[1], q[0], q[1], [b[0] + e, b[1] - e, b[2] + e, b[3] - e])) return false; }
-        for (k = 0; k < circles.length; k++) { c = circles[k]; t = l2 > 1e-12 ? clamp(((c[0] - p[0]) * dx + (c[1] - p[1]) * dz) / l2, 0, 1) : 0; if (Math.hypot(p[0] + dx * t - c[0], p[1] + dz * t - c[1]) < c[2] - e) return false; }
+      function free(p, q) {   /* [7-W] 선분이 장애물마다 두 끝보다 더 파고들지 않으면 빈 길 — plMove 와 같은 규칙 (파고드는 걸음은 물린다). 둘레에 붙어 선 출발 자리에서 멀어지는 길은 되고,
+                                 두 끝이 밖인데 가운데가 둘레를 스치는 길은 막힌 것 (예전엔 1 cm 스침을 받아 해변 표지판 옆 (49.72, 0.21) 에서 서고 다시 눌러도 섰다 — 갈래 V 알림) */
+        var k, b, c, d, dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz, t;
+        function bp(x, z, b2) { return Math.max(0, Math.min(x - b2[0], b2[1] - x, z - b2[2], b2[3] - z)); }
+        for (k = 0; k < boxes.length; k++) { b = boxes[k]; d = Math.max(bp(p[0], p[1], b), bp(q[0], q[1], b)) + e; if (plSegHits(p[0], p[1], q[0], q[1], [b[0] + d, b[1] - d, b[2] + d, b[3] - d])) return false; }
+        for (k = 0; k < circles.length; k++) { c = circles[k]; d = Math.max(0, c[2] - Math.hypot(p[0] - c[0], p[1] - c[1]), c[2] - Math.hypot(q[0] - c[0], q[1] - c[1])) + e; t = l2 > 1e-12 ? clamp(((c[0] - p[0]) * dx + (c[1] - p[1]) * dz) / l2, 0, 1) : 0; if (Math.hypot(p[0] + dx * t - c[0], p[1] + dz * t - c[1]) < c[2] - d) return false; }
         return true;
       }
       var n = P.length, dist = [], prev = [], done = [];
@@ -3530,6 +3568,12 @@ var SCENE3D = (function () {
       if (dist[1] === Infinity) return null;
       var path = [to]; for (i = prev[1]; i > 0; i = prev[i]) path.unshift(new T.Vector3(P[i][0], 0, P[i][1]));
       return path;
+    }
+    function plRouteGate(from, to, boxes, circles) {   /* [7-W] 다섯째 바퀴 (갈래 V 알림): 마당 네모 안 ↔ 울타리 밖 걸음 — 앞 모서리의 울타리 문 안쪽 점 · 바깥 점을 거친다.
+                                                         안쪽 구간은 마당 길 찾기 · 바깥 구간은 띠 길 찾기 (plRouteAll 이 둘 다 같은 쪽 끝이 되게). 한 구간이 길이 없으면 그 구간만 곧장 */
+      var Y = YARD_L - 0.3 - PL_MARGIN, gi = new T.Vector3(Y - 0.1, 0, Y - 0.1), gq = wideXZ(Math.max(WIDE.S_OUT, 2 * Y * Math.SQRT1_2) + 0.3, 0), go = new T.Vector3(gq[0], 0, gq[1]);
+      var inFirst = !yardOut(from.x, from.z), a = inFirst ? gi : go, b = inFirst ? go : gi;
+      return (plRouteAll(from, a, boxes, circles) || [a]).concat([b], plRouteAll(b, to, boxes, circles) || [to]);
     }
     function plWalkTo(to, face) {   /* 점까지 걷기 → Promise<walked:boolean>. face = 도착해 볼 방향(rad, 없으면 걸어온 쪽 그대로 — 11-18 주인). 모션 감소 · 숨은 탭 · 컨텍스트 잃음 · 준비 전 · 5 cm 미만 = 바로.
                                        걸음은 스틱과 같은 plMove(2.7 m/s — 스틱은 3.3, 11-24 전 1.8 · 2.2 · 범위·장애물 미끄러짐) 로 경유점(plRoute)을 차례로 — 목표 5 cm 안이면 도착(마지막 점은 정확히 그 자리로), 세 프레임 연속 못 움직이면 다음 점으로(마지막이면 거기서 끝) · 길이 × 1.5 + 0.3 s 가 지나면 끝 (Promise 가 걸리지 않게) */
@@ -3553,7 +3597,8 @@ var SCENE3D = (function () {
             var tg = pts[0], dx = tg.x - PL.pos.x, dz = tg.z - PL.pos.z, dd = Math.hypot(dx, dz), step = Math.min(dd, spd * dt / (st.speed || 1));
             if (dd > 1e-6) { PL.wantYaw = Math.atan2(dx, dz); if (plMove(dx / dd * step, dz / dd * step) || plMove(dx / dd * step / 2, dz / dd * step / 2)) stuck = 0; else stuck++; }   /* 한 걸음이 장애물 둘레에 걸리면 반 걸음으로 한 번 더 (큰 dt 에서 둘레 앞까지 붙게) */
             dd = Math.hypot(tg.x - PL.pos.x, tg.z - PL.pos.z);
-            if (dd < 0.05 || stuck >= 3) { if (pts.length > 1) { pts.shift(); stuck = 0; } else arrive(dd < 0.2); }   /* 마지막 점: 5 cm 안이면 도착 · 막혔어도 20 cm 안이면 그 자리로(쉬는 자리처럼 둘레 안에 둔 목표) · 더 멀면 거기서 끝(관통 금지) */
+            if ((pts.length > 1 ? dd < 1e-3 : dd < 0.05) || stuck >= 3) { if (pts.length > 1) { pts.shift(); stuck = 0; } else arrive(dd < 0.2); }   /* 마지막 점: 5 cm 안이면 도착 · 막혔어도 20 cm 안이면 그 자리로(쉬는 자리처럼 둘레 안에 둔 목표) · 더 멀면 거기서 끝(관통 금지).
+                                                                                                                                                  [7-W] 가운데 경유점은 그 점을 밟고 꺾는다 (예전엔 5 cm 앞에서 꺾어 길이 둘레 쪽으로 밀려, 둥근 것을 스치는 길에서 파고들어 섰다 — 해변 표지판 · 갈래 V 알림) */
           } };
       });
     }
@@ -3564,8 +3609,11 @@ var SCENE3D = (function () {
       if (to === 'attic' || isRoomP(to)) {
         var g = groupOf(to); if (plG.parent !== g) g.add(plG); fpClear(g);
         var an = to === 'play' ? 'playAtticDoor' : to === 'loft' ? 'loftStair' : to === 'yard' ? 'yardAttic' : from === 'loft' ? 'atticStair' : from === 'yard' ? 'atticYard' : 'atticPlayDoor', a = DOOR_ANCHORS[an];
-        PL.sit = false; PL.hop = null; PL.tbl = false; var mb0 = TB.meBite; TB.meBite = null; if (mb0) mb0.done(false); plStop(); PL.place = to; PL.pos.set(a[0], 0, a[2]); PL.yaw = PL.wantYaw = PL_FACE[an] + Math.PI; PL.faceCam = false;
-        /* 11-18 주인: 돌린 각에서 들어와도 방 안쪽을 본 채 (카메라 쪽으로 돌려 세우던 11-15 규칙은 뺐다) */ PL.moving = false; PL.phase = Math.ceil(PL.phase); PL.pending = PL_CLEAR[an] ? 'clear:' + an : ''; PL.doorArm = false; PL.doorCd = 0.5; PL.enterT = performance.now(); PL.enterAn = an; PL.enterAt = a; PL.backDoor = an === 'atticPlayDoor' || an === 'playAtticDoor' ? an : ''; PL.backT = 0; plSnap();   /* 11-10: 문을 지난 뒤 혼자 쉬는 자리로 걸어가지 않는다 (주인 "자동으로 중앙으로 돌아가는 건 어색") — 들어온 문 앞에 그대로 선다 */
+        var ax = a[0], az = a[2], cl = PL_CLEAR[an], aside = false, near = an === 'atticYard' && !!cl && octG.parent === atticG && octG.visible && Math.hypot(oct.pos.x - a[0], oct.pos.z - a[2]) < PL_OCT_R + 0.3;   /* [7-C] 11-24 (검토): 문어가 그 문간 가까이 (출발 의식으로 지나는 중 · 문 앞 자리에 서 있을 때) 있으면 문어 위가 아니라 한 걸음 비킨 자리에 선다 */
+        PL.sit = false; PL.hop = null; PL.tbl = false; var mb0 = TB.meBite; TB.meBite = null; if (mb0) mb0.done(false); plStop(); PL.place = to;
+        if (near && plInRoom(cl[0], cl[1]) && plPen(cl[0], cl[1], plBoxes(), []) <= 0) { aside = true; ax = cl[0]; az = cl[1]; }   /* 비킬 자리가 비어 있을 때만 (옮긴 가구 안에 서지 않게 — 아니면 예전처럼 문 앞에 서고 걸어서 비킨다) */
+        PL.pos.set(ax, 0, az); PL.yaw = PL.wantYaw = PL_FACE[an] + Math.PI; PL.faceCam = false;
+        /* 11-18 주인: 돌린 각에서 들어와도 방 안쪽을 본 채 (카메라 쪽으로 돌려 세우던 11-15 규칙은 뺐다) */ PL.moving = false; PL.phase = Math.ceil(PL.phase); PL.pending = PL_CLEAR[an] && !aside ? 'clear:' + an : ''; PL.doorArm = false; PL.doorCd = 0.5; PL.enterT = performance.now(); PL.enterAn = an; PL.enterAt = a; PL.backDoor = an === 'atticPlayDoor' || an === 'playAtticDoor' ? an : ''; PL.backT = 0; plSnap();   /* 11-10: 문을 지난 뒤 혼자 쉬는 자리로 걸어가지 않는다 (주인 "자동으로 중앙으로 돌아가는 건 어색") — 들어온 문 앞에 그대로 선다 */
       } else { if (plG.parent !== atticG) atticG.add(plG); fpClear(atticG); PL.place = 'attic'; plRest(true); }
     }
     var WIDE_WALK = 8;   /* 11-19 넓은 바깥: 울타리 밖에서 집 문까지 남은 길 (m — 여기 → 울타리 문 → 계단 발치 → 문 앞, 곧은 선으로) 이 이보다 길면 걷지 않는다. 울타리 문에서 문 앞까지가 6.48 m 라 울타리 문 1.5 m 안에서만 걸어 들어온다 (걸음 5 s 쯤까지 — 마당 안의 가장 긴 걸음 6.6 s 보다 짧다) */
@@ -3671,7 +3719,7 @@ var SCENE3D = (function () {
           if (!near || toward < 0.1) PL.doorArm = true;
           else if (PL.doorArm && !PL.doorCd && toward > 0.5 && !DQ.active && !DQ.pending && !PLACE.trans) { PL.doorCd = 0.4; emit('playerDoor', pad[4]); }
         }
-        /* 11-15 마당 문: 다락 뒷벽 문간(문어 산책 문) 앞에서 벽 쪽(−z)으로 · 11-18 마당에선 현관 계단을 걸어 올라 마루 위 문 앞에서 문 쪽(−x)으로 밀면 넘어간다 (문어가 그 문을 쓰는 동안은 앱 goRoom 이 거절) */
+        /* 11-15 마당 문: 다락 뒷벽 문간(문어 산책 문) 앞에서 벽 쪽(−z)으로 · 11-18 마당에선 현관 계단을 걸어 올라 마루 위 문 앞에서 문 쪽(−x)으로 밀면 넘어간다 (문어가 그 문으로 들어오는 동안 — 귀가 의식 — 은 앱 goRoom 이 거절. 11-24: 나가는 동안엔 열려 있다) */
         var yq = PL.place === 'attic' ? DOOR_ANCHORS.atticYard : PL.place === 'yard' ? DOOR_ANCHORS.yardAttic : null;
         if (PL.place === 'attic' && PL.yardBack === false && yq && (!(Math.abs(PL.pos.x - yq[0]) < 0.42 && PL.pos.z - yq[2] < 0.3) || -wz / pushN < 0.1)) PL.yardBack = true;   /* 11-18 (검증): 마당에서 위쪽 (−x−z) 을 쥔 채 들어오면 이어 걷는 방향이 이 문 조건 (−z) 에도 맞아 0.2 s 뒤 마당으로 되튀었다 (쉼 0.5 s 의 절반을 전환이 쓴다) → 문간을 벗어나거나 다른 쪽으로 틀 때까지 잠근다 (계단의 doorArm 과 같은 뜻) */
         if (PL.place === 'yard' && !PL.yardArm && PL.pos.x > EXT.HX1 + 0.62 && (!PL.yardStep || Math.hypot(PL.pos.x - DOOR_ANCHORS.yardAttic[0], PL.pos.z - DOOR_ANCHORS.yardAttic[2]) > 1.75)) PL.yardArm = true;   /* 11-24 (검토): 집에서 나와 계단 발치로 저절로 비켜섰으면 (PL.yardStep — 문 앞에서 1.14 m) 집에서 1.75 m 넘게 걸어가야 — 저절로 내려간 걸음이 잠금을 풀어 0.3 s 만 밀어도 집으로 되돌아갔다 */   /* 11-18: 집에서 막 나와 마루에 선 채 뒤돌아 밀어도 들어가지 않는다 — 계단을 한 칸 넘게 내려갔다 와야 문이 다시 듣는다 (스틱을 놓아도 풀리지 않는다) */
@@ -3928,7 +3976,7 @@ var SCENE3D = (function () {
       } else if (/^plot[0-5]$/.test(id)) {   /* 11-15: 밭은 마당에만 (연 칸만 — 잠긴 칸은 단추도 없다) */
         if (v !== 'yard' || !YROOM || busy || !plotBoxes[+id.charAt(4)]) return null;
         q = boxScreen(plotBoxes[+id.charAt(4)], YROOM.g);
-      } else if (id === 'atticYard') {   /* 11-15 마당 문 = 다락 뒷벽 문간 (문어 산책 문). 산책 중(바깥이 보일 때)엔 장면 왼쪽 아래 가장자리 단추 (집 단추 옆). 문어가 그 문을 쓰는 동안은 숨는다 */
+      } else if (id === 'atticYard') {   /* 11-15 마당 문 = 다락 뒷벽 문간 (문어 산책 문). 산책 중(바깥이 보일 때)엔 장면 왼쪽 아래 가장자리 단추 (집 단추 옆). 문어가 그 문으로 들어오는 동안 (귀가 의식) 은 숨는다 (11-24: 나가는 동안엔 보인다) */
         if (PLACE.room || busy || yardDoorBusy()) return null;
         if (v === 'exterior') return spotEdge ? { id: id, mode: 'edge' } : null;
         if (v !== 'attic') return null;
@@ -3972,7 +4020,14 @@ var SCENE3D = (function () {
         var s = spotInfo(id), key = !s ? 'off' : s.mode === 'edge' ? 'edge' : (s.mode === 'key' ? 'k' : '') + s.x + ',' + s.y + ',' + s.w + ',' + s.h;
         if (spotLast[id] === key) continue;
         spotLast[id] = key;
-        if (!s) { if (!el.hidden && ae === el) { spotFocus = id; try { spotQuiet = !el.matches(':focus-visible'); } catch (e) { spotQuiet = false; } }   /* :focus-visible 을 모르는 옛 브라우저 = 링 있는 쪽으로 */ el.hidden = true; continue; }
+        if (!s) {
+          if (el._spotBy && el._spotBy !== id) continue;   /* [7-W] 단추 하나를 두 자리가 번갈아 쓴다 (바깥 자리 · 방 안 자리가 같은 btn — 가게 문어 등): 지금 쥔 자리만 숨긴다. 예전엔 움직임 줄이기에서 방을 나오면 바깥 자리가 먼저 다시 보이고 방 안 자리가 뒤따라 숨겨 단추가 숨은 채 남았다 (갈래 V 알림) */
+          if (!el.hidden && ae === el) { spotFocus = id; try { spotQuiet = !el.matches(':focus-visible'); } catch (e) { spotQuiet = false; } }   /* :focus-visible 을 모르는 옛 브라우저 = 링 있는 쪽으로 */
+          var held = el._spotBy === id; el.hidden = true; el._spotBy = null;
+          if (held) for (var j = 0; j < SPOT_KEYS.length; j++) if (SPOT_KEYS[j] !== id && SPOTS[SPOT_KEYS[j]] === el) spotLast[SPOT_KEYS[j]] = null;   /* 쥐고 있던 단추를 놓으면 같은 단추를 쓰는 다른 자리가 다시 본다 (보일 자리면 다시 보인다 · 이미 놓인 단추면 안 건드린다 — 둘 다 꺼진 동안 서로 되풀이하지 않게) */
+          continue;
+        }
+        el._spotBy = id;
         var es = el.style; el.dataset.spot = s.mode;
         if (s.mode !== 'edge') { es.left = s.x + 'px'; es.top = s.y + 'px'; es.width = s.w + 'px'; es.height = s.h + 'px'; es.right = 'auto'; es.bottom = 'auto'; }   /* 'over' · 'key' (11-21: 계단의 안 보이는 키보드 칸) */
         else { es.left = es.top = es.width = es.height = es.right = es.bottom = ''; }   /* 가장자리 단추: 자리는 앱 CSS */
@@ -4014,7 +4069,7 @@ var SCENE3D = (function () {
       if (Date.now() - g.t > 800 || Math.hypot(e.clientX - g.x, e.clientY - g.y) > 30) return;
       e.preventDefault(); e.stopImmediatePropagation();
     }, true);
-    function clearSpots() { SPOT_KEYS.forEach(function (k) { var el = SPOTS[k]; if (!el) return; var es = el.style; es.left = es.top = es.width = es.height = es.right = es.bottom = ''; delete el.dataset.spot; }); SPOTS = {}; spotLast = {}; spotFocus = null; }
+    function clearSpots() { SPOT_KEYS.forEach(function (k) { var el = SPOTS[k]; if (!el) return; var es = el.style; es.left = es.top = es.width = es.height = es.right = es.bottom = ''; delete el.dataset.spot; el._spotBy = null; }); SPOTS = {}; spotLast = {}; spotFocus = null; }   /* [7-W] _spotBy = 그 단추를 지금 쥔 자리 (updateSpots) */
     function setHotspots(map, o) {
       clearSpots(); map = map || {}; o = o || {}; spotEdge = o.edge !== false;
       SPOT_KEYS.forEach(function (k) { if (map[k] && map[k].nodeType === 1) SPOTS[k] = map[k]; });
@@ -5076,7 +5131,7 @@ var SCENE3D = (function () {
       it.until = function () { return !tr || PLACE.trans !== tr; };
       return it;
     }
-    function yardDoorBusy() { return !!(CER && CER.active && (CER.name === 'depart' || CER.name === 'return')); }   /* 11-15: 문어가 산책 문을 쓰는 동안 (출발 · 귀가 의식) — 마당 문 단추는 숨고 goRoom('yard') 는 기다리라고 돌려준다 */
+    function yardDoorBusy() { return !!(CER && CER.active && CER.name === 'return'); }   /* 11-24 (주인: "문어 산책 보낸 뒤에 … 캐릭터는 캐릭터대로 할 일"): 출발 의식 동안엔 마당 문을 막지 않는다 — 캐릭터가 먼저 나가도 문어는 다락에서 제 걸음으로 나간다. 귀가 의식 동안만 (문어가 그 문간으로 들어온다) — 그동안 마당 문 단추는 숨고 goRoom('yard') 는 기다리라고 돌려준다 (11-15 엔 출발 의식 동안도 막았다) */
     function goRoom(room, o) {
       o = o || {};
       var enter = isRoomP(room), stair = room === 'loft' || (!enter && PLACE.room === 'loft');   /* 위층은 문이 아니라 계단: 문짝 · 끼익 없이 위아래로 미끄러진다 */
@@ -5087,7 +5142,7 @@ var SCENE3D = (function () {
       if (enter ? PLACE.room === room : !PLACE.room) return no('here');
       if (enter && (PLACE.room || (room === 'loft' && PLACE.vis !== 'attic'))) return no('far');   /* 방에서 방으로 바로는 못 간다 (거실을 거친다) · 계단은 거실에만 있다 */
       var yard = room === 'yard' || (!enter && PLACE.room === 'yard');   /* 11-15 마당: 문어 산책 문을 같이 쓴다 */
-      if (yard && yardDoorBusy()) return no('ceremony');   /* 문어가 그 문으로 나가거나 들어오는 동안 마당 문은 (나가는 쪽도 들어오는 쪽도) 기다린다 */
+      if (yard && yardDoorBusy()) return no('ceremony');   /* 문어가 그 문으로 들어오는 동안 (귀가 의식) 마당 문은 (나가는 쪽도 들어오는 쪽도) 기다린다. 11-24: 나가는 동안 (출발 의식) 은 열려 있다 */
       var anchor = stair ? (enter ? 'atticStair' : 'loftStair') : yard ? (enter ? (PLACE.vis === 'attic' && !PLACE.trans ? 'atticYard' : null) : 'yardAttic') : enter ? (PLACE.vis === 'attic' && !PLACE.trans ? 'atticPlayDoor' : null) : 'playAtticDoor';
       var walk = typeof o.walkFirst === 'function' ? o.walkFirst : o.walkFirst ? playerWalkTo : null;
       if (stair) enter = enter ? 'up' : 'down';
@@ -6827,6 +6882,7 @@ var SCENE3D = (function () {
       delete container.dataset.inside; IN.key = null; IN.g = null; ZT = null; st.zoomF = IN.zoom0 == null ? 1 : IN.zoom0; IN.zoom0 = null;   /* 바깥 배율은 들어가기 전 그대로 */
       showPlace('yard'); applyZoom(); touchMode(); PLACE.room = 'yard'; container.dataset.room = 'yard';
       if (plG.parent !== YROOM.g) YROOM.g.add(plG); fpClear(YROOM.g);
+      var h0 = PL.hop; PL.sit = false; PL.hop = null; PL.tbl = false; if (h0 && h0.done) h0.done();   /* [7-W] inShow 처럼 앉음 · 폴짝 · 식탁을 푼다 (폴짝을 기다리던 약속은 풀어 준다 — 갈래 V 알림: 앉은 채 · 의자로 뛰는 중에 나가면 바깥에서 그 자세가 이어졌다) */
       plStop(); PL.place = 'yard'; PL.pos.set(b[0], 0, b[1]); PL.faceCam = false; PL.yaw = PL.wantYaw = b[2] == null ? Math.PI / 4 : b[2]; PL.moving = false; PL.pending = ''; plSnap();
       placeCamera(); wideCentreOn(); fitShadow(); dither.still = 0;
     }
@@ -7296,7 +7352,7 @@ var SCENE3D = (function () {
       var wz = -P.hz + 0.02, W2 = P.nz, wput = function (w, h, x, y, c2, d) { W2.push({ g: box(w, h, d || 0.03), m: M(x, y, wz + (d || 0.03) / 2), c: c2 }); };
       if (J === 'fix') {   /* 연장 상자와 망치 · 벽에 기댄 판자 둘 · 걸이 줄에 건 톱과 망치 */
         L.push({ g: box(0.5, 0.26, 0.3), m: M(1.4, 0.13, -1.6), c: VC.woodB }, { g: box(0.52, 0.03, 0.32), m: M(1.4, 0.27, -1.6), c: VC.woodD }, { g: box(0.04, 0.04, 0.3), m: M(1.35, 0.3, -1.6, 0, 0.4, 0), c: VC.woodL }, { g: box(0.12, 0.06, 0.05), m: M(1.32, 0.3, -1.46, 0, 0.4, 0), c: VC.iron });
-        L.push({ g: box(0.14, 1.0, 0.03), m: M(0.3, 0.5, -P.hz + 0.09, 0.12, 0, 0), c: VC.woodL }, { g: box(0.14, 0.86, 0.03), m: M(0.48, 0.43, -P.hz + 0.1, 0.14, 0, 0), c: VC.woodA });
+        L.push({ g: box(0.14, 1.0, 0.03), m: M(0.3, 0.5, -P.hz + 0.09, -0.12, 0, 0), c: VC.woodL }, { g: box(0.14, 0.86, 0.03), m: M(0.48, 0.43, -P.hz + 0.1, -0.14, 0, 0), c: VC.woodA });   /* 위가 벽에 닿고 발이 방 쪽으로 (11-28 재검토: 거꾸로 기울어 위가 방 쪽으로 떠 있었다) */
         wput(0.9, 0.04, 0.95, 1.8, VC.slateD); wput(0.34, 0.1, 0.8, 1.62, VC.slateA, 0.02); wput(0.1, 0.14, 0.58, 1.64, VC.woodA, 0.035); wput(0.03, 0.06, 0.8, 1.75, VC.iron, 0.02);
         wput(0.035, 0.3, 1.2, 1.62, VC.woodL, 0.035); wput(0.14, 0.06, 1.2, 1.5, VC.iron, 0.045);
       } else if (J === 'post') {   /* 우표 상자 · 벽의 길 그림 (언덕 · 물길 · 빨간 핀 — 글자 없음) */
@@ -7308,7 +7364,7 @@ var SCENE3D = (function () {
         for (i = 0; i < 4; i++) { wput(1.0, 0.035, 0.85, 1.27 + i * 0.17, VC.woodD, 0.034); for (var sj = 0; sj < 4; sj++) wput(0.09, 0.07, 0.5 + sj * 0.23 + (i % 2) * 0.06, 1.325 + i * 0.17, [VC.pink, VC.cream, VC.dusk, VC.slateA, VC.white][(i + sj) % 5], 0.045); }
       } else {   /* 통 · 벽에 기댄 낚싯대 둘 · 걸린 그물 (가는 줄 격자) */
         L.push({ g: new T.CylinderGeometry(0.18, 0.18, 0.4, 9), m: M(1.4, 0.2, -1.6), c: VC.woodB }, { g: new T.CylinderGeometry(0.19, 0.19, 0.03, 9), m: M(1.4, 0.3, -1.6), c: VC.iron });
-        L.push({ g: box(0.03, 1.5, 0.03), m: M(0.3, 0.75, -P.hz + 0.1, 0.1, 0, 0.06), c: VC.woodL }, { g: box(0.03, 1.36, 0.03), m: M(0.5, 0.68, -P.hz + 0.1, 0.1, 0, -0.05), c: VC.woodA });
+        L.push({ g: box(0.03, 1.5, 0.03), m: M(0.3, 0.75, -P.hz + 0.1, -0.1, 0, 0.06), c: VC.woodL }, { g: box(0.03, 1.36, 0.03), m: M(0.5, 0.68, -P.hz + 0.1, -0.1, 0, -0.05), c: VC.woodA });
         wput(0.8, 0.04, 1.1, 1.82, VC.woodD); for (i = 0; i < 4; i++) wput(0.76, 0.016, 1.1, 1.72 - i * 0.13, VC.cream, 0.02); for (i = 0; i < 6; i++) wput(0.016, 0.5, 0.76 + i * 0.136, 1.56, VC.cream, 0.022);
         wput(0.1, 0.1, 0.82, 1.28, VC.red, 0.05); wput(0.1, 0.1, 1.36, 1.28, VC.white, 0.05);
       }
@@ -7437,7 +7493,40 @@ var SCENE3D = (function () {
       if (hat === 'beret') OCT_WEAR.beret(L);
       else if (hat === 'cap') L.push({ g: new T.SphereGeometry(0.88, 12, 6, 0, Math.PI * 2, 0, 1.25), m: M(0, 1.36, -0.02, 0, 0, 0, 1, 0.55, 1), c: VC.red }, { g: box(0.74, 0.06, 0.5), m: M(0, 1.5, 0.98, 0.18, 0, 0), c: VC.roofRL }, { g: new T.SphereGeometry(0.07, 6, 5), m: M(0, 1.85, -0.02), c: VC.cream });
       else if (hat === 'apron') L.push({ g: new T.CylinderGeometry(1.0, 1.1, 0.42, 12, 1, true, -Math.PI / 2, Math.PI), m: M(0, 0.26, 0.02), c: VC.cream }, { g: box(0.3, 0.2, 0.06), m: M(0, 0.2, 1.07), c: VC.dusk }, { g: new T.CylinderGeometry(1.0, 1.0, 0.06, 12, 1, true, -Math.PI / 2, Math.PI), m: M(0, 0.48, 0.02), c: VC.dusk });
+      /* 11-28 주인: 마을 문어 여덟이 다 다른 머리 — 새 넷 (docs/NPC_BIBLE.md 6 절). 머리 반지름 1 · 정수리 y 1.80 · 얼굴은 +z · 화면에서 본 오른쪽이 +x (마주 볼 때). 모두 같은 메시에 합친다 (드로우콜 그대로) */
+      else if (hat === 'pencil') {   /* 모아: 머리 오른쪽 옆 (눈 위 · 귀 자리) 에 앞뒤로 눕혀 꽂은 노란 연필 — 육각 기둥 + 뒤 끝 분홍 지우개 + 앞 끝 나무색 원뿔. 귀 뒤에 꽂은 꼴: 앞 끝 (심) 은 관자놀이로 내려오고 뒤 끝 (지우개) 은 머리 뒤 위로 들려 바깥으로 살짝 벌어진다.
+                                        (앞을 들었더니 위에서 내려다보는 카메라와 나란해져 점 하나로만 보였다 — 뒤를 들어야 화면에 길게 선다.) 정수리는 비운다.
+                                        굵기 0.38 · 길이 1.85 (머리 반지름 1 의 단위): 기본 구도 (줌 1) 에서도 머리 윤곽 밖으로 그림 화소 서넛이 나와야 '늘 보이는' 연필이다 (0.3 · 1.56 으로는 두세 화소 — 11-28 그림) */
+        var pe = new T.Euler(Math.PI / 2 + 0.72, -0.25, 0, 'YXZ'), pd = new T.Vector3(0, 1, 0).applyEuler(pe), pc = [1.12, 1.5, -0.08], pm = function (g, off, c) { var m = new T.Matrix4().makeRotationFromEuler(pe); m.setPosition(pc[0] + pd.x * off, pc[1] + pd.y * off, pc[2] + pd.z * off); L.push({ g: g, m: m, c: c }); };
+        pm(new T.CylinderGeometry(0.19, 0.19, 1.15, 6), 0, '#f0ae2e'); pm(new T.CylinderGeometry(0.2, 0.2, 0.26, 6), -0.705, VC.pink); pm(new T.ConeGeometry(0.19, 0.42, 6), 0.785, VC.woodL);
+      } else if (hat === 'toque') {   /* 느루: 흰 띠 + 크림색 공 셋을 뭉친 봉긋한 윗부분 (구름 한 덩이 꼴의 요리사 모자) */
+        L.push({ g: new T.CylinderGeometry(0.6, 0.64, 0.3, 12), m: M(0, 1.72, 0), c: VC.white },
+          { g: new T.SphereGeometry(0.4, 9, 7), m: M(-0.3, 2.04, 0.03), c: VC.cream }, { g: new T.SphereGeometry(0.38, 9, 7), m: M(0.32, 2.02, -0.04), c: VC.cream }, { g: new T.SphereGeometry(0.4, 9, 7), m: M(0.02, 2.22, 0), c: VC.cream });
+      } else if (hat === 'rope') {   /* 뱃고동: 이마 둘레 밀짚색 납작 고리 두 겹 (살짝 어긋나게) + 왼쪽 옆 매듭 공과 늘어진 끝 */
+        L.push({ g: new T.CylinderGeometry(0.925, 0.975, 0.15, 14, 1, true), m: M(0, 1.25, 0), c: '#e0bf6c' },
+          { g: new T.CylinderGeometry(0.83, 0.915, 0.15, 14, 1, true), m: M(0.02, 1.395, 0.01, 0, 0.22, 0.05), c: '#c49a48' },
+          { g: new T.SphereGeometry(0.22, 7, 5), m: M(-1.0, 1.33, 0.16), c: '#e0bf6c' }, { g: box(0.15, 0.46, 0.12), m: M(-1.08, 0.98, 0.2, 0, 0, 0.2), c: '#c49a48' });
+      } else if (hat === 'combs') {   /* 소라: 맨머리 정수리에 볏처럼 세로로 꽂은 얇은 빗 셋 (크림 · 하늘 · 민트 — 20° 씩 벌림, 앞뒤로도 조금씩 어긋나 옆에서 봐도 셋). 머리는 그대로 드러난다.
+                                       두께 0.22 · 높이 0.9: 기본 구도에서도 막대 셋으로 읽힌다 (0.17 · 0.72 로는 화소 한둘 — 11-28 그림) */
+        L.push({ g: box(0.22, 0.86, 0.42), m: M(-0.38, 2.02, 0.12, 0, 0, 0.35), c: VC.cream }, { g: box(0.22, 0.94, 0.42), m: M(0, 2.14, -0.04), c: VC.sky }, { g: box(0.22, 0.86, 0.42), m: M(0.38, 2.02, -0.2, 0, 0, -0.35), c: '#8fd0a4' });
+      }
       return mergeParts(L);
+    }
+    /* 시험 · 그림용: 머리 하나의 꼴 (몸 뒤에 붙는 꼭짓점들의 수와 상자 — 머리 반지름 1 의 단위) · 문어를 줄 세워 그려 보기 (list = [{ color, hat, s, t, face }] — 빈 목록이면 치운다) */
+    function vilHatInfo(hat) {
+      var g0 = vilOctGeo('#8898b0', 'none', false), n0 = g0.attributes.position.count; g0.dispose();
+      var g = vilOctGeo('#8898b0', VILLAGE.HATS.indexOf(hat) >= 0 ? hat : 'none', false), p = g.attributes.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (var i = n0; i < p.count; i++) { var v = [p.getX(i), p.getY(i), p.getZ(i)]; for (var k = 0; k < 3; k++) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
+      var o = { body: n0, n: p.count, hat: p.count - n0, min: p.count > n0 ? lo : null, max: p.count > n0 ? hi : null }; g.dispose(); return o;
+    }
+    function vilLineup(list) {
+      (VIL.lineup || []).forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); VIL.lineup = [];
+      if (!VIL.built || !Array.isArray(list)) return 0;
+      list.forEach(function (w, i) {
+        var q = vilXZ(+w.s || 0, +w.t || 0), m = new T.Mesh(vilOctGeo(/^#[0-9a-f]{6}$/i.test(w.color || '') ? w.color : '#d9694f', VILLAGE.HATS.indexOf(w.hat) >= 0 ? w.hat : 'none', false), lambert);
+        m.receiveShadow = true; m.position.set(q[0], vilGround(q[0], q[1]), q[1]); m.rotation.y = +w.face || 0; m.scale.set(VIL.R, VIL.R, VIL.R); m.name = 'npc-lineup-' + i; VIL.g.add(m); VIL.lineup.push(m);
+      });
+      dither.still = 0; return VIL.lineup.length;
     }
     function vilGround(x, z) { return typeof wideGroundY === 'function' ? wideGroundY(x, z) : 0; }
     function vilNpcY(n) { return n.id === 'sleep-3' && WIDE.ROCKS && WIDE.ROCKS[0] ? WIDE.ROCKS[0][3] + 0.04 : n.y; }   /* sleep-3 은 갈래 W 의 넓적 바위 윗면 (그 표가 있으면 그 높이) */   /* 땅 높이 (갈래 W — 바닷가 모래는 0.6 m 낮다). 그 함수가 없으면 평지 */
@@ -7679,8 +7768,12 @@ var SCENE3D = (function () {
         }
         pts = VILLAGE.route(gate || [s0, t0], [(to.x + to.z) * k, (to.x - to.z) * k], skip || null, vilCols()); if (gate) pts.unshift(gate);
       }
+      var vspd = 0;   /* 이 걸음 내내 쓸 속도 (아래에서 온 길이로 정한다) */
       var leg = function (i) {
-        var last = i === pts.length - 1, q = last ? [to.x, to.z] : wideXZ(pts[i][0], pts[i][1]), p = plWalkTo(new T.Vector3(q[0], 0, q[1]), last ? face : null), w = PL.walking;
+        var last = i === pts.length - 1, q = last ? [to.x, to.z] : wideXZ(pts[i][0], pts[i][1]), ws0 = PL.walkSpeed;
+        /* 11-28 재검토: 구간마다 plWalkTo 를 새로 부르니 꺾이는 점마다 0.12 s 멈칫하고 (걷기 앞의 움찔), 구간 길이에 따라 뛰다 걷다 했다 → 둘째 구간부터는 걷던 걸음으로 잇고, 속도는 온 길이로 한 번만 정한다 (갈래 W 의 playerWalkPath 와 같은 식 — plWalkTo 가 부르는 순간에 읽는 두 값만 잠깐 준다) */
+        if (i > 0 && !st.reduced) PL.moving = true; if (vspd) PL.walkSpeed = vspd;
+        var p = plWalkTo(new T.Vector3(q[0], 0, q[1]), last ? face : null), w = PL.walking; PL.walkSpeed = ws0;
         var pr = !w ? p : new Promise(function (res) { var c = w.cancel; w.cancel = function () { c(); res(null); }; p.then(res); });
         return pr.then(function (r) {
           var late = VIL.walkLate; VIL.walkLate = false;
@@ -7691,9 +7784,10 @@ var SCENE3D = (function () {
       };
       var len = 0; for (var j = 1; j < pts.length; j++) len += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
       len += pts.length ? Math.hypot(PL.pos.x - wideXZ(pts[0][0], pts[0][1])[0], PL.pos.z - wideXZ(pts[0][0], pts[0][1])[1]) : 0;
-      VIL.walkEnd = ''; VIL.walkLate = false; VIL.walkDue = VIL.t + len / 1.8 * 1.6 + 2.5;   /* 11-22 리드 검토: 걷기가 가로등 둘레 같은 데 걸려 끝나지 않으면 (15 s 넘게 'walking') 이 시간에 끊는다 — vilFrameStep */
+      if (here !== 'inside') vspd = len > PL_DASH_AUTO ? PL_DASH : PL_SPEED;   /* 방 안의 걸음은 갈래 W 의 걷기가 정하는 대로 */
+      var due = VIL.walkDue = VIL.t + len / 1.8 * 1.6 + 2.5; VIL.walkEnd = ''; VIL.walkLate = false;   /* 11-22 리드 검토: 걷기가 가로등 둘레 같은 데 걸려 끝나지 않으면 (15 s 넘게 'walking') 이 시간에 끊는다 — vilFrameStep */
       PL.camGap = Math.max(1.4, S.rw / 2 / S.N - 0.8);   /* 이 걸음 동안 화면이 따라온다 (plFollow 의 혼자 걷기 몫): 스틱으로 걸을 때처럼 캐릭터를 화면 가운데 0.8 m 안에 둔다 — 1.4 m 만 주면 화면 가장자리에 붙어서야 따라와 먼 자리로 걸을 때 캐릭터가 화면 밖에 있었다 */
-      return leg(0).then(function (ok) { VIL.walkDue = 0; if (!PL.walking) PL.camGap = 0; return ok; });
+      return leg(0).then(function (ok) { if (VIL.walkDue === due) VIL.walkDue = 0; if (!PL.walking) PL.camGap = 0; return ok; });   /* 제 시간 제한만 지운다 (걷는 중에 다른 단추를 누르면 새 걸음의 것이 지워졌다 — 11-28 재검토) */
     }
     function vilNear(key) {
       if (PL.place === 'inside') return true;   /* 방 안의 자리는 갈래 W 의 방 배관이 걸어가서 누른다 — 여기선 막지 않는다 (같은 단추를 방 안팎에서 쓴다) */
@@ -9693,9 +9787,9 @@ var SCENE3D = (function () {
          villageGo(단추 id | 자리 key) → Promise<가까이 섰나> · villageNear(…) · villageInfo() (시험) · debugVillageStub() / debugVillageFrame(dt) (갈래 W 가 합쳐지기 전의 시험 스텁) */
       npcSpots: vilNpcSpots, npcSet: vilNpcSet, npcMark: vilNpcMark, cafeSit: vilCafeSit, cafeCup: vilCafeCup, cafeSeated: function () { vilSeatSync(); return VIL.cafe.seated && !!PL.sit; },
       stage: vilStageInfo, stageDress: vilStageDress, npcPlace: vilNpcPlace, npcPose: vilNpcPoseSet,
-      cafeRecord: vilCafeRecord, debugVillageRoom: vilRoomDebug, villageRooms: function () { var o = {}, hn = Object.keys(VR.hallNpc).map(function (id) { var q = VR.hallNpc[id]; return { id: id, pose: q.pose, at: [q.m.position.x, q.y, q.m.position.z] }; }); Object.keys(VR.rooms).forEach(function (k) { var RM = VR.rooms[k]; o[k] = { keeper: !!VR.npc[k], guests: Object.keys(RM.guests || {}), lamps: !!(RM.lamp && RM.lamp.visible), cup: !!(RM.cup && RM.cup.visible), record: !!(RM.rec && RM.rec.on), look: RM.look || null, frontHigh: RM.frontHigh || 0, shelf: RM.shelfGoods ? RM.shelfGoods.geometry.attributes.position.count : 0 }; }); return { cur: vilRoomKey(), rooms: o, hallNpcs: hn, lift: +plG.position.y.toFixed(3), reg: typeof ROOM_REG !== 'undefined' && !!ROOM_REG }; },
-      villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },
-      villageInfo: function () { var c = {}; (CUTS.yard || []).forEach(function (e) { if (/^vil/.test(e.key)) c[e.key] = e.cut; }); return { on: VIL.on, built: VIL.built, stub: VIL.stub, npcs: Object.keys(VIL.npcs).map(function (id) { var o = VIL.npcs[id]; return { id: id, pose: o.pose, at: [o.m.position.x, o.m.position.y, o.m.position.z], visible: o.m.visible }; }), marks: Object.keys(VIL.marks).filter(function (id) { return VIL.marks[id].visible; }), cut: c, cup: !!(VIL.cup && VIL.cup.visible), seated: VIL.cafe.seated, lamps: !!(VIL.lampGlow && VIL.lampGlow.visible), snow: !!VIL.snowOn && VIL.snow.length > 0, snowN: VIL.snowOn ? VIL.snow.filter(function (o) { return o.m.geometry.attributes.position.count > o.n; }).length : 0, calls: callsBy.yard || 0, reg: { builders: WIDE_REG.builders.length, spots: WIDE_REG.spots.length, boxes: WIDE_REG.boxes.length, circles: WIDE_REG.circles.length, segments: WIDE_REG.segments.length, frame: WIDE_REG.frame.length } }; },
+      cafeRecord: vilCafeRecord, debugVillageRoom: vilRoomDebug, villageRooms: function () { var o = {}, nv = function (m) { return m && m.geometry ? m.geometry.attributes.position.count : 0; }, hn = Object.keys(VR.hallNpc).map(function (id) { var q = VR.hallNpc[id]; return { id: id, pose: q.pose, at: [q.m.position.x, q.y, q.m.position.z], verts: nv(q.m) }; }); Object.keys(VR.rooms).forEach(function (k) { var RM = VR.rooms[k]; o[k] = { keeper: !!VR.npc[k], keeperVerts: VR.npc[k] ? nv(VR.npc[k].m) : 0, guests: Object.keys(RM.guests || {}), guestVerts: Object.keys(RM.guests || {}).reduce(function (a, id) { a[id] = nv(RM.guests[id].m); return a; }, {}), lamps: !!(RM.lamp && RM.lamp.visible), cup: !!(RM.cup && RM.cup.visible), record: !!(RM.rec && RM.rec.on), look: RM.look || null, frontHigh: RM.frontHigh || 0, shelf: RM.shelfGoods ? RM.shelfGoods.geometry.attributes.position.count : 0 }; }); return { cur: vilRoomKey(), rooms: o, hallNpcs: hn, lift: +plG.position.y.toFixed(3), reg: typeof ROOM_REG !== 'undefined' && !!ROOM_REG }; },
+      villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageHat: vilHatInfo, debugVillageLineup: vilLineup, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },
+      villageInfo: function () { var c = {}; (CUTS.yard || []).forEach(function (e) { if (/^vil/.test(e.key)) c[e.key] = e.cut; }); return { on: VIL.on, built: VIL.built, stub: VIL.stub, npcs: Object.keys(VIL.npcs).map(function (id) { var o = VIL.npcs[id]; return { id: id, pose: o.pose, at: [o.m.position.x, o.m.position.y, o.m.position.z], visible: o.m.visible, verts: o.m.geometry.attributes.position.count }; }), marks: Object.keys(VIL.marks).filter(function (id) { return VIL.marks[id].visible; }), cut: c, cup: !!(VIL.cup && VIL.cup.visible), seated: VIL.cafe.seated, lamps: !!(VIL.lampGlow && VIL.lampGlow.visible), snow: !!VIL.snowOn && VIL.snow.length > 0, snowN: VIL.snowOn ? VIL.snow.filter(function (o) { return o.m.geometry.attributes.position.count > o.n; }).length : 0, calls: callsBy.yard || 0, reg: { builders: WIDE_REG.builders.length, spots: WIDE_REG.spots.length, boxes: WIDE_REG.boxes.length, circles: WIDE_REG.circles.length, segments: WIDE_REG.segments.length, frame: WIDE_REG.frame.length } }; },
 
       /* [7-N] */
       /* 11-24 (7차 N 다섯째 바퀴 · 주인 "문어 npc들은 안 보이고 창으로만 뜨는데"): 말하는 마을 문어가 지금 보이는 장소의 어디에 서 있나 → { x, y, z } (그 장소의 좌표 — roomFocus · project 에 그대로) | null.

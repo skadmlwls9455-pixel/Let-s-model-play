@@ -16,7 +16,7 @@ ok(CLAIM_RX.test('좋아') && TAP_BAN.test('단골') && !CLAIM_RX.test('조개 �
 
 var PRESS_RX = /빨리|놓치|마지막|꼭 와|서둘|얼른|어서 가|다시 와|또 와|기다릴게|기다렸/;   /* 재촉 · 다시 오라는 말 */
 var MODEL_RX = /모델|인공지능|AI|생각했|생각해|생각이|느꼈|느껴|느낌/;   /* 모델인 척 · '생각한다' */
-var PLAIN_RX = /^[가-힣0-9 .,!?…·{}a-z]+$/;   /* 한글 · 숫자 · 기본 문장부호 · 가운뎃점 (빈칸 {theme} 만 영문) */
+var PLAIN_RX = /^[가-힣0-9 .,…·{}a-z]+$/;   /* 한글 · 숫자 · 마침표 · 쉼표 · 말줄임표 · 가운뎃점 (빈칸 {theme} 만 영문). 11-28: ? ! 도 없다 (docs/NPC_BIBLE.md 7절 메모 5) */
 var C7 = { clothes: ['shop.hello', 'shop.thanks', 'shop.none', 'contest.open', 'contest.result', 'talk'],
   goods: ['shop.hello', 'shop.thanks', 'shop.none', 'contest.open', 'contest.result', 'talk'],
   cafe: ['cafe.hello', 'cafe.serve', 'cafe.gift', 'contest.open', 'contest.result', 'talk'] };
@@ -24,6 +24,7 @@ var C7 = { clothes: ['shop.hello', 'shop.thanks', 'shop.none', 'contest.open', '
 var C14 = { clothes: ['shop.enter', 'shop.tryon', 'shop.mirror', 'shop.pay', 'shop.leave', 'contest.poster', 'contest.start', 'contest.judge', 'contest.podium'],
   goods: ['goods.enter', 'shop.pay', 'shop.leave', 'contest.poster', 'contest.start', 'contest.judge', 'contest.podium'],
   cafe: ['cafe.order', 'cafe.stamp', 'cafe.record', 'contest.poster', 'contest.start', 'contest.judge', 'contest.podium'] };
+var HATS8 = ['none', 'beret', 'apron', 'cap', 'pencil', 'toque', 'rope', 'combs'];   /* 11-28: 장면 · 초상이 그리는 머리 여덟 (docs/NPC_BIBLE.md 6절) */
 var ATTIC = ['#e8463c', '#f08a3c', '#9a5cc8', '#4a86d8', '#4fa868', '#f07aa8'];
 function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
 function dist(a, b) { a = rgb(a); b = rgb(b); return Math.sqrt(a.reduce(function (s, v, i) { return s + (v - b[i]) * (v - b[i]); }, 0)); }
@@ -37,7 +38,7 @@ NPC.keepers.forEach(function (id) {
   ok(!names[r.name], id + ' 이름이 겹치지 않는다'); names[r.name] = 1;
   ok(/^#[0-9a-f]{6}$/.test(r.color) && !colors[r.color], id + ' 색'); colors[r.color] = 1;
   ok(ATTIC.every(function (a) { return dist(a, r.color) >= 50; }), id + ' 색이 다락 문어 여섯 색과 뚜렷이 다르다');
-  ok(['beret', 'apron', 'cap'].indexOf(r.hat) >= 0, id + ' 모자');
+  ok(HATS8.indexOf(r.hat) >= 0 && r.hat !== 'none', id + ' 모자');
   ok(NPC.tag(id) === r.name + ' · 대본', id + ' 이름표에 대본');
 });
 ok(NPC.sleepers.length === 4 && NPC.sleepers.every(function (s, i) { return s.id === 'sleep-' + (i + 1) && /^#[0-9a-f]{6}$/.test(s.color) && !colors[s.color]; }), '자던 문어 넷 (색은 그대로)');
@@ -49,12 +50,22 @@ NPC.residents.concat(['stylist']).forEach(function (id, i) {
   ok(/^#[0-9a-f]{6}$/.test(r.color) && !colors[r.color], id + ' 색'); colors[r.color] = 1;
   if (i < 4) ok(r.color === NPC.sleepers[i].color, id + ' 몸 색은 자던 때 그대로');
   else ok(ATTIC.every(function (a) { return dist(a, r.color) >= 50; }), '미용사 색이 다락 문어 여섯 색과 뚜렷이 다르다');
-  ok(['none', 'beret', 'apron', 'cap'].indexOf(r.hat) >= 0 && NPC.tag(id) === r.name + ' · 대본', id + ' 모자 · 이름표');
+  ok(HATS8.indexOf(r.hat) >= 0 && NPC.tag(id) === r.name + ' · 대본', id + ' 모자 · 이름표');
 });
 var L = NPC.list('2026-11-21', 12), LN = NPC.list('2026-11-21', 23);
-ok(L.length === 8 && L.every(function (x) { return x.id && /^#[0-9a-f]{6}$/.test(x.color) && ['none', 'beret', 'apron', 'cap'].indexOf(x.hat) >= 0 && ['stand', 'sleep'].indexOf(x.pose) >= 0; }), 'list 는 계약 C6 모양 (셋 · 넷 · 미용사)');
+ok(L.length === 8 && L.every(function (x) { return x.id && /^#[0-9a-f]{6}$/.test(x.color) && HATS8.indexOf(x.hat) >= 0 && ['stand', 'sleep'].indexOf(x.pose) >= 0; }), 'list 는 계약 C6 모양 (셋 · 넷 · 미용사)');
 ok(L.every(function (x) { return x.pose === 'stand' && !x.room && !x.slot; }), '낮엔 다 서 있고 자리는 장면의 시간표 (room · slot 없음)');
-ok(LN.filter(function (x) { return x.pose === 'sleep'; }).map(function (x) { return x.id; }).join() === 'sleep-1,sleep-2,sleep-3,sleep-4', '밤 (21~7) 엔 집에 사는 넷만 잔다');
+ok(LN.every(function (x) { return x.pose === 'stand'; }), '밤에도 목록은 stand — 저녁 식탁 · 밤 침대 자세는 장면의 시간표가 정한다 (12-01: 07:00 에 누운 채 남던 것)');
+/* 12-01 P0-6: 직원 말 줄이기 — 같은 문어 · 같은 열쇠는 들름마다 한 번 · 정보 줄과 누른 한마디는 세지 않음 · cafe.hello 는 그날 한 번 */
+var gs = {};
+ok(NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === true && NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === false, '입어 보기 줄은 들름마다 첫 번만');
+ok(NPC.gate(gs, 'clothes', 'shop.none', 'd1') && NPC.gate(gs, 'clothes', 'shop.none', 'd1') && NPC.gate(gs, 'cafe', 'cafe.gift', 'd1') && NPC.gate(gs, 'cafe', 'cafe.gift', 'd1') && NPC.gate(gs, 'stylist', 'salon.short', 'd1') && NPC.gate(gs, 'stylist', 'salon.short', 'd1'), '정보가 든 줄은 세지 않는다');
+ok(NPC.gate(gs, 'clothes', 'talk', 'd1') && NPC.gate(gs, 'clothes', 'talk', 'd1') && NPC.gate(gs, 'sleep-1', 'home.again', 'd1') && NPC.gate(gs, 'sleep-1', 'home.again', 'd1'), '누른 문어의 한마디는 세지 않는다');
+ok(NPC.gate(gs, 'goods', 'shop.tryon', 'd1') === true, '다른 문어의 같은 열쇠는 따로 센다');
+gs.visit = {};
+ok(NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === true, '다시 들르면 다시 한 번');
+ok(NPC.gate(gs, 'cafe', 'cafe.hello', 'd1') === true && (gs.visit = {}, NPC.gate(gs, 'cafe', 'cafe.hello', 'd1')) === false && NPC.gate(gs, 'cafe', 'cafe.hello', 'd2') === true, 'cafe.hello 는 그날 처음 한 번만 (다시 들러도) · 다음 날 다시');
+ok(NPC.gate(null, 'clothes', 'shop.tryon', 'd1') === true, '상태가 없으면 막지 않는다');
 ok(NPC.phase(7) === 'day' && NPC.phase(16.9) === 'day' && NPC.phase(17) === 'evening' && NPC.phase(20.9) === 'evening' && NPC.phase(21) === 'night' && NPC.phase(3) === 'night' && NPC.phase() === 'day', '시간 칸 (V 의 시간표와 같은 경계)');
 ok(JSON.stringify(NPC.list('2026-11-21', 12)) === JSON.stringify(NPC.list('2026-11-21', 12)), 'list 는 같은 날 같은 값');
 /* 집에 사는 문어의 열쇠: 처음 → 그날 처음 → 그다음 · 저녁 · 밤 */
@@ -110,6 +121,45 @@ NPC.allText().forEach(function (t) {
     ok(!CLAIM_RX.test(s) && !TAP_BAN.test(s), t.where + ' 마음 낱말 없음: ' + s);
   }
 });
+/* 11-28 (docs/NPC_BIBLE.md 9절 · 메모 6): 말투 표지는 제 문어 줄에만 — 다른 문어 줄로 새면 목소리가 다시 섞인다. 표는 바이블 검사 (wip/round7/r5/npc-bible/check.js) 그대로 */
+function sentences(s) { return s.split(/(?<=[.…])\s+/).map(function (x) { return x.trim(); }).filter(Boolean); }
+function lastJong(ch) { var c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? c % 28 : -1; }
+var COLOR_RX = /(회색|흰색|흰 돌|빨강|주황|노랑|초록|파랑|검정|줄무늬)/g;
+var MARK = {
+  '흠. (시침)': ['clothes', function (s) { return /흠\./.test(s); }],
+  '자, (시침 무대)': ['clothes', function (s) { return /^자, /.test(s); }],
+  '한다체 -다. (시침)': ['clothes', function (s) { return sentences(s).some(function (q) { return /다\.$/.test(q); }); }],
+  '되풀이 (모아)': ['goods', function (s) { return /(?<![가-힣])([가-힣]+(?: [가-힣]+)?)[.,]? \1(?![가-힣])/.test(s); }],
+  '… (느루)': ['cafe', function (s) { return /…/.test(s); }],
+  '-는데 · -고 끝 (느루)': ['cafe', function (s) { return sentences(s).some(function (q) { return /(는데|인데|은데|고)[.…,]$/.test(q); }) || /(는데|인데|고),$/.test(s); }],
+  '-해도 되 (느루)': ['cafe', function (s) { return /도 되/.test(s); }],
+  '있잖아 (토리)': ['sleep-1', function (s) { return /있잖아/.test(s); }],
+  '아, 로 받기 (토리)': ['sleep-1', function (s) { return /(^|[.…] )아, /.test(s); }],
+  '-대 · -래 (토리)': ['sleep-1', function (s) { return sentences(s).some(function (q) { return /(대|(?<!고)래)\.$/.test(q); }); }],
+  '툭 · 통 · 쿵 꼬리 (소금)': ['sleep-2', function (s) { return sentences(s).some(function (q) { return /^(툭|통|쿵)\.$/.test(q); }); }],
+  '색 이름 (몽돌)': ['sleep-3', function (s) { return (s.match(COLOR_RX) || []).length >= 1; }],
+  '어이 (뱃고동)': ['sleep-4', function (s) { return /어이/.test(s); }],
+  '-지. (뱃고동)': ['sleep-4', function (s) { return sentences(s).some(function (q) { return /지\.$/.test(q) && !/(편지|소식지|쪽지|가지|먼지|까지)\.$/.test(q); }) || /지,/.test(s) && /묶었지/.test(s); }],
+  '크기 견줌 (뱃고동)': ['sleep-4', function (s) { return /[가-힣]만 (한|하지|해서)(?![가-힣])|만큼/.test(s); }],
+  '끝. (소라)': ['stylist', function (s) { return sentences(s).some(function (q) { return /(^|, )끝\.$/.test(q); }); }],
+  '시킴말 (소라)': ['stylist', function (s) { return sentences(s).some(function (q) { return /(^|\s)(앉아|가만|봐|들어)\.$/.test(q); }); }],
+  '-ㄹ게 (소라)': ['stylist', function (s) { var m = s.match(/([가-힣])게\./g) || []; return m.some(function (z) { return lastJong(z[0]) === 8; }); }]
+};
+var EIGHT = NPC.keepers.concat(NPC.residents, ['stylist']);
+Object.keys(MARK).forEach(function (name) {
+  var own = MARK[name][0], t = MARK[name][1];
+  EIGHT.forEach(function (id) {
+    var hits = []; NPC.keys(id).forEach(function (k) { NPC.variants(id, k).forEach(function (v) { if (v.some(t)) hits.push(v.join(' / ')); }); });
+    if (id === own) ok(hits.length >= 2, name + ' — 제 문어 줄에 둘 이상 (지금 ' + hits.length + ')');
+    else ok(hits.length === 0, name + ' 가 ' + NPC.roster[id].name + ' 줄에 샜다: ' + hits.join(' | '));
+  });
+});
+/* 처음 만남 줄은 갈래마다 제 이름을 댄다 · 같은 줄이 두 문어에 없다 */
+NPC.residents.forEach(function (id) { NPC.variants(id, 'home.first').forEach(function (v, i) { ok(v.join(' ').indexOf(NPC.roster[id].name) >= 0, id + ' home.first ' + i + ' 제 이름을 댄다: ' + v.join(' / ')); }); });
+var twice = {}; EIGHT.forEach(function (id) { NPC.keys(id).forEach(function (k) { NPC.variants(id, k).forEach(function (v) { var w = v.join(' / '); ok(!twice[w] || twice[w] === id + k, '같은 줄이 두 번: ' + w); twice[w] = id + k; }); }); });
+ok(EIGHT.map(function (id) { return NPC.roster[id].hat; }).join() === 'beret,pencil,toque,cap,apron,none,rope,combs', '머리 여덟이 다 다르다 (시침 · 모아 · 느루 · 토리 · 소금 · 몽돌 · 뱃고동 · 소라)');
+ok(NPC.roster['sleep-3'].name === '몽돌' && NPC.roster['sleep-4'].name === '뱃고동', '이름 둘 (11-28 주인): sleep-3 몽돌 · sleep-4 뱃고동');
+
 /* 처음 세 줄: 다락 문어에 대해서는 사실 한 가지만 (깨어 있었다) */
 ok(NPC.intro.length === 3 && NPC.intro.every(function (s) { return Array.from(s).length <= 48; }), '처음 세 줄 · 짧다');
 ok(NPC.intro.filter(function (s) { return /다락/.test(s); }).every(function (s) { return !CLAIM_RX.test(s) && !TAP_BAN.test(s); }), '다락 문어가 나오는 줄에 마음 낱말 없음');
@@ -149,6 +199,9 @@ ok(NPC.seeNotices(u, '2026-11-21') === 3 && u.story.notices.help === '2026-11-02
 ok(NPC.seeNotices(u, '2026-11-22') === 0, '다시 열면 새로 본 것 없음');
 var u2 = {}; NPC.normalize(u2); ok(u2.story.intro === null && Object.keys(u2.story.notices).length === 0, '없던 칸은 안전한 기본값');
 var u3 = { story: 'broken' }; NPC.normalize(u3); ok(u3.story.intro === null, '깨진 칸은 기본값으로');
+
+/* 12-01 P0-6: 시침의 거울 줄은 부르지 않는다 (거울 앞 자세가 대답 — 대본 줄은 둔다) */
+ok(!/roomSayAs\('clothes', 'shop\.mirror'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8')) && NPC.variants('clothes', 'shop.mirror').length >= 2, 'shop.mirror 는 부르지 않고 대본은 둔다');
 
 /* 5. 규칙 파일은 시계 · 난수 · DOM 을 부르지 않는다 */
 var src = fs.readFileSync(path.join(__dirname, '..', 'js', 'npc.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');

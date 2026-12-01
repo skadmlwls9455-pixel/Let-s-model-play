@@ -8,7 +8,7 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..'), SHOTS = process.argv.includes('--shots') ? path.join(ROOT, 'wip', 'round7', 'shots', 'S') : null;
 const DAY = '2026-11-21', NEXT = '2026-11-22', BORN = '2026-11-06T10:00:00.000Z', RED = '#e0564b';
 let pass = 0, fail = 0;
-function ok(c, name) { if (c) pass++; else { fail++; console.log('  FAIL ' + name); } }
+function ok(c, name, info) { if (c) pass++; else { fail++; console.log('  FAIL ' + name + (info !== undefined ? ' ' + JSON.stringify(info) : '')); } }   /* info: 실패할 때만 보이는 값 */
 function rec(shells) {
   return { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 3, days: ['2026-11-06', '2026-11-07', '2026-11-08'], affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-06', color: RED, how: 'first', by: 'player' }] },
     room: { lantern: 3, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] },
@@ -47,6 +47,11 @@ const lsBuy = page => page.click('#shop-list .ls-buy');
 const lsMsg = page => page.evaluate(() => (APP.shopList && APP.shopList.msg) || '');   /* 알림 줄 (aria-live) 은 한 박자 뒤에 채워진다 — 상태에서 읽는다 */
 const purse = page => page.evaluate(() => { const p = document.querySelector('#shop-list .ls-purse'); return p ? p.textContent.replace(/\s+/g, ' ').trim() : ''; });
 const setShells = (page, n) => page.evaluate(n => { APP.state.user.shells = n; APP.save(); }, n);
+/* 12-01 (UI 피로 P0-5): 값 낸 순간의 알림 — '#toast' 가 뜨는지 지켜본다 (뜬 수 · 글) · 계산 대사에 넘긴 값 · 그 값으로 나올 수 있는 대본 줄 */
+const toastWatch = page => page.evaluate(() => { const t = document.getElementById('toast'); window.__toastN = 0; window.__toastTxt = []; if (window.__toastMo) window.__toastMo.disconnect(); window.__toastMo = new MutationObserver(() => { if (t.classList.contains('show')) { window.__toastN++; window.__toastTxt.push(t.textContent); } }); window.__toastMo.observe(t, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true, characterData: true }); });
+const toastQuiet = async (page, ms) => { await page.waitForTimeout(ms || 2000); return page.evaluate(() => ({ n: window.__toastN, txt: window.__toastTxt, show: document.getElementById('toast').classList.contains('show') })); };
+const payPlain = (page, kind) => page.evaluate(k => { const v = (window.__saidV || []).filter(x => x[0] === k && x[1] === 'shop.pay').slice(-1)[0]; if (!v || 'shells' in v[2]) return false; for (let n = 0; n < 6; n++) { const l = NPC.line(k, 'shop.pay', v[2], n); if (!l || /\d|\{/.test(l.bubbles.join(' '))) return false; } return true; }, kind);
+const sumNames = (page, names) => page.evaluate(ns => { const s = document.querySelector('#shop-list .shop-rc-sum'); return !!s && document.activeElement === s && ns.every(n => s.textContent.includes(n)); }, names);
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.waitForTimeout(400); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
 
 async function goodsRun(browser) {
@@ -142,12 +147,14 @@ async function clothesRun(browser) {
   let u = await U(page);
   ok(u.shells === cheap.price + dear.price - 1 && !(u.owned || {})[cheap.key] && /못 샀어/.test(await lsMsg(page)), '옷장이 받지 않으면 조개도 안 나간다');
   await page.evaluate(() => { APP.ownItem = window.__own; });
+  await toastWatch(page);
   await lsBuy(page);
   u = await U(page);
   ok(u.shells === dear.price - 1 && u.owned[cheap.key] === DAY && u.shop.got[cheap.key] === DAY, '사기: 조개가 나가고 옷장에 들어온다');
-  ok(new RegExp(cheap.name + '(을|를) 샀어').test(await page.textContent('#toast')), '산 것을 한 줄로');
+  ok(await sumNames(page, [cheap.name]) && /냈어/.test(await page.textContent('#shop-list .shop-rc-sum')), '영수증 합계 줄 (포커스) 이 산 것 이름까지 읽힌다 (낭독기 — 눈에는 영수증 줄)');
   ok(await page.evaluate(() => window.__said.slice(-1)[0]) === 'clothes|shop.thanks', '가게 주인 줄 (산 뒤)');
-  await page.waitForTimeout(1700);
+  const q1 = await toastQuiet(page);
+  ok(!q1.n && !q1.show, "산 뒤 2 s 동안 '… 샀어' 알림 없음 (영수증 · 가게 주인 줄이 말한다)", q1);
   rows = await lsRows(page);
   ok(rows.find(x => x.key === cheap.key).off && rows.filter(x => x.off).length === 1, '산 줄은 가짐 표시 (담기 안 됨)');
   await shot(page, 'stamp-360');
@@ -188,7 +195,7 @@ async function roomRun(browser) {
   ok(r.trying[stock[0].cat] === stock[0].id && r.tried.join() === stock[0].key && r.mq[0].parts === null && r.log.pose.join() === 'twirl', '입어 보기: 내가 갈아입고 · 그 마네킹은 민몸');
   ok(await page.evaluate(() => JSON.stringify(APP.state.settings.player)) === look0 && await page.evaluate(() => localStorage.getItem('ppolppol_v2')) === raw0, '입어 보기는 아무것도 저장하지 않는다');
   await page.click('#btn-room-mirror'); await page.waitForTimeout(300);
-  ok((await R(page)).log.close.join() === 'true,false' && (await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴');
+  ok((await R(page)).log.close.join() === 'true,false' && !(await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴 (12-01 P0-6: 말 없음 — 거울 앞 자세가 대답)');
   /* 계산대 → 목록 */
   await page.waitForTimeout(700);
   await page.click('#btn-room-counter'); await page.waitForTimeout(200);
@@ -212,13 +219,17 @@ async function roomRun(browser) {
   await lsAdd(page, stock[0].key); await lsAdd(page, stock[1].key);
   ok(/담으면 5 남아/.test(await purse(page)), '담으면 5 남아');
   await shot(page, 'room-cart-360');
+  await toastWatch(page);
   await page.evaluate(() => { const b = document.querySelector('#shop-list .ls-buy'); b.click(); b.click(); });
   let u = await U(page); r = await R(page);
   ok(u.shells === 5 && u.owned[stock[0].key] === DAY && u.owned[stock[1].key] === DAY, '사기: 합계만큼 한 번 (두 번 톡해도) · 둘 다 내 것');
   ok(r.log.wear.length === 1 && r.log.wear[0] === stock[0].key && r.mq[0].sold && r.mq[1].sold && !r.mq[2].sold && r.said.includes('clothes|shop.pay'), '입어 보던 것은 입은 채 · 마네킹엔 팔림 · 가게 주인 줄');
   ok(await page.evaluate(() => { const c = document.getElementById('shop-card'); return !!c && /냈어/.test(c.textContent) && !c.querySelector('button'); }), '같은 카드가 영수증 (냈어 · 단추 없음)');
+  ok(await payPlain(page, 'clothes'), '계산 대사에 조개 수를 안 넘긴다 — 나올 수 있는 줄 어디에도 수가 없다 (영수증이 같은 수를 보인다)');
+  ok(await sumNames(page, [stock[0].name, stock[1].name]), '영수증 합계 줄 (포커스) 에 산 두 벌 이름 (낭독기)');
   await shot(page, 'room-paid-360');
-  await page.waitForTimeout(1700);
+  const q2 = await toastQuiet(page);
+  ok(!q2.n && !q2.show, "산 뒤 2 s 동안 '… 샀어' 알림 없음 (값 낸 순간: 영수증 카드 + 직원 줄 하나)", q2);
   ok(!(await page.$('#shop-card')), '1.5 s 뒤 영수증이 닫힌다');
   /* 안 사고 나가기 */
   await page.waitForTimeout(700); await page.click('#btn-mq-2'); await cardBtn(page, '입어 보기');
@@ -241,6 +252,7 @@ async function roomRun(browser) {
   await lsBuy(page);
   u = await U(page);
   ok(u.shells === 1 && u.seeds === 3 && (await R(page)).said.slice(-1)[0] === 'goods|shop.pay', '잡화점: 씨앗 둘을 한 번에');
+  ok(await payPlain(page, 'goods') && await sumNames(page, ['씨앗 2개']), '잡화점: 계산 대사에 조개 수 없음 · 합계 줄에 산 것 (씨앗 2개)');
   sh = await page.evaluate(() => window.__room.shelf.slice(-1)[0]);
   ok(sh && sh[0].type === 'seed' && sh[0].left === 1, '산 뒤 선반도 (씨앗 남은 하나)');
   await page.waitForTimeout(1700);
@@ -271,6 +283,10 @@ async function roomRun(browser) {
   const said = () => page.evaluate(() => window.__said.slice()), saidV = k => page.evaluate(k => window.__saidV.filter(x => x[1] === k), k);
   await page.evaluate(() => { window.__said.length = 0; window.__saidV.length = 0; });
   await page.evaluate(() => { const sc = APP.scene; sc.player = () => ({ at: [0, 0, 0], height: 1.5 }); sc.project = (x, y) => ({ x: 180, y: y > 0.5 ? 300 : 380 }); });   /* 앉은 내 캐릭터의 화면 자리 대역 (장면 안 300~380px) */
+  const tall = !SHOTS;   /* 11-28 (검토): 2D 기본 실행은 장면이 240px 이라 대역 캐릭터가 장면 밖이었다 (덮는지 재기가 늘 통과) → 한 화면 배치처럼 장면을 700px 로 */
+  await page.evaluate(t => { const sc = document.getElementById('scene'); if (t) sc.style.height = '700px';
+    const mk = (id, x, y) => { let b = document.getElementById(id); if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'scene-spot'; b.setAttribute('aria-label', id); sc.appendChild(b); } b.hidden = false; b.style.cssText = 'left:' + x + 'px;top:' + y + 'px;outline:2px dashed #0a0'; };
+    mk('btn-salon-chair', 166, 330); mk('btn-room-exit', 300, 20); }, tall);   /* 의자 단추 (앉은 캐릭터 아래 · 카드를 접으면 포커스가 돌아갈 곳) · '밖으로' (건물 갈래 것 대역) */
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })));
   await page.waitForTimeout(200);
   await page.waitForFunction(() => window.__said.length > 0, null, { timeout: 3000 }).catch(() => {});   /* 카드가 자리 잡은 뒤 (길어야 1.5 s) */
@@ -279,17 +295,20 @@ async function roomRun(browser) {
     const sc = APP.scene, s = document.getElementById('scene').getBoundingClientRect(), c = document.getElementById('shop-card').getBoundingClientRect(), pi = sc.player(), f = sc.project(pi.at[0], 0, pi.at[2]), hd = sc.project(pi.at[0], pi.height || 1.5, pi.at[2]);
     const vis = id => { const e = document.getElementById(id); return e && !e.hidden && e.offsetParent ? e.getBoundingClientRect() : null; }, st = vis('status'), go = vis('btn-go');
     const top = (st && st.top <= s.top + 8 && st.bottom > s.top ? st.bottom : s.top) + 8, bot = (go && go.top > s.top && go.top < s.bottom ? go.top : s.bottom) - 8, pt = s.top + hd.y - 8, pbm = s.top + f.y + 4;
-    const room = Math.max(pt - 8 - top, bot - (pbm + 8)); return { room: Math.round(room), clear: c.bottom <= pt + 0.5 || c.top >= pbm - 0.5, cls: document.getElementById('shop-card').className };
+    const room = Math.max(pt - 8 - top, bot - (pbm + 8)); return { room: Math.round(room), clear: (c.bottom <= pt + 0.5 || c.top >= pbm - 0.5) && c.bottom <= s.bottom + 0.5, maxH: Math.round(parseFloat(document.getElementById('shop-card').style.maxHeight)), cls: document.getElementById('shop-card').className, pin: pt >= s.top && pbm <= s.bottom };
   });
   const sm = await seeMe();
-  ok(/see-me/.test(sm.cls) && sm.room >= 220 && sm.clear, '미용실 카드는 앉은 내 캐릭터를 덮지 않는다 (몸 위 · 아래 중 넓은 쪽 ' + sm.room + 'px · 대역 자리라 늘 220 이상)');
+  ok(/see-me/.test(sm.cls) && sm.pin && sm.room >= 196 && sm.clear && sm.maxH === sm.room, '미용실 카드는 앉은 내 캐릭터를 덮지 않는다 (장면 안의 대역 · 몸 위 · 아래 중 넓은 쪽 ' + sm.room + 'px 까지 줄임)', sm);
   rows = await lsRows(page);
   ok(rows.some(x => /^hair:/.test(x.key)) && rows.some(x => /^hairColor:/.test(x.key)) && rows.filter(x => x.off).length === 2, '미용실: 앉으면 머리 모양 · 색 목록 (지금 것은 표시)');
   const hc = rows.find(x => /^hairColor:/.test(x.key) && !x.off).key, hs = rows.find(x => /^hair:/.test(x.key) && !x.off).key, hs2 = rows.filter(x => /^hair:/.test(x.key) && !x.off)[1].key;
   await lsWait(page);
   await lsAdd(page, hs); await lsAdd(page, hs2);
   ok(!(await saidV('salon.pick')).length, '머리 모양을 고를 땐 미용사가 말하지 않는다 (대본이 색 이야기)');
+  await page.evaluate(() => { const f = APP.tryOn; window.__tryOnOld = f; window.__tryDrawn = []; APP.tryOn = (c, id) => { const e = document.querySelector('#shop-list .ls-item[data-key="' + c + ':' + id + '"]'); window.__tryDrawn.push(c + ':' + id + ':' + !!(e && e.classList.contains('on'))); return f(c, id); }; });
   await lsAdd(page, hc);
+  ok(await page.evaluate(k => window.__tryDrawn.includes(k + ':false'), hc), '고른 색은 줄을 다시 그리기 전에 입혀 본다 (머리 모양 줄 그림이 그 색으로 — 캐릭터 갈래 검토, 12-01)', await page.evaluate(() => window.__tryDrawn));
+  await page.evaluate(() => { APP.tryOn = window.__tryOnOld; });
   const hcName = await page.evaluate(id => APP.playerParts().hairColor.find(x => x.id === id).name, hc.split(':')[1]);
   ok(await saidV('salon.pick').then(v => v.length === 1 && v[0][0] === 'stylist' && v[0][2].color === hcName), '색을 고르면 salon.pick { color: 색 이름 }');
   L = await LS(page);
@@ -315,31 +334,106 @@ async function roomRun(browser) {
   await lsAdd(page, hs3); await lsBuy(page); await page.waitForTimeout(300);
   ok((await page.evaluate(() => APP.state.settings.player.hair)) === hs3.split(':')[1] && !(await said()).includes('stylist|salon.after'), '머리 모양만 바꾸면 salon.after 없음');
   await page.waitForTimeout(1700);
-  /* 값 있는 새 색 (캐릭터 갈래의 APP.salonCatalogue · APP.salonBuy 가 있을 때): 모자라면 소라가 salon.short { need } · 사면 값을 내고 입는다 */
+  /* 11-28 (검토): 목록을 접는 길마다 미리 보기를 벗긴다 (예전엔 카드 밖 톡 · Esc 가 LST 만 비워 입혀 본 것이 남았다) · 대사창 톡은 말 넘기기라 목록을 접지 않는다 */
+  const seatPick = async () => { await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } }))); await lsWait(page); const k = (await lsRows(page)).find(x => /^hair:/.test(x.key) && !x.off).key; await lsAdd(page, k); await page.waitForTimeout(100); return k.split(':')[1]; };
+  const tr = () => page.evaluate(() => Object.assign({}, window.__try));
+  let hk = await seatPick();
+  ok((await tr()).hair === hk, '(대역) 고르면 미리 입혀 본다 (tryOn)');
+  await page.evaluate(() => document.getElementById('npc-box').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })));
+  ok(!!(await LS(page)) && (await tr()).hair === hk, '대사창 (소라의 말) 을 눌러도 목록 · 미리 보기는 그대로');
+  await page.evaluate(() => document.getElementById('scene').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })));
+  ok(!(await LS(page)) && !(await tr()).hair, '카드 밖 톡 (의자 · 손잡이로 일어날 때의 첫 누름) 으로 접어도 미리 보기를 벗긴다');
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })));
+  await page.waitForTimeout(700);
+  hk = await seatPick();
+  await page.evaluate(() => document.querySelector('#shop-list .ls-row').focus()); await page.keyboard.press('Escape'); await page.waitForTimeout(100);
+  ok(!(await LS(page)) && !(await tr()).hair && await page.evaluate(() => document.activeElement && document.activeElement.id === 'btn-salon-chair'), 'Esc: 접고 미리 보기를 벗기고 포커스는 의자 단추로');
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })));
+  for (const ev of [['ppol:room-leaving', { key: 'salon' }], ['ppol:room', { key: null }]]) {
+    await page.waitForTimeout(700); hk = await seatPick();
+    await page.evaluate(e => document.dispatchEvent(new CustomEvent(e[0], { detail: e[1] })), ev);
+    ok(!(await LS(page)) && !(await tr()).hair, ev[0] + ' (앉은 채 방을 나섬 — 일어남 신호 없음): 목록 · 미리 보기를 접는다');
+  }
+  await page.waitForTimeout(700); hk = await seatPick();
+  await page.evaluate(() => document.getElementById('btn-room-exit').click());   /* 키보드로 '밖으로' (누름 없이 click 만) */
+  ok(!(await LS(page)) && !(await tr()).hair, "키보드로 '밖으로': 걸어 나가는 동안에도 카드가 남지 않는다");
+  await page.evaluate(() => { window.__try.hair = 'stale'; document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })); });
+  ok(!(await tr()).hair, '일어나면 목록이 이미 접혀 있어도 미리 보기는 벗긴다');
+  await page.waitForTimeout(700);
+  /* 값 있는 새 색 — 캐릭터 갈래가 알린 규칙 그대로 (11-28): salonCatalogue() → { styles, colors: [{ id, name, hex, price, owned }] } (값 0 = 가진 것, 새 색만 값) ·
+     salonBuy(kind, id) → '가짐' 만 적고 저장 (조개는 이쪽이 뺀다 · 모르는 것 false · 가진 것 true) · 안 가진 새 색은 setPlayerPart 가 false (옷과 같은 규칙).
+     그래서 새 색 하나를 장면의 머리 색 목록에 값 (shop 칸) 과 함께 끼운다 — 사기 전엔 못 입는다 */
   await page.evaluate(() => {
-    const P = APP.playerParts(), cur = APP.state.settings.player; window.__sb = []; window.__scOld = [APP.salonCatalogue, APP.salonBuy];
-    window.__newC = P.hairColor.find(x => x.id !== cur.hairColor).id;
-    APP.salonCatalogue = () => ({ styles: P.hair.map(x => ({ id: x.id, name: x.name, price: 0, owned: true })), colors: P.hairColor.map(x => ({ id: x.id, name: x.name, hex: x.hex, price: x.id === window.__newC ? 7 : 0, owned: x.id !== window.__newC || window.__sb.some(b => b[1] === x.id) })) });
-    APP.salonBuy = (k, id) => { window.__sb.push([k, id]); return true; };
+    window.__sb = []; window.__scOld = [APP.salonCatalogue, APP.salonBuy];
+    SCENE3D.PLAYER_PARTS.hairColor.push({ id: 'test-sea', name: '시험 바다색', hex: '#2b7a9a', shop: { price: 7 } }, { id: 'test-sun', name: '시험 해색', hex: '#e0a33b', shop: { price: 7 } });
+    const own = (k, id) => { const x = APP.playerParts()[k].find(q => q.id === id); return !!x && (!x.shop || !!(APP.state.user.owned || {})[k + ':' + id]); };
+    APP.salonCatalogue = () => { const P = APP.playerParts(); return { styles: P.hair.map(x => ({ id: x.id, name: x.name, price: 0, owned: true })), colors: P.hairColor.map(x => ({ id: x.id, name: x.name, hex: x.hex, price: x.shop ? x.shop.price : 0, owned: own('hairColor', x.id) })) }; };
+    APP.salonBuy = (k, id) => { window.__sb.push([k, id]); if (!APP.playerParts()[k].some(q => q.id === id)) return false; const u = APP.state.user; if (!u.owned) u.owned = {}; if (!u.owned[k + ':' + id]) { u.owned[k + ':' + id] = window.__ppolTest.today; APP.save(); } return true; };
     window.__said.length = 0; window.__saidV.length = 0;
   });
+  const nk = 'hairColor:test-sea';
+  ok(!(await page.evaluate(() => APP.setPlayerPart('hairColor', 'test-sea'))), '(대역) 사기 전엔 새 색을 입을 수 없다');
   await setShells(page, 5);
   await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })));
   await lsWait(page);
-  const nk = 'hairColor:' + (await page.evaluate(() => window.__newC));
   ok(await page.evaluate(k => { const r = document.querySelector('#shop-list .ls-item[data-key="' + k + '"]'); return !!r && /7/.test(r.querySelector('.ls-price').textContent); }, nk), '새 색 줄에 값 7');
   await lsAdd(page, nk); await page.waitForTimeout(100);
   ok(!Object.keys((await LS(page)).cart).length && (await lsMsg(page)) === '조개가 2개 모자라' && await saidV('salon.short').then(v => v.length === 1 && v[0][2].need === 2), '조개가 모자라면 안 담기고 salon.short { need: 2 }');
   await setShells(page, 10); await lsAdd(page, nk); await page.waitForTimeout(100);
-  ok((await LS(page)).total === 7 && (await saidV('salon.pick')).length === 1, '조개가 되면 담김 (합계 7) · salon.pick');
+  ok((await LS(page)).total === 7 && await saidV('salon.pick').then(v => v.length === 1 && v[0][2].color === '시험 바다색'), '조개가 되면 담김 (합계 7) · salon.pick { color }');
+  /* 11-28 (검토): 값 있는 새 색 둘 사이를 바꿔 고르기 — 바뀌어 빠질 색 값까지 더해 '모자라' 던 것 (조개 10 · 7 + 7) */
+  const nk2 = 'hairColor:test-sun';
+  await lsAdd(page, nk2); await page.waitForTimeout(100);
+  L = await LS(page);
+  ok(Object.keys(L.cart).join() === nk2 && L.total === 7 && (await lsMsg(page)) === '' && (await saidV('salon.short')).length === 1 && await saidV('salon.pick').then(v => v.length === 2 && v[1][2].color === '시험 해색'), '값 있는 새 색 A 를 담은 채 B 를 누르면 B 로 바뀐다 (모자라지 않음 · salon.short 더 없음)', { cart: L.cart, total: L.total, msg: await lsMsg(page), short: await saidV('salon.short'), pick: await saidV('salon.pick') });
+  await lsAdd(page, nk); await page.waitForTimeout(100);
+  ok(Object.keys((await LS(page)).cart).join() === nk && (await LS(page)).total === 7, '다시 A 로');
   await setShells(page, 3); await lsBuy(page); await page.waitForTimeout(150);
   ok((await lsMsg(page)) === '조개가 4개 모자라' && !(await page.evaluate(() => window.__sb.length)) && await saidV('salon.short').then(v => v.length === 2 && v[1][2].need === 4), "'바꾸기' 때 모자라면 안 사고 salon.short { need: 4 }");
-  await setShells(page, 10); await page.waitForTimeout(300); await lsBuy(page); await page.waitForTimeout(300);
+  await setShells(page, 10);
+  const stale = await page.evaluate(() => localStorage.getItem('ppolppol_v2'));   /* 사기 바로 전의 기록 (다른 탭의 늦은 저장 대역) */
+  await page.waitForTimeout(300); await lsBuy(page); await page.waitForTimeout(300);
   const ub = await U(page), pb = await page.evaluate(() => Object.assign({}, APP.state.settings.player));
-  ok(ub.shells === 3 && pb.hairColor === nk.split(':')[1] && (await page.evaluate(() => JSON.stringify(window.__sb))) === JSON.stringify([['hairColor', nk.split(':')[1]]]), '새 색: 조개 7 을 내고 (salonBuy 한 번) 그 색으로');
+  ok(ub.shells === 3 && pb.hairColor === 'test-sea' && (await page.evaluate(() => JSON.stringify(window.__sb))) === JSON.stringify([['hairColor', 'test-sea']]) && ub.owned[nk] === DAY && ub.shop.got[nk] === DAY, '새 색: 조개 7 을 내고 (salonBuy 한 번 = 가짐) 그 색으로 · 영수증 (shop.got) 에도');
   ok(await page.evaluate(() => /냈어/.test(document.getElementById('shop-list').textContent)) && await saidV('salon.after').then(v => v.length === 1 && v[0][2].shells === 7), "영수증 '7 냈어' · salon.after { shells: 7 }");
   await page.waitForTimeout(1700);
-  await page.evaluate(() => { APP.salonCatalogue = window.__scOld[0]; APP.salonBuy = window.__scOld[1]; });
+  /* 두 탭: 사기 전의 기록이 다른 탭에서 늦게 오면 값 (−7) · 영수증 · 가짐을 함께 다시 얹는다 (공짜 색 · 잃은 조개 없음)
+     11-28 (검토): 그 사이 옷가게에 들렀다 와도 (shopSync() — 예전엔 이 탭의 산 것 목록을 비웠다) 그대로 */
+  await enter(page, 'clothes'); await page.waitForTimeout(150); await enter(page, null); await page.waitForTimeout(150);
+  await page.evaluate(raw => { localStorage.setItem('ppolppol_v2', raw); window.dispatchEvent(new StorageEvent('storage', { key: 'ppolppol_v2', newValue: raw, storageArea: localStorage })); }, stale);
+  await page.waitForTimeout(1300);
+  const ut = await U(page);
+  ok(ut.shells === 3 && ut.shop.got[nk] === DAY && (ut.owned || {})[nk] === DAY, '두 탭: 사기 전 기록이 늦게 와도 (옷가게에 들렀다 와도) 새 색은 값 · 영수증 · 가짐과 함께 다시 얹힌다 (조개 ' + ut.shells + ')');
+  ok((await page.evaluate(() => JSON.stringify(window.__sb))) === JSON.stringify([['hairColor', 'test-sea'], ['hairColor', 'test-sea']]), '다시 얹을 때 salonBuy 를 한 번 더 부른다 (가짐 다시 — 이미 가졌으면 그대로)');
+  await page.evaluate(() => { const v = localStorage.getItem('ppolppol_v2'); window.dispatchEvent(new StorageEvent('storage', { key: 'ppolppol_v2', newValue: v, storageArea: localStorage })); });
+  await page.waitForTimeout(1300);
+  ok((await U(page)).shells === 3, '같은 기록을 또 받아도 두 번 빼지 않는다');
+  const sv = JSON.parse(await page.evaluate(() => localStorage.getItem('ppolppol_v2')));
+  ok(sv.user.shells === 3 && sv.user.shop.got[nk] === DAY && (sv.user.owned || {})[nk] === DAY, '저장에도 다시 적힌다');
+  ok((await page.evaluate(() => window.__sb.length)) === 2, '같은 기록을 또 받으면 salonBuy 도 다시 안 부른다');
+  /* 11-28 (검토): 두 탭이 같은 조개를 함께 썼다 (이 탭: 새 색 7 · 다른 탭: 다른 것에 6, 조개 10 에서) — 다른 탭 기록 (조개 4) 에 이 탭의 산 색을 다시 얹을 조개가 모자란다.
+     가진 것은 두 탭 합치기 (ownedMerge) 로 남으니 버리지 않고 남은 조개를 다 낸다 (예전: 버려서 값 없이 가진 채 남았다) */
+  await setShells(page, 10);
+  const stale2 = await page.evaluate(() => { const o = JSON.parse(localStorage.getItem('ppolppol_v2')); o.user.shells = 4; return JSON.stringify(o); });
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })));
+  await lsWait(page); await lsAdd(page, nk2); await page.waitForTimeout(100); await lsBuy(page); await page.waitForTimeout(300);
+  ok((await U(page)).shells === 3 && (await U(page)).shop.got[nk2] === DAY, '(두 번째 새 색) 조개 7 을 내고 샀다');
+  await page.waitForTimeout(1700);
+  await page.evaluate(raw => { localStorage.setItem('ppolppol_v2', raw); window.dispatchEvent(new StorageEvent('storage', { key: 'ppolppol_v2', newValue: raw, storageArea: localStorage })); }, stale2);
+  await page.waitForTimeout(1300);
+  const ud = await U(page);
+  ok(ud.shells === 0 && ud.shop.got[nk2] === DAY && (ud.owned || {})[nk2] === DAY, '두 탭이 같은 조개를 썼으면: 산 색은 영수증과 함께 남고 남은 조개 (4) 를 다 낸다 — 공짜로 남지 않는다', { shells: ud.shells, got: ud.shop.got[nk2], owned: (ud.owned || {})[nk2] });
+  await page.evaluate(() => { APP.salonCatalogue = window.__scOld[0]; APP.salonBuy = window.__scOld[1]; const l = SCENE3D.PLAYER_PARTS.hairColor; ['test-sea', 'test-sun'].forEach(id => { const i = l.findIndex(x => x.id === id); if (i >= 0) l.splice(i, 1); }); });
+  /* 11-28 (검토): 가로 화면 (넓고 낮은 장면) — 위 · 아래 칸이 모자라면 카드를 좁혀 몸 옆에 · 대사창이 설 자리가 없으니 목록이 떠 있는 동안 소라는 말하지 않는다 (대사창이 바꾸기 · 닫기를 가렸다) */
+  await page.evaluate(() => { const sc = document.getElementById('scene'); sc.style.width = '740px'; sc.style.height = '244px'; const s = APP.scene; s.project = (x, y) => ({ x: 370, y: y > 0.5 ? 60 : 140 }); document.getElementById('btn-salon-chair').style.cssText = 'left:356px;top:100px'; document.getElementById('btn-room-exit').hidden = true; window.__said.length = 0; window.__saidV.length = 0; });
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })));
+  await page.waitForTimeout(1900);
+  const ls = await page.evaluate(() => { const s = document.getElementById('scene').getBoundingClientRect(), c = document.getElementById('shop-card').getBoundingClientRect(); return { sw: Math.round(s.width), w: Math.round(c.width), left: c.left - s.left, right: c.right - s.left, top: c.top - s.top, bottom: c.bottom - s.top }; });
+  ok(ls.w >= 280 && ls.w < 340 && (ls.right <= 370 - 36 + 0.5 || ls.left >= 370 + 36 - 0.5) && ls.top >= 0 && ls.bottom <= 244, '가로 화면: 카드는 좁혀서 내 캐릭터 옆 (덮지 않음)', ls);
+  rows = await lsRows(page);
+  await lsAdd(page, rows.find(x => /^hairColor:/.test(x.key) && !x.off).key); await page.waitForTimeout(150);
+  ok(!(await said()).some(x => /^stylist\|salon\.(sit|pick|short)$/.test(x)), '가로 화면: 대사창이 설 자리가 없으니 목록이 떠 있는 동안 소라는 말하지 않는다', await said());
+  await page.evaluate(() => { document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })); const sc = document.getElementById('scene'); sc.style.width = ''; sc.style.height = ''; document.getElementById('btn-room-exit').hidden = false; });
   await ctx.close();
 }
 
