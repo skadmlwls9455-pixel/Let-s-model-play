@@ -1436,8 +1436,9 @@ var APP = (function () {
     if (rest.lying) return;
     rest.lying = true;
     if (!watching()) { sleepNow(t, true); return; }   /* 보는 사람이 없다: 걷지 않고 담요에서 */
-    var guard = setTimeout(function () { if (rest && rest.id === my && rest.lying) sleepNow(t, true); }, 6000);
-    walkTo('blanket').then(function () { clearTimeout(guard); if (rest && rest.id === my && rest.lying) sleepNow(t); });   /* lying 이 풀렸으면 (미용실 연출이 끼어듦) 눕지 않는다 */
+    var wp = walkTo('blanket'), eta = scene && typeof scene.walkEta === 'function' ? scene.walkEta() : 0;   /* [7-W] 다섯째 바퀴: 문어 길이 가구를 돌아가면 6 s 를 넘을 수 있다 → 남은 걸음 + 1 s 까지 기다린다 (지킴이가 먼저 터져 담요로 순간 이동하지 않게) */
+    var guard = setTimeout(function () { if (rest && rest.id === my && rest.lying) sleepNow(t, true); }, Math.max(6000, eta * 1000 + 1000));
+    wp.then(function () { clearTimeout(guard); if (rest && rest.id === my && rest.lying) sleepNow(t); });   /* lying 이 풀렸으면 (미용실 연출이 끼어듦) 눕지 않는다 */
   }
   function sleepNow(t, place) {
     if (octAtTable()) { setTimeout(function () { sleepNow(t, place); }, 700); return; }   /* 11-18: 식탁에서 잠들지 않는다 (지킴이 6 s 가 여기로 와도) */
@@ -3380,6 +3381,7 @@ var APP = (function () {
   var giftPick = null, giftBusy = false;
   function giftAwards() { try { var r = JSON.parse(localStorage.getItem('ppolppol_runner') || '{}'), a = (r.net && r.net.awards) || {}; return { paper_crown: !!(a.paper_crown && a.paper_crown.length), emperor_cape: !!(a.emperor_cape && a.emperor_cape.length) }; } catch (e) { return {}; } }
   function giftList() { var C = (typeof SCENE3D !== 'undefined' && Array.isArray(SCENE3D.COSTUMES)) ? SCENE3D.COSTUMES : [], aw = giftAwards(); return C.filter(function (c) { return !c.award || aw[c.id]; }); }
+  function giftJosa(w, p) { if (B && typeof B.josa === 'function') return B.josa(w, p); var c = String(w || '').charCodeAt(String(w || '').length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0, P = { '은': ['은', '는'], '이': ['이', '가'], '을': ['을', '를'] }[p]; return P ? (j ? P[0] : P[1]) : p; }   /* 받침대로 은/는 · 이/가 · 을/를 */
   function giftWear() { return isObj(S.settings.octWear) ? S.settings.octWear : {}; }
   function giftOffer(id) {   /* id = 코스튬 | null('맨머리도 괜찮아' — 벗어도 된다고 알려 주기) */
     if (giftBusy) return;
@@ -3397,11 +3399,14 @@ var APP = (function () {
     ga.ids[gk] = 1;
     /* 11-12 (검증 F16): 답은 누른 순간에 정해 물어봤다는 표시와 같은 저장에 (쓰기로 했으면 쓰는 것까지) — 1.3 s 틈에 새로고침해도 물음만 쓰이고 답이 없는 일이 없게. 틈 뒤엔 보여 주기만 */
     var rng = mkRng(B ? B.hashSeed('gift', todayKey(), gk, name) : hash('gift|' + todayKey() + '|' + gk + '|' + name)), yes = rng() < (c ? 0.65 : 0.8), line;
+    /* 11-24 (주인: "문어가 아니라 플레이어 캐릭터가 안 두르기로 했다고 잘못 출력돼"): 줄의 주어가 이름 하나뿐이고 조사도 고정 ('말랑는') 이라, 장면에 서 있는 내 캐릭터의 일로 읽혔다
+       → 주어를 '문어 <이름>' 으로, 조사는 받침대로, 알림에도 '(데모 규칙이 고름)' — 누가 정했는지 (문어 · 데모 규칙) 가 줄마다 보이게 */
+    var who = '문어 ' + name, wE = who + giftJosa(name, '은'), wI = who + giftJosa(name, '이'), obj = c ? c.name + giftJosa(c.name, '을') : '';
     if (c) {
-      if (yes) { wear[c.slot] = c.id; line = name + '가 ' + c.name + (c.slot === 'back' ? ' 두르기로 했어.' : ' 쓰기로 했어.'); }
-      else line = name + '는 ' + c.name + (c.slot === 'back' ? ' 안 두르기로 했어.' : ' 안 쓰기로 했어.');
+      if (yes) { wear[c.slot] = c.id; line = wI + ' ' + obj + (c.slot === 'back' ? ' 두르기로 했어.' : ' 쓰기로 했어.'); }
+      else line = wE + ' ' + obj + (c.slot === 'back' ? ' 안 두르기로 했어.' : ' 안 쓰기로 했어.');
     } else {
-      if (yes) { wear = {}; line = name + '가 옷장에 넣어 두기로 했어.'; } else line = name + '는 그대로 쓰고 있기로 했어.';
+      if (yes) { wear = {}; line = wI + ' 옷장에 넣어 두기로 했어.'; } else line = wE + ' 그대로 쓰고 있기로 했어.';
     }
     if (yes) S.settings.octWear = wear;
     giftBusy = true; S.settings.giftN = (S.settings.giftN | 0) + 1; save();   /* 11-12 (검증 OW-6): questMark('gift') 는 뺐다 — '선물' 은 이번 주 할 일이 아니다 (66c8110). 11-11 (검증 W12): 물어본 것은 바로 저장 — 1.3 s 틈의 새로고침 · 다른 탭이 같은 물음을 또 연출하지 않게 */
@@ -3410,7 +3415,9 @@ var APP = (function () {
       giftBusy = false;
       if (yes) { scene.setOctWear(wear); refreshPortraits(); } expressRow('idle');   /* 11-15 (주인 C6 b): 데모 규칙이 고른 답이라 쓰기로 해도 평소 얼굴 (예전 happy) */   /* 11-11 (검증 W2): 안 쓴다는 답은 보통 얼굴로 (반눈 calm 은 시무룩해 보인다 — 미용실 '그대로' 와 같게, docs/SALON.md §3.4) */
       appendLogRow(ensureTodaySection(), logRow('선물', line + ' (데모 규칙이 고름)', 'c-amber', true));
-      toast(line);
+      var mine = c && c.award && partOf('acc', c.id) ? (awardWardrobe(), isOwned('acc', c.id)) : false;   /* 11-24: 상은 내 옷장에도 (문어의 답과 따로) */
+      if (mine) appendLogRow(ensureTodaySection(), logRow('옷장', c.name + giftJosa(c.name, '은') + ' 내 옷장에도 있어. 나도 입어 볼 수 있어.', 'c-amber', true));
+      toast(line + ' (데모 규칙이 고름)' + (mine && !yes ? ' 내 옷장엔 있어.' : ''));
     }, 1300);
   }
   function renderGift(frag) {
@@ -3568,6 +3575,7 @@ var APP = (function () {
     body.classList.toggle('more', it.scrollHeight - it.clientHeight - it.scrollTop > 4);
   }
   function lookPick(cat, id) {
+    if (WARD_CATS.some(function (k) { return k[0] === cat; }) && partOf(cat, id) && !isOwned(cat, id)) { var px = partOf(cat, id); toast(px.award ? '다락방 달리기 주간 상으로 받아.' : '마을 옷가게에서 팔아.'); return; }   /* 11-24: 옷장에서는 가진 것만 — 입어 보기는 옷가게에서 */
     var was = normalizePlayer(S.settings.player)[cat];
     if (!setPlayerPart(cat, id)) return;
     var box = $('look-items'), c = S.settings.player;
@@ -3588,11 +3596,11 @@ var APP = (function () {
         var b;
         if (isColor) { b = h('button', { type: 'button', class: 'preset pl-color', 'data-part': cat, 'data-id': x.id, 'data-hex': x.hex || null, title: x.name, 'aria-label': x.name }); b.style.background = x.hex || 'var(--panel2)'; }
         else {
-          var lock = !isOwned(cat, x.id);   /* 11-21: 아직 없는 가게 물건 = 잠긴 칸 (흐린 그림 + 자물쇠 + 조개 값) — 누르면 어디서 구하는지 한 줄 */
-          b = h('button', { type: 'button', class: 'look-tile' + (lock ? ' locked' : ''), 'data-part': cat, 'data-id': x.id }, [shot ? h('canvas', { class: 'look-thumb', width: '32', height: '32', 'aria-hidden': 'true' }) : null, h('span', { class: 'look-name' }, lookNameNodes(x.name)),
-            lock ? h('span', { class: 'look-lock' }, [h('span', { class: 'sr-only', text: '잠김 · ' }), shellAmt(x.shop.price, 'look-price')]) : null]);
+          var lock = !isOwned(cat, x.id);   /* 아직 없는 물건 = 잠긴 칸 — 11-24 (주인: "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서"): 그림 · 값 없이 이름 + 자물쇠. 누르면 어디서 구하는지 한 줄 */
+          b = h('button', { type: 'button', class: 'look-tile' + (lock ? ' locked' : ''), 'data-part': cat, 'data-id': x.id }, [shot && !lock ? h('canvas', { class: 'look-thumb', width: '32', height: '32', 'aria-hidden': 'true' }) : null, h('span', { class: 'look-name' }, lookNameNodes(x.name)),
+            lock ? h('span', { class: 'look-lock' }, [h('span', { class: 'sr-only', text: '잠김' })]) : null]);
           b._frame = LOOK_FRAME[cat + ':' + x.id] || sec[2];
-          if (lock) { b.addEventListener('click', function () { toast('마을 옷가게에서 팔아.'); }); grp.appendChild(b); return; }
+          if (lock) { b.addEventListener('click', function () { toast(x.award ? '다락방 달리기 주간 상으로 받아.' : '마을 옷가게에서 팔아.'); }); grp.appendChild(b); return; }
         }
         chipOn(b, c[cat] === x.id);
         b.addEventListener('click', function () { lookPick(cat, x.id); });
@@ -3655,6 +3663,7 @@ var APP = (function () {
   function openLook() {
     var d = $('look-sheet'); if (!d) return;
     if (!d.open) { sheetDragReset(d); d._openedAt = performance.now(); LOOK.back = false; questMark('look'); }   /* 열 때마다 제자리 · 앞모습부터 (갈래는 마지막에 보던 대로) */
+    awardWardrobe();   /* 11-24: 받은 주간 상은 내 옷장에 (열 때마다 본다 — 달리기는 다른 화면에서 끝난다) */
     renderLook();
     showDialog(d);
     lookMoreSync();
@@ -4929,6 +4938,7 @@ var APP = (function () {
     /* 탭을 떠날 때 저장 · 다른 탭이 저장하면 다시 그린다 (R4, R5) */
     document.addEventListener('visibilitychange', function () { if (document.hidden && S.octopus.name) save(); else if (!document.hidden) { checkDay(); syncRest(); claudeSync(false); } if (rest) restTick(); });   /* 깨어 있는 틈은 보이는 동안만 센다 · Claude 에서 다녀온 산책 */
     setTimeout(function () { claudeSync(false); }, 2500);   /* 열 때 한 번: Claude 에서 다녀온 산책 (연결했을 때만) */
+    setTimeout(function () { if (S.octopus.name) awardWardrobe(); }, 0);   /* 11-24: 이미 받은 주간 상 (예전에 문어가 안 쓰기로 한 것 포함) 을 내 옷장에 */
     window.addEventListener('pagehide', restKeep);   /* 새로고침: 남은 틈을 이 탭에 넘긴다 (octInitial 이 읽고 지운다) */
     window.addEventListener('pageshow', function (e) { if (e.persisted) { try { sessionStorage.removeItem(REST_KEY); } catch (err) { /* noop */ } } });   /* 뒤로 가기 캐시에서 돌아왔으면 넘길 것 없음 (틈은 그대로 이어진다) */
     window.addEventListener('scroll', function () { if (rest && !rest.lying) { clearTimeout(scrollRest); scrollRest = setTimeout(restTick, 120); } }, { passive: true });   /* 장면을 다시 올려 보면 곧바로 이어 센다 */
@@ -5696,11 +5706,23 @@ var APP = (function () {
   /* 11-21 옷장 목록 (가게 · 콘테스트 갈래와의 약속 C4): 물건의 tags · shop 은 장면 목록 (SCENE3D.PLAYER_PARTS) 이 주인.
      가진 것 = shop 이 없는 물건 전부 (이번 판 전부터 있던 것 포함) + S.user.owned['갈래:id'] (산 날). 적는 곳은 ownItem 하나. 입고 있는가와는 따로다 (옛 빌드 탭이 모습을 기본으로 되돌려도 가진 것은 남는다) */
   var WARD_CATS = [['hair', '머리', 'hair'], ['outfit', '옷', 'body'], ['shoes', '신발', 'feet'], ['acc', '장식', 'head']];
-  var LOOK_FRAME = { 'acc:scarf': 'body', 'acc:bag': 'body' };   /* 몸에 걸치는 장식은 몸 구도로 찍는다 */
+  var LOOK_FRAME = { 'acc:scarf': 'body', 'acc:bag': 'body', 'acc:emperor_cape': 'body' };   /* 몸에 걸치는 장식은 몸 구도로 찍는다 */
   var HAIR_FAMILY = { blonde: 'c-yellow', brown: 'c-brown', ink: 'c-black', silver: 'c-white', pink: 'c-pink', lime: 'c-green' };
   function partOf(cat, id) { var l = playerParts()[cat] || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function ownedMap() { return isObj(S.user) && isObj(S.user.owned) ? S.user.owned : {}; }
-  function isOwned(cat, id) { var x = partOf(cat, id); if (!x) return false; return !isObj(x.shop) || !!ownedMap()[cat + ':' + id]; }
+  function isOwned(cat, id) { var x = partOf(cat, id); if (!x) return false; if (x.award) return !!ownedMap()[cat + ':' + id]; return !isObj(x.shop) || !!ownedMap()[cat + ':' + id]; }   /* 11-24: 상 (award) 은 받아야 가진다 — 가게 값이 없어도 */
+  /* 11-24 (주인: "황제 망토 같은 경우에는 문어가 안 입어도 캐릭터 옷장에는 넣어줘서 캐릭터는 입을 수 있게 해줘"): 다락방 달리기 주간 상 (종이 왕관 · 황제 망토) 을
+     받았으면 내 옷장에도 하나 — 문어가 쓰든 안 쓰든 (문어의 답이 내가 입어 볼 길을 막지 않게). 받은 날 = 옷장에 들어온 날. 새로 넣었으면 그 물건 이름들 */
+  function awardWardrobe() {
+    var aw = giftAwards(), got = [];
+    Object.keys(aw).forEach(function (id) {
+      if (!aw[id]) return; var x = partOf('acc', id); if (!x || !x.award || ownedMap()['acc:' + id]) return;
+      var u = userState(); if (!isObj(u.owned)) u.owned = {};
+      u.owned['acc:' + id] = todayKey(); got.push(x.name);
+    });
+    if (got.length) { save(); var d = $('look-sheet'); if (d && d.open) lookRenderItems(); }
+    return got;
+  }
   function ownItem(cat, id) {   /* 가게가 값을 받은 뒤 부른다 → 가졌으면 true (모르는 물건 false). 이미 가진 것 · 파는 물건이 아닌 것은 그대로 true */
     var x = partOf(cat, id); if (!x) return false;
     if (isOwned(cat, id)) return true;
@@ -5721,7 +5743,7 @@ var APP = (function () {
     try { if (sceneMode === '3d' && scene && typeof scene.itemTags === 'function') { var t = scene.itemTags(cat, x.id, S.settings.player); if (Array.isArray(t)) return t; } } catch (e) { console.warn('[app] itemTags', e); }
     return Array.isArray(x.tags) ? x.tags.slice() : [];
   }
-  function wardItem(cat, x) { return { id: x.id, name: x.name, tags: itemTagsNow(cat, x), shop: isObj(x.shop) ? { price: x.shop.price | 0 } : null, owned: isOwned(cat, x.id), worn: S.settings.player[cat] === x.id }; }
+  function wardItem(cat, x) { return { id: x.id, name: x.name, tags: itemTagsNow(cat, x), shop: isObj(x.shop) ? { price: x.shop.price | 0 } : null, award: !!x.award, owned: isOwned(cat, x.id), worn: S.settings.player[cat] === x.id }; }
   function wardrobe() { var P = playerParts(); return { cats: WARD_CATS.map(function (k) { return { key: k[0], name: k[1], items: P[k[0]].map(function (x) { return wardItem(k[0], x); }) }; }) }; }
   function wearing() {   /* 지금 입은 것 [{ cat, id, name, tags }] (머리 · 옷 · 신발 · 장식). 물들인 물건은 색 낱말이 물든 색으로, 머리는 머리 색의 낱말이 붙는다 */
     var c = S.settings.player, dy = isObj(S.user) && isObj(S.user.dyed) ? S.user.dyed : {};
@@ -5863,14 +5885,47 @@ var APP = (function () {
   /* [7-V] 마을 건물 · NPC 그리기 */
   /* 11-21 마을 단추 (docs/VILLAGE.md): 먼 데서 누르면 (1.5 m 밖) 내 캐릭터가 그 앞까지 걸어간 뒤에 눌린다. 단추의 일 (가게 창 · 대화 · 카페) 은 다른 갈래가 단추에 직접 건다 —
      여기선 document 캡처 단계에서 click 을 먼저 잡아, 멀면 막고 걷게 한 뒤 같은 단추를 다시 누른다 (다시 누른 click 은 _vilGo 표시로 그대로 통과). 2D 장면엔 마을이 없어 아무 일도 없다 */
-  var VIL_BTNS = ['btn-shop-clothes', 'btn-shop-goods', 'btn-cafe-counter', 'btn-cafe-seat', 'btn-cafe-lp', 'btn-plaza-stage', 'btn-plaza-board', 'btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-in-clothes', 'btn-in-goods', 'btn-in-cafe', 'btn-in-hall'];
+  var VIL_BTNS = ['btn-shop-clothes', 'btn-shop-goods', 'btn-cafe-counter', 'btn-cafe-seat', 'btn-cafe-lp', 'btn-plaza-stage', 'btn-plaza-board', 'btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-in-clothes', 'btn-in-goods', 'btn-in-cafe', 'btn-in-hall', 'btn-in-home-1', 'btn-in-home-2', 'btn-in-home-3', 'btn-in-home-4', 'btn-in-salon', 'btn-npc-sleep-1', 'btn-npc-sleep-2', 'btn-npc-sleep-3', 'btn-npc-sleep-4'];   /* 11-24 집 문어 넷도 가게 문어처럼 (N 의 물음) — 방 안에선 villageNear 가 true 라 W 의 roomSpotGo 가 걷는다 */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button.scene-spot') : null;
     if (!b || VIL_BTNS.indexOf(b.id) < 0 || !scene || typeof scene.villageGo !== 'function' || typeof scene.villageNear !== 'function') return;
     if (b._vilGo) { b._vilGo = false; return; }
+    if (b.id === 'btn-in-hall' || b.id === 'btn-plaza-stage') {   /* 11-24 F: 콘테스트가 닫힌 날엔 걷지 않고 F 의 한 줄만 (APP.contestOpen · contestNotOpenNote — 없으면 CONTEST.week 로 보고 F 의 click 처리기에 넘긴다) */
+      var A = window.APP;
+      if (A && typeof A.contestOpen === 'function') { if (!A.contestOpen()) { e.stopImmediatePropagation(); e.preventDefault(); if (typeof A.contestNotOpenNote === 'function') A.contestNotOpenNote(); return; } }
+      else if (window.CONTEST && typeof CONTEST.week === 'function') { var wk = CONTEST.week(todayKey()); if (!wk || !wk.open) return; }
+    }
     if (scene.villageNear(b.id)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    scene.villageGo(b.id).then(function (ok) { if (!ok) return; b._vilGo = true; b.click(); b._vilGo = false; });
+    var was = b.hidden;
+    scene.villageGo(b.id).then(function (ok) {
+      if (!ok || (b.hidden && !was)) return;   /* 걷는 사이에 숨겨진 단추 (그 문어가 집에 들어갔다 — 17 시 · 목록이 바뀜) 는 누르지 않는다. 11-28 재검토: 없는 문어의 말 상자가 뜨고 첫 만남 줄을 썼다 */
+      b._vilGo = true; b.click(); b._vilGo = false;
+    });
+  }, true);
+  /* 11-24 문어 집 넷 · 미용실 (주인 결정): 문 단추는 V 가 단다. 그 집 문어가 집에 있으면 (저녁 · 밤) 들어가고, 없으면 잠김 — 사실 한 줄 ('문이 잠겨 있어. 지금은 ○○에 있어.' — VILLAGE.lockedLine).
+     미용 의자 (방 안) 는 앉기 / 일어나기 — 앉으면 장면이 'ppol:salon-seat' 을 보낸다 (목록은 S · 색은 P) */
+  if (window.VILLAGE && VILLAGE.ROOMS) Object.keys(VILLAGE.ROOMS).forEach(function (k) { if (!INSIDE_NAME[k] && VILLAGE.ROOMS[k].name) INSIDE_NAME[k] = VILLAGE.ROOMS[k].name; });   /* 방 안의 #scene 이름 (화면 낭독기): 집 넷 · 미용실도 제 이름으로 — 없으면 '가게 안' 으로 읽혔다 (11-28 검토) */
+  var VIL_HOME_DOORS = { 'btn-in-home-1': 'home1', 'btn-in-home-2': 'home2', 'btn-in-home-3': 'home3', 'btn-in-home-4': 'home4', 'btn-in-salon': 'salon' };
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('button.scene-spot') : null; if (!b || !scene) return;
+    var room = VIL_HOME_DOORS[b.id];
+    if (room && typeof scene.enterRoom === 'function' && typeof scene.homeOpen === 'function') {
+      var h = scene.homeOpen(room);
+      if (!h.open) { toast(h.line); return; }
+      scene.enterRoom(room); return;
+    }
+    if (b.id === 'btn-salon-chair' && typeof scene.salonSit === 'function') scene.salonSit(!scene.salonSeated());
+  });
+  /* 11-24 (S · 리드): 미용실을 나갈 때 미용사 소라의 salon.leave — 문 쪽으로 걷기 시작할 때 (장면의 'ppol:room-leaving') 또는 문 단추를 바로 누른 때 (키보드 · 앉은 채 — 장면의 roomLeaving 은 들어온 동안 한 번만 보낸다) */
+  var VIL_LEAVE_SAY = { salon: ['stylist', 'salon.leave'] };
+  document.addEventListener('ppol:room-leaving', function (e) {
+    var k = e && e.detail ? e.detail.key : null, q = VIL_LEAVE_SAY[k], A = window.APP; if (!q || !A || typeof A.npcSay !== 'function') return;
+    try { var p = A.npcSay(q[0], q[1]); if (p && typeof p.catch === 'function') p.catch(function () { /* noop */ }); } catch (er) { console.warn('[village] leave line', er); }
+  });
+  window.addEventListener('click', function (e) {   /* 문 단추 누름이 W 의 '먼저 걸어가기' 보다 먼저 (window 캡처) — 걸어가는 길이면 장면이 이미 보냈고 (들어온 동안 한 번), 앉은 채 · 키보드면 여기서 */
+    var b = e.target && e.target.closest ? e.target.closest('#btn-room-exit') : null; if (!b || !scene || typeof scene.inRoom !== 'function' || typeof scene.roomLeaving !== 'function') return;
+    var k = scene.inRoom(); if (k && VIL_LEAVE_SAY[k]) scene.roomLeaving(k);
   }, true);
 
 
@@ -6938,10 +6993,16 @@ var APP = (function () {
   var npcNow = null, npcCount = {}, npcDay = null, npcTimer = null;
   var NPC_ART = ['................', '.....bbbbbb.....', '...bbbbbbbbbb...', '..bbbbbbbbbbbb..', '..bbbbbbbbbbbb..', '.bbbbbbbbbbbbbb.', '.bbbdbbbbbbdbbb.', '.bbbdbbbbbbdbbb.',
     '.bbbbbbbbbbbbbb.', '.bbbbbbbbbbbbbb.', '..ssssssssssss..', '..bb.bb..bb.bb..', '.bb..bb..bb..bb.', '.s...s....s...s.', '................', '................'];
-  var NPC_HAT = {   /* 초상의 모자 (장면의 npcSet 모자 이름과 같다): [색, x, y, w, h]… (그림 px) */
-    beret: [['#7a2f3a', 4, 0, 9, 1], ['#7a2f3a', 2, 1, 12, 2], ['#5c222b', 2, 3, 12, 1], ['#7a2f3a', 8, -1, 1, 1]],
-    apron: [['#f3ead6', 5, 10, 6, 3], ['#c5bda8', 7, 11, 2, 1]],
-    cap: [['#e8dcc4', 3, 1, 10, 2], ['#e8dcc4', 5, 0, 6, 1], ['#b9a98a', 3, 3, 13, 1]]
+  var NPC_HAT = {   /* 초상의 모자 (장면의 npcSet 모자 이름과 같다): [색, x, y, w, h]… (그림 px). 11-24: 색을 장면 (V 의 vilOctGeo) 과 맞춤 — 베레 남색 · 캡 빨강 + 짙은 챙 · 앞치마 크림 */
+    beret: [['#2a3f6a', 4, 0, 9, 1], ['#2a3f6a', 2, 1, 12, 2], ['#1f2f50', 2, 3, 12, 1], ['#2a3f6a', 8, -1, 1, 1]],
+    apron: [['#efe3c8', 5, 10, 6, 3], ['#c5bda8', 7, 11, 2, 1]],
+    cap: [['#b04a3c', 3, 1, 10, 2], ['#b04a3c', 5, 0, 6, 1], ['#6a2c2c', 3, 3, 13, 1]],
+    /* 11-28 새 머리 넷 (docs/NPC_BIBLE.md 6절 — 장면은 V): 모아 연필 (머리 오른쪽 옆 노랑 넷 + 분홍 지우개) · 느루 구름 모자 (흰 띠 + 둥근 덩이 두 줄) ·
+       뱃고동 밧줄 머리띠 (이마에 밀짚색 줄 · 어두운 점 번갈아 + 왼쪽 매듭 2×2) · 소라 빗 셋 (머리 위로 솟은 세로 막대 셋, 크림 · 하늘 · 민트) */
+    pencil: [['#7a5a20', 11, 5, 5, 1], ['#e8b04a', 11, 4, 4, 1], ['#e88a9a', 15, 4, 1, 1]],   /* 몸 색 (겨자) 위에서도 연필이 읽히게 밑에 짙은 그림자 한 줄 */
+    toque: [['#f7f2e6', 4, 1, 8, 1], ['#efe3c8', 4, 0, 8, 1], ['#efe3c8', 5, -1, 6, 1], ['#fbf8f0', 6, -1, 2, 1]],
+    rope: [['#dcb878', 2, 4, 12, 1], ['#9a7a48', 3, 4, 1, 1], ['#9a7a48', 5, 4, 1, 1], ['#9a7a48', 7, 4, 1, 1], ['#9a7a48', 9, 4, 1, 1], ['#9a7a48', 11, 4, 1, 1], ['#9a7a48', 13, 4, 1, 1], ['#c9a45e', 0, 4, 2, 2]],
+    combs: [['#efe3c8', 6, -1, 1, 3], ['#9fc7e8', 8, -1, 1, 3], ['#9fe0c4', 10, -1, 1, 3]]
   };
   function npcShade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
   function npcFace(cv, who) {   /* 그림 16×16 px, 그림 px 하나 = 기기 px 정수 (또렷하게) */
@@ -6991,6 +7052,8 @@ var APP = (function () {
       if (tr && tr.height && tr.top < top + hh && tr.bottom > top) top = Math.max(floor, tr.top - hh - 16);
       /* 11-21 밤: 장면 안 카드 (꼬리표 · 영수증 — data-npc-avoid 를 단 것) 를 가리지 않는다. 아래 자리가 겹치면 장면 위쪽으로, 거기도 겹치면 아래 그대로 */
       var cards = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid]'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });
+      /* 11-24 (다섯째 바퀴): 말하는 문어 자리 (머리 둘레) 도 피한다 — 말상자가 그 문어를 가리지 않게 */
+      if (npcNow) { var me = npcWhere(npcNow.ln.id); if (me) cards.push({ left: me.sx - 40, right: me.sx + 40, top: me.sy - 50, bottom: me.sy + 40 }); }
       /* 11-24 (넷째 점검): 공연장에선 단상 위 (1 · 2 · 3 등 자리의 머리 둘레) 도 피한다 — 결과 때 내 캐릭터를 덮지 않게 */
       if (scene && typeof scene.inRoom === 'function' && typeof scene.stage === 'function' && typeof scene.project === 'function') {
         try {
@@ -7032,7 +7095,7 @@ var APP = (function () {
   function npcNext() { if (!npcNow) return; if (npcNow.i < npcNow.ln.bubbles.length - 1) { npcNow.i++; npcShow(); } else npcEnd(true); }
   function npcEnd(done) {
     var run = npcNow, box = $('npc-box'); if (!run) return;
-    npcNow = null; clearTimeout(npcTimer);
+    npcNow = null; clearTimeout(npcTimer); npcLookBack();
     if (box) {
       var had = box.contains(document.activeElement);
       try { if (box.matches(':popover-open')) box.hidePopover(); } catch (e) { /* popover 없음 */ }
@@ -7049,13 +7112,57 @@ var APP = (function () {
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
-    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now() }; npcMarkSet(id, true); npcShow(); });
+    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now() }; npcMarkSet(id, true); npcShow(); npcLook(npcNow); });
+  }
+  /* 11-24 (다섯째 바퀴 · 주인 "문어 npc들은 안 보이고 창으로만 뜨는데"): 말하는 문어가 화면에 보이게.
+     · npcWhere(id): 장면이 그 문어를 지금 보이는 장소에 그려 두었으면 그 자리 (scene.npcWhere — [7-N] 장면 블록). 공연장의 심사 문어는 judge0..2 (콘테스트 갈래의 순서 clothes · goods · cafe).
+     · npcLook: 그 문어가 화면 가운데 띠 (가로 20~80 % · 상태 줄 칸 아래 ~ 말상자 위) 밖이면 화면을 그 문어 쪽으로 민다 (scene.roomFocus — 위에서 3분의 1). 다른 갈래가 카드 (data-npc-avoid) 를
+       띄워 화면을 맞추고 있거나 공연장 쇼 중이면 그쪽이 화면을 쥔다 (밀지 않는다). 말이 끝나고 다음 말이 0.5 s 안에 안 오면 화면을 내 캐릭터 쪽으로 되돌린다 (scene.roomHome).
+     · 말상자는 그 문어 자리를 피해 놓는다 (npcPlace) */
+  var NPC_JUDGE = { clothes: 'judge0', goods: 'judge1', cafe: 'judge2' }, npcLooked = false, npcHomeT = 0;
+  function npcWhere(id) {
+    if (!scene || typeof scene.npcWhere !== 'function' || typeof scene.project !== 'function') return null;
+    var w = null;
+    try {
+      var hall = typeof scene.inRoom === 'function' && scene.inRoom() === 'hall';
+      w = (hall && NPC_JUDGE[id] ? scene.npcWhere(NPC_JUDGE[id]) : null) || scene.npcWhere(id);
+      if (!w) return null;
+      var q = scene.project(w.x, w.y + 0.35, w.z), sr = $('scene').getBoundingClientRect();
+      if (!q || !isFinite(q.x) || !isFinite(q.y)) return null;
+      return { x: w.x, y: w.y, z: w.z, sx: sr.left + q.x, sy: sr.top + q.y, hall: hall };
+    } catch (e) { return null; }
+  }
+  function npcLook(run, again) {   /* again: 0.45 s 뒤 한 번 더 본다 (그 사이 화면이 되돌아가는 중이었으면 — 앞 말의 roomHome — 처음 잰 자리는 가는 길의 자리다) */
+    clearTimeout(npcHomeT);
+    var w = npcWhere(run.ln.id); if (!w || typeof scene.roomFocus !== 'function') return false;
+    if (w.hall || document.querySelector('#scene [data-npc-avoid]:not([hidden])')) return false;
+    var box = $('npc-box'), br = box && !box.hidden ? box.getBoundingClientRect() : null, vw = window.innerWidth, vh = window.innerHeight, top = 0;
+    ['status', 'brain-tag', 'btn-bag', 'scene-ctl'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth) { var r = e.getBoundingClientRect(); if (r.bottom < vh / 2) top = Math.max(top, r.bottom); } });
+    var low = br && br.top > vh / 2 ? br.top - 28 : vh;
+    if (w.sx >= vw * 0.2 && w.sx <= vw * 0.8 && w.sy >= top + 40 && w.sy <= low - 24) {   /* 이미 잘 보인다 */
+      if (!again) setTimeout(function () { if (npcNow === run) { npcLook(run, true); if (box && !box.hidden) npcPlace(box); } }, 450);
+      return false;
+    }
+    var ok = false; try { ok = !!scene.roomFocus(w.x, w.z, w.y + 0.4); } catch (e) { ok = false; }
+    if (ok) { npcLooked = true; [320, 700].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box && !box.hidden) npcPlace(box); }, ms); }); }
+    return ok;
+  }
+  function npcLookBack() {   /* 말이 끝났다: 다음 말이 곧 오지 않으면 화면을 내 캐릭터 쪽으로 */
+    if (!npcLooked) return; clearTimeout(npcHomeT);
+    npcHomeT = setTimeout(function () { if (npcNow || !npcLooked) return; npcLooked = false; if (scene && typeof scene.roomHome === 'function') { try { scene.roomHome(); } catch (e) { /* 장면 쪽 문제 */ } } }, 500);
   }
   /* 장면에 오늘의 문어들 (V 갈래의 scene.npcSet 이 있을 때만). 가게 문어를 가게 앞과 방 안 keeper 칸 어디에 그릴지는 장면이 정한다 (계약 C14) */
+  function npcResident(id) {   /* → 한 일 ('say' | 'sleep' | null) */
+    if (!NPCR || sceneMode !== '3d') return null;
+    if (npcNow && npcNow.ln.id === id) { npcNext(); return 'say'; }
+    var key = NPCR.residentKey(userState(), id, todayKey(), hourNow());
+    if (!key) { toast(NPCR.SLEEP_SAY); return 'sleep'; }
+    save(); npcSay(id, key); return 'say';
+  }
   function npcSync(force) {   /* force: 같은 날이어도 다시 넘긴다 (시험 · 장면이 다시 지어졌을 때) */
     if (!NPCR || !scene || typeof scene.npcSet !== 'function') return false;
-    var dk = todayKey(); if (npcDay === dk && !force) return false;
-    try { scene.npcSet(NPCR.list(dk)); npcDay = dk; return true; } catch (e) { return false; }
+    var dk = todayKey(), h = hourNow(), stamp = dk + '|' + NPCR.phase(h); if (npcDay === stamp && !force) return false;   /* 11-24: 시간 칸 (낮 · 저녁 · 밤) 이 바뀌어도 다시 — 집에 사는 넷이 밤엔 잔다 */
+    try { scene.npcSet(NPCR.list(dk, h)); npcDay = stamp; return true; } catch (e) { return false; }
   }
   /* 게시판 (#btn-plaza-board → #story-sheet): 낡은 쪽지 넷을 그림 + 한 줄로. 본 쪽지는 S.user.story.notices 에 날짜로 (계약 C8) */
   function storyState() { var u = userState(); if (NPCR) NPCR.normalize(u); return u.story; }
@@ -7155,11 +7262,11 @@ var APP = (function () {
   }
   function npcInit() {
     npcSync();
-    ['clothes', 'goods', 'cafe'].forEach(function (id) {   /* 가게 문어를 누르면 한마디 (V 갈래의 단추 — 없으면 건너뛴다). 말하는 중에 다시 누르면 다음으로 */
+    ['clothes', 'goods', 'cafe', 'stylist'].forEach(function (id) {   /* 가게 문어 · 미용사 (11-24) 를 누르면 한마디 (V 갈래의 단추 — 없으면 건너뛴다). 말하는 중에 다시 누르면 다음으로 */
       var b = $('btn-npc-' + id); if (b) b.addEventListener('click', function () { if (npcNow && npcNow.ln.id === id) npcNext(); else npcSay(id, 'talk'); });
     });
-    [1, 2, 3, 4].forEach(function (i) {   /* 자는 문어: 말하지 않는다. 집 목소리 한 줄 */
-      var b = $('btn-npc-sleep-' + i); if (b && NPCR) b.addEventListener('click', function () { toast(NPCR.SLEEP_SAY); });
+    [1, 2, 3, 4].forEach(function (i) {   /* 11-24: 집에 사는 문어 넷 — 낮 · 저녁엔 대본 한마디 (처음 · 그날 처음 · 집 안), 밤엔 자고 있다 (말하지 않는다 — 집 목소리 한 줄) */
+      var id = 'sleep-' + i, b = $('btn-npc-' + id); if (b && NPCR) { b.addEventListener('click', function () { npcResident(id); }); if (NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 11-24: 단추 이름을 그 문어의 이름으로 (넷 모두 '집 문어' 였다) */
     });
     var nx = $('npc-next'); if (nx) nx.addEventListener('click', npcNext);
     /* 말이 떠 있는 동안 모달 창이 열리면 그 창 위로 옮긴다 (밑에 깔려 안 보이고 안 눌리지 않게) */
@@ -7450,7 +7557,7 @@ var APP = (function () {
     ctSceneCall('stageDress', open);
     if (typeof scene.npcSet !== 'function') return;
     var base = !hall && window.NPC && typeof NPC.list === 'function' ? (NPC.list(dk) || []).filter(function (n) { return isObj(n) && !/^(judge|rival)\d$/.test(n.id); }) : [];
-    if (!open) { if (hall) ctSceneCall('npcSet', [], { all: true });   /* V (b769635): 빈 목록만으로는 심사 · 경쟁 문어가 안 지워진다 */ else { CT_JUDGES.forEach(function (id) { ctSceneCall('npcPlace', id, null); }); } return; }
+    if (!open) { if (hall) ctSceneCall('npcSet', [], { extras: true });   /* V (b769635): 빈 목록만으로는 심사 · 경쟁 문어가 안 지워진다 · 11-28 (V 재검토): all 은 마을 문어까지 지워, 공연장 안에서 날이 넘어가면 마을이 다음 시간 칸까지 비었다 → 콘테스트 여섯만 */ else { CT_JUDGES.forEach(function (id) { ctSceneCall('npcPlace', id, null); }); } return; }
     var rv = ctRivalsNow(e), list = base.slice();
     if (hall) CT_JUDGES.forEach(function (id, i) { var who = ctNpc(id), ro = window.NPC && isObj(NPC.roster) && isObj(NPC.roster[id]) ? NPC.roster[id] : null; list.push({ id: 'judge' + i, color: (who && who.color) || '#8a8494', hat: (ro && ro.hat) || 'none', pose: 'stand' }); });
     rv.forEach(function (r, k) { list.push({ id: 'rival' + k, color: typeof r.color === 'string' ? r.color : '#8a8494', hat: 'none', pose: 'stand' }); });
@@ -7545,8 +7652,15 @@ var APP = (function () {
     near.then(function () { return ctL === L ? ctWalk([st.wait], 5000) : null; }).then(function () { if (ctL === L) { ctL = null; ctEntryCard(); } });
     return true;
   }
-  function ctGoHall() {   /* 공연장 문 (#btn-in-hall · 광장 무대 #btn-plaza-stage) → 방 안으로. 안에서 무대를 톡하면 쇼가 시작된다 */
+  var ctNoteAt = -1e9;
+  function ctOpenNow() { var wk = CT ? CT.week(todayKey()) : null; return !!(wk && wk.open); }   /* 오늘 콘테스트가 열리는 날인가 (토 · 일, 기기 달력) — V 의 문 단추가 걷기 전에 묻는다 */
+  function ctNotOpenNote() { if (performance.now() - ctNoteAt > 1200) { ctNoteAt = performance.now(); toast(CT.TEXT.notNow); } return true; }   /* 닫힌 날의 한 줄 (1.2 s 안에 다시 눌러도 한 번) */
+  function ctGoHall() {   /* 공연장 문 (#btn-in-hall · 광장 무대 #btn-plaza-stage · 포스터) → 방 안으로. 안에서 무대를 톡하면 쇼가 시작된다 */
     var A = window.APP; if (!ctHallMode() || !A || typeof A.goInside !== 'function') return false;
+    if (!ctOpenNow()) {   /* 11-24 주인: "콘테스트도 안 하는 때에는 맵에 굳이 안 들어가게 해도 될 거 같음. 하는 시간이 아냐." — 닫힌 날엔 들어가지 않고 한 줄만 (언제 열리는지 사실로) */
+      ctNotOpenNote();
+      return true;
+    }
     Promise.resolve(A.goInside('hall')).then(function (ok) { if (ok) ctSceneSync(true); });
     return true;
   }
@@ -7678,10 +7792,11 @@ var APP = (function () {
     get cafe() { return { seated: cafeSeated, ask: cafeAsk, stage: cafeRoom.stage, card: cafeRoom.card, lp: cafeLp.id, sound: cafeLp.sound, music: window.CAFE_MUSIC ? CAFE_MUSIC.state() : null }; },   /* 카페 (테스트 · 도구): 앉았는가 · 묻는 메뉴 · 올린 판 · 소리가 나는가 */
 
     /* [7-N] */
-    npcSay: npcSay, npcSync: npcSync, openStory: openStory, storyIntro: storyIntro,
+    npcSay: npcSay, npcSync: npcSync, npcResident: npcResident, openStory: openStory, storyIntro: storyIntro,
     get npc() { return npcNow ? { id: npcNow.ln.id, key: npcNow.ln.key, n: npcNow.ln.n, i: npcNow.i, tag: npcNow.ln.tag, text: npcNow.ln.bubbles[npcNow.i] } : null; },   /* 지금 떠 있는 마을 문어의 말 (테스트 · 도구) */
 
     /* [7-F] */
+    contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */
     openContest: openContest, contestEnter: function () { ctEnter(null); }, contestSkip: ctEnd, contestStageTap: function () { return ctStageTap(); }, contestLiveEnter: function () { ctLiveEnter(null); }, contestLiveSkip: function () { if (ctL) ctLiveEnd(ctL); }, get contestLive() { return ctL ? { stage: ctL.stage, n: ctL.n } : null; },
     get contestStage() { return ctRun ? { stage: CT_STEPS[ctRun.i] ? CT_STEPS[ctRun.i][0] : null, n: CT_STEPS[ctRun.i] ? CT_STEPS[ctRun.i][1] : 0, i: ctRun.i } : null; },   /* 11-21 주말 콘테스트 (테스트 · 도구): 무대 단추와 같은 길 · 나가기 · 쇼 넘기기 · 지금 쇼 단계 */
 
