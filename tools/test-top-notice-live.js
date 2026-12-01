@@ -129,7 +129,10 @@ async function main() {
   var real = await until(p, function () { var b = document.getElementById('npc-box'); return b && !b.hidden && b.offsetHeight > 0; }, 6000);
   if (!real) await p.evaluate(function () { document.getElementById('npc-box').hidden = false; });   /* 그 말이 이미 지나갔으면 상자만 세운다 (자리 피하기를 보는 것이라) */
   await fakeTop(p, '뚜루가 나가 있어');
-  await p.evaluate(function () { document.getElementById('npc-box').style.top = '96px'; }); await p.waitForTimeout(700);
+  /* 12-01 (갈래 N 말풍선 뒤): 말이 떠 있는 동안 npcFollow 가 매 프레임 (대사창은 열 장마다) 자리를 다시 잡아 손으로 옮긴 top 을 곧 덮는다 —
+     한 번 숨겨 따라가기를 멈추고 (step 이 box.hidden 을 보면 그친다) 대사창 꼴로 위에 세운다 */
+  await p.evaluate(function () { document.getElementById('npc-box').hidden = true; }); await p.waitForTimeout(150);
+  await p.evaluate(function () { var b = document.getElementById('npc-box'); b.classList.remove('bubble'); b.hidden = false; b.style.top = '96px'; }); await p.waitForTimeout(700);
   m = await measure(p);
   ok(m.obs['npc-box'] && m.obs['npc-box'].y < 120 && m.hits.length === 0 && m.rect.y >= m.obs['npc-box'].b, '뒤에 위로 온 말상자 밑으로 다시 자리 잡음 (말상자 ' + JSON.stringify(m.obs['npc-box']) + ' · 알림 y ' + m.rect.y + (real ? '' : ' · 상자만 세움') + ')');
   await shot(p, 'after-10b-npc-top');

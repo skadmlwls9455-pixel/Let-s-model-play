@@ -349,10 +349,11 @@ async function village(page) {
       lap('A9. 새 머리');
       var tH = await page.evaluate(async function (list) {
         var sc = APP.scene, r = { H: {}, bad: [] }, HAT = { clothes: 'beret', goods: 'pencil', cafe: 'toque', 'sleep-1': 'cap', 'sleep-2': 'apron', 'sleep-3': 'none', 'sleep-4': 'rope', stylist: 'combs', judge0: 'pencil', judge1: 'toque', judge2: 'combs', rival0: 'rope' };
-        VILLAGE.HATS.forEach(function (h) { r.H[h] = sc.debugVillageHat(h); });
+        VILLAGE.HATS.forEach(function (h) { r.H[h] = sc.debugVillageHat(h); });   /* 머리 자리는 예전 문어 (basic) 머리 둘레로 잰다 */
+        var X = function (id) { return sc.debugVillageHat(HAT[id], VILLAGE.bodyOf(id)).n; };   /* 그 사람 몸 틀 + 그 머리의 꼭짓점 수 (12-01 몸 틀) */
         var col = { clothes: '#3f9c9c', goods: '#cdb94a', cafe: '#a67c62', 'sleep-1': '#9fb5a0', 'sleep-2': '#c8b89a', 'sleep-3': '#8898b0', 'sleep-4': '#d0a0a0', stylist: '#c75c7a', judge0: '#8a8494', judge1: '#8a8494', judge2: '#8a8494', rival0: '#d9694f' };
         var all = Object.keys(HAT).map(function (id) { return { id: id, color: col[id], hat: HAT[id], pose: 'stand' }; });
-        var want = function (id, v, where) { var h = HAT[id]; if (!h || v !== r.H[h].n) r.bad.push(where + ' ' + id + ' (' + h + ') ' + v + ' ≠ ' + (h ? r.H[h].n : '?')); };
+        var want = function (id, v, where) { var h = HAT[id], x = h ? X(id) : null; if (!h || v !== x) r.bad.push(where + ' ' + id + ' (' + VILLAGE.bodyOf(id) + ' · ' + h + ') ' + v + ' ≠ ' + x); };
         var go = async function (fn) { var x = null; fn().then(function (y) { x = y; }); await __V.run(600, function () { return x !== null; }); await __V.run(10); return x; };
         __V.clock(13); __V.at(30, 0); sc.npcSet(all, { all: true }); await __V.run(4);
         var out = sc.villageInfo().npcs; r.out = out.map(function (q) { return q.id; }).sort().join(); out.forEach(function (q) { want(q.id, q.verts, '밖'); });
@@ -377,6 +378,47 @@ async function village(page) {
       ok(Cb.min[1] > 1.5 && Cb.max[0] < 0.7 && Cb.min[0] > -0.7 && Cb.max[1] > 2.4, '빗 셋: 정수리에 볏처럼 (x ' + Cb.min[0].toFixed(2) + ' ~ ' + Cb.max[0].toFixed(2) + ' · y ' + Cb.min[1].toFixed(2) + ' ~ ' + Cb.max[1].toFixed(2) + ')');
       ok(tH.out === 'cafe,clothes,goods,sleep-1,sleep-2,sleep-3,sleep-4' && tH.hall === 'judge0,judge1,judge2,rival0' && tH.salon && tH.home && tH.bad.length === 0,
         'npcSet 에 새 머리 id 를 넘기면 바깥 · 가게 방 · 공연장 · 미용실 · 집 (저녁) 모두 그 머리로 그린다' + (tH.bad.length ? ' — 어긋남: ' + tH.bad.slice(0, 4).join(' | ') : ''));
+    }
+    /* A10. 12-01 주인 ("애들이 생김새 다 똑같고 색이랑 악세사리만 바꾼 수준 … 랍스타라던지 두족류를 섞어서"): 마을 사람 여덟은 몸 틀부터 다르다 (VILLAGE.BODY).
+       몸 틀마다 꼭짓점 수 · 키 · 너비가 다르고, 그 사람 id 로 그린 메시가 그 몸 틀이다 · npcSet 의 body 로 바꿀 수 있다 · 심사 셋은 시침 · 모아 · 느루 의 몸 · 경쟁자는 예전 문어 */
+    if (hasRooms) {
+      lap('A10. 몸 틀');
+      var tB = await page.evaluate(async function (list) {
+        var sc = APP.scene, r = { B: {}, drawn: {}, bad: [] }, IDS = ['clothes', 'goods', 'cafe', 'sleep-1', 'sleep-2', 'sleep-3', 'sleep-4', 'stylist'];
+        VILLAGE.BODIES.forEach(function (b) { r.B[b] = sc.debugVillageHat('none', b); });
+        r.bodies = IDS.map(function (id) { return VILLAGE.bodyOf(id); });
+        __V.clock(13); __V.at(30, 0);
+        sc.npcSet(IDS.map(function (id) { return { id: id, color: '#8898b0', hat: 'none', pose: 'stand' }; }).concat([{ id: 'judge0', color: '#8898b0', hat: 'none', pose: 'stand' }, { id: 'judge1', color: '#8898b0', hat: 'none', pose: 'stand' }, { id: 'judge2', color: '#8898b0', hat: 'none', pose: 'stand' }, { id: 'rival0', color: '#8898b0', hat: 'none', pose: 'stand' }]), { all: true }); await __V.run(4);
+        sc.villageInfo().npcs.forEach(function (q) { r.drawn[q.id] = q.body; if (q.verts !== r.B[q.body].n) r.bad.push('밖 ' + q.id + ' ' + q.body + ' ' + q.verts + ' ≠ ' + r.B[q.body].n); });
+        var R = sc.villageRooms(); r.hall = {}; R.hallNpcs.forEach(function (q) { var b = VILLAGE.bodyOf(q.id); r.hall[q.id] = b; if (q.verts !== r.B[b].n) r.bad.push('공연장 ' + q.id + ' ' + b + ' ' + q.verts + ' ≠ ' + r.B[b].n); });
+        sc.npcSet([{ id: 'goods', color: '#8898b0', hat: 'none', pose: 'stand', body: 'crab' }, { id: 'clothes', color: '#8898b0', hat: 'none', pose: 'stand', body: 'nope' }]); await __V.run(4);
+        var by = {}; sc.villageInfo().npcs.forEach(function (q) { by[q.id] = q; }); r.over = by.goods ? [by.goods.body, by.goods.verts === r.B.crab.n] : null; r.unknown = by.clothes ? by.clothes.body : null;
+        /* 방 안 메시도 바꾼 몸 틀로 다시 굽는다 — 가게 keeper · 공연장 심사 · 집 식탁 손님 (12-01 검토: 그 셋의 메시 열쇠에서 body 를 빼도 이 시험이 몰랐다) */
+        var go = async function (fn) { var x = null; fn().then(function (y) { x = y; }); await __V.run(600, function () { return x !== null; }); await __V.run(10); return x; };
+        var R2 = sc.villageRooms(); r.roomBody = { goods: !!(R2.rooms.goods && R2.rooms.goods.keeperVerts === r.B.crab.n) };
+        sc.npcSet([{ id: 'judge0', color: '#8898b0', hat: 'none', pose: 'stand', body: 'squid' }]); await __V.run(4);
+        var j0 = sc.villageRooms().hallNpcs.filter(function (q) { return q.id === 'judge0'; })[0]; r.roomBody.hall = !!j0 && j0.verts === r.B.squid.n;
+        __V.clock(18); sc.npcSet([{ id: 'sleep-4', color: '#8898b0', hat: 'none', pose: 'stand', body: 'lobster' }]); await __V.run(6);
+        var e4 = await go(function () { return sc.enterRoom('home4'); }), G4 = sc.villageRooms().rooms.home4;
+        r.roomBody.home = !!(e4 && e4.ok && G4 && G4.guestVerts && G4.guestVerts['sleep-4'] === r.B.lobster.n);
+        await go(function () { return sc.leaveRoom(); }); __V.clock(13); await __V.run(4);
+        /* 자는 오징어는 뒤로 기댄다 (선 몸이 눌린 꼴이 아니다): 잠든 메시의 꼭대기가 선 메시보다 확 낮다 */
+        sc.npcSet([{ id: 'sleep-1', color: '#8898b0', hat: 'cap', pose: 'sleep' }]); await __V.run(4); var sq = sc.villageInfo().npcs.filter(function (q) { return q.id === 'sleep-1'; })[0];
+        r.squidSleepTop = sq ? sq.top : null; r.squidTop = sc.debugVillageHat('cap', 'squid').top;
+        sc.npcSet(list, { all: true }); await __V.run(4);
+        return r;
+      }, NPCS);
+      var Bn = tB.B, uniq = function (a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); };
+      ok(uniq(tB.bodies).length === 8 && tB.bodies.indexOf('basic') < 0, '마을 사람 여덟의 몸 틀이 다 다르다: ' + tB.bodies.join(' · '));
+      ok(uniq(VILLAGE_BODIES_N(Bn)).length === VILLAGE_BODIES_N(Bn).length, '몸 틀 아홉의 꼭짓점 수가 다 다르다 (그린 메시로 어느 몸인지 가른다): ' + Object.keys(Bn).map(function (b) { return b + ' ' + Bn[b].n; }).join(' · '));
+      var sz = function (b, k) { return Bn[b].size[k]; }, top = function (b) { return Bn[b].top; };
+      ok(sz('crab', 0) > 3 && sz('crab', 1) < 1.9 && sz('nautilus', 0) < 1.6 && top('nautilus') > 2.1 && top('squid') > 2.0 && sz('squid', 0) < 2.1 && sz('octopus', 0) > 3.2 && sz('lobster', 0) > 3 && sz('lobster', 2) > 2.8 && top('lobster') > 2.5 && sz('cuttle', 2) > 3.2 && sz('cuttle', 1) < 1.8 && top('hermit') > 2.3,
+        '몸 틀마다 비율이 다르다 — 게는 넓고 낮게 · 앵무조개는 좁고 높게 · 오징어는 가늘고 높게 · 문어는 다리가 길게 · 랍스터는 높고 (더듬이) 꼬리를 옆으로 둘러 넓게 · 갑오징어는 앞뒤로 길고 낮게 · 소라게는 껍데기가 높게 (' + ['crab', 'nautilus', 'squid', 'octopus', 'lobster', 'cuttle', 'hermit'].map(function (b) { return b + ' ' + Bn[b].size.map(function (v) { return v.toFixed(1); }).join('×'); }).join(' · ') + ')');
+      ok(tB.bad.length === 0 && Object.keys(tB.drawn).length === 7 && tB.drawn.goods === 'lobster' && tB.drawn['sleep-3'] === 'dumbo', 'npcSet 의 id 로 그 사람 몸 틀을 그린다 (바깥 ' + JSON.stringify(tB.drawn) + ')' + (tB.bad.length ? ' — 어긋남: ' + tB.bad.slice(0, 3).join(' | ') : ''));
+      ok(tB.hall.judge0 === 'cuttle' && tB.hall.judge1 === 'lobster' && tB.hall.judge2 === 'nautilus' && tB.hall.rival0 === 'basic', '공연장: 심사 셋은 시침 · 모아 · 느루 의 몸 · 경쟁자는 예전 문어 (' + JSON.stringify(tB.hall) + ')');
+      ok(tB.over && tB.over[0] === 'crab' && tB.over[1] && tB.unknown === 'cuttle', 'npcSet 의 body 로 몸 틀을 바꾼다 (모아 → ' + (tB.over && tB.over[0]) + ') · 모르는 body 는 그 사람 기본 몸 (' + tB.unknown + ')');
+      ok(tB.roomBody && tB.roomBody.goods && tB.roomBody.hall && tB.roomBody.home, '방 안 메시도 바꾼 몸 틀로 다시 굽는다 (가게 keeper → 게 · 공연장 심사 → 오징어 · 집 4 식탁 → 랍스터: ' + JSON.stringify(tB.roomBody) + ')');
+      ok(tB.squidSleepTop != null && tB.squidSleepTop < tB.squidTop * 0.6, '자는 오징어는 반듯이 눕는다 (꼭대기 ' + (tB.squidSleepTop || 0).toFixed(2) + ' < 선 몸 ' + tB.squidTop.toFixed(2) + ' × 0.6 — 선 채 눌리거나 머리판에 기댄 꼴이 아니다)');
     }
     ok(o.errs.length === 0, '오류 없음 (낮): ' + o.errs.slice(0, 3).join(' | '));
     await o.ctx.close();
@@ -489,7 +531,7 @@ async function village(page) {
         /* 걷는 사이에 그 문어가 집에 들어가면 (17 시) 누름을 다시 보내지 않는다 (11-28 재검토: 숨겨진 단추에 누름이 가서 없는 문어의 말 상자가 떴다) */
         var b3 = document.getElementById('btn-npc-sleep-3'), c3 = 0; b3.addEventListener('click', function () { c3++; });
         __V.clock(16.95); await __V.run(4); __V.at(51.5, -5.5); await __V.run(4); __V.frame(); r.g3 = { hidden0: b3.hidden, near0: sc.villageNear('btn-npc-sleep-3') };
-        b3.click(); await __V.run(12); r.g3.walking = !!sc.player().walking; __V.clock(17.05); await __V.run(6); __V.frame(); r.g3.hidden1 = b3.hidden; r.g3.where = sc.npcWhere ? sc.npcWhere('sleep-3') : null;
+        b3.click(); await __V.run(3); r.g3.walking = !!sc.player().walking; __V.clock(17.05);   /* 12-01: 걸음 1.5 배 (갈래 P) 뒤엔 이 길 (약 3 m) 이 1.1 s 에 끝난다 — 예전처럼 1.2 s (run 12) 를 기다리면 문어가 들어가기 전에 이미 도착해 눌렀다. 걷기 시작 0.3 s 에 17 시로 */ await __V.run(6); __V.frame(); r.g3.hidden1 = b3.hidden; r.g3.where = sc.npcWhere ? sc.npcWhere('sleep-3') : null;
         await __V.run(600, function () { return !sc.player().walking; }); await __V.run(10); r.g3.clicks = c3; r.g3.end = sc.debugVillageWalk().end;
         __V.clock(12); await __V.run(4);
         /* 겨울: 새 지붕 넷에도 눈 (가게 두 줄 + 집 넷 = 눈 메시 여섯) */
@@ -562,4 +604,5 @@ async function village(page) {
   process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });
 
+function VILLAGE_BODIES_N(B) { return Object.keys(B).map(function (b) { return B[b].n; }); }
 function VILLAGE_inDeck(p) { var V = require(path.join(ROOT, 'js/village.js')); return V.inWalk(p[0], p[1], -0.05); }
