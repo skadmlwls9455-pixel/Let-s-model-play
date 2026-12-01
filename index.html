@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko" data-font="pixel">
+<html lang="ko" data-font="pixel" data-zone="attic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -137,15 +137,16 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <!-- 장면 오른쪽 위 아이콘 묶음 (DESIGN §7.2 · §6.3): 추억 앨범(첫 포스터·메모가 생긴 뒤부터) · ⚙ 설정. 소리 켜기·끄기는 설정 › 소리 칸 맨 위 (주인 11-08 — 장면 위 스피커는 없앴다).
        누르는 곳 44×44 · 보이는 상자 28×28 · 그림은 12칸 격자 ×2 (currentColor, 두 테마). 앨범 점은 지난번에 앨범을 연 뒤 새 포스터가 붙었을 때만 (숫자 없음, 열면 사라진다) -->
   <div id="scene-ctl" class="scene-ctl">
+    <!-- 가구 옮기기 (11-15 주인: 망치 그림 — 주황 자루 대각선 · 회색 머리 왼쪽 위, 색 있는 12×12 픽셀 · 다른 아이콘과 달리 일부러 색): 누르면 가구 모드 (app.js furnOpen). 한 화면 배치에서만.
+         11-28 [7-U] P0-1: 다락에서만 보인다 (html[data-zone]) — 묶음 맨 왼쪽이라 빠져도 옆 아이콘 자리가 안 튄다 -->
+    <button type="button" id="btn-furn" class="icon-btn furn-btn" aria-label="가구 옮기기" title="가구 옮기기" aria-pressed="false">
+      <span class="snd-box" aria-hidden="true"><svg class="ham-ico" viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" focusable="false"><path fill="#2b1d22" d="M3 0h2v1H3zM2 1h1v1H2zM5 1h1v1H5zM1 2h1v1H1zM6 2h1v1H6zM0 3h1v1H0zM5 3h1v1H5zM0 4h1v1H0zM6 4h1v1H6zM1 5h1v1H1zM3 5h2v1H3zM7 5h1v1H7zM2 6h1v1H2zM5 6h1v1H5zM8 6h1v1H8zM6 7h1v1H6zM9 7h1v1H9zM7 8h1v1H7zM10 8h1v1H10zM8 9h1v1H8zM11 9h1v1H11zM9 10h2v1H9z"/><path fill="#e4e6ea" d="M3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1z"/><path fill="#a3a9b4" d="M4 1h1v1H4zM3 2h2v1H3zM2 3h2v1H2zM1 4h2v1H1z"/><path fill="#6e7480" d="M5 2h1v1H5zM4 3h1v1H4zM3 4h1v1H3zM2 5h1v1H2z"/><path fill="#f2913a" d="M5 4h1v1H5zM6 5h1v1H6zM7 6h1v1H7zM8 7h1v1H8zM9 8h1v1H9zM10 9h1v1H10z"/><path fill="#c2551e" d="M4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM7 7h1v1H7zM8 8h1v1H8zM9 9h1v1H9z"/></svg></span>
+    </button>
     <!-- 오늘의 산책 쪽지 (한 화면 배치 전용 — 2D 폴백에선 목록이 아래에 그대로 보여서 숨긴다. app.js initScene). 누르면 #log-sheet. 점은 시트를 닫아 둔 사이 새 줄이 생겼을 때만 (숫자 없음, 열면 사라진다) -->
     <button type="button" id="btn-today" class="icon-btn today-btn" aria-label="오늘의 산책" title="오늘의 산책" aria-haspopup="dialog" aria-controls="log-sheet" aria-describedby="today-new" hidden>
       <span class="snd-box" aria-hidden="true"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" fill="currentColor" focusable="false"><path d="M2 1h6v1H2zM2 2h1v8H2zM7 2h2v1H7zM7 3h3v1H7zM9 4h1v6H9zM2 10h8v1H2z"/><path d="M4 4h2v1H4zM4 6h4v1H4zM4 8h4v1H4z"/></svg></span>
       <span class="ib-dot" aria-hidden="true" hidden></span>
       <span id="today-new" class="sr-only"></span>
-    </button>
-    <!-- 가구 옮기기 (11-15 주인: 망치 그림 — 주황 자루 대각선 · 회색 머리 왼쪽 위, 색 있는 12×12 픽셀 · 다른 아이콘과 달리 일부러 색): 누르면 가구 모드 (app.js furnOpen). 한 화면 배치에서만 -->
-    <button type="button" id="btn-furn" class="icon-btn furn-btn" aria-label="가구 옮기기" title="가구 옮기기" aria-pressed="false">
-      <span class="snd-box" aria-hidden="true"><svg class="ham-ico" viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" focusable="false"><path fill="#2b1d22" d="M3 0h2v1H3zM2 1h1v1H2zM5 1h1v1H5zM1 2h1v1H1zM6 2h1v1H6zM0 3h1v1H0zM5 3h1v1H5zM0 4h1v1H0zM6 4h1v1H6zM1 5h1v1H1zM3 5h2v1H3zM7 5h1v1H7zM2 6h1v1H2zM5 6h1v1H5zM8 6h1v1H8zM6 7h1v1H6zM9 7h1v1H9zM7 8h1v1H7zM10 8h1v1H10zM8 9h1v1H8zM11 9h1v1H11zM9 10h2v1H9z"/><path fill="#e4e6ea" d="M3 1h1v1H3zM2 2h1v1H2zM1 3h1v1H1z"/><path fill="#a3a9b4" d="M4 1h1v1H4zM3 2h2v1H3zM2 3h2v1H2zM1 4h2v1H1z"/><path fill="#6e7480" d="M5 2h1v1H5zM4 3h1v1H4zM3 4h1v1H3zM2 5h1v1H2z"/><path fill="#f2913a" d="M5 4h1v1H5zM6 5h1v1H6zM7 6h1v1H7zM8 7h1v1H8zM9 8h1v1H9zM10 9h1v1H10z"/><path fill="#c2551e" d="M4 4h1v1H4zM5 5h1v1H5zM6 6h1v1H6zM7 7h1v1H7zM8 8h1v1H8zM9 9h1v1H9z"/></svg></span>
     </button>
     <button type="button" id="btn-album" class="icon-btn album-btn" aria-label="추억 앨범" title="추억 앨범" aria-haspopup="dialog" aria-controls="album-sheet" aria-describedby="album-new" hidden>
       <span class="snd-box" aria-hidden="true"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" fill="currentColor" focusable="false"><path d="M1 2h10v1H1zM1 10h10v1H1zM1 3h1v7H1zM10 3h1v7h-1z"/><path class="al-pic" d="M3 6h1v1H3zM2 7h3v1H2zM6 5h1v1H6zM5 6h3v1H5zM4 7h5v1H4zM2 8h8v2H2zM8 4h1v1H8z"/></svg></span>

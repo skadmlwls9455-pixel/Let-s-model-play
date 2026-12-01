@@ -176,10 +176,10 @@ function box(p) {
       APP.npcSay('clothes', 'shop.enter');
       var hit = function (a, k) { return a.right > k.left && a.left < k.right && a.bottom > k.top && a.top < k.bottom; };
       var b = document.getElementById('npc-box').getBoundingClientRect(), out = [];
-      ['stick', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && hit(b, e.getBoundingClientRect())) out.push(id); });
+      ['stick', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden' && hit(b, e.getBoundingClientRect())) out.push(id); });   /* 11-28 P0-2: 대사창이 뜬 동안 큰 단추는 숨는다 (html.card-up) — 숨은 단추는 비키지 않는다 */
       s.hidden = was; s.style.removeProperty('display'); return out;
     });
-    ok(stk.length === 0, '대사창이 발자국 손잡이 · 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
+    ok(stk.length === 0, '대사창이 발자국 손잡이 · (보이는) 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
     await p.keyboard.press('Escape');
     /* 시트 위의 대사 글자도 16px 이상 (픽셀 글꼴을 끈 설정) */
     var sf = await p.evaluate(function () {

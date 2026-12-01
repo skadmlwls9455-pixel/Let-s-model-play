@@ -188,6 +188,8 @@ jobs:
           - { key: walk-free-live, name: 산책 동안 자유, cmd: node tools/test-walk-free-live.js }
           # 문어 알림은 화면 위 (위 띠 밑) — 말상자 · 계산대 카드 · 콘테스트 카드 · 큰 요리 그림을 피함, 문어와 상관없는 알림은 아래 그대로
           - { key: top-notice-live, name: 위 알림, cmd: node tools/test-top-notice-live.js }
+          # 7차 다섯째 바퀴 (12-01) 갈래 U: UI 피로 줄이기 — 장소 따라 윗줄 · 누르는 곳 44 · 판이 뜨면 큰 단추 물러남 · 산책 알림 2 장 (출발 + 귀가 요약) · 스스로 뜨는 알림의 문 하나 · 집 밖 작은 문어 단추
+          - { key: ui-calm-live, name: UI 줄이기, cmd: node tools/test-ui-calm-live.js }
           # 배포 묶음만 띄워 놀아 보기 (export-site.js 로 임시 폴더에 내보낸 것만 127.0.0.1 빈 포트에) — 우리 주소로 간 요청이 하나도 실패하지 않는지
           - { key: export-crawl, name: 배포 묶음 놀아 보기, cmd: node tools/test-export.js --crawl }
           - { key: intro, name: 입장 화면, cmd: node tools/intro-shots.js }
