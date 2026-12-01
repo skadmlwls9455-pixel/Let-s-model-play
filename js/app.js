@@ -6358,13 +6358,14 @@ var APP = (function () {
     if (!res || !res.got || !res.got.length) { listSay('못 샀어'); listRender(); return; }
     L.cart = {}; L.done = true; u = shopU();
     var paid = had - u.shells, rows = res.got.map(function (g) { return h('li', {}, [h('span', { class: 'shop-rc-name', text: g.x.name + (g.n > 1 ? ' ' + g.n + '개' : '') }), g.x.price ? shellAmt(g.n * g.x.price) : null]); });
-    var sum = h('p', { class: 'shop-rc-sum', tabindex: '-1' }, paid > 0 ? [shellAmt(paid), h('span', { text: ' 냈어' })] : [h('span', { text: '바꿨어' })]);
+    var names = res.got.map(function (g) { return g.x.name + (g.n > 1 ? ' ' + g.n + '개' : ''); }).join(' · ');
+    var sum = h('p', { class: 'shop-rc-sum', tabindex: '-1' }, [h('span', { class: 'sr-only', text: names + ' · ' })].concat(paid > 0 ? [shellAmt(paid), h('span', { text: ' 냈어' })] : [h('span', { text: '바꿨어' })]));   /* 12-01 (UI 피로 P0-5): 낭독기는 이 합계 줄 (포커스) 로 읽는다 — 산 물건 이름도 함께 (눈에는 위 영수증 줄이 보임) */
     L.host.textContent = ''; L.bodyEl = L.msgEl = L.btnsEl = L.purseEl = null;
     [h('div', { class: 'shop-rc-top' }, [shopSpr('ui.receipt', 0, 32), h('p', { class: 'bag-line shop-purse ls-purse' }, [shellAmt(u.shells)])]), h('ul', { class: 'shop-rc-list' }, rows), sum].forEach(function (k) { L.host.appendChild(k); });   /* 영수증의 조개 수는 세어 내리지만 낭독기에는 한 번만 (live 아님 — 합계 줄로 포커스) */
     if (L.card) { L.card.classList.add('receipt'); roomCardPlace(); }
     sum.focus({ preventScroll: true });
     var n = L.host.querySelector('.shop-purse .shell-n'); if (n) shopCount(had, u.shells, n);
-    toast(res.got.map(function (g) { return g.x.name; }).join(' · ') + (paid > 0 ? eulReul(res.got[res.got.length - 1].x.name) + ' 샀어' : euro(res.got[res.got.length - 1].x.name) + ' 바꿨어'));
+    /* 12-01 (UI 피로 P0-5): '… 샀어 / 바꿨어' 알림은 지웠다 — 같은 자리의 영수증 카드와 직원 대본 한 줄이 이미 말한다 (값 낸 순간 셋 → 둘) */
     if (L.o.onDone) { try { L.o.onDone(res, paid); } catch (e) { console.warn('[app] list done', e); } }
     L.rcT = setTimeout(function () { if (LST !== L) return; var back = L.card ? $(L.o.anchor) : null; listClose(); if (back && !back.hidden && back.offsetParent) back.focus({ preventScroll: true }); if (L.o.after) L.o.after(); }, 1500);   /* 가게 주인이 말하는 동안 보이게 */
   }
@@ -6400,7 +6401,7 @@ var APP = (function () {
       onDone: function (res, paid) {
         if (kind === 'clothes') { res.got.forEach(function (g) { var b = room.basket[g.x.key]; if (b && b.tried) { roomWear(g.x); delete room.basket[g.x.key]; } }); roomDress(); if (room.key) roomPose('pose'); }
         else { if (room.key) { var p = LST && LST.host.querySelector('.shop-rc-top canvas'); roomHop(p); } goodsShelfSync(); }
-        if (room.key) roomSayAs(kind, 'shop.pay', { shells: paid }); else shopSay('shop.thanks');
+        if (room.key) roomSayAs(kind, 'shop.pay'); else shopSay('shop.thanks');   /* 12-01 (P0-5): 조개 수 ({shells}) 는 안 넘긴다 — 영수증이 같은 수를 이미 보인다 (값을 안 넘기면 값 없는 줄) */
       },
       after: function () { if (host !== 'card') renderShop(); else { var cb = $('btn-room-counter'); if (cb && !cb.hidden) cb.focus({ preventScroll: true }); } } });
   }
