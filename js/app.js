@@ -6192,7 +6192,7 @@ var APP = (function () {
     if (room.busy) return; room.busy = true; roomCardClose(); var tok = room.gen, here = function () { return tok === room.gen && room.key === 'clothes'; };
     var close = function (on) { if (!roomScene('playerCloseup')) return Promise.resolve(); try { return roomWait(scene.playerCloseup(on)); } catch (e) { return Promise.resolve(); } };
     var free = function () { if (tok === room.gen) room.busy = false; };
-    close(true).then(function () { if (!here()) return; roomSayAs('clothes', 'shop.mirror'); return roomPose('pose'); }).then(function () { return close(false); }).then(free, free);
+    close(true).then(function () { if (!here()) return; return roomPose('pose'); })   /* 12-01 P0-6: 거울 앞 자세가 대답 — 시침의 shop.mirror 줄은 부르지 않는다 (대본은 둔다) */.then(function () { return close(false); }).then(free, free);
   }
   function roomHop(from) {   /* 산 물건이 가방 (조개 꼬리표) 으로 폴짝 — 움직임 줄이기면 없음 */
     var bag = $('btn-bag'), mo = document.documentElement.getAttribute('data-motion');
@@ -7073,6 +7073,20 @@ var APP = (function () {
         if (!hit(up)) top = up;
         else for (var yy = up + 8; yy < top; yy += 8) if (!hit(yy)) { top = yy; break; }
       }
+      /* 12-01 (갈래 S 넘겨받음): 위아래 어디도 비지 않으면 (가로 화면에서 미용실 목록 같은 카드가 세로를 다 채울 때) 카드 옆으로 비켜 선다 — 좁혀서 (180px 까지) 왼쪽 · 오른쪽 넓은 쪽부터 */
+      if (cards.length && hit(top)) {
+        var keep = [w, left, hh, top], L0 = Math.max(0, r.left) + 8, R0 = Math.min(vw, r.right) - 8, near = cards.filter(function (c) { return c.right > keep[1] && c.left < keep[1] + keep[0]; });
+        var blk = cards.slice(); ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]')) blk.push(e.getBoundingClientRect()); });
+        var bl = Math.min.apply(null, near.map(function (c) { return c.left; })), br = Math.max.apply(null, near.map(function (c) { return c.right; }));
+        var sides = [[L0, bl - 8], [br + 8, R0]].filter(function (q) { return q[1] - q[0] >= 180; }).sort(function (a, b2) { return (b2[1] - b2[0]) - (a[1] - a[0]); }), placed = false;
+        sides.some(function (q) {
+          w = Math.min(420, q[1] - q[0]); box.style.width = w + 'px'; hh = box.offsetHeight; left = q[0] + (q[1] - q[0] - w) / 2;
+          var clear = function (y) { return !blk.some(function (c) { return c.right > left && c.left < left + w && c.bottom > y - 28 && c.top < y + hh; }); };
+          for (var y2 = Math.max(floor, Math.min(vh, r.bottom) - hh - 12); y2 >= floor; y2 -= 8) if (clear(y2)) { top = y2; placed = true; return true; }
+          return false;
+        });
+        if (!placed) { w = keep[0]; left = keep[1]; hh = keep[2]; top = keep[3]; box.style.width = w + 'px'; }
+      }
     }
     box.style.left = (Math.round(left * dpr) / dpr) + 'px'; box.style.top = (Math.round(top * dpr) / dpr) + 'px';
   }
@@ -7108,8 +7122,10 @@ var APP = (function () {
     run.res(!!done);
   }
   /* 계약 C7: APP.npcSay(id, key, vars) → Promise<boolean> (줄을 끝까지 봤으면 true · 접혔거나 보일 수 없으면 false). 갈래는 차례로 돈다 (같은 줄이 연달아 안 나오게 — 난수 없음) */
+  var npcGateSt = { visit: {}, day: '', daySaid: {} };   /* 12-01 P0-6: 직원 말 줄이기 (NPC.gate) — 방에 들고 나면 visit 을 비운다 */
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
+    if (typeof NPCR.gate === 'function' && !NPCR.gate(npcGateSt, id, key, todayKey())) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
@@ -7280,6 +7296,7 @@ var APP = (function () {
     document.addEventListener('close', function () { if (npcNow) npcEnd(false); }, true);   /* 말이 떠 있던 창이 닫히면 말도 접는다 */
     window.addEventListener('resize', function () { var box = $('npc-box'); if (npcNow && box) npcPlace(box); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) npcSync(); });
+    window.addEventListener('ppol:room', function () { npcGateSt.visit = {}; }, true);   /* 12-01: 들름이 바뀌면 같은 열쇠를 다시 센다 — 창의 붙잡기 단계라 다른 갈래의 들어올 때 말 (shop.enter …) 보다 먼저 비운다 */
     document.addEventListener('ppol:room', function (e) { if (npcNow && !(npcNow.at >= e.timeStamp)) npcEnd(false); });   /* 방에 들어가거나 나왔다 (W): 그 전부터 떠 있던 말만 접는다 — 같은 방 바뀜에 다른 갈래가 부른 들어올 때 · 나갈 때 말은 (듣는 순서와 상관없이) 살린다 */
     setInterval(npcSync, 60000);   /* 열어 둔 채 날이 바뀌면 */
     var bd = $('btn-plaza-board'); if (bd) bd.addEventListener('click', openStory);

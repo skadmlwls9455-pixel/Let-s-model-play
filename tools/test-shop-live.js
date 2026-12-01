@@ -195,7 +195,7 @@ async function roomRun(browser) {
   ok(r.trying[stock[0].cat] === stock[0].id && r.tried.join() === stock[0].key && r.mq[0].parts === null && r.log.pose.join() === 'twirl', '입어 보기: 내가 갈아입고 · 그 마네킹은 민몸');
   ok(await page.evaluate(() => JSON.stringify(APP.state.settings.player)) === look0 && await page.evaluate(() => localStorage.getItem('ppolppol_v2')) === raw0, '입어 보기는 아무것도 저장하지 않는다');
   await page.click('#btn-room-mirror'); await page.waitForTimeout(300);
-  ok((await R(page)).log.close.join() === 'true,false' && (await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴');
+  ok((await R(page)).log.close.join() === 'true,false' && !(await R(page)).said.includes('clothes|shop.mirror'), '거울: 가까이 · 자세 · 돌아옴 (12-01 P0-6: 말 없음 — 거울 앞 자세가 대답)');
   /* 계산대 → 목록 */
   await page.waitForTimeout(700);
   await page.click('#btn-room-counter'); await page.waitForTimeout(200);

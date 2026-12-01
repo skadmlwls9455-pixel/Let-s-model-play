@@ -257,6 +257,26 @@ function box(p) {
     });
     ok(hats.pencil === '#e8b04a' && hats.eraser === '#e88a9a' && hats.toque === '#efe3c8' && hats.rope === '#c9a45e' && hats.combs === '#9fc7e8' && hats.beret === '#2a3f6a', '초상의 머리: 연필 · 구름 모자 · 밧줄 매듭 · 빗 · 베레: ' + JSON.stringify(hats));
 
+    /* 12-01 P0-6: 직원 말 줄이기 — 같은 열쇠는 들름마다 한 번 (방에 들고 나면 다시) · cafe.hello 는 그날 한 번 · 누른 한마디 (talk) 는 세지 않음 */
+    var gate = await p.evaluate(function () {
+      [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+      var out = {}, esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); };
+      document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: 'clothes' } }));
+      APP.npcSay('clothes', 'shop.tryon', { item: '줄무늬 셔츠' }); out.first = !!APP.npc; esc();
+      out.second = APP.npc === null && (APP.npcSay('clothes', 'shop.tryon', { item: '줄무늬 셔츠' }), APP.npc === null);
+      document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: null } }));
+      APP.npcSay('clothes', 'shop.tryon', { item: '줄무늬 셔츠' }); out.nextVisit = !!APP.npc; esc();
+      APP.npcSay('cafe', 'cafe.hello'); out.hello1 = !!APP.npc; esc();
+      document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: 'cafe' } }));
+      APP.npcSay('cafe', 'cafe.hello'); out.hello2 = APP.npc === null;
+      APP.npcSay('clothes', 'talk'); out.talk1 = !!APP.npc; esc(); APP.npcSay('clothes', 'talk'); out.talk2 = !!APP.npc; esc();
+      document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: null } }));
+      return out;
+    });
+    ok(gate.first && gate.second && gate.nextVisit, '입어 보기 줄은 들름마다 첫 번만 · 다시 들르면 다시: ' + JSON.stringify(gate));
+    ok(gate.hello1 && gate.hello2, 'cafe.hello 는 그날 처음 한 번만 (다시 들어도)');
+    ok(gate.talk1 && gate.talk2, '누른 문어의 한마디는 몇 번이고');
+
     /* 11-24: 집에 사는 문어 — 낮엔 처음 만남 인사 (이름표 '토리 · 대본'), 같은 날 다시 누르면 낮 말 · 저장에 만난 날 · 밤엔 '자고 있어.' 한 줄 (대사창 아님) */
     await p.evaluate(function () { window.__ppolLook = Object.assign(window.__ppolLook || {}, { hour: 12 }); });
     await p.click('#btn-npc-sleep-1');
@@ -301,6 +321,20 @@ function box(p) {
     p = await open(browser, '?intro=0&slow=0.02', { save: SAVE });
     var auto = await p.evaluate(function () { return APP.npcSay('cafe', 'cafe.hello'); });
     ok(auto === true && (await box(p)).hidden, '누르지 않아도 읽을 시간이 지나면 닫힌다');
+    await p.context().close();
+
+    /* 12-01 (갈래 S 넘겨받음): 가로 화면에서 카드가 세로를 다 채우면 대사창은 카드 옆으로 비켜 선다 */
+    p = await open(browser, '?intro=0', { save: SAVE, w: 1000, h: 600, d: 1 });
+    var side = await p.evaluate(function () {
+      window.__ppolTest.npcHold = true;
+      var sc = document.getElementById('scene'), r = sc.getBoundingClientRect(), c = document.createElement('div');
+      c.setAttribute('data-npc-avoid', ''); c.style.cssText = 'position:absolute;top:8px;height:' + Math.round(r.height - 16) + 'px;width:232px;left:40px;background:#fff'; sc.appendChild(c);   /* 미용실 목록 카드 꼴 (232px · 물건 곁에 붙어 한쪽으로) */
+      APP.npcSay('stylist', 'salon.sit');
+      var b = document.getElementById('npc-box').getBoundingClientRect(), k = c.getBoundingClientRect();
+      var over = b.right > k.left && b.left < k.right && b.bottom > k.top && b.top < k.bottom;
+      c.remove(); return { over: over, box: [b.left | 0, b.top | 0, b.width | 0], card: [k.left | 0, k.right | 0], inView: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight };
+    });
+    ok(!side.over && side.inView && side.box[2] >= 180, '가로 화면 · 카드가 세로를 다 채울 때 대사창은 카드 옆에: ' + JSON.stringify(side));
     await p.context().close();
 
     /* ── 3. 2D: 바깥이 없다 → 아무것도 하지 않는다 ── */

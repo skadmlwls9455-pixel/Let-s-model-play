@@ -55,7 +55,17 @@ NPC.residents.concat(['stylist']).forEach(function (id, i) {
 var L = NPC.list('2026-11-21', 12), LN = NPC.list('2026-11-21', 23);
 ok(L.length === 8 && L.every(function (x) { return x.id && /^#[0-9a-f]{6}$/.test(x.color) && HATS8.indexOf(x.hat) >= 0 && ['stand', 'sleep'].indexOf(x.pose) >= 0; }), 'list 는 계약 C6 모양 (셋 · 넷 · 미용사)');
 ok(L.every(function (x) { return x.pose === 'stand' && !x.room && !x.slot; }), '낮엔 다 서 있고 자리는 장면의 시간표 (room · slot 없음)');
-ok(LN.filter(function (x) { return x.pose === 'sleep'; }).map(function (x) { return x.id; }).join() === 'sleep-1,sleep-2,sleep-3,sleep-4', '밤 (21~7) 엔 집에 사는 넷만 잔다');
+ok(LN.every(function (x) { return x.pose === 'stand'; }), '밤에도 목록은 stand — 저녁 식탁 · 밤 침대 자세는 장면의 시간표가 정한다 (12-01: 07:00 에 누운 채 남던 것)');
+/* 12-01 P0-6: 직원 말 줄이기 — 같은 문어 · 같은 열쇠는 들름마다 한 번 · 정보 줄과 누른 한마디는 세지 않음 · cafe.hello 는 그날 한 번 */
+var gs = {};
+ok(NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === true && NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === false, '입어 보기 줄은 들름마다 첫 번만');
+ok(NPC.gate(gs, 'clothes', 'shop.none', 'd1') && NPC.gate(gs, 'clothes', 'shop.none', 'd1') && NPC.gate(gs, 'cafe', 'cafe.gift', 'd1') && NPC.gate(gs, 'cafe', 'cafe.gift', 'd1') && NPC.gate(gs, 'stylist', 'salon.short', 'd1') && NPC.gate(gs, 'stylist', 'salon.short', 'd1'), '정보가 든 줄은 세지 않는다');
+ok(NPC.gate(gs, 'clothes', 'talk', 'd1') && NPC.gate(gs, 'clothes', 'talk', 'd1') && NPC.gate(gs, 'sleep-1', 'home.again', 'd1') && NPC.gate(gs, 'sleep-1', 'home.again', 'd1'), '누른 문어의 한마디는 세지 않는다');
+ok(NPC.gate(gs, 'goods', 'shop.tryon', 'd1') === true, '다른 문어의 같은 열쇠는 따로 센다');
+gs.visit = {};
+ok(NPC.gate(gs, 'clothes', 'shop.tryon', 'd1') === true, '다시 들르면 다시 한 번');
+ok(NPC.gate(gs, 'cafe', 'cafe.hello', 'd1') === true && (gs.visit = {}, NPC.gate(gs, 'cafe', 'cafe.hello', 'd1')) === false && NPC.gate(gs, 'cafe', 'cafe.hello', 'd2') === true, 'cafe.hello 는 그날 처음 한 번만 (다시 들러도) · 다음 날 다시');
+ok(NPC.gate(null, 'clothes', 'shop.tryon', 'd1') === true, '상태가 없으면 막지 않는다');
 ok(NPC.phase(7) === 'day' && NPC.phase(16.9) === 'day' && NPC.phase(17) === 'evening' && NPC.phase(20.9) === 'evening' && NPC.phase(21) === 'night' && NPC.phase(3) === 'night' && NPC.phase() === 'day', '시간 칸 (V 의 시간표와 같은 경계)');
 ok(JSON.stringify(NPC.list('2026-11-21', 12)) === JSON.stringify(NPC.list('2026-11-21', 12)), 'list 는 같은 날 같은 값');
 /* 집에 사는 문어의 열쇠: 처음 → 그날 처음 → 그다음 · 저녁 · 밤 */
@@ -189,6 +199,9 @@ ok(NPC.seeNotices(u, '2026-11-21') === 3 && u.story.notices.help === '2026-11-02
 ok(NPC.seeNotices(u, '2026-11-22') === 0, '다시 열면 새로 본 것 없음');
 var u2 = {}; NPC.normalize(u2); ok(u2.story.intro === null && Object.keys(u2.story.notices).length === 0, '없던 칸은 안전한 기본값');
 var u3 = { story: 'broken' }; NPC.normalize(u3); ok(u3.story.intro === null, '깨진 칸은 기본값으로');
+
+/* 12-01 P0-6: 시침의 거울 줄은 부르지 않는다 (거울 앞 자세가 대답 — 대본 줄은 둔다) */
+ok(!/roomSayAs\('clothes', 'shop\.mirror'\)/.test(fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8')) && NPC.variants('clothes', 'shop.mirror').length >= 2, 'shop.mirror 는 부르지 않고 대본은 둔다');
 
 /* 5. 규칙 파일은 시계 · 난수 · DOM 을 부르지 않는다 */
 var src = fs.readFileSync(path.join(__dirname, '..', 'js', 'npc.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
