@@ -305,7 +305,10 @@ async function roomRun(browser) {
   await lsWait(page);
   await lsAdd(page, hs); await lsAdd(page, hs2);
   ok(!(await saidV('salon.pick')).length, '머리 모양을 고를 땐 미용사가 말하지 않는다 (대본이 색 이야기)');
+  await page.evaluate(() => { const f = APP.tryOn; window.__tryOnOld = f; window.__tryDrawn = []; APP.tryOn = (c, id) => { const e = document.querySelector('#shop-list .ls-item[data-key="' + c + ':' + id + '"]'); window.__tryDrawn.push(c + ':' + id + ':' + !!(e && e.classList.contains('on'))); return f(c, id); }; });
   await lsAdd(page, hc);
+  ok(await page.evaluate(k => window.__tryDrawn.includes(k + ':false'), hc), '고른 색은 줄을 다시 그리기 전에 입혀 본다 (머리 모양 줄 그림이 그 색으로 — 캐릭터 갈래 검토, 12-01)', await page.evaluate(() => window.__tryDrawn));
+  await page.evaluate(() => { APP.tryOn = window.__tryOnOld; });
   const hcName = await page.evaluate(id => APP.playerParts().hairColor.find(x => x.id === id).name, hc.split(':')[1]);
   ok(await saidV('salon.pick').then(v => v.length === 1 && v[0][0] === 'stylist' && v[0][2].color === hcName), '색을 고르면 salon.pick { color: 색 이름 }');
   L = await LS(page);
