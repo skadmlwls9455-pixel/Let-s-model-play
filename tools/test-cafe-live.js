@@ -272,6 +272,7 @@ async function main() {
   ok((await page.evaluate(function () { return window.__said.filter(function (x) { return x[1] === 'cafe.gift'; }); })).length === 1, '지킴이의 선물 말 한 번 (npcSay)');
   await shot(page, '04-gift');
   await page.click('#cafe-stand'); await page.waitForTimeout(2700);
+  await page.waitForFunction(function () { return !document.getElementById('toast').classList.contains('show'); }, null, { timeout: 10000 }).catch(function () {});   /* 11-28 P0: 긴 알림은 1 s + 글자 수 / 9 s (이 줄 30자 ≈ 4.3 s) — 셋째 알림이 걷힌 뒤에 넷째를 본다 */
   await orderItem(page, 1); await eatAll(page);
   c = await cafe(page);
   ok(!c.toastOn && c.st.eaten.cake === 4 && (await page.evaluate(function () { return window.__said.filter(function (x) { return x[1] === 'cafe.gift'; }); })).length === 1, '네 번째: 선물 없음');
