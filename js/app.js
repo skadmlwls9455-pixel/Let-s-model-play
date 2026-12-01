@@ -3565,7 +3565,7 @@ var APP = (function () {
     frag.appendChild(head);
     if (sceneMode !== '3d') frag.appendChild(h('p', { class: 'help set-parts-note', id: 'set-parts-note', text: '2D 장면엔 미리보기가 없어. 고른 건 저장돼.' }));
     var sum = h('span', { id: 'set-look-sum', class: 'sr-only' }), open = h('button', { type: 'button', class: 'btn sm pressable', id: 'set-look-open', 'aria-haspopup': 'dialog', text: '모습 바꾸기' });
-    open.addEventListener('click', openLook);
+    open.addEventListener('click', lookFromSettings);
     frag.appendChild(h('div', { class: 'set set-look' }, [sum, open]));
     function drawPort() {   /* 장면 초상은 캐시라 첫 장만 느리다 (≈ 문어 portrait). 못 그리면 캔버스를 치운다 (빈 네모를 두지 않는다) */
       if (!port) return;
@@ -3743,6 +3743,12 @@ var APP = (function () {
     renderLook();
     showDialog(d);
     lookMoreSync();
+  }
+  function lookFromSettings() {   /* 12-01 (P0-7 · 판 두 겹 줄이기): 설정의 '모습 바꾸기' 는 설정을 먼저 닫고 옷장을 연다. 옷장이 닫히면 설정으로 돌아가지 않고 장면으로 · 포커스는 설정 단추 (선물 내밀기 giftOffer 와 같은 틀) */
+    var sh = $('settings-sheet'), b = $('btn-settings');
+    if (sh && sh.open) { sh._opener = null; sh.close(); }   /* 설정의 닫힘이 늦게 와서 포커스를 옮기지 않게 */
+    openLook();
+    var d = $('look-sheet'); if (d && d.open && b && !b.hidden) d._opener = b;
   }
   function openSettings() {
     var d = $('settings-sheet'); if (!d) return;
