@@ -3551,7 +3551,10 @@ async function scenarioSalon(browser) {
     await pa.evaluate(function () { APP.scene.recenter(); }); await pa.waitForTimeout(600);
   }
   /* 3f. 11-15 가구 모드는 다락에서만: 거울이 있는 위층에서 망치를 누르면 모드가 열리지 않고 (흔들림만) 거울 단추 · 시트는 그대로 */
-  if (await pa.$('#btn-furn:not([hidden])')) {
+  /* 12-01 (UI 피로 P0-1, 갈래 U): 망치는 다락에서만 보인다 (html[data-zone] — 다락 밖에선 흔들리기만 하던 죽은 단추를 숨김). 위층에선 안 보여야 하고, 보일 때 (2D 등) 만 예전 흔들림 검사 */
+  var furnVis = await pa.evaluate(function () { var b = document.getElementById('btn-furn'); if (!b || b.hidden) return false; var cs = getComputedStyle(b); return cs.display !== 'none' && cs.visibility !== 'hidden' && b.getClientRects().length > 0; });
+  if (await pa.evaluate(function () { return document.documentElement.dataset.zone || ''; })) ok(!furnVis, '12-01 P0-1: 위층에선 망치 단추가 안 보인다 (가구 모드는 다락 일 · data-zone ' + await pa.evaluate(function () { return document.documentElement.dataset.zone; }) + ')');
+  if (furnVis) {
     await pa.click('#btn-furn'); await pa.waitForTimeout(400);
     var fm = await pa.evaluate(function () { var b = document.getElementById('btn-salon'), r = APP.openSalon(), o = { room: APP.room, on: document.documentElement.classList.contains('furn-on'), hidden: b.hidden, opened: r, sheet: document.getElementById('salon-sheet').open }; if (o.sheet) document.getElementById('salon-sheet').close(); return o; });
     ok(fm.room === 'loft' && !fm.on && !fm.hidden && fm.opened && fm.sheet, '위층에서 망치를 눌러도 가구 모드는 열리지 않는다 (다락 일) · 거울 단추 · 시트는 그대로 ' + JSON.stringify(fm));
