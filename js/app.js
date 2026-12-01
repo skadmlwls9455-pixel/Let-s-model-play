@@ -3155,12 +3155,29 @@ var APP = (function () {
     if (window.UIART) UIART.onInspect(t);
     dlg.scrollTop = 0;
     showDialog(dlg);
+    snapPosterBtns(); requestAnimationFrame(snapPosterBtns); if (document.fonts && document.fonts.ready) document.fonts.ready.then(snapPosterBtns);   /* 12-01: 글꼴이 늦게 와도 */
+  }
+  /* 12-01 (P0-12 검토): 픽셀 글꼴에선 단추 넷이 줄을 나눠 가지며 (늘어난 단추 가운데) 글 시작이 기기 px 사이에 떨어져 Galmuri 점이 번졌다 (2.625 · 3 배율).
+     → 단추마다 글 시작의 기기 px 끝수만큼 왼쪽 여백을 줄이고 오른쪽 여백에 더한다 (단추 크기 · 자리는 그대로). 시스템 글꼴 · 닫힌 창은 손대지 않는다 */
+  function snapPosterBtns() {
+    var dlg = $('poster-dialog'); if (!dlg) return;
+    var bs = [].slice.call(dlg.querySelectorAll('.btn-row .btn'));
+    bs.forEach(function (b) { b.style.removeProperty('padding-left'); b.style.removeProperty('padding-right'); });
+    if (!dlg.open || document.documentElement.getAttribute('data-font') !== 'pixel') return;
+    var d = window.devicePixelRatio || 1;
+    bs.forEach(function (b) {
+      if (b.hidden || !b.firstChild) return;
+      var rg = document.createRange(); rg.selectNodeContents(b);
+      var L = rg.getBoundingClientRect().left * d, f = L - Math.round(L); if (Math.abs(f) < 0.01) return;
+      var cs = getComputedStyle(b); b.style.paddingLeft = ((parseFloat(cs.paddingLeft) || 0) - f / d) + 'px'; b.style.paddingRight = ((parseFloat(cs.paddingRight) || 0) + f / d) + 'px';
+    });
   }
   /* 일기 전체 보기: .flip = 두 칸 아래로 뒷면 일기(코드 이름 receipt, 링크 포함)를 펼친 상태 */
   function setReceiptOpen(on) {
     var fl = $('flipper'), b = $('pd-flip');
     fl.classList.toggle('flip', on); if (on) questMark('diary');
-    b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? '일기 접기' : '일기 전체 보기';
+    b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? '접기' : '일기'; b.setAttribute('aria-label', on ? '일기 접기' : '일기 전체 보기');   /* 12-01 (P0-12): 단추 넷이 한 줄에 들게 글은 짧게 · 긴 이름은 낭독기에 (보이는 글을 품은 이름) */
+    snapPosterBtns();
   }
   function flipPoster() {
     var fl = $('flipper'), on = !fl.classList.contains('flip');
@@ -4978,6 +4995,7 @@ var APP = (function () {
     bindStick();   /* 발자국 손잡이 · 방향키 (11-08 움직이기) */
     bindTip();   /* '데모' · 등불 → 작은 말풍선 */
     $('pd-flip').addEventListener('click', flipPoster);
+    window.addEventListener('resize', function () { var d = $('poster-dialog'); if (d && d.open) snapPosterBtns(); });   /* 12-01: 폭 · 배율이 바뀌면 단추 글 시작을 다시 기기 px 에 */
     $('pd-front').addEventListener('click', flipPoster);
     $('pd-close').addEventListener('click', function () { $('poster-dialog').close(); });
     $('pd-save').addEventListener('click', function () { savePNG(); });
@@ -5472,11 +5490,14 @@ var APP = (function () {
   function renderBag() {
     var body = $('bag-body'); if (!body) return; var u = userState(), frag = document.createDocumentFragment(), dk = todayKey();
     weekState();   /* 11-11 (검증 W1): 주 먼저 — 이 톡이 주를 넘기며 지난주 선물을 넣으면 바로 아랫줄 조개 · 씨앗 수에 들어가 있게 */
-    frag.appendChild(h('p', { class: 'bag-line' }, [shellAmt(u.shells), h('span', { text: ' · 씨앗 ' + u.seeds + ' · 들어온 날 ' + u.days.length + '일' })]));
-    frag.appendChild(h('p', { class: 'set-note', text: '달리기 · 선물로 생겨. 쉬어도 잃는 건 없어.' }));   /* 11-15 (주인 답): 쪽지 짧게 */
+    /* 12-01 (UI 피로 P0-11): 들어온 날은 윗줄 D+N 이 이미 보인다 — 머리 줄은 조개 · 씨앗만. 조개가 어디서 생기는지는 늘 한 줄 (가게에서 '모자라' 를 만난 사람이 다시 볼 곳 · 2D 엔 바깥이 없어 바닷가를 빼고),
+       '쉬어도 잃는 건 없어.' 는 들어온 날 2일까지만 (새 저장 칸 없이 들어온 날 수로) */
+    frag.appendChild(h('p', { class: 'bag-line' }, [shellAmt(u.shells), h('span', { text: ' · 씨앗 ' + u.seeds })]));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-earn', text: (gardenHere() ? '조개는 달리기 · 선물에서.' : '조개는 바닷가 · 달리기 · 선물에서.') + (u.days.length <= 2 ? ' 쉬어도 잃는 건 없어.' : '') }));
     renderWeek(frag);
-    frag.appendChild(h('h3', { text: '텃밭' }));
-    if (!gardenHere()) frag.appendChild(h('p', { class: 'set-note', text: '텃밭은 마당에 있어.' }));   /* 11-15 주인: 밭은 마당에서만 — 여기엔 한 줄 */
+    /* 12-01 (P0-11): 3D 엔 밭이 마당에만 있어 '텃밭' 소제목째 뺀다 — 씨앗이 있는데 열린 칸에 심은 게 없을 때만 어디로 가는지 한 줄. 2D 폴백은 소제목 + 밭 단추 그대로 */
+    if (gardenHere()) frag.appendChild(h('h3', { text: '텃밭' }));
+    else if (u.seeds > 0 && u.garden.slice(0, gardenOpen()).every(function (g) { return !g; })) frag.appendChild(h('p', { class: 'set-note', id: 'bag-plant', text: '씨앗은 마당 밭에 심어.' }));
     var plots = h('div', { class: 'bag-plots', role: 'group', 'aria-label': '텃밭' });
     if (gardenHere()) u.garden.slice(0, gardenOpen()).forEach(function (g, i) {   /* 2D 폴백: 마당 장면이 없어 열린 칸을 여기서 */
       var v = plotView(g, dk), st = !v ? '빈 칸' : v.st, act = !v ? '심기' : v.w >= 2 ? '거두기' : v.today ? '내일' : '물 주기';
@@ -5541,7 +5562,7 @@ var APP = (function () {
   /* ───────────────────────── 7차 갈래 자리 (11-21) ─────────────────────────
      갈래마다 제 표시 줄 바로 아래에만 새 코드를 쓴다. 표시 줄과 그 사이 빈 줄은 건드리지 않는다 (합칠 때 부딪히지 않게). */
   /* [7-U] 화면 고침 · 빈 화면 */
-  /* 11-21 날 수 (주인: "D-14 처럼"): 상태 줄의 방 제목 자리에 'D+N' — N 은 가방 · 선물 줄의 '들어온 날 N일째' 와 같은 수 (연 날의 수. 쉬어도 줄지 않는다).
+  /* 11-21 날 수 (주인: "D-14 처럼"): 상태 줄의 방 제목 자리에 'D+N' — N 은 오늘 선물 줄의 '들어온 날 N일째' 와 같은 수 (연 날의 수. 쉬어도 줄지 않는다).
      첫 날을 세기 전(이름 짓기 전 · 첫 선물 전)엔 아무것도 안 보인다. 읽기만 한다 (S.user 를 여기서 만들지 않는다) */
   /* 11-21 설정 구역 접기 (주인: 선물 상자 · 내 모습만 펼쳐 두고 나머지는 접어 줘): 구역마다 details.set-sec — 제목 (h3 · 내 모습은 초상이 든 .set-parts-h) 이 summary.
      제목 차례 · id · 안쪽 칸은 그대로다 (지은 조각을 제목마다 묶기만 한다). 펼침 상태는 쪽이 사는 동안 기억 (시트는 열 때마다 새로 그린다). 맨 아래 '만든 것들' 링크는 구역 밖 */
