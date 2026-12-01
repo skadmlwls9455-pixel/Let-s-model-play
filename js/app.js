@@ -1436,8 +1436,9 @@ var APP = (function () {
     if (rest.lying) return;
     rest.lying = true;
     if (!watching()) { sleepNow(t, true); return; }   /* 보는 사람이 없다: 걷지 않고 담요에서 */
-    var guard = setTimeout(function () { if (rest && rest.id === my && rest.lying) sleepNow(t, true); }, 6000);
-    walkTo('blanket').then(function () { clearTimeout(guard); if (rest && rest.id === my && rest.lying) sleepNow(t); });   /* lying 이 풀렸으면 (미용실 연출이 끼어듦) 눕지 않는다 */
+    var wp = walkTo('blanket'), eta = scene && typeof scene.walkEta === 'function' ? scene.walkEta() : 0;   /* [7-W] 다섯째 바퀴: 문어 길이 가구를 돌아가면 6 s 를 넘을 수 있다 → 남은 걸음 + 1 s 까지 기다린다 (지킴이가 먼저 터져 담요로 순간 이동하지 않게) */
+    var guard = setTimeout(function () { if (rest && rest.id === my && rest.lying) sleepNow(t, true); }, Math.max(6000, eta * 1000 + 1000));
+    wp.then(function () { clearTimeout(guard); if (rest && rest.id === my && rest.lying) sleepNow(t); });   /* lying 이 풀렸으면 (미용실 연출이 끼어듦) 눕지 않는다 */
   }
   function sleepNow(t, place) {
     if (octAtTable()) { setTimeout(function () { sleepNow(t, place); }, 700); return; }   /* 11-18: 식탁에서 잠들지 않는다 (지킴이 6 s 가 여기로 와도) */
@@ -5896,10 +5897,15 @@ var APP = (function () {
     }
     if (scene.villageNear(b.id)) return;
     e.stopImmediatePropagation(); e.preventDefault();
-    scene.villageGo(b.id).then(function (ok) { if (!ok) return; b._vilGo = true; b.click(); b._vilGo = false; });
+    var was = b.hidden;
+    scene.villageGo(b.id).then(function (ok) {
+      if (!ok || (b.hidden && !was)) return;   /* 걷는 사이에 숨겨진 단추 (그 문어가 집에 들어갔다 — 17 시 · 목록이 바뀜) 는 누르지 않는다. 11-28 재검토: 없는 문어의 말 상자가 뜨고 첫 만남 줄을 썼다 */
+      b._vilGo = true; b.click(); b._vilGo = false;
+    });
   }, true);
-  /* 11-24 문어 집 넷 · 미용실 (주인 결정): 문 단추는 V 가 단다. 그 집 문어가 집에 있으면 (저녁 · 밤) 들어가고, 없으면 잠김 — 사실 한 줄 ('문이 잠겨 있다. 지금은 ○○에 있다.').
+  /* 11-24 문어 집 넷 · 미용실 (주인 결정): 문 단추는 V 가 단다. 그 집 문어가 집에 있으면 (저녁 · 밤) 들어가고, 없으면 잠김 — 사실 한 줄 ('문이 잠겨 있어. 지금은 ○○에 있어.' — VILLAGE.lockedLine).
      미용 의자 (방 안) 는 앉기 / 일어나기 — 앉으면 장면이 'ppol:salon-seat' 을 보낸다 (목록은 S · 색은 P) */
+  if (window.VILLAGE && VILLAGE.ROOMS) Object.keys(VILLAGE.ROOMS).forEach(function (k) { if (!INSIDE_NAME[k] && VILLAGE.ROOMS[k].name) INSIDE_NAME[k] = VILLAGE.ROOMS[k].name; });   /* 방 안의 #scene 이름 (화면 낭독기): 집 넷 · 미용실도 제 이름으로 — 없으면 '가게 안' 으로 읽혔다 (11-28 검토) */
   var VIL_HOME_DOORS = { 'btn-in-home-1': 'home1', 'btn-in-home-2': 'home2', 'btn-in-home-3': 'home3', 'btn-in-home-4': 'home4', 'btn-in-salon': 'salon' };
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button.scene-spot') : null; if (!b || !scene) return;
@@ -5911,6 +5917,16 @@ var APP = (function () {
     }
     if (b.id === 'btn-salon-chair' && typeof scene.salonSit === 'function') scene.salonSit(!scene.salonSeated());
   });
+  /* 11-24 (S · 리드): 미용실을 나갈 때 미용사 소라의 salon.leave — 문 쪽으로 걷기 시작할 때 (장면의 'ppol:room-leaving') 또는 문 단추를 바로 누른 때 (키보드 · 앉은 채 — 장면의 roomLeaving 은 들어온 동안 한 번만 보낸다) */
+  var VIL_LEAVE_SAY = { salon: ['stylist', 'salon.leave'] };
+  document.addEventListener('ppol:room-leaving', function (e) {
+    var k = e && e.detail ? e.detail.key : null, q = VIL_LEAVE_SAY[k], A = window.APP; if (!q || !A || typeof A.npcSay !== 'function') return;
+    try { var p = A.npcSay(q[0], q[1]); if (p && typeof p.catch === 'function') p.catch(function () { /* noop */ }); } catch (er) { console.warn('[village] leave line', er); }
+  });
+  window.addEventListener('click', function (e) {   /* 문 단추 누름이 W 의 '먼저 걸어가기' 보다 먼저 (window 캡처) — 걸어가는 길이면 장면이 이미 보냈고 (들어온 동안 한 번), 앉은 채 · 키보드면 여기서 */
+    var b = e.target && e.target.closest ? e.target.closest('#btn-room-exit') : null; if (!b || !scene || typeof scene.inRoom !== 'function' || typeof scene.roomLeaving !== 'function') return;
+    var k = scene.inRoom(); if (k && VIL_LEAVE_SAY[k]) scene.roomLeaving(k);
+  }, true);
 
 
   /* [7-S] 가게 (옷가게 · 잡화점 · 바닷가 조개) */
@@ -5939,26 +5955,28 @@ var APP = (function () {
   }
   function shopMineAdd(m) { m.at = Date.now(); m.pt = performance.now(); m.born = S.octopus.born || 0; shopMine.push(m); }   /* m.d = 조개 수의 변화 (산 것 −값 · 주운 것 +1): 다시 얹을 때 조개도 함께 (산 것만 남고 값은 빠지는 일이 없게) */
   function shopSync(remote) {   /* remote = 다른 탭의 저장을 받은 뒤: 내 것 다시 얹기 (불러오기 · 초기화 뒤에는 얹지 않는다 — 시트를 열 때는 영수증대로 옷장 고치기만) */
-    if (!window.SHOP) return; if (!remote) shopMine = []; var u = shopU(), now = Date.now(), born = S.octopus.born || 0, dk = todayKey(), mine = { shop: { got: {} }, beach: { day: dk, picked: [] } };
-    shopMine = shopMine.filter(function (m) { return now - m.at < 60000 && m.born === born && !(m.pt <= importAt); });   /* 불러오기 앞의 것은 버린다 (불러온 기록에 얹지 않게) */
+    if (!window.SHOP) return; var u = shopU(), now = Date.now(), born = S.octopus.born || 0, dk = todayKey(), mine = { shop: { got: {} }, beach: { day: dk, picked: [] } };
+    shopMine = shopMine.filter(function (m) { return now - m.at < 60000 && m.born === born && !(m.pt <= importAt); });   /* 불러오기 앞의 것은 버린다 (불러온 기록에 얹지 않게) */   /* 11-28 (검토): 시트를 열 때 · 옷가게에 들어갈 때 (remote 아님) 도 비우지 않는다 — 비우면 미용실에서 산 뒤 60 s 안에 옷가게에 들르기만 해도 다른 탭의 늦은 저장이 그 산 것을 공짜로 만들었다. 얹기 · 합치기는 remote 일 때만 */
     var sh0 = u.shells, sd0 = u.seeds;
     if (remote) shopMine.forEach(function (m) {   /* 다른 탭의 기록이 이 탭의 사기 · 줍기를 모르면: 그것과 함께 조개 (와 씨앗) 도 다시. 조개가 모자라면 그 산 것은 버린다 */
       var miss = m.t === 'got' ? typeof u.shop.got[m.key] !== 'string' : m.day !== dk ? false : m.t === 'pick' ? !(u.beach.day === dk && Array.isArray(u.beach.picked) && u.beach.picked.indexOf(m.i) >= 0) : m.t === 'seed' ? !(isObj(u.shop.day) && u.shop.day.key === dk && (u.shop.day.seeds | 0) >= m.n) : false;
-      m.drop = false; if (!miss) return; var d = m.d | 0;
-      if (u.shells + d < 0) { m.drop = true; return; }
+      m.drop = false; m.miss = miss; if (!miss) return; var d = m.d | 0;
+      if (u.shells + d < 0) { if (m.t === 'got' && isObj(u.owned) && u.owned[m.key]) { u.shells = 0; return; } m.drop = true; return; }   /* 11-28 (검토): 산 옷 · 색이 두 탭 합치기 (ownedMerge — 줄지 않는다) 로 이미 내 것이면 버리지 않고 남은 조개를 다 낸다 (버리면 값 없이 가진 채 남았다). 아직 안 가졌으면 예전대로 버린다 */
       u.shells += d; if (m.t === 'seed') u.seeds += 1;
     });
-    shopMine.forEach(function (m) {
+    if (remote) shopMine.forEach(function (m) {
       if (m.drop) return;
       if (m.t === 'got') mine.shop.got[m.key] = m.day;
       else if (m.t === 'seed' && m.day === dk) mine.shop.day = { key: dk, seeds: Math.max(m.n, mine.shop.day ? mine.shop.day.seeds : 0) };
       else if (m.t === 'pick' && m.day === dk && mine.beach.picked.indexOf(m.i) < 0) mine.beach.picked.push(m.i);
     });
-    var was = JSON.stringify([u.shop, u.beach]), mg = shopMine.length ? SHOP.merge({ shop: u.shop, beach: u.beach }, mine) : null, ch = false;
+    var was = JSON.stringify([u.shop, u.beach]), mg = remote && shopMine.length ? SHOP.merge({ shop: u.shop, beach: u.beach }, mine) : null, ch = false;
     if (mg && JSON.stringify([mg.shop, mg.beach]) !== was) { u.shop = mg.shop; u.beach = mg.beach; ch = true; }
     if (u.shells !== sh0 || u.seeds !== sd0) ch = true;
     var A = shopApi(), w = A && Object.keys(u.shop.got).length ? shopCat() : null;
     if (w) w.cats.forEach(function (c) { if (isObj(c) && Array.isArray(c.items)) c.items.forEach(function (x) { if (isObj(x) && !x.owned && isObj(x.shop) && typeof u.shop.got[c.key + ':' + x.id] === 'string') { try { A.ownItem(c.key, x.id); } catch (e) { console.warn('[app] ownItem', e); } } }); });
+    var SB = window.APP && typeof window.APP.salonBuy === 'function' ? window.APP.salonBuy : null;   /* 미용실 새 색: 다른 탭의 기록이 영수증을 몰랐으면 '가짐' 도 다시 (캐릭터 갈래의 salonBuy — 이미 가졌으면 그대로 true) */
+    if (remote && SB) shopMine.forEach(function (m) { if (m.salon && m.miss && !m.drop) { try { SB(m.salon[0], m.salon[1]); } catch (e) { console.warn('[app] salonBuy', e); } } });
     if (ch) { save(); renderBagChip(); }
     var sh = $('shop-sheet'); if (sh && sh.open) { if (LST && !LST.card) listRender(); else renderShop(); }   /* 다른 탭의 기록: 담은 것은 두고 조개 · 가짐만 새로 */
     if (LST && LST.card) listRender();
@@ -6092,7 +6110,7 @@ var APP = (function () {
     try { var R = roomScene('roomSlots') ? scene.roomSlots('clothes') : null; list.forEach(function (m) { var sl = R && R.slots && R.slots[m.slot]; if (Array.isArray(sl)) m.pos = sl.slice(0, 4); }); } catch (e) { /* noop */ }   /* 자리도 함께 넘긴다 (마네킹 쪽이 방 칸을 못 읽어도 서게 — 계약 C11 의 pos) */
     try { scene.mannequins('clothes', list); } catch (e) { console.warn('[app] mannequins', e); }
   }
-  function roomCardClose(byTap) { if (LST && LST.card && LST.card === room.card) LST = null; if (room.card) { var cr = room.card.getBoundingClientRect(); room.shutRect = { l: cr.left - 12, r: cr.right + 12, t: cr.top - 12, b: cr.bottom + 12 }; room.card.remove(); room.card = null; if (byTap) room.shutAt = performance.now(); if (room.key && roomScene('roomHome')) { try { scene.roomHome(); } catch (e) { console.warn('[app] roomHome', e); } } } }   /* 카드를 띄울 때 roomFocus 로 옮긴 화면을 내 캐릭터 쪽으로 되돌린다 (바깥 갈래 — 있을 때만) */   /* byTap: 카드 안 단추로 닫혔다 → 0.6 s 동안 장면 누름은 쉰다 (빠른 두 번 톡이 밑의 다른 마네킹 · 선반에 떨어지지 않게) */
+  function roomCardClose(byTap) { if (LST && LST.card && LST.card === room.card) { listClose(byTap); return; } if (room.card) { var cr = room.card.getBoundingClientRect(); room.shutRect = { l: cr.left - 12, r: cr.right + 12, t: cr.top - 12, b: cr.bottom + 12 }; room.card.remove(); room.card = null; if (byTap) room.shutAt = performance.now(); if (room.key && roomScene('roomHome')) { try { scene.roomHome(); } catch (e) { console.warn('[app] roomHome', e); } } } }   /* 카드를 띄울 때 roomFocus 로 옮긴 화면을 내 캐릭터 쪽으로 되돌린다 (바깥 갈래 — 있을 때만) */   /* byTap: 카드 안 단추로 닫혔다 → 0.6 s 동안 장면 누름은 쉰다 (빠른 두 번 톡이 밑의 다른 마네킹 · 선반에 떨어지지 않게) */   /* 11-28 (검토): 목록 카드는 listClose 로 — 카드 밖 톡 · Esc · 앉은 채 일어나기 · 방 바뀜 어느 길로 접어도 onClose (미용실 미리 보기 벗기) 와 포커스 돌려주기가 돈다 (예전엔 LST 만 비워 미리 입혀 본 것이 남았다) */
   function roomCardPlace() {   /* 그 단추 (마네킹 · 계산대 · 선반 위에 놓인) 의 화면 자리 바로 위, 장면 안쪽 8px, 기기 px 에 맞춰 */
     var c = room.card, sc = $('scene'); if (!c || !sc) return; var a = $(c.dataset.anchor || ''), dpr = window.devicePixelRatio || 1, sr = sc.getBoundingClientRect(), ar = a && !a.hidden ? a.getBoundingClientRect() : null, w = c.offsetWidth, hh = c.offsetHeight;
     /* 세로 자리는 장면 안에서도 위 상태 줄 아래 · 큰 단추 위 칸만 (장면이 화면을 다 채워 그 둘 밑으로 깔린다 — 이름이 잘리고 위 단추를 덮었다) */
@@ -6104,6 +6122,11 @@ var APP = (function () {
     var pb = null;
     try { if (roomScene('player') && roomScene('project')) { var pi = scene.player(), ph = pi && pi.height || 1.5, f = pi && pi.at ? scene.project(pi.at[0], 0, pi.at[2]) : null, hd = f ? scene.project(pi.at[0], ph, pi.at[2]) : null;
       if (f && hd && isFinite(f.x) && isFinite(hd.y)) { var half = Math.max(24, (f.y - hd.y) * 0.45); pb = { l: f.x - half, r: f.x + half, t: hd.y - 8, b: f.y + 4 }; } } } catch (e) { pb = null; }
+    var seeMe = !!pb && c.classList.contains('see-me'), up = pb ? pb.t - 8 - top : 0, dn = pb ? bot - (pb.b + 8) : 0, mode = '', sideL = 0, sideR = 0, sw = 0;   /* see-me (미용실 목록): 앉은 내 캐릭터가 보여야 미리 입혀 보기가 보인다 — 몸 위 · 아래 중 넓은 쪽 높이까지 줄인다 (줄은 카드 안에서 굴러감) */
+    if (seeMe && Math.max(up, dn) >= 196) mode = 'v';   /* 196px = 머리 · 단추 줄 · 줄 하나 (11-28: 220 이면 320×568 폰에서 카드가 캐릭터를 덮었다) */
+    else if (seeMe) { sideL = pb.l - 16; sideR = sr.width - pb.r - 16; sw = Math.floor(Math.min(340, Math.max(sideL, sideR))); if (sw >= 280 && bot - top >= 196) mode = 'side'; }   /* 11-28 (검토): 가로 화면 — 위 · 아래 칸이 모자라면 몸 옆에 (카드를 좁혀서). 예전엔 칸을 다 채워 캐릭터를 덮었다 */
+    if (seeMe) { var sww = mode === 'side' ? sw + 'px' : ''; if (c.style.width !== sww) { c.style.width = sww; w = c.offsetWidth; X1 = Math.max(8, sr.width - w - 8); cx = clamp((ar ? ar.left + ar.width / 2 - sr.left : sr.width / 2) - w / 2, X0, X1); } }
+    if (mode) { c.style.maxHeight = Math.floor(mode === 'v' ? Math.max(up, dn) : bot - top) + 'px'; hh = c.offsetHeight; Y1 = Math.max(top, bot - hh); } else seeMe = false;
     var keep = pb ? [pb] : [];   /* 덮지 않을 것: 내 캐릭터 · 조개 칩 · '밖으로' 자리 */
     ['btn-bag', 'btn-room-exit'].forEach(function (id) { var e = $(id); if (!e || e.hidden || !e.offsetParent) return; var q = e.getBoundingClientRect(); if (q.width) keep.push({ l: q.left - sr.left - 2, r: q.right - sr.left + 2, t: q.top - sr.top - 2, b: q.bottom - sr.top + 2 }); });
     var hit = function (x, y) { return keep.some(function (k) { return x < k.r && x + w > k.l && y < k.b && y + hh > k.t; }); };
@@ -6113,8 +6136,16 @@ var APP = (function () {
     if (pb) { cands.push([cx, pb.t - hh - 8], [cx, pb.b + 8], [pb.l - w - 8, (top + bot - hh) / 2], [pb.r + 8, (top + bot - hh) / 2], [pb.l - w - 8, top], [pb.r + 8, top]); }   /* 위 · 아래가 안 되면 옆 */
     var x = cands[0][0], y = cands[0][1], ok = false;
     for (var ci = 0; ci < cands.length && !ok; ci++) { var tx = cands[ci][0], ty = cands[ci][1]; if (tx < X0 - 0.5 || tx > X1 + 0.5 || ty < top - 0.5 || ty > Y1 + 0.5 || hit(tx, ty)) continue; x = tx; y = ty; ok = true; }
-    if (!ok) { x = clamp(x, X0, X1); y = clamp(ar && ar.top - sr.top - hh - 8 >= top ? ar.top - sr.top - hh - 8 : ar ? ar.bottom - sr.top + 8 : y, top, Y1); }   /* 자리가 어디에도 없으면 예전대로 (대상 위 · 아래) */
-    c.style.maxHeight = Math.max(160, bot - top) + 'px';   /* 상태 줄 아래 · 큰 단추 위 칸보다 크지 않게 (목록은 줄만 굴러간다 — 가로 화면) */
+    if (!ok && mode === 'v') { x = clamp(x, X0, X1); y = clamp(dn >= up ? pb.b + 8 : pb.t - hh - 8, top, Y1); }   /* see-me: 조개 칩 · '밖으로' 자리를 덮더라도 내 캐릭터는 덮지 않는다 (넓은 쪽) */
+    else if (!ok && mode === 'side') { x = clamp(sideL >= sideR ? pb.l - w - 8 : pb.r + 8, X0, X1); y = top; }
+    else if (!ok) { x = clamp(x, X0, X1); y = clamp(ar && ar.top - sr.top - hh - 8 >= top ? ar.top - sr.top - hh - 8 : ar ? ar.bottom - sr.top + 8 : y, top, Y1); }   /* 자리가 어디에도 없으면 예전대로 (대상 위 · 아래) */
+    if (!seeMe) c.style.maxHeight = Math.max(160, bot - top) + 'px';   /* 상태 줄 아래 · 큰 단추 위 칸보다 크지 않게 (목록은 줄만 굴러간다 — 가로 화면) */
+    var line = false;   /* 11-28 (검토): 대사창 (NPC 갈래 npcPlace — 가운데 · 위아래로만 비켜 선다) 이 이 카드 반대쪽에 설 자리가 있나. 없으면 (가로 화면 · 몸 옆 · 칸을 다 채움) 목록이 떠 있는 동안 미용사는 말하지 않는다 — 대사창이 바꾸기 · 닫기를 가렸다 */
+    if (mode === 'v') {
+      var fl = 36; ['status', 'brain-tag', 'btn-bag', 'scene-ctl'].forEach(function (id) { var e = $(id); if (!e || e.hidden || !e.offsetWidth) return; var q = e.getBoundingClientRect(); if (q.bottom > 0 && q.bottom < window.innerHeight / 2) fl = Math.max(fl, q.bottom + 32); });   /* 대사창이 올라설 수 있는 가장 위 (그쪽과 같은 셈) */
+      line = y >= pb.b ? sr.top + y - fl >= 112 : bot - (y + hh) - 28 >= 112;   /* 112 = 대사창 높이 (얼굴 · 두 줄) */
+    }
+    room.lineOk = line;
     c.style.left = Math.round(x * dpr) / dpr + 'px'; c.style.top = Math.round(y * dpr) / dpr + 'px';
   }
   var ROOM_SLOT = { 'btn-mq-0': 'mq0', 'btn-mq-1': 'mq1', 'btn-mq-2': 'mq2', 'btn-mq-3': 'mq3', 'btn-room-counter': 'counter', 'btn-shelf-0': 'shelf0', 'btn-shelf-1': 'shelf1', 'btn-shelf-2': 'shelf2', 'btn-shelf-3': 'shelf3', 'btn-shelf-4': 'shelf4', 'btn-shelf-5': 'shelf5' };
@@ -6209,7 +6240,7 @@ var APP = (function () {
       } else if ((m = /^btn-shelf-(\d)$/.exec(b.id))) roomShelf(+m[1]);
       if (b.id === 'btn-room-counter' || b.id === 'btn-npc-' + room.key) shopListOpen(room.key, 'card');   /* 11-24: 계산대 · 가게 문어 → 목록 (걸어가기는 건물 갈래가 먼저) */
     });
-    document.addEventListener('pointerdown', function (e) { if (room.card && !room.card.contains(e.target)) roomCardClose(); }, true);
+    document.addEventListener('pointerdown', function (e) { var t = e.target; if (room.card && !room.card.contains(t) && !(t && t.closest && t.closest('#npc-box'))) roomCardClose(); }, true);   /* 대사창 (NPC 갈래 — body 에 뜬다) 톡은 말 넘기기라 카드를 접지 않는다 (미용실: 소라가 말하는 동안 대사창을 누르면 목록이 접혔다) */
     document.addEventListener('keydown', function (e) { if (e.key !== 'Escape' || !room.card || document.querySelector('dialog[open]')) return; var ae = document.activeElement; if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return; roomCardClose(); e.preventDefault(); });   /* 열린 창 · 글 칸이 있으면 그쪽 Esc 가 먼저 */   /* Esc 로도 카드를 접는다 */
     /* 카드 안 단추로 카드가 닫힌 직후 0.6 s: 장면 안 누름 (마네킹 · 선반 단추 · 그림 위 톡) 은 받지 않는다 — 창 (window) 의 잡기 단계라 건물 · 바깥 갈래의 처리보다 먼저 */
     ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'].forEach(function (ev) {
@@ -6244,10 +6275,13 @@ var APP = (function () {
   function listAdd(x, d, el) {   /* 담기 · 빼기. 담으면 조개가 모자라는 것은 안 담고 (값이 흔들리고) 한 줄 */
     if (!LST || x.mark) return; listClamp(); var n = LST.cart[x.key] | 0, max = Math.max(1, x.max | 0), nx = clamp(n + d, 0, max);
     if (nx === n) { if (d > 0 && n >= max) listSay(max === 1 && !x.qty ? '' : '오늘은 이게 다야'); return; }
-    if (nx > n) { var need = listTotal() + (nx - n) * x.price, have = shopU().shells; if (need > have) { listSay('조개가 ' + (need - have) + '개 모자라'); var t = document.querySelector('#shop-list [data-key="' + x.key + '"] .ls-price'); furnShake(t || el); return; } }
+    if (nx > n) { var swap = 0; if (x.group) listLines().forEach(function (l) { if (l.x.group === x.group && l.x.key !== x.key) swap += l.n * l.x.price; });   /* 갈래마다 하나: 이걸 담으면 빠질 같은 갈래 것은 빼고 센다 (값 있는 새 색 A 를 담은 채 B 로 바꿀 때 A 값까지 더해 '모자라' 던 것) */
+      var need = listTotal() - swap + (nx - n) * x.price, have = shopU().shells; if (need > have) { listSay('조개가 ' + (need - have) + '개 모자라'); var t = document.querySelector('#shop-list [data-key="' + x.key + '"] .ls-price'); furnShake(t || el); listHook('onShort', x, need - have); return; } }
     if (nx && x.group) LST.o.items().forEach(function (y) { if (y.group === x.group && y.key !== x.key) delete LST.cart[y.key]; });   /* 갈래마다 하나 (머리 모양 · 색) */
-    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listRender(); if (LST.o.onChange) { try { LST.o.onChange(); } catch (e) { console.warn('[app] list change', e); } }
+    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listRender(); listHook('onChange');
+    if (nx > n) listHook('onPick', x);
   }
+  function listHook(name, a, b) { var f = LST && LST.o[name]; if (typeof f === 'function') { try { f(a, b); } catch (e) { console.warn('[app] list ' + name, e); } } }   /* 목록을 쓰는 쪽의 고리 (onChange · onPick 담은 것 · onShort 모자란 것 · 모자란 수) */
   function listHead() {   /* 머리: 가게 문어 얼굴 · 제목 · 조개 (늘 같은 마디 — 바뀌는 글만 바꾼다) */
     var o = LST.o, who = typeof NPCR !== 'undefined' && NPCR && typeof NPCR.who === 'function' ? NPCR.who(o.id) : null, face = null;
     if (who && typeof npcFace === 'function') { try { face = h('canvas', { class: 'ls-face', 'aria-hidden': 'true' }); npcFace(face, who); } catch (e) { face = null; } }
@@ -6303,7 +6337,7 @@ var APP = (function () {
   }
   function listOpen(o) {
     listClose(); var box;
-    if (o.host === 'card') { box = roomCard(o.anchor, 'list', o.title, []); if (!box) return null; }
+    if (o.host === 'card') { box = roomCard(o.anchor, 'list' + (o.seeMe ? ' see-me' : ''), o.title, []); if (!box) return null; }
     else { box = o.host; if (!box) return null; }
     box.id = o.host === 'card' ? 'shop-card' : box.id; var inner = h('div', { id: 'shop-list', class: 'shop-list' }); box.appendChild(inner);
     LST = { o: o, cart: {}, at: performance.now(), msg: '', host: inner, card: o.host === 'card' ? box : null };
@@ -6319,7 +6353,7 @@ var APP = (function () {
   function listBuy() {   /* '사기': 담은 것을 한 번에. 값 · 조개 · 가짐은 buy 가 다시 본다. 같은 카드가 영수증으로 1.5 s */
     if (!LST || LST.done) return; var L = LST; listClamp(); var lines = listLines(), total = listTotal(), u = shopU();
     if (!lines.length) return;
-    if (total > u.shells) { listSay('조개가 ' + (total - u.shells) + '개 모자라'); furnShake(L.host.querySelector('.ls-buy')); return; }
+    if (total > u.shells) { listSay('조개가 ' + (total - u.shells) + '개 모자라'); furnShake(L.host.querySelector('.ls-buy')); listHook('onShort', null, total - u.shells); return; }
     var had = u.shells, res = null; try { res = L.o.buy(lines); } catch (e) { console.warn('[app] list buy', e); }
     if (!res || !res.got || !res.got.length) { listSay('못 샀어'); listRender(); return; }
     L.cart = {}; L.done = true; u = shopU();
@@ -6372,8 +6406,10 @@ var APP = (function () {
   }
   /* 11-24 마을 미용실 (주인 결정: 미용사 문어 · 의자 · 거울, 앉으면 머리 모양 · 색 목록, 조개로 바꿈, 새 색은 미용실에서만 팔고 한 번 산 색은 옷장에서도 바꿈).
      의자 · 방은 건물 갈래 (앉으면 document 'ppol:salon-seat' { on }), 새 색의 값 · 가진 색 기록은 캐릭터 갈래 (APP.salonCatalogue · APP.salonBuy — 아직 없으면 지금 있는 모양 · 색만, 바꾸기는 공짜).
-     같은 계산대 목록 부품. 고르면 앉은 채로 미리 입혀 보고 (캐릭터 갈래의 tryOn — 받는 갈래만), '바꾸기' 를 누르기 전엔 아무것도 쓰지 않는다. 일어나면 목록과 미리 보기는 접는다 */
-  var SALON_KINDS = [['hair', '머리 모양'], ['hairColor', '머리 색']];
+     같은 계산대 목록 부품. 고르면 앉은 채로 미리 입혀 보고 (캐릭터 갈래의 tryOn — 받는 갈래만), '바꾸기' 를 누르기 전엔 아무것도 쓰지 않는다. 일어나면 목록과 미리 보기는 접는다.
+     미용사 소라의 대본 (NPC 갈래의 열쇠, docs/NPC.md): 앉을 때 salon.sit · 색을 고를 때 salon.pick { color } · 색이 모자랄 때 salon.short { need } · 색을 바꾼 뒤 salon.after.
+     색 이야기 (병 · 칠) 라 머리 모양만 고르거나 바꿀 때는 말하지 않는다. salon.leave (나갈 때) 는 방을 나가는 쪽이 부른다 */
+  var SALON_KINDS = [['hairColor', '머리 색'], ['hair', '머리 모양']];   /* 색이 먼저 (미용실에서만 파는 새 색 · 미용사 대본도 색 이야기 — 카드가 줄어도 처음 보이게) */
   function salonItems() {
     var A = window.APP, cat = null, P = playerParts(), out = [], cur = S.settings.player || {};
     try { cat = A && typeof A.salonCatalogue === 'function' ? A.salonCatalogue() : null; } catch (e) { cat = null; }
@@ -6398,11 +6434,13 @@ var APP = (function () {
     var u = shopU(), A = window.APP, got = [], paid0 = u.shells;
     lines.forEach(function (l) {
       var x = l.x;
-      if (x.price > 0) {   /* 새 색: 캐릭터 갈래가 값을 받아 '가짐' 에 적는다 (그 함수가 없으면 팔지 않는다) */
-        if (!(A && typeof A.salonBuy === 'function') || u.shells < x.price) return;
+      if (x.price > 0) {   /* 새 색: 캐릭터 갈래가 값을 받아 '가짐' 에 적는다 (그 함수가 없으면 · 입을 수 없는 것이면 팔지 않는다) */
+        if (!(A && typeof A.salonBuy === 'function') || u.shells < x.price || !(playerParts()[x.group] || []).some(function (q) { return q.id === x.id; })) return;
         var ok = false; try { ok = A.salonBuy(x.group, x.id) !== false; } catch (e) { console.warn('[app] salonBuy', e); }
         if (!ok) return; u = shopU(); u.shells = Math.max(0, u.shells - x.price);
-        shopMineAdd({ t: 'salon', key: x.key, day: todayKey(), d: -x.price });
+        var dk = todayKey(); u.shop.got[x.key] = dk;   /* 영수증 ('hairColor:id' → 산 날, 옷과 같은 칸): 다른 탭의 저장이 이것을 모르면 값과 함께 다시 얹는다 (shopSync) */
+        shopMineAdd({ t: 'got', key: x.key, day: dk, d: -x.price, salon: [x.group, x.id] });
+        setPlayerPart(x.group, x.id); got.push({ x: x, n: 1 }); return;   /* 값을 냈으면 산 것 (입히기가 안 돼도 영수증에 — 가진 색은 옷장에서도 바꾼다) */
       }
       if (setPlayerPart(x.group, x.id)) got.push({ x: x, n: 1 });
     });
@@ -6411,13 +6449,28 @@ var APP = (function () {
   }
   function salonOpen() {
     var who = typeof NPCR !== 'undefined' && NPCR && NPCR.who ? NPCR.who('stylist') : null;
-    listOpen({ id: 'stylist', title: (who && who.name ? who.name + ' · ' : '') + '머리 모양 · 색', host: 'card', anchor: 'btn-salon-chair', buyText: '바꾸기',
+    listOpen({ id: 'stylist', title: (who && who.name ? who.name + ' · ' : '') + '머리 색 · 모양', host: 'card', anchor: 'btn-salon-chair', buyText: '바꾸기', seeMe: true,
       items: salonItems, buy: salonBuyLines,
       onChange: salonPreview,
-      onDone: function (res, paid) { salonUnpreview(); roomPose('pose'); roomSayAs('stylist', 'salon.done', { shells: paid }); },
+      onPick: function (x) { if (x.group === 'hairColor') salonSay('salon.pick', { color: x.name }); },
+      onShort: function (x, need) { if (x ? x.group === 'hairColor' : listLines().some(function (l) { return l.x.group === 'hairColor' && l.x.price > 0; })) salonSay('salon.short', { need: need }); },
+      onDone: function (res, paid) { salonUnpreview(); roomPose('pose'); if (res.got.some(function (g) { return g.x.group === 'hairColor'; })) roomSayAs('stylist', 'salon.after', { shells: paid }); },
       onClose: salonUnpreview });
   }
-  document.addEventListener('ppol:salon-seat', function (e) { var on = !!(e && e.detail && e.detail.on); if (on) salonOpen(); else if (LST && LST.o.id === 'stylist') listClose(); });
+  function salonSay(key, vars) { if (LST && LST.o.id === 'stylist' && LST.card && !LST.done && !room.lineOk) return; roomSayAs('stylist', key, vars); }   /* 목록이 떠 있는 동안: 대사창이 카드 반대쪽에 설 자리가 없으면 말하지 않는다 (roomCardPlace 가 잰다 — 가로 화면 · 아주 작은 폰). 영수증 (done) 뒤의 말은 그대로 */
+  function salonSaySettled(key) {   /* 카드가 자리를 잡은 뒤에 말한다 — 앉는 폴짝 동안 카드가 내 캐릭터를 따라 옮겨 가서, 그 전에 뜬 대사창이 처음 자리 (카드 위) 에 남았다. 세 프레임 그대로면 (길어야 1.5 s). 그 사이 목록을 접었으면 말하지 않는다 */
+    var L = LST, last = '', same = 0, t0 = performance.now();
+    (function tick() {
+      if (!L || LST !== L || L.done || Object.keys(L.cart).length || L.msg) return;   /* 그 사이 벌써 골랐거나 (담기 · 모자람 한 줄) 했으면 인사는 건너뛴다 — 늦은 인사가 고른 색 줄 (salon.pick · short) 을 접었다 */
+      var r = L.card ? L.card.getBoundingClientRect() : null, k = r ? [Math.round(r.left), Math.round(r.top), Math.round(r.height)].join() : '';
+      same = k === last ? same + 1 : 0; last = k;
+      if ((same >= 3 && room.lineOk) || performance.now() - t0 > 1500) { salonSay(key); return; }   /* 자리를 잡았는데 대사창 자리가 아직 없으면 (폴짝 앞 자리 · 화면이 아직 돌아가는 중) 1.5 s 까지 더 기다린다 — 그때도 없으면 salonSay 가 건너뛴다 */
+      requestAnimationFrame(tick);
+    })();
+  }
+  document.addEventListener('ppol:salon-seat', function (e) { var on = !!(e && e.detail && e.detail.on); if (on) { salonOpen(); salonSaySettled('salon.sit'); } else if (LST && LST.o.id === 'stylist') listClose(); else salonUnpreview(); });   /* 목록이 먼저 자리를 잡은 뒤에 말한다 (대사창이 카드를 비켜 선다) */   /* 일어나면: 목록이 이미 접혔어도 (영수증 뒤 · 다른 길) 미리 보기는 벗긴다 (안 산 색이 남지 않게 — 두 번 벗겨도 그대로) */
+  ['ppol:room', 'ppol:room-leaving'].forEach(function (ev) { document.addEventListener(ev, function () { if (LST && LST.o.id === 'stylist') listClose(); }); });   /* 앉은 채 '밖으로' (키보드 — 장면이 일어남을 보내지 않는다): 방을 나서면 목록 · 미리 보기를 접는다 (마당 위에 카드가 남아 '바꾸기' 가 되던 것) */
+  window.addEventListener('click', function (e) { var t = e.target; if (LST && LST.o.id === 'stylist' && t && t.closest && t.closest('#btn-room-exit')) listClose(); }, true);   /* 키보드로 '밖으로' (누름 없이 click 만): 걸어 나가는 동안에도 카드가 남지 않게 (장면의 room-leaving 은 들어온 동안 한 번뿐) */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { setTimeout(shopInit, 0); }); else setTimeout(shopInit, 0);
 
 
@@ -6943,7 +6996,13 @@ var APP = (function () {
   var NPC_HAT = {   /* 초상의 모자 (장면의 npcSet 모자 이름과 같다): [색, x, y, w, h]… (그림 px). 11-24: 색을 장면 (V 의 vilOctGeo) 과 맞춤 — 베레 남색 · 캡 빨강 + 짙은 챙 · 앞치마 크림 */
     beret: [['#2a3f6a', 4, 0, 9, 1], ['#2a3f6a', 2, 1, 12, 2], ['#1f2f50', 2, 3, 12, 1], ['#2a3f6a', 8, -1, 1, 1]],
     apron: [['#efe3c8', 5, 10, 6, 3], ['#c5bda8', 7, 11, 2, 1]],
-    cap: [['#b04a3c', 3, 1, 10, 2], ['#b04a3c', 5, 0, 6, 1], ['#6a2c2c', 3, 3, 13, 1]]
+    cap: [['#b04a3c', 3, 1, 10, 2], ['#b04a3c', 5, 0, 6, 1], ['#6a2c2c', 3, 3, 13, 1]],
+    /* 11-28 새 머리 넷 (docs/NPC_BIBLE.md 6절 — 장면은 V): 모아 연필 (머리 오른쪽 옆 노랑 넷 + 분홍 지우개) · 느루 구름 모자 (흰 띠 + 둥근 덩이 두 줄) ·
+       뱃고동 밧줄 머리띠 (이마에 밀짚색 줄 · 어두운 점 번갈아 + 왼쪽 매듭 2×2) · 소라 빗 셋 (머리 위로 솟은 세로 막대 셋, 크림 · 하늘 · 민트) */
+    pencil: [['#7a5a20', 11, 5, 5, 1], ['#e8b04a', 11, 4, 4, 1], ['#e88a9a', 15, 4, 1, 1]],   /* 몸 색 (겨자) 위에서도 연필이 읽히게 밑에 짙은 그림자 한 줄 */
+    toque: [['#f7f2e6', 4, 1, 8, 1], ['#efe3c8', 4, 0, 8, 1], ['#efe3c8', 5, -1, 6, 1], ['#fbf8f0', 6, -1, 2, 1]],
+    rope: [['#dcb878', 2, 4, 12, 1], ['#9a7a48', 3, 4, 1, 1], ['#9a7a48', 5, 4, 1, 1], ['#9a7a48', 7, 4, 1, 1], ['#9a7a48', 9, 4, 1, 1], ['#9a7a48', 11, 4, 1, 1], ['#9a7a48', 13, 4, 1, 1], ['#c9a45e', 0, 4, 2, 2]],
+    combs: [['#efe3c8', 6, -1, 1, 3], ['#9fc7e8', 8, -1, 1, 3], ['#9fe0c4', 10, -1, 1, 3]]
   };
   function npcShade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
   function npcFace(cv, who) {   /* 그림 16×16 px, 그림 px 하나 = 기기 px 정수 (또렷하게) */
@@ -7498,7 +7557,7 @@ var APP = (function () {
     ctSceneCall('stageDress', open);
     if (typeof scene.npcSet !== 'function') return;
     var base = !hall && window.NPC && typeof NPC.list === 'function' ? (NPC.list(dk) || []).filter(function (n) { return isObj(n) && !/^(judge|rival)\d$/.test(n.id); }) : [];
-    if (!open) { if (hall) ctSceneCall('npcSet', [], { all: true });   /* V (b769635): 빈 목록만으로는 심사 · 경쟁 문어가 안 지워진다 */ else { CT_JUDGES.forEach(function (id) { ctSceneCall('npcPlace', id, null); }); } return; }
+    if (!open) { if (hall) ctSceneCall('npcSet', [], { extras: true });   /* V (b769635): 빈 목록만으로는 심사 · 경쟁 문어가 안 지워진다 · 11-28 (V 재검토): all 은 마을 문어까지 지워, 공연장 안에서 날이 넘어가면 마을이 다음 시간 칸까지 비었다 → 콘테스트 여섯만 */ else { CT_JUDGES.forEach(function (id) { ctSceneCall('npcPlace', id, null); }); } return; }
     var rv = ctRivalsNow(e), list = base.slice();
     if (hall) CT_JUDGES.forEach(function (id, i) { var who = ctNpc(id), ro = window.NPC && isObj(NPC.roster) && isObj(NPC.roster[id]) ? NPC.roster[id] : null; list.push({ id: 'judge' + i, color: (who && who.color) || '#8a8494', hat: (ro && ro.hat) || 'none', pose: 'stand' }); });
     rv.forEach(function (r, k) { list.push({ id: 'rival' + k, color: typeof r.color === 'string' ? r.color : '#8a8494', hat: 'none', pose: 'stand' }); });

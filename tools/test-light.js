@@ -622,6 +622,107 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
     else { var bad13 = dr.filter(function (q) { return !(q[2] === true && q[3] <= 6 && q[4] <= 0.2); });
       ok(bad13.length === 0, 'L13 집 문 넷 · 출발 자리 ' + dr.length + ' 곳: 서는 자리 (20 cm 안) 까지 걸어가 6 s 안에 들어간다 — [단추, 출발 (s, t), 들어감, 초, 서는 자리까지 m] ' + JSON.stringify(bad13.length ? bad13 : dr.map(function (q) { return [q[0].replace('btn-in-', ''), q[3], q[4]]; }))); }
     await o.ctx.close();
+    /* ── L14 (7차 다섯째 바퀴 갈래 W · 주인 11-24 '길 찾기 + 막히면 폴짝') 문어가 가구를 뚫고 걷지 않는다 ──
+       프레임마다 (1/60 s) 문어 가운데에서 가구 발자국까지의 틈 < 0.15 m 인데 몸이 그 가구 키보다 낮으면 '뚫음'.
+       ① 소파 · 상자로 문을 둘러싼 배치에서 출발 의식 (예전: 소파 · 상자를 뚫고 문으로) ② 문어 둘레로 가구를 바짝 붙인 뒤 문으로 ③ 가구 모드로 옮긴 소파 (칸 지도를 다시 짓는다) ④ 위층 거울로 */
+    o = await open(browser, 8, { hour: 13, weather: 'clear' }); page = o.page;
+    var nv = await page.evaluate(async function () {
+      var sc = APP.scene, tick = function () { return new Promise(function (q) { setTimeout(q, 0); }); }, out = {};
+      async function pump(p, n) { var v = null, f = 0; p.then(function (q) { v = q; }, function () { v = false; }); await tick(); for (; f < (n || 300) && v === null; f++) { sc.debugSim(0.05, 1); await tick(); } return v; }
+      function rd(x, z, b) { var dx = Math.max(b[0] - x, 0, x - b[1]), dz = Math.max(b[2] - z, 0, z - b[3]); return Math.hypot(dx, dz); }
+      async function watch(act, frames) {
+        var B = sc.octNav().rects || [], bad = 0, minC = 9, maxHop = 0, fr = 0, done = false, p = act(); if (p && p.then) p.then(function () { done = true; });
+        for (; fr < frames && !done; fr++) {
+          sc.debugSim(1 / 60, 1); var o2 = sc.octNav(); if (!o2.attic && !o2.up) break;
+          B.forEach(function (r) { if (r[5]) return; var d = rd(o2.at[0], o2.at[2], r); if (d < minC) minC = d; if (d < 0.15 && o2.hop < r[4]) bad++; }); maxHop = Math.max(maxHop, o2.hop);
+          if (fr % 60 === 59) await tick();
+        }
+        return { bad: bad, minC: +minC.toFixed(3), hop: +maxHop.toFixed(2), frames: fr, last: sc.octNav().last };
+      }
+      var DEF = { sofa: [-1.9, 2.0, 0, 1], crate: [2.0, -0.75, 0, 1] };
+      /* ④ 위층 먼저 (의식이 남기 전에) */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      await pump(APP.goRoom('loft'), 200); sc.debugSim(0.05, 20);
+      out.loftUp = sc.octNav().up; out.loft = out.loftUp ? await watch(function () { return sc.moveTo('salon'); }, 600) : null;
+      await pump(APP.goRoom('attic'), 200); sc.debugSim(0.05, 20);
+      /* ② 문어 둘레로 가구를 바짝 (저장된 배치를 불러온 것처럼 — 가구 모드는 문어 몸 둘레엔 못 놓는다) */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      var c0 = sc.octNav().at; sc.setLayout({ sofa: [c0[0] - 0.7, c0[2], 0, 1], crate: [c0[0] + 0.8, c0[2] - 0.3, 90, 1] }); sc.debugSim(1 / 60, 2);
+      out.tight = sc.octNav().rects.filter(function (r) { return !r[5]; }).map(function (r) { return +rd(c0[0], c0[2], r).toFixed(2); });
+      out.gap = await watch(function () { return sc.moveTo('door'); }, 900);
+      /* ③ 가구 모드: 소파를 골라 방향키로 네 칸 옮기고 저장 → 칸 지도를 다시 짓고 그 둘레로 */
+      sc.setLayout(DEF); sc.debugSim(1 / 60, 2); sc.jumpTo('window'); sc.debugSim(1 / 60, 2); sc.octNav([0, 0], [1, 1]);
+      var b0 = sc.octNav().builds, k0 = JSON.stringify(sc.octNav().rects);
+      out.fm = sc.furnMode(true); sc.furnSelect('crate'); var moved = 0, tries = [[0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [0, -1], [1, 0]];   /* 상자를 창가 → 문 곧은 길 위로 (방향키 (0, −1) = 바닥 −x · (1, 0) = −z) */
+      for (var i = 0; i < tries.length; i++) if (sc.furnNudge(tries[i][0], tries[i][1])) moved++; sc.furnSave(); sc.debugSim(1 / 60, 2);
+      out.moved = moved; out.fmLayout = sc.layout().crate;
+      out.fmWalk = await watch(function () { return sc.moveTo('door'); }, 900);
+      out.rebuilt = sc.octNav().builds > b0 && JSON.stringify(sc.octNav().rects) !== k0;
+      /* ⑤ 막힌 주머니 (가구 모드로 놓을 수 있는 배치 — 소파를 왼벽 가운데 · 상자를 뒷벽 왼쪽): 상자 옆 자리가 소파 · 상자 · 벽 사이에 갇힌다 (예전: 길이 없어 상자를 뚫고 곧장) */
+      sc.setLayout({ sofa: [-1.92, -0.5, 0, 1], crate: [-0.6, -1.9, 0, 1] }); sc.debugSim(1 / 60, 2); sc.jumpTo('crate'); sc.debugSim(1 / 60, 2); out.pocketAt = sc.octNav().at;
+      out.pocket = await watch(function () { return sc.moveTo('door'); }, 900);
+      /* ⑥ 계단 곁 (가구 모드 규칙 안 — 작게 돌린 소파 · 크게 한 상자를 계단 앞에): 예전 자리 정하기는 계단을 몰라 상자 옆 자리가 계단 발치 0.06 m 에 놓였고 길이 없어 소파를 뚫었다 */
+      sc.setLayout({ sofa: [-1.75, 2.0, 90, 0.7], crate: [0, 2.75, 0, 1.4] }); sc.debugSim(1 / 60, 2); sc.jumpTo('window'); sc.debugSim(1 / 60, 2);
+      out.stairTo = await watch(function () { return sc.moveTo('crate'); }, 900); out.stairAt = sc.octNav().at;
+      out.stairBack = await watch(function () { return sc.moveTo('window'); }, 900);
+      /* ⑦ 먼 돌아가기 (리드 11-24 — '막히면 폴짝' 의 '막힘' 을 '너무 먼 돌아가기' 까지): 가구 모드 규칙 안 배치 (1.3 배 소파 · 1.5 배 상자) 에서 판자 자리 → 문 (곧은 거리 1.6 m) —
+         상자와 뒷벽 사이 통로를 지도가 막아, 예전엔 방을 한 바퀴 (10.8 m · 9 s) 돌아 걸었다 → 가장 낮은 것부터 넘어 보고 1 s 넘게 빠른 폴짝 길 */
+      sc.setLayout({ sofa: [0.75, 0.75, 0, 1.3], crate: [0.5, -1, 0, 1.5] }); sc.debugSim(1 / 60, 2); sc.jumpTo('board'); sc.debugSim(1 / 60, 2);
+      out.detour = await watch(function () { return sc.moveTo('door'); }, 900);
+      /* ① 문을 둘러싼 배치 (가구 모드 규칙 안 — 문 앞 금지 구역 둘레: 상자를 왼쪽 · 소파를 돌려 크게 앞을 막고 오른쪽 벽까지) 에서 출발 */
+      sc.setLayout({ crate: [0.78, -1.95, 0, 1], sofa: [2.2, -1.09, 90, 1.2] }); sc.debugSim(1 / 60, 2); sc.jumpTo('center'); sc.debugSim(1 / 60, 2);
+      out.depart = await watch(function () { return sc.departCeremony(); }, 900);
+      sc.cancelCeremony(); sc.setLayout(DEF); sc.debugSim(1 / 60, 2);
+      return out;
+    });
+    ok(nv.depart.bad === 0 && nv.depart.hop >= 0.79, 'L14 문을 둘러싼 배치에서 출발: 가구를 뚫은 프레임 ' + nv.depart.bad + ' · 가장 낮은 가구 (1.2 배 소파 — 등받이 0.98 m) 위로 폴짝 (몸이 ' + nv.depart.hop + ' m 까지) ' + JSON.stringify(nv.depart.last));
+    ok(nv.stairTo.bad === 0 && nv.stairBack.bad === 0 && nv.stairTo.last && nv.stairTo.last.mode !== 'none' && nv.stairBack.last && nv.stairBack.last.mode !== 'none', 'L14 계단 곁 배치: 상자 옆 자리 ' + JSON.stringify(nv.stairAt) + ' 오가며 뚫은 프레임 ' + nv.stairTo.bad + ' · ' + nv.stairBack.bad + ' ' + JSON.stringify([nv.stairTo.last, nv.stairBack.last]));
+    ok(nv.pocket.bad === 0 && nv.pocket.minC >= 0.15, 'L14 막힌 주머니 (상자 옆 자리 ' + JSON.stringify(nv.pocketAt) + ') 에서 문으로: 뚫은 프레임 ' + nv.pocket.bad + ' · 가장 좁은 틈 ' + nv.pocket.minC + ' m (폴짝 중 포함 · 0.38 m 틈은 몸보다 좁아 비집지 않고 소파 쪽으로 넘는다) · ' + JSON.stringify(nv.pocket.last));
+    ok(nv.gap.bad === 0 && Math.min.apply(null, nv.tight) < 0.42 && nv.gap.last && nv.gap.last.mode !== 'none', 'L14 문어 둘레로 가구를 바짝 붙여도 (틈 ' + JSON.stringify(nv.tight) + ' m) 문으로 가는 길에 뚫은 프레임 ' + nv.gap.bad + ' · 가장 좁은 틈 ' + nv.gap.minC + ' m · ' + JSON.stringify(nv.gap.last));
+    ok(nv.fm === true && nv.moved >= 6 && nv.rebuilt === true && nv.fmWalk.bad === 0 && nv.fmWalk.last && nv.fmWalk.last.mode === 'walk', 'L14 가구 모드로 옮긴 상자 (' + nv.moved + ' 칸 → ' + JSON.stringify(nv.fmLayout) + ' — 창가에서 문으로 가는 곧은 길 위): 칸 지도를 다시 짓고 (' + nv.rebuilt + ') 돌아서 가며 뚫은 프레임 ' + nv.fmWalk.bad + ' · ' + JSON.stringify(nv.fmWalk.last));
+    ok(nv.loftUp === true && nv.loft && nv.loft.bad === 0, 'L14 위층 거울로 가는 길도 가구를 안 뚫는다 (뚫은 프레임 ' + (nv.loft && nv.loft.bad) + ' · ' + JSON.stringify(nv.loft && nv.loft.last) + ')');
+    ok(nv.detour.bad === 0 && nv.detour.last && nv.detour.last.mode === 'hop' && nv.detour.last.detour === true && nv.detour.frames <= 300, 'L14 먼 돌아가기 (1.3 배 소파 · 1.5 배 상자): 판자 자리 → 문 (곧은 거리 1.6 m) 을 예전처럼 방을 한 바퀴 (10.8 m · 9 s) 돌지 않고 가장 낮은 것 (' + (nv.detour.last && nv.detour.last.hops) + ' m) 위로 폴짝 · ' + nv.detour.frames + ' 프레임 안에 도착 · 뚫은 프레임 ' + nv.detour.bad + ' · ' + JSON.stringify(nv.detour.last));
+    await o.ctx.close();
+    /* ── L15 (7차 다섯째 바퀴 갈래 W · 갈래 V 알림 11-28) 마을 걸음 · 방 나오기 셋 (넓은 바깥) ──
+       ① 움직임 줄이기에서 옷가게를 나오면 가게 문어 단추 (바깥 자리 · 방 안 자리가 같이 쓰는 btn-npc-clothes) 가 다시 보인다 (예전: 숨은 채 남았다)
+       ② 미용 의자에서 일어나는 폴짝 중에 문 앞에서 바로 나가도 (스틱으로 문 밖 밀기와 같은 길) 미용실 문 밖에 서고 폴짝 약속이 풀린다
+          (예전: 방 안 통로 좌표 그대로 마당 가운데 (−0.3, −0.35) 로 튀었다)
+       ③ 60 fps 걸음이 끝까지 간다: 해변 표지판 옆 → 둔덕 · 숲길 → 마당 안 · 마당 안 → 숲길 (예전: 표지판 둘레를 스쳐 서고 다시 눌러도 섬 · 숲길에서 마당으로는 곧장 걸어 9.5 에서 섬) */
+    o = await open(browser, 8, { hour: 13, weather: 'clear' }, null, '&wide=1'); page = o.page;
+    var vw = await page.evaluate(async function () {
+      var sc = APP.scene, K = Math.SQRT1_2, tick = function () { return new Promise(function (q) { setTimeout(q, 0); }); }, out = {}, D = {};
+      async function pump(p, n) { var v = null, f = 0; p.then(function (q) { v = q; }, function () { v = false; }); await tick(); for (; f < (n || 300) && v === null; f++) { sc.debugSim(0.05, 1); await tick(); } return v; }
+      function xz(s, t) { return [(s + t) * K, (s - t) * K]; }
+      function st() { var a = sc.player().at; return [+((a[0] + a[2]) * K).toFixed(2), +((a[0] - a[2]) * K).toFixed(2)]; }
+      function stand(k) { var q = xz(D[k].stand[0], D[k].stand[1]); sc.debugPlayerAt(q[0], q[1]); sc.wideFocus(); sc.debugSim(0.05, 6); return sc.player().at; }
+      VILLAGE.DOORS.forEach(function (d) { D[d.room] = d; });
+      await pump(APP.goRoom('yard'), 300); sc.debugSim(0.05, 20);
+      sc.setReducedMotion(true); stand('clothes'); sc.debugStep(0.05);
+      var el = document.getElementById('btn-npc-clothes'); out.b0 = !!el && !el.hidden;
+      var e1 = await pump(sc.enterRoom('clothes'), 400); sc.debugSim(0.05, 6);
+      var l1 = await pump(sc.leaveRoom(), 400); sc.debugSim(0.05, 6); sc.debugStep(0.05); sc.debugStep(0.05);
+      out.clothes = { inOk: !!(e1 && e1.ok), outOk: !!(l1 && l1.ok), room: sc.inRoom(), shown: !!el && !el.hidden };
+      sc.setReducedMotion(false);
+      if (!sc.salonSit) out.salon = { skip: true };   /* 미용실 방 (salonSit) 이 아직 없는 가지 */
+      else {
+        var a0 = stand('salon'), e2 = await pump(sc.enterRoom('salon'), 400); sc.debugSim(0.05, 6);
+        var s1 = await pump(sc.salonSit(true), 300), up = null; sc.salonSit(false).then(function (q) { up = q; }); sc.debugSim(1 / 60, 2);
+        var mid = up === null, l2 = await pump(sc.leaveRoom(true), 400); sc.debugSim(0.05, 30); await tick(); var a1 = sc.player().at;
+        out.salon = { inOk: !!(e2 && e2.ok), sat: s1, mid: mid, outOk: !!(l2 && l2.ok), room: sc.inRoom(), place: sc.player().place, sitting: sc.playerSitting(), up: up, at: a1, off: +Math.hypot(a1[0] - a0[0], a1[2] - a0[2]).toFixed(2) };
+      }
+      async function walk(s0, s1) {
+        var p0 = xz(s0[0], s0[1]), p1 = xz(s1[0], s1[1]), done = null, f = 0; sc.debugPlayerAt(p0[0], p0[1]); sc.wideFocus(); sc.debugSim(0.05, 4);
+        sc.playerWalkPath([p1]).then(function (q) { done = q; });
+        for (; f < 1800 && done === null; f++) { sc.debugSim(1 / 60, 1); if (f % 60 === 59) await tick(); }
+        var e = st(); return { end: e, miss: +Math.hypot(e[0] - s1[0], e[1] - s1[1]).toFixed(2), s: +(f / 60).toFixed(1) };
+      }
+      out.sign = await walk([49.4, -0.4], [55.3, 4.7]); out.into = await walk([12, 1.5], [-3, 2]); out.outof = await walk([0, 0], [12, 1.5]);
+      return out;
+    });
+    ok(vw.b0 && vw.clothes.inOk && vw.clothes.outOk && vw.clothes.room === null && vw.clothes.shown, 'L15 움직임 줄이기에서 옷가게를 나오면 가게 문어 단추 (바깥 · 방 안 자리가 같이 쓰는 btn-npc-clothes) 가 다시 보인다 ' + JSON.stringify(vw.clothes));
+    ok(vw.salon.skip || (vw.salon.inOk && vw.salon.sat === true && vw.salon.mid && vw.salon.outOk && vw.salon.place === 'yard' && !vw.salon.sitting && vw.salon.up !== null && vw.salon.off < 1.5), 'L15 미용 의자에서 일어나는 폴짝 중에 문 앞에서 바로 나가도 미용실 문 밖에 선다 ' + (vw.salon.skip ? '(건너뜀 — 미용실 방이 없는 가지)' : '(들어가기 전 자리에서 ' + vw.salon.off + ' m · 앉음 풀림 · 폴짝 약속 풀림) ' + JSON.stringify(vw.salon)));
+    ok([vw.sign, vw.into, vw.outof].every(function (w) { return w.miss < 0.1; }), 'L15 60 fps 걸음이 끝까지 간다: 해변 표지판 옆 → 둔덕 · 숲길 → 마당 안 (울타리 문을 거쳐) · 마당 안 → 숲길 ' + JSON.stringify([vw.sign, vw.into, vw.outof]));
+    await o.ctx.close();
   } catch (e) {
     fails++; console.error('CRASH ' + (e && e.stack || e));
   } finally { await browser.close(); }
