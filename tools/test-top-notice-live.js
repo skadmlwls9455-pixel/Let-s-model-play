@@ -80,6 +80,7 @@ async function main() {
   ok(await until(p, function () { var b = document.getElementById('btn-machine'); return APP.room === 'play' && b && !b.hidden; }, 20000), '차례가 도는 동안 놀이방으로');
   await p.evaluate(function () { document.getElementById('btn-machine').click(); });
   ok(await until(p, function () { var d = document.getElementById('runner-dlg'); return d && d.open; }, 20000), '달리기를 연다');
+  if (await until(p, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /쪽지 한 장|새 포스터/.test(t.textContent); }, 120000)) { await p.waitForTimeout(350); await shot(p, 'after-7b-runner-closing'); }   /* 맺는 한 줄이 떠 있는 동안의 사진 */
   ok(await until(p, function () { var t = APP.state.trips.slice(-1)[0]; return t && t.status === 'done' && !document.getElementById('btn-go').classList.contains('away'); }, 120000), '차례가 끝난다 (집에 있는 차례)');
   await p.waitForTimeout(3200);
   var seen = (await p.evaluate(function () { return window.__seen; })).filter(function (x) { return x.inDlg; });
@@ -87,7 +88,6 @@ async function main() {
   ok(seen.length > 0, '달리기 중에 알림이 떴다 (' + seen.length + ' 번 봄 · 글: ' + seen.map(function (x) { return x.txt; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' / ') + ')');
   ok(closing.length > 0, '맺는 한 줄도 달리기 중에 떴다');
   ok(seen.every(function (x) { return x.top && x.y >= x.band && x.b < 370 && x.low === 0; }), '모두 점수 띠 밑 · 화면 위쪽 · 아래 단추를 덮지 않음 (' + JSON.stringify(seen.filter(function (x) { return !(x.top && x.y >= x.band && x.b < 370 && x.low === 0); }).slice(0, 2)) + ')');
-  await shot(p, 'after-7b-runner-closing');
   await p.keyboard.press('Escape'); await p.waitForTimeout(600);
   ok(A.bag.errors.length === 0, '페이지 오류 없음' + (A.bag.errors.length ? ': ' + A.bag.errors.join(' | ') : ''));
   await A.ctx.close();
