@@ -393,6 +393,15 @@ async function village(page) {
         var R = sc.villageRooms(); r.hall = {}; R.hallNpcs.forEach(function (q) { var b = VILLAGE.bodyOf(q.id); r.hall[q.id] = b; if (q.verts !== r.B[b].n) r.bad.push('공연장 ' + q.id + ' ' + b + ' ' + q.verts + ' ≠ ' + r.B[b].n); });
         sc.npcSet([{ id: 'goods', color: '#8898b0', hat: 'none', pose: 'stand', body: 'crab' }, { id: 'clothes', color: '#8898b0', hat: 'none', pose: 'stand', body: 'nope' }]); await __V.run(4);
         var by = {}; sc.villageInfo().npcs.forEach(function (q) { by[q.id] = q; }); r.over = by.goods ? [by.goods.body, by.goods.verts === r.B.crab.n] : null; r.unknown = by.clothes ? by.clothes.body : null;
+        /* 방 안 메시도 바꾼 몸 틀로 다시 굽는다 — 가게 keeper · 공연장 심사 · 집 식탁 손님 (12-01 검토: 그 셋의 메시 열쇠에서 body 를 빼도 이 시험이 몰랐다) */
+        var go = async function (fn) { var x = null; fn().then(function (y) { x = y; }); await __V.run(600, function () { return x !== null; }); await __V.run(10); return x; };
+        var R2 = sc.villageRooms(); r.roomBody = { goods: !!(R2.rooms.goods && R2.rooms.goods.keeperVerts === r.B.crab.n) };
+        sc.npcSet([{ id: 'judge0', color: '#8898b0', hat: 'none', pose: 'stand', body: 'squid' }]); await __V.run(4);
+        var j0 = sc.villageRooms().hallNpcs.filter(function (q) { return q.id === 'judge0'; })[0]; r.roomBody.hall = !!j0 && j0.verts === r.B.squid.n;
+        __V.clock(18); sc.npcSet([{ id: 'sleep-4', color: '#8898b0', hat: 'none', pose: 'stand', body: 'lobster' }]); await __V.run(6);
+        var e4 = await go(function () { return sc.enterRoom('home4'); }), G4 = sc.villageRooms().rooms.home4;
+        r.roomBody.home = !!(e4 && e4.ok && G4 && G4.guestVerts && G4.guestVerts['sleep-4'] === r.B.lobster.n);
+        await go(function () { return sc.leaveRoom(); }); __V.clock(13); await __V.run(4);
         /* 자는 오징어는 뒤로 기댄다 (선 몸이 눌린 꼴이 아니다): 잠든 메시의 꼭대기가 선 메시보다 확 낮다 */
         sc.npcSet([{ id: 'sleep-1', color: '#8898b0', hat: 'cap', pose: 'sleep' }]); await __V.run(4); var sq = sc.villageInfo().npcs.filter(function (q) { return q.id === 'sleep-1'; })[0];
         r.squidSleepTop = sq ? sq.top : null; r.squidTop = sc.debugVillageHat('cap', 'squid').top;
@@ -403,12 +412,13 @@ async function village(page) {
       ok(uniq(tB.bodies).length === 8 && tB.bodies.indexOf('basic') < 0, '마을 사람 여덟의 몸 틀이 다 다르다: ' + tB.bodies.join(' · '));
       ok(uniq(VILLAGE_BODIES_N(Bn)).length === VILLAGE_BODIES_N(Bn).length, '몸 틀 아홉의 꼭짓점 수가 다 다르다 (그린 메시로 어느 몸인지 가른다): ' + Object.keys(Bn).map(function (b) { return b + ' ' + Bn[b].n; }).join(' · '));
       var sz = function (b, k) { return Bn[b].size[k]; }, top = function (b) { return Bn[b].top; };
-      ok(sz('crab', 0) > 3 && sz('crab', 1) < 1.9 && sz('nautilus', 0) < 1.6 && top('nautilus') > 2.1 && top('squid') > 2.0 && sz('squid', 0) < 2.1 && sz('octopus', 0) > 3.2 && sz('lobster', 2) > 3.2 && top('hermit') > 2.3,
-        '몸 틀마다 비율이 다르다 — 게는 넓고 낮게 · 앵무조개는 좁고 높게 · 오징어는 가늘고 높게 · 문어는 다리가 길게 · 랍스터는 앞뒤로 길게 · 소라게는 껍데기가 높게 (' + ['crab', 'nautilus', 'squid', 'octopus', 'lobster', 'hermit'].map(function (b) { return b + ' ' + Bn[b].size.map(function (v) { return v.toFixed(1); }).join('×'); }).join(' · ') + ')');
+      ok(sz('crab', 0) > 3 && sz('crab', 1) < 1.9 && sz('nautilus', 0) < 1.6 && top('nautilus') > 2.1 && top('squid') > 2.0 && sz('squid', 0) < 2.1 && sz('octopus', 0) > 3.2 && sz('lobster', 0) > 3 && sz('lobster', 2) > 2.8 && top('lobster') > 2.5 && sz('cuttle', 2) > 3.2 && sz('cuttle', 1) < 1.8 && top('hermit') > 2.3,
+        '몸 틀마다 비율이 다르다 — 게는 넓고 낮게 · 앵무조개는 좁고 높게 · 오징어는 가늘고 높게 · 문어는 다리가 길게 · 랍스터는 높고 (더듬이) 꼬리를 옆으로 둘러 넓게 · 갑오징어는 앞뒤로 길고 낮게 · 소라게는 껍데기가 높게 (' + ['crab', 'nautilus', 'squid', 'octopus', 'lobster', 'cuttle', 'hermit'].map(function (b) { return b + ' ' + Bn[b].size.map(function (v) { return v.toFixed(1); }).join('×'); }).join(' · ') + ')');
       ok(tB.bad.length === 0 && Object.keys(tB.drawn).length === 7 && tB.drawn.goods === 'lobster' && tB.drawn['sleep-3'] === 'dumbo', 'npcSet 의 id 로 그 사람 몸 틀을 그린다 (바깥 ' + JSON.stringify(tB.drawn) + ')' + (tB.bad.length ? ' — 어긋남: ' + tB.bad.slice(0, 3).join(' | ') : ''));
       ok(tB.hall.judge0 === 'cuttle' && tB.hall.judge1 === 'lobster' && tB.hall.judge2 === 'nautilus' && tB.hall.rival0 === 'basic', '공연장: 심사 셋은 시침 · 모아 · 느루 의 몸 · 경쟁자는 예전 문어 (' + JSON.stringify(tB.hall) + ')');
       ok(tB.over && tB.over[0] === 'crab' && tB.over[1] && tB.unknown === 'cuttle', 'npcSet 의 body 로 몸 틀을 바꾼다 (모아 → ' + (tB.over && tB.over[0]) + ') · 모르는 body 는 그 사람 기본 몸 (' + tB.unknown + ')');
-      ok(tB.squidSleepTop != null && tB.squidSleepTop < tB.squidTop * 0.85, '자는 오징어는 뒤로 기댄다 (꼭대기 ' + (tB.squidSleepTop || 0).toFixed(2) + ' < 선 몸 ' + tB.squidTop.toFixed(2) + ' × 0.85 — 선 채 눌린 꼴이 아니다)');
+      ok(tB.roomBody && tB.roomBody.goods && tB.roomBody.hall && tB.roomBody.home, '방 안 메시도 바꾼 몸 틀로 다시 굽는다 (가게 keeper → 게 · 공연장 심사 → 오징어 · 집 4 식탁 → 랍스터: ' + JSON.stringify(tB.roomBody) + ')');
+      ok(tB.squidSleepTop != null && tB.squidSleepTop < tB.squidTop * 0.6, '자는 오징어는 반듯이 눕는다 (꼭대기 ' + (tB.squidSleepTop || 0).toFixed(2) + ' < 선 몸 ' + tB.squidTop.toFixed(2) + ' × 0.6 — 선 채 눌리거나 머리판에 기댄 꼴이 아니다)');
     }
     ok(o.errs.length === 0, '오류 없음 (낮): ' + o.errs.slice(0, 3).join(' | '));
     await o.ctx.close();
