@@ -2143,6 +2143,21 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 .npc-next:active::after { transform: translateY(2px); }
 :root[data-font="pixel"] .npc-tag { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
 :root[data-font="pixel"] .npc-box .npc-text { font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 30px; min-height: 60px; }
+/* 12-01 말풍선 꼴 (주인: 말하는 문어가 보이면 머리 위 말풍선 · app.js npcBubble). 같은 상자 — 이름표 '이름 · 대본' 그대로, 초상은 숨김, 한 줄 14자쯤.
+   꼬리는 2px 계단 (번짐 없는 픽셀) — 바깥 짙은 선 (::before) 위에 종이 (::after). --tail-x 는 문어 머리의 가로 자리 */
+.npc-box.bubble { min-height: 0; padding: 6px 10px; gap: 0; width: max-content; max-width: calc(100vw - 16px); box-shadow: inset 0 0 0 2px #fbf4e6, inset -2px -2px 0 2px #c9b892, 3px 3px 0 #2a1d16; }
+.npc-box.bubble .npc-frame { display: none; }
+.npc-box.bubble .npc-text, :root[data-font="pixel"] .npc-box.bubble .npc-text { margin: 0; min-height: 0; max-width: 14em; padding-right: 10px; }
+.npc-box.bubble .npc-tag { left: 6px; }
+.npc-box.bubble::before, .npc-box.bubble::after { content: ''; position: absolute; top: 100%; pointer-events: none;
+  clip-path: polygon(0 0, 100% 0, 100% 2px, calc(100% - 2px) 2px, calc(100% - 2px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 6px, calc(100% - 6px) 6px, calc(100% - 6px) 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.npc-box.bubble::before { left: calc(var(--tail-x, 50%) - 8px); width: 16px; height: 10px; margin-top: 2px; background: #3b2a20; }
+.npc-box.bubble::after { left: calc(var(--tail-x, 50%) - 6px); width: 12px; height: 8px; margin-top: 0; background: var(--paper0); }
+.npc-box.bubble .npc-next::after { right: 4px; bottom: 4px; width: 6px; height: 6px; }
+.npc-box.bubble:not([hidden]) { animation: npc-pop .12s steps(2) both; }
+@keyframes npc-pop { from { translate: 0 2px; } to { translate: 0 0; } }
+:root[data-motion="reduce"] .npc-box.bubble:not([hidden]) { animation: none; }
+@media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .npc-box.bubble:not([hidden]) { animation: none; } }
 /* 게시판 · UI 둘째 다듬기: 나무 팻말 제목 + 코르크 판에 핀으로 꽂은 종이 쪽지 (2×2) — 쪽지마다 그림 + 한 줄, 아래는 찢긴 가장자리 */
 .story-sheet .story-h { display: table; margin: 0 auto 8px; padding: 2px 20px; font-size: 16px; font-weight: 600; font-family: 'Noto Serif KR', serif; color: #f3ead6; background: #7a4e2c; border: 2px solid #3b2a20; box-shadow: inset 2px 2px 0 #9a6a40, inset -2px -2px 0 #5a3820, 0 4px 0 rgba(42, 29, 22, .35); }
 .story-sheet .story-h:focus { outline: none; }
