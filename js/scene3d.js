@@ -7015,10 +7015,48 @@ var SCENE3D = (function () {
 
     /* ── NPC 문어 (계약 C6): 다락 문어와 같은 모양 (머리 · 눈 · 다리 여덟) 을 한 메시로 구워 색만 달리한다 — 다락 문어 물체는 쓰지 않는다 (그 문어는 밖에 나오지 않는다).
        얼굴은 뜬 눈 · 감은 눈뿐 (기분 표정 없음 — 대본 캐릭터). 재질은 건물과 같은 lambert (툰은 한낮 햇빛에서 몸 색이 하얗게 떴다 · 문어 툰은 다락 문어가 체크로 사라질 때 같이 사라진다). 그림자는 받기만 ── */
-    function vilOctGeo(hex, hat, sleep) {
-      /* 밝은 몸 색은 한 톤 가라앉혀 굽는다 (밝기 0.45 아래는 그대로 · 0.8 위는 40 %): 바깥 한낮 햇빛 (다락 안보다 훨씬 밝다) 에서 하얗게 뜨지 않게 */
-      var c = octDerived(mixHex(hex, '#1b1522', clamp((hexToOklab(hex)[0] - 0.45) / 0.35, 0, 1) * 0.4)), L = [{ g: new T.SphereGeometry(1, 16, 11), m: M(0, HEAD_Y, 0, 0, 0, 0, 1, HEAD_SQ, 1), c: c.body },
-        { g: new T.SphereGeometry(0.3, 8, 6), m: M(-0.45, 1.50, 0.52, 0.5, -0.4, 0, 1, 0.55, 0.5), c: c.hi }, { g: box(0.30, 0.07, 0.08), m: M(0, 0.44, 0.82), c: c.mouth }];
+    /* ── 12-01 주인: "애들이 생김새 다 똑같고 색이랑 악세사리만 바꾼 수준이라 … 눈 형태라던지 비율이라던지 다리 길이라던지 … 랍스타라던지 두족류를 섞어서" ──
+       마을 사람 여덟은 종부터 다르다 (몸 틀 = VILLAGE.BODY — npcSet 의 body 로 바꿀 수 있다). 몸 틀마다 몸 · 눈 꼴 · 비율 · 다리가 다르고, 머리 (모자) 는 그 몸의 '머리 틀' 로 옮겨 얹는다.
+         basic    예전 문어 (콘테스트 경쟁자 · 모르는 id)
+         octopus  뱃고동 — 진짜 문어: 눈 달린 앞 머리 + 눈 뒤로 솟은 몸통 주머니 · 혹 위의 가로 막대 눈동자 · 왼쪽 깔때기 · 길고 굵은 다리
+         dumbo    몽돌 — 덤보문어: 종 모양 머리 · 위로 솟은 귀 지느러미 · 다리 대신 물갈퀴 치마 · 넓게 벌어진 작은 점 눈 · 조약돌 얼룩
+         squid    토리 — 오징어: 위로 길쭉한 몸통 · 위쪽 마름모 지느러미 · 아래 머리의 큰 눈 · 짧은 팔 여덟 + 긴 촉완 둘
+         cuttle   시침 — 갑오징어: 앞뒤로 긴 넓적한 몸 · 둘레의 물결 지느러미 (치맛단처럼) · 등의 얼룩말 줄 · W 눈동자 · 턱수염 같은 짧은 팔
+         nautilus 느루 — 앵무조개: 크림색 감긴 껍데기에 몸 색 줄무늬 · 옆면 소용돌이 · 앞의 두건 · 바늘구멍 눈 · 짧은 촉수 여럿
+         lobster  모아 — 랍스터: 꼬리를 말아 깔고 반쯤 일어선 몸 · 든 집게 둘 · 뒤로 휘는 긴 더듬이 · 자루 눈 · 꼬리 부채
+         crab     소금 — 게: 넓고 납작한 등딱지 · 무릎이 등보다 높은 다리 · 위로 솟은 자루 눈 · 앞에 세운 집게
+         hermit   소라 — 소라게: 등에 진 소라 껍데기 (감긴 고깔 · 혹) · 짝짝이 집게 · 긴 자루 눈. 자면 껍데기 속으로 들어가 입구를 막는다
+       좌표: 머리 반지름 1 의 단위 (× VIL.R = 0.4 m) · 바닥 y 0 · 얼굴 +z. 모두 한 메시로 굽는다 (드로우콜 그대로). 얼굴은 뜬 눈 · 감은 눈뿐 (기분 표정 없음) */
+    var VB = {};
+    function vbSph(r, w, h) { return new T.SphereGeometry(r, w || 12, h || 9); }
+    function vbLimb(L, a, b, r0, r1, col, n) {   /* a → b 원기둥 (굵기 r0 → r1) */
+      var d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = d.length(); if (len < 1e-6) return;
+      var q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.multiplyScalar(1 / len));
+      L.push({ g: new T.CylinderGeometry(r1, r0, len, n || 6), m: new T.Matrix4().compose(new T.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new T.Vector3(1, 1, 1)), c: col });
+    }
+    function vbChain(L, pts, rs, col, n) {   /* 점들을 잇는 마디 (관절 · 끝은 공) */
+      for (var i = 0; i < pts.length - 1; i++) vbLimb(L, pts[i], pts[i + 1], rs[i], rs[i + 1], col, n);
+      for (i = 1; i < pts.length; i++) L.push({ g: vbSph(rs[i], 6, 4), m: M(pts[i][0], pts[i][1], pts[i][2]), c: col });
+    }
+    function vbEye(L, kind, p, yaw, pitch, s, c, sleep) {   /* 눈 하나: p 에 · 바깥 (+z) 이 yaw · pitch 쪽. kind = bar (가로 막대) · w (W 눈동자) · big (큰 눈) · dot (점 눈) · pin (바늘구멍) · bead (자루 끝 구슬) */
+      var E = new T.Matrix4().compose(new T.Vector3(p[0], p[1], p[2]), new T.Quaternion().setFromEuler(new T.Euler(-(pitch || 0), yaw || 0, 0, 'YXZ')), new T.Vector3(s, s, s)), Q = [];
+      if (sleep) Q.push(kind === 'bead' ? { g: vbSph(0.12, 8, 6), m: M(0, -0.02, 0, 0, 0, 0, 1, 0.3, 1), c: c.eye } : { g: box(kind === 'big' ? 0.5 : kind === 'dot' || kind === 'pin' ? 0.28 : 0.42, 0.06, 0.08), m: M(0, -0.02, kind === 'dot' || kind === 'pin' ? 0.05 : 0.11), c: c.eye });   /* 감은 눈 */
+      else if (kind === 'bar') Q.push({ g: vbSph(0.26, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.6), c: '#e8c35a' }, { g: box(0.22, 0.1, 0.06), m: M(0, -0.01, 0.14), c: c.eye }, { g: vbSph(0.055, 5, 4), m: M(-0.09, 0.1, 0.13), c: c.white });   /* 금빛 눈 + 가로 막대 눈동자 (흰자 위 막대는 감은 눈처럼 보였다) */
+      else if (kind === 'w') {
+        Q.push({ g: vbSph(0.25, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.6), c: c.white });
+        [[-0.1, -0.75], [-0.035, 0.75], [0.035, -0.75], [0.1, 0.75]].forEach(function (q) { Q.push({ g: box(0.095, 0.045, 0.05), m: M(q[0], -0.01, 0.14, 0, 0, q[1]), c: c.eye }); });   /* W 눈동자 (\/\/) */
+      } else if (kind === 'big') Q.push({ g: vbSph(0.3, 10, 8), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.65), c: c.white }, { g: vbSph(0.19, 8, 6), m: M(0, -0.01, 0.12, 0, 0, 0, 1, 1, 0.6), c: c.eye }, { g: vbSph(0.075, 5, 4), m: M(-0.07, 0.08, 0.22), c: c.white });
+      else if (kind === 'dot') Q.push({ g: vbSph(0.13, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.045, 5, 4), m: M(-0.04, 0.05, 0.1), c: c.white });
+      else if (kind === 'pin') Q.push({ g: vbSph(0.19, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.35), c: c.pin }, { g: vbSph(0.055, 6, 4), m: M(0, 0, 0.065), c: c.eye });
+      else Q.push({ g: vbSph(0.12, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.04, 5, 4), m: M(-0.035, 0.05, 0.09), c: c.white });   /* bead */
+      Q.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(E, q.m); L.push(q); });
+    }
+    function vbRing(L, ctr, rad, rx, th, col) {   /* 껍데기 · 몸통의 띠: 몸 가운데를 지나는 얇은 판 — 몸보다 3 % 커서 가장자리만 겉으로 나와 둘레 띠가 된다 (rx 만큼 x 축으로 기울인 판) */
+      L.push({ g: vbSph(1, 16, 6), m: M(ctr[0], ctr[1], ctr[2], rx, 0, 0, rad[0] * 1.03, rad[1] * 1.03, th), c: col });
+    }
+    VB.basic = function (L, c, sleep) {
+      L.push({ g: new T.SphereGeometry(1, 16, 11), m: M(0, HEAD_Y, 0, 0, 0, 0, 1, HEAD_SQ, 1), c: c.body },
+        { g: new T.SphereGeometry(0.3, 8, 6), m: M(-0.45, 1.50, 0.52, 0.5, -0.4, 0, 1, 0.55, 0.5), c: c.hi }, { g: box(0.30, 0.07, 0.08), m: M(0, 0.44, 0.82), c: c.mouth });
       EYE.forEach(function (e) {
         if (sleep) { L.push({ g: box(0.42, 0.07, 0.1), m: M(e[0], e[1] - 0.04, e[2] + 0.02, 0, e[0] < 0 ? -0.3 : 0.3, e[0] < 0 ? 0.14 : -0.14), c: c.eye }); return; }
         L.push({ g: new T.SphereGeometry(EYE_R, 9, 7), m: M(e[0], e[1], e[2], 0, 0, 0, 1, 1, 0.55), c: c.white }, { g: new T.SphereGeometry(PUPIL_R, 7, 5), m: M(e[0], e[1], e[2] + 0.14), c: c.eye }, { g: new T.SphereGeometry(0.07, 5, 4), m: M(e[0] - 0.045, e[1] + 0.05, e[2] + 0.24), c: c.white });
@@ -7027,6 +7065,133 @@ var SCENE3D = (function () {
         var a = i / 8 * Math.PI * 2 + Math.PI / 8, root = M(ARM_ROOT[0] * Math.cos(a), ARM_ROOT[1], ARM_ROOT[0] * Math.sin(a), 0, -a, 0);
         armParts().forEach(function (p) { L.push({ g: p.g, m: root.clone().multiply(p.m), c: p.tag === 4 ? c.pale : c.body }); });
       }
+      return { head: { c: [0, HEAD_Y, 0], s: 1 } };
+    };
+    VB.octopus = function (L, c, sleep) {
+      L.push({ g: vbSph(0.74, 14, 10), m: M(0, 0.76, 0.22, 0, 0, 0, 1.06, 0.88, 1), c: c.body },   /* 눈 달린 앞 머리 */
+        { g: vbSph(1, 16, 12), m: M(0, 1.42, -0.4, -0.5, 0, 0, 0.8, 1.02, 0.88), c: c.body },   /* 눈 뒤로 솟은 몸통 주머니 */
+        { g: vbSph(0.3, 8, 6), m: M(-0.3, 2.0, -0.22, 0.5, -0.4, 0, 1, 0.55, 0.5), c: c.hi });
+      [-1, 1].forEach(function (sx) {
+        L.push({ g: vbSph(0.28, 9, 7), m: M(sx * 0.36, 1.0, 0.46), c: c.body });   /* 눈 혹 */
+        vbEye(L, 'bar', [sx * 0.37, 1.03, 0.64], sx * 0.4, 0.2, 1.0, c, sleep);
+      });
+      vbLimb(L, [-0.52, 0.6, 0.52], [-0.84, 0.52, 0.7], 0.13, 0.09, c.body, 7); L.push({ g: vbSph(0.07, 6, 4), m: M(-0.86, 0.52, 0.71), c: c.mouth });   /* 깔때기 */
+      for (var i = 0; i < 8; i++) {
+        var a = i / 8 * Math.PI * 2 + Math.PI / 8, root = M(0.5 * Math.cos(a), 0.3, 0.5 * Math.sin(a) + 0.1, 0, -a, 0).multiply(M(0, 0, 0, 0, 0, 0, 1.5, 1.05, 1.25));   /* 길고 굵은 다리 */
+        armParts().forEach(function (p) { L.push({ g: p.g, m: root.clone().multiply(p.m), c: p.tag === 4 ? c.pale : c.body }); });
+      }
+      return { head: { c: [0, 1.44, -0.4], s: 0.86, rx: -0.5 } };
+    };
+    VB.dumbo = function (L, c, sleep) {
+      var B = [0, 1.04, 0], R = [0.9, 0.95, 0.86], on = function (x, y, z) { var l = Math.hypot(x, y, z); return [B[0] + x / l * R[0], B[1] + y / l * R[1], B[2] + z / l * R[2]]; };
+      L.push({ g: vbSph(1, 16, 12), m: M(B[0], B[1], B[2], 0, 0, 0, R[0], R[1], R[2]), c: c.body },   /* 종 모양 머리 */
+        { g: new T.CylinderGeometry(0.84, 1.16, 0.62, 16), m: M(0, 0.32, 0), c: c.body });   /* 물갈퀴 치마 */
+      for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2 + Math.PI / 8; L.push({ g: vbSph(0.2, 7, 5), m: M(Math.cos(a) * 1.12, 0.09, Math.sin(a) * 1.12, 0, 0, 0, 1, 0.55, 1), c: c.pale }); }   /* 치마 끝 혹 여덟 */
+      [-1, 1].forEach(function (sx) {
+        L.push({ g: vbSph(0.62, 10, 7), m: M(sx * 0.9, 1.55, -0.06, 0, sx * 0.25, -sx * 0.7, 0.2, 0.72, 0.55), c: c.hi });   /* 귀 지느러미 */
+        vbEye(L, 'dot', [sx * 0.37, 1.02, 0.83], sx * 0.42, 0.05, 1.1, c, sleep);
+      });
+      [[0.35, 0.8, -0.35, 0.1], [-0.2, 0.92, -0.1, 0.12], [-0.45, 0.6, -0.55, 0.09], [0.6, 0.45, -0.6, 0.11], [-0.1, 0.5, -0.8, 0.08]].forEach(function (q) { var p = on(q[0], q[1], q[2]); L.push({ g: vbSph(q[3], 6, 4), m: M(p[0], p[1], p[2], 0, 0, 0, 1, 0.55, 1), c: c.pale }); });   /* 조약돌 얼룩 */
+      return { head: { c: [0, 1.12, 0], s: 0.95 } };
+    };
+    VB.squid = function (L, c, sleep) {
+      L.push({ g: new T.CylinderGeometry(0.34, 0.47, 0.9, 12), m: M(0, 1.3, -0.04), c: c.body },   /* 몸통 */
+        { g: vbSph(0.47, 12, 8), m: M(0, 0.86, -0.04, 0, 0, 0, 1, 0.55, 1), c: c.body },
+        { g: vbSph(0.34, 12, 8), m: M(0, 1.75, -0.04, 0, 0, 0, 1, 0.8, 1), c: c.body },
+        { g: new T.OctahedronGeometry(1, 0), m: M(0, 1.56, -0.08, 0, 0, 0, 0.98, 0.44, 0.08), c: c.hi },   /* 마름모 지느러미 (화살촉) */
+        { g: vbSph(0.46, 12, 9), m: M(0, 0.6, 0.04, 0, 0, 0, 1.02, 0.72, 1), c: c.body });   /* 머리 */
+      [-1, 1].forEach(function (sx) { vbEye(L, 'big', [sx * 0.31, 0.66, 0.3], sx * 0.62, 0.05, 1.0, c, sleep); });
+      for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2 + Math.PI / 8, ca = Math.cos(a), sa = Math.sin(a); vbChain(L, [[ca * 0.26, 0.38, sa * 0.26 + 0.04], [ca * 0.52, 0.17, sa * 0.52 + 0.06], [ca * 0.72, 0.04, sa * 0.72 + 0.08]], [0.11, 0.075, 0.045], c.body, 6); }   /* 짧은 팔 여덟 */
+      [-1, 1].forEach(function (sx) {   /* 긴 촉완 둘 (끝은 곤봉) */
+        vbChain(L, [[sx * 0.14, 0.36, 0.3], [sx * 0.3, 0.14, 0.75], [sx * 0.4, 0.05, 1.18]], [0.07, 0.055, 0.045], c.body, 6);
+        L.push({ g: vbSph(0.13, 7, 5), m: M(sx * 0.42, 0.07, 1.3, 0, 0, 0, 1, 0.6, 1.5), c: c.pale });
+      });
+      return { head: { c: [0, 1.72, -0.04], s: 0.42 }, lie: new T.Matrix4().makeTranslation(0, 0.1, -0.4).multiply(new T.Matrix4().makeRotationX(-0.85)) };   /* 자면 뒤로 기댄다 (길쭉한 몸이 선 채 눌리면 침대 위에 서 있는 것처럼 보였다) */
+    };
+    VB.cuttle = function (L, c, sleep) {
+      var B = [0, 0.86, -0.3], R = [0.92, 0.5, 1.12];   /* 앞뒤로 긴 넓적한 몸 (배를 땅에 대고 쉰다) */
+      L.push({ g: vbSph(1, 16, 12), m: M(B[0], B[1], B[2], 0, 0, 0, R[0], R[1], R[2]), c: c.body },
+        { g: new T.CylinderGeometry(1.06, 1.08, 0.06, 24), m: M(B[0], B[1] - 0.14, B[2], 0, 0, 0, 1.0, 1, 1.16), c: c.hi });   /* 둘레 지느러미 (치맛단) */
+      for (var i = 0; i < 18; i++) { var a = i / 18 * Math.PI * 2; L.push({ g: vbSph(0.21, 7, 5), m: M(Math.cos(a) * 1.12, B[1] - 0.14 + (i % 2) * 0.05, B[2] + Math.sin(a) * 1.3, 0, -a, 0, 0.6, 0.26, 1.0), c: c.hi }); }   /* 지느러미 물결 */
+      [-0.62, -0.26, 0.1].forEach(function (z) { var k = Math.sqrt(1 - z * z / (R[2] * R[2])); L.push({ g: vbSph(1, 16, 6), m: M(B[0], B[1], B[2] + z, 0, 0, 0, R[0] * k * 1.04, R[1] * k * 1.04, 0.075), c: c.dark }); });   /* 등의 얼룩말 줄 */
+      L.push({ g: vbSph(0.54, 12, 9), m: M(0, 0.8, 0.66, 0, 0, 0, 1.16, 0.86, 0.9), c: c.body });   /* 넓은 머리 */
+      [-1, 1].forEach(function (sx) { L.push({ g: vbSph(0.27, 9, 7), m: M(sx * 0.5, 0.92, 0.66), c: c.body }); vbEye(L, 'w', [sx * 0.56, 0.96, 0.78], sx * 0.8, 0.25, 1.25, c, sleep); });   /* 머리 양옆의 큰 W 눈 */
+      for (var j = 0; j < 8; j++) { var u = (j + 0.5) / 8 - 0.5, x = u * 0.7; vbChain(L, [[x, 0.6 - Math.abs(u) * 0.1, 0.98], [x * 1.05, 0.34, 1.2], [x * 1.25, 0.08, 1.3]], [0.1, 0.075, 0.05], c.body, 5); }   /* 짧은 팔 다발 (턱수염처럼 — 끝을 모으면 코끼리 코처럼 보였다) */
+      return { head: { c: [0, 1.12, -0.24], s: 0.6 } };
+    };
+    VB.nautilus = function (L, c, sleep) {
+      var S = [0, 1.12, -0.22], R = [0.7, 1.0, 0.98], base = mixHex(VC.cream, c.body, 0.3);
+      L.push({ g: vbSph(1, 18, 14), m: M(S[0], S[1], S[2], 0, 0, 0, R[0], R[1], R[2]), c: base });   /* 감긴 껍데기 */
+      [-1.1, -0.55, 0, 0.55, 1.1].forEach(function (th) { vbRing(L, S, R, th, 0.1, c.dark); });   /* 줄무늬: 옆면 가운데에서 부챗살로 (굵게 · 진하게) */
+      [-1, 1].forEach(function (sx) {
+        L.push({ g: new T.TorusGeometry(0.3, 0.05, 5, 14), m: M(sx * (R[0] - 0.05), S[1] + 0.02, S[2] - 0.04, 0, Math.PI / 2, 0, 1, 1, 0.6), c: c.dark },   /* 소용돌이 */
+          { g: vbSph(0.12, 7, 5), m: M(sx * (R[0] - 0.03), S[1] + 0.02, S[2] - 0.04, 0, 0, 0, 0.5, 1, 1), c: c.dark });
+      });
+      L.push({ g: vbSph(0.52, 12, 8), m: M(0, 0.98, 0.56, 0.35, 0, 0, 1.0, 0.6, 0.75), c: c.body },   /* 두건 */
+        { g: vbSph(0.4, 10, 8), m: M(0, 0.62, 0.62, 0, 0, 0, 1.1, 0.55, 0.8), c: c.dark });   /* 입구 그늘 */
+      [-1, 1].forEach(function (sx) { vbEye(L, 'pin', [sx * 0.42, 0.8, 0.72], sx * 0.75, 0, 1.0, c, sleep); });
+      var n = sleep ? 8 : 14;   /* 자면 촉수를 거둔다 */
+      for (var i = 0; i < n; i++) { var u = (i + 0.5) / n - 0.5, row = i % 2; vbChain(L, [[u * 0.9, 0.62 - row * 0.08, 0.8], [u * 1.25, 0.3 - row * 0.05, 1.02 + row * 0.05], [u * 1.45, 0.04, sleep ? 1.0 : 1.18 + row * 0.08]], [0.05, 0.04, 0.03], c.pale, 4); }
+      return { head: { c: [0, 1.52, -0.22], s: 0.66 } };
+    };
+    VB.lobster = function (L, c, sleep) {
+      [[0, 0.34, -0.48, 0.38], [0, 0.25, -0.84, 0.33], [0, 0.18, -1.14, 0.27], [0, 0.13, -1.38, 0.22]].forEach(function (q, k) { L.push({ g: vbSph(q[3], 10, 7), m: M(q[0], q[1], q[2], 0, 0, 0, 1.15, 0.72, 0.85), c: k % 2 ? c.hi : c.body }); });   /* 꼬리 마디 (말아 깔고 앉는다) */
+      [-0.32, -0.16, 0, 0.16, 0.32].forEach(function (x) { L.push({ g: vbSph(0.24, 7, 5), m: M(x, 0.08, -1.62, 0, x * 1.2, 0, 0.42, 0.18, 1), c: c.body }); });   /* 꼬리 부채 */
+      L.push({ g: vbSph(1, 14, 10), m: M(0, 1.02, -0.06, -0.28, 0, 0, 0.6, 0.76, 0.6), c: c.body },   /* 가슴 (등딱지) — 두툼하게 */
+        { g: vbSph(1, 12, 6), m: M(0, 1.12, 0.06, -0.28, 0, 0, 0.62, 0.05, 0.62), c: c.dark },   /* 등딱지 이음 줄 */
+        { g: new T.ConeGeometry(0.1, 0.36, 6), m: M(0, 1.82, 0.2, 0.55, 0, 0), c: c.body });   /* 이마뿔 */
+      [-1, 1].forEach(function (sx) {
+        vbLimb(L, [sx * 0.13, 1.62, 0.22], [sx * 0.26, 1.78, 0.32], 0.05, 0.045, c.body, 5);   /* 자루 눈 */
+        vbEye(L, 'bead', [sx * 0.27, 1.82, 0.33], sx * 0.5, 0.2, 0.95, c, sleep);
+        vbChain(L, [[sx * 0.08, 1.68, 0.34], [sx * 0.38, 2.14, 0.32], [sx * 0.66, 2.38, -0.12], [sx * 0.86, 2.28, -0.62]], [0.04, 0.035, 0.028, 0.022], c.dark, 4);   /* 긴 더듬이 */
+        vbChain(L, [[sx * 0.05, 1.64, 0.38], [sx * 0.17, 1.92, 0.64]], [0.028, 0.022], c.dark, 4);   /* 짧은 더듬이 */
+        vbChain(L, [[sx * 0.46, 1.14, 0.14], [sx * 0.92, 0.98, 0.38], [sx * 0.78, 1.2, 0.66]], [0.13, 0.12, 0.12], c.body, 7);   /* 집게 팔 (가슴 높이로 든다) */
+        L.push({ g: vbSph(0.42, 12, 9), m: M(sx * 0.66, 1.36, 0.96, -0.4, sx * -0.2, 0, 0.78, 0.64, 1.25), c: c.body },   /* 큰 집게 */
+          { g: vbSph(0.18, 8, 6), m: M(sx * 0.6, 1.66, 1.32, -0.5, sx * -0.2, 0, 0.75, 0.6, 1.4), c: c.dark }, { g: vbSph(0.15, 8, 6), m: M(sx * 0.7, 1.4, 1.42, -0.2, sx * -0.2, 0, 0.75, 0.6, 1.4), c: c.dark });   /* 집게 손가락 위 · 아래 */
+      });
+      for (var k = 0; k < 4; k++) { var z = 0.16 - k * 0.2; [-1, 1].forEach(function (sx) { vbChain(L, [[sx * 0.4, 0.56, z], [sx * 0.8, 0.44, z + 0.06], [sx * 0.98, 0.03, z + 0.1]], [0.055, 0.045, 0.03], c.dark, 5); }); }   /* 걷는 다리 넷 쌍 */
+      var big = new T.Matrix4().makeScale(1.12, 1.12, 1.12); L.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(big, q.m); });   /* 한 치수 크게 (기본 구도에서 집게가 읽히게) */
+      return { head: { c: [0, 1.56 * 1.12, 0.16 * 1.12], s: 0.55 * 1.12 } };
+    };
+    VB.crab = function (L, c, sleep) {
+      L.push({ g: vbSph(1, 16, 10), m: M(0, 0.84, 0, 0, 0, 0, 1.05, 0.5, 0.78), c: c.body },   /* 등딱지 */
+        { g: vbSph(1, 14, 6), m: M(0, 0.62, 0.02, 0, 0, 0, 0.95, 0.22, 0.7), c: c.pale });   /* 배 */
+      for (var i = 0; i < 5; i++) { var x = -0.6 + i * 0.3; L.push({ g: vbSph(0.09, 6, 4), m: M(x, 0.9, 0.74 - Math.abs(x) * 0.25), c: c.body }); }   /* 앞 가장자리 톱니 */
+      [-1, 1].forEach(function (sx) {
+        var top = sleep ? [sx * 0.32, 1.3, 0.62] : [sx * 0.34, 1.56, 0.6];   /* 자면 자루 눈을 눕힌다 */
+        vbLimb(L, [sx * 0.28, 1.14, 0.5], top, 0.06, 0.05, c.body, 5);
+        vbEye(L, 'bead', [top[0], top[1] + 0.07, top[2] + 0.01], sx * 0.3, 0.1, 1.05, c, sleep);
+        vbChain(L, [[sx * 0.72, 0.72, 0.42], [sx * 0.95, 0.78, 0.76], [sx * 0.72, 0.92, 1.0]], [0.12, 0.11, 0.11], c.body, 7);   /* 집게 팔 */
+        L.push({ g: vbSph(0.32, 10, 8), m: M(sx * 0.6, 1.02, 1.1, -0.3, 0, 0, 0.85, 0.72, 1.1), c: c.body },
+          { g: box(0.1, 0.07, 0.3), m: M(sx * 0.5, 1.26, 1.26, -0.5, 0, 0), c: c.dark }, { g: box(0.09, 0.06, 0.24), m: M(sx * 0.56, 1.02, 1.36, -0.1, 0, 0), c: c.dark });
+      });
+      L.push({ g: box(0.3, 0.05, 0.05), m: M(0, 0.66, 0.76), c: c.mouth });
+      for (var k = 0; k < 3; k++) { var z = 0.26 - k * 0.32; [-1, 1].forEach(function (sx) { vbChain(L, [[sx * 0.9, 0.74, z], [sx * 1.34, 1.06, z * 1.1 - 0.05], [sx * 1.6, 0.04, z * 1.25 - 0.1]], [0.08, 0.065, 0.035], c.body, 6); }); }   /* 무릎 높은 다리 셋 쌍 */
+      return { head: { c: [0, 1.02, 0.04], s: 0.84 }, apron: { c: [0, 1.1, 0.06], s: 0.92 } };
+    };
+    VB.hermit = function (L, c, sleep) {
+      var sh = VC.cream, sb = mixHex(c.body, VC.cream, 0.22), F = { head: { c: [0.07, 1.5, -0.52], s: 0.6 } };   /* 껍데기 바탕 · 띠 · 머리 틀 (껍데기 위 — 빗은 쪽진 머리에 꽂은 비녀처럼) */
+      [[0, 1.0, -0.36, 0.8, 0.72], [0.05, 1.52, -0.52, 0.58, 0.6], [0.09, 1.92, -0.62, 0.4, 0.55], [0.12, 2.2, -0.68, 0.24, 0.6]].forEach(function (w, k) {
+        L.push({ g: vbSph(w[3], 12, 9), m: M(w[0], w[1], w[2], 0, 0, 0, 1, w[4], 1), c: k % 2 ? sb : sh });   /* 감긴 바퀴 */
+        if (k < 3) for (var j = 0, nk = 7 - k; j < nk; j++) { var a = j / nk * Math.PI * 2 + k; L.push({ g: vbSph(0.09 - k * 0.015, 6, 4), m: M(w[0] + Math.cos(a) * w[3] * 0.92, w[1] + w[3] * w[4] * 0.42, w[2] + Math.sin(a) * w[3] * 0.92), c: k % 2 ? sh : sb }); }   /* 바퀴 어깨의 혹 */
+      });
+      L.push({ g: new T.ConeGeometry(0.13, 0.3, 7), m: M(0.13, 2.42, -0.7), c: sh },   /* 꼭대기 */
+        { g: vbSph(0.52, 12, 8), m: M(0, 0.82, 0.22, 0, 0, 0, 1, 0.78, 0.4), c: c.dark });   /* 입구 */
+      if (sleep) { L.push({ g: vbSph(0.5, 12, 8), m: M(0, 0.82, 0.3, 0, 0, 0, 1, 0.76, 0.22), c: c.body }); return F; }   /* 자면 껍데기 속으로 — 입구를 막는다 */
+      L.push({ g: vbSph(0.3, 10, 8), m: M(0, 0.86, 0.55, 0, 0, 0, 1, 0.85, 1), c: c.body });   /* 머리 */
+      [-1, 1].forEach(function (sx) {
+        vbLimb(L, [sx * 0.1, 0.98, 0.62], [sx * 0.22, 1.42, 0.72], 0.045, 0.04, c.body, 5);   /* 긴 자루 눈 */
+        vbEye(L, 'bead', [sx * 0.23, 1.48, 0.73], sx * 0.3, 0.1, 0.95, c, false);
+        vbChain(L, [[sx * 0.06, 0.92, 0.78], [sx * 0.26, 1.3, 1.02], [sx * 0.46, 1.48, 0.96]], [0.02, 0.018, 0.014], c.dark, 4);   /* 더듬이 */
+      });
+      vbChain(L, [[0.3, 0.66, 0.56], [0.56, 0.56, 0.86]], [0.1, 0.09], c.body, 6);   /* 큰 집게 (오른쪽) */
+      L.push({ g: vbSph(0.3, 10, 8), m: M(0.56, 0.62, 1.12, 0, 0, 0, 0.8, 0.7, 1.15), c: c.body }, { g: box(0.09, 0.07, 0.26), m: M(0.48, 0.8, 1.3, -0.4, 0, 0), c: c.dark });
+      vbChain(L, [[-0.28, 0.66, 0.56], [-0.45, 0.52, 0.84]], [0.07, 0.06], c.body, 6);   /* 작은 집게 (왼쪽) */
+      L.push({ g: vbSph(0.18, 8, 6), m: M(-0.46, 0.52, 1.0, 0, 0, 0, 0.8, 0.7, 1.15), c: c.body });
+      for (var k = 0; k < 2; k++) { var z = 0.5 - k * 0.26; [-1, 1].forEach(function (sx) { vbChain(L, [[sx * 0.36, 0.62, z], [sx * 0.78, 0.74, z + 0.16], [sx * 0.98, 0.04, z + 0.26]], [0.07, 0.06, 0.035], k ? c.hi : c.body, 5); }); }   /* 다리 둘 쌍 (줄무늬) */
+      return F;
+    };
+    function vilHatParts(L, hat) {   /* 머리 (모자) 를 예전 문어 머리 둘레 (가운데 y HEAD_Y · 반지름 1 · 정수리 y 1.80 · 얼굴 +z) 에 짓는다 — vilOctGeo 가 몸 틀의 머리 틀로 옮긴다 */
       if (hat === 'beret') OCT_WEAR.beret(L);
       else if (hat === 'cap') L.push({ g: new T.SphereGeometry(0.88, 12, 6, 0, Math.PI * 2, 0, 1.25), m: M(0, 1.36, -0.02, 0, 0, 0, 1, 0.55, 1), c: VC.red }, { g: box(0.74, 0.06, 0.5), m: M(0, 1.5, 0.98, 0.18, 0, 0), c: VC.roofRL }, { g: new T.SphereGeometry(0.07, 6, 5), m: M(0, 1.85, -0.02), c: VC.cream });
       else if (hat === 'apron') L.push({ g: new T.CylinderGeometry(1.0, 1.1, 0.42, 12, 1, true, -Math.PI / 2, Math.PI), m: M(0, 0.26, 0.02), c: VC.cream }, { g: box(0.3, 0.2, 0.06), m: M(0, 0.2, 1.07), c: VC.dusk }, { g: new T.CylinderGeometry(1.0, 1.0, 0.06, 12, 1, true, -Math.PI / 2, Math.PI), m: M(0, 0.48, 0.02), c: VC.dusk });
@@ -7047,20 +7212,31 @@ var SCENE3D = (function () {
                                        두께 0.22 · 높이 0.9: 기본 구도에서도 막대 셋으로 읽힌다 (0.17 · 0.72 로는 화소 한둘 — 11-28 그림) */
         L.push({ g: box(0.22, 0.86, 0.42), m: M(-0.38, 2.02, 0.12, 0, 0, 0.35), c: VC.cream }, { g: box(0.22, 0.94, 0.42), m: M(0, 2.14, -0.04), c: VC.sky }, { g: box(0.22, 0.86, 0.42), m: M(0.38, 2.02, -0.2, 0, 0, -0.35), c: '#8fd0a4' });
       }
-      return mergeParts(L);
+    }
+    function vilOctGeo(hex, hat, sleep, body) {   /* 마을 사람 하나의 메시 = 몸 틀 (body — 모르면 basic) + 머리 (hat) */
+      /* 밝은 몸 색은 한 톤 가라앉혀 굽는다 (밝기 0.45 아래는 그대로 · 0.8 위는 40 %): 바깥 한낮 햇빛 (다락 안보다 훨씬 밝다) 에서 하얗게 뜨지 않게 */
+      var c = octDerived(mixHex(hex, '#1b1522', clamp((hexToOklab(hex)[0] - 0.45) / 0.35, 0, 1) * 0.4)), L = [];
+      c.dark = mixHex(c.body, '#1b1522', 0.42); c.pin = mixHex(c.body, '#9aa3ad', 0.55);   /* 줄무늬 · 집게 끝 · 더듬이 / 바늘구멍 눈의 둘레 */
+      var F = (VB[body] || VB.basic)(L, c, sleep) || {};
+      if (hat && hat !== 'none') {
+        var H = [], fr = (hat === 'apron' && F.apron) || F.head || { c: [0, HEAD_Y, 0], s: 1 }, Mf = new T.Matrix4().makeTranslation(fr.c[0], fr.c[1], fr.c[2]).multiply(new T.Matrix4().makeRotationX(fr.rx || 0)).multiply(new T.Matrix4().makeScale(fr.s, fr.s, fr.s)).multiply(new T.Matrix4().makeTranslation(0, -HEAD_Y, 0));
+        vilHatParts(H, hat); H.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(Mf, q.m || new T.Matrix4()); L.push(q); });
+      }
+      if (sleep && F.lie) L.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(F.lie, q.m); });   /* 자는 자세가 따로 있는 몸 틀 (오징어: 뒤로 기댐) */
+      var g = mergeParts(L); g.computeBoundingBox(); g.userData.top = g.boundingBox.max.y; return g;   /* top = 머리 위 표시 · 단추 높이에 */
     }
     /* 시험 · 그림용: 머리 하나의 꼴 (몸 뒤에 붙는 꼭짓점들의 수와 상자 — 머리 반지름 1 의 단위) · 문어를 줄 세워 그려 보기 (list = [{ color, hat, s, t, face }] — 빈 목록이면 치운다) */
-    function vilHatInfo(hat) {
-      var g0 = vilOctGeo('#8898b0', 'none', false), n0 = g0.attributes.position.count; g0.dispose();
-      var g = vilOctGeo('#8898b0', VILLAGE.HATS.indexOf(hat) >= 0 ? hat : 'none', false), p = g.attributes.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    function vilHatInfo(hat, body) {   /* body 를 주면 그 몸 틀로 (n = 몸 + 머리 · top = 꼭대기 · size = 몸 + 머리의 상자 크기) */
+      var g0 = vilOctGeo('#8898b0', 'none', false, body), n0 = g0.attributes.position.count; g0.dispose();
+      var g = vilOctGeo('#8898b0', VILLAGE.HATS.indexOf(hat) >= 0 ? hat : 'none', false, body), p = g.attributes.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (var i = n0; i < p.count; i++) { var v = [p.getX(i), p.getY(i), p.getZ(i)]; for (var k = 0; k < 3; k++) { if (v[k] < lo[k]) lo[k] = v[k]; if (v[k] > hi[k]) hi[k] = v[k]; } }
-      var o = { body: n0, n: p.count, hat: p.count - n0, min: p.count > n0 ? lo : null, max: p.count > n0 ? hi : null }; g.dispose(); return o;
+      var bb = g.boundingBox, o = { body: n0, n: p.count, hat: p.count - n0, min: p.count > n0 ? lo : null, max: p.count > n0 ? hi : null, top: g.userData.top, size: [bb.max.x - bb.min.x, bb.max.y - bb.min.y, bb.max.z - bb.min.z] }; g.dispose(); return o;
     }
     function vilLineup(list) {
       (VIL.lineup || []).forEach(function (m) { if (m.parent) m.parent.remove(m); m.geometry.dispose(); }); VIL.lineup = [];
       if (!VIL.built || !Array.isArray(list)) return 0;
       list.forEach(function (w, i) {
-        var q = vilXZ(+w.s || 0, +w.t || 0), m = new T.Mesh(vilOctGeo(/^#[0-9a-f]{6}$/i.test(w.color || '') ? w.color : '#d9694f', VILLAGE.HATS.indexOf(w.hat) >= 0 ? w.hat : 'none', false), lambert);
+        var q = vilXZ(+w.s || 0, +w.t || 0), m = new T.Mesh(vilOctGeo(/^#[0-9a-f]{6}$/i.test(w.color || '') ? w.color : '#d9694f', VILLAGE.HATS.indexOf(w.hat) >= 0 ? w.hat : 'none', w.pose === 'sleep', VILLAGE.bodyOf(w.id || '', w.body)), lambert);
         m.receiveShadow = true; m.position.set(q[0], vilGround(q[0], q[1]), q[1]); m.rotation.y = +w.face || 0; m.scale.set(VIL.R, VIL.R, VIL.R); m.name = 'npc-lineup-' + i; VIL.g.add(m); VIL.lineup.push(m);
       });
       dither.still = 0; return VIL.lineup.length;
@@ -7091,8 +7267,8 @@ var SCENE3D = (function () {
       var RM = VR.rooms.hall; if (!RM) return; var seen = {};
       VIL.want.forEach(function (w) {
         if (!vilIsExtra(w.id) || seen[w.id]) return; seen[w.id] = true;
-        var sp = vilHallSpot(w.id), key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep'), o = VR.hallNpc[w.id];
-        if (!o || o.key !== key) { var tw0 = o && o.tw; if (o) { RM.g.remove(o.m); o.m.geometry.dispose(); } var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep'), vilRoomMat()); m.receiveShadow = false; m.name = 'npc-hall-' + w.id; RM.g.add(m); o = VR.hallNpc[w.id] = { m: m, key: key, tw: tw0 }; if (tw0) m.position.set(tw0.x, vilHallNpcY(tw0.x, tw0.z), tw0.z); }   /* 색 · 모자가 바뀌어 다시 지어도 걷던 자리에서 잇는다 */
+        var sp = vilHallSpot(w.id), key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep') + '|' + w.body, o = VR.hallNpc[w.id];
+        if (!o || o.key !== key) { var tw0 = o && o.tw; if (o) { RM.g.remove(o.m); o.m.geometry.dispose(); } var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), vilRoomMat()); m.receiveShadow = false; m.name = 'npc-hall-' + w.id; RM.g.add(m); o = VR.hallNpc[w.id] = { m: m, key: key, tw: tw0 }; if (tw0) m.position.set(tw0.x, vilHallNpcY(tw0.x, tw0.z), tw0.z); }   /* 색 · 모자가 바뀌어 다시 지어도 걷던 자리에서 잇는다 */
         var R = VIL.R, sit = w.pose === 'sit', fresh = !o.tw; o.pose = w.pose; o.y = sp.y; o.sit = sit ? 0.06 : 0;
         /* 11-24 리드 검토: 방이 보이는 동안 자리를 옮기면 걸어간다 (vilHallWalk — 한 걸음씩 순간 이동하지 않는다). 처음 · 모션 감소 · 방이 안 보일 땐 바로 그 자리에 */
         var mv = !fresh && !st.reduced && vilRoomKey() === 'hall' && w.pose !== 'sleep' && Math.hypot(o.tw.x - sp.x, o.tw.z - sp.z) > 0.02;
@@ -7173,12 +7349,12 @@ var SCENE3D = (function () {
       VIL.want.forEach(function (w) {
         if (vilIsExtra(w.id) || (w.room && w.room !== 'hall' && VILLAGE.ROOMS[w.room].slots[w.slot])) { if (!seen['x' + w.id]) { seen['x' + w.id] = true; n++; } return; }   /* 심사 · 경쟁 문어는 공연장 방 안 (vilHallNpc) · room / slot 을 준 문어는 그 방 안 (vilRoomGuests) */
         var sp = vilNpcSpot(w.id); if (!sp || seen[w.id]) return; seen[w.id] = true; n++;
-        var key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep'), o = VIL.npcs[w.id];
+        var key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep') + '|' + w.body, o = VIL.npcs[w.id];
         if (o && o.key === key) { o.pose = w.pose; o.y = sp.y; o.m.position.set(sp.x, sp.y, sp.z); o.m.rotation.y = sp.face; o.f = -1; return; }   /* 같은 몸: 자리 · 자세만 다시 */
         if (o) { VIL.g.remove(o.m); o.m.geometry.dispose(); }
-        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep'), lambert), q = [sp.x, sp.z], R = VIL.R; m.receiveShadow = true;
+        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), lambert), q = [sp.x, sp.z], R = VIL.R; m.receiveShadow = true;
         var gy = sp.y; m.position.set(q[0], gy, q[1]); m.rotation.y = sp.face; m.scale.set(R, R, R); m.name = 'npc-' + w.id; VIL.g.add(m);
-        VIL.npcs[w.id] = { m: m, key: key, pose: w.pose, y: gy, ph: hash('npc' + w.id) % 100 / 100, f: -1 };
+        VIL.npcs[w.id] = { m: m, key: key, pose: w.pose, y: gy, ph: hash('npc' + w.id) % 100 / 100, f: -1, body: w.body, top: m.geometry.userData.top || 1.8 };
       });
       Object.keys(VIL.npcs).forEach(function (id) { if (!seen[id]) { var o = VIL.npcs[id]; VIL.g.remove(o.m); o.m.geometry.dispose(); delete VIL.npcs[id]; if (VIL.marks[id]) VIL.marks[id].visible = false; } });
       Object.keys(VIL.spotRef || {}).forEach(function (id) { var o = VIL.npcs[id], r = VIL.spotRef[id]; r.on = !!o; if (o) { r.x = o.m.position.x; r.z = o.m.position.z; r.y = o.y + 0.35; } });   /* 집 문어 단추: 밖에 있을 때만 · 그려진 자리 위 (바닷가는 모래가 0.6 m 낮다 — 11-28 검토: 단추가 문어보다 22 px 위에 떠 있었다) */
@@ -7206,7 +7382,7 @@ var SCENE3D = (function () {
        마을 쪽은 받은 그대로 (VIL.rawList) 두었다가 시간표 (vilSchedule) 를 얹어 그린다 — 시간 칸이 바뀌면 마을 쪽만 다시 얹는다 (vilNpcResched: 콘테스트 문어의 자세 · 자리는 건드리지 않는다) */
     function vilNpcKnown(w) { return !!w && (!!VILLAGE.npc(w.id) || vilIsExtra(w.id) || w.id === 'stylist'); }
     function vilNpcNorm(w) {
-      return { id: String(w.id), room: VILLAGE.ROOMS[w.room] ? String(w.room) : null, slot: w.slot ? String(w.slot) : null, color: /^#[0-9a-f]{6}$/i.test(w.color || '') ? String(w.color).toLowerCase() : '#d9694f', hat: VILLAGE.HATS.indexOf(w.hat) >= 0 ? w.hat : 'none', pose: w.pose === 'sleep' ? 'sleep' : w.pose === 'sit' ? 'sit' : 'stand' };
+      return { id: String(w.id), room: VILLAGE.ROOMS[w.room] ? String(w.room) : null, slot: w.slot ? String(w.slot) : null, color: /^#[0-9a-f]{6}$/i.test(w.color || '') ? String(w.color).toLowerCase() : '#d9694f', hat: VILLAGE.HATS.indexOf(w.hat) >= 0 ? w.hat : 'none', pose: w.pose === 'sleep' ? 'sleep' : w.pose === 'sit' ? 'sit' : 'stand', body: VILLAGE.bodyOf(String(w.id), w.body) };   /* body = 몸 틀 (12-01 — 주지 않으면 VILLAGE.BODY 의 그 사람 몸) */
     }
     function vilNpcResched() {   /* 마을 쪽 want 를 받은 목록 + 지금 시각의 시간표로 다시 만들어 그린다 */
       VIL.schedKey = vilSchedKey();
@@ -7230,7 +7406,7 @@ var SCENE3D = (function () {
         if (o.pose === 'sleep') { o.m.scale.set(R * 1.08, R * (f ? 0.8 : 0.76), R * 1.08); o.m.position.y = o.y; }
         else if (o.pose === 'sit') { o.m.scale.set(R, R * 0.9, R); o.m.position.y = o.y - 0.06; }   /* 앉음 (심사석): 조금 낮게 · 가만히 */
         else { o.m.scale.set(R, R, R); o.m.position.y = o.y + (f ? PX : 0); }
-        var mk = VIL.marks[id]; if (mk && mk.visible) mk.position.y = o.y + (o.pose === 'sleep' ? 0.92 : 1.02) + (f ? PX : 0);
+        var mk = VIL.marks[id]; if (mk && mk.visible) mk.position.y = vilMarkY(o) + (f ? PX : 0);
         dither.still = 0;
       });
     }
@@ -7242,9 +7418,10 @@ var SCENE3D = (function () {
         if (!VIL.markMat) VIL.markMat = keep(new T.MeshBasicMaterial({ color: C(VC.yellow), depthTest: false, depthWrite: false }));
         mk = VIL.marks[id] = vilMesh([{ g: box(0.12, 0.12, 0.12), m: M(0, 0, 0, K_MARK, 0, K_MARK), c: VC.yellow }], VIL.markMat); mk.renderOrder = 5; VIL.g.add(mk);
       }
-      mk.position.set(o.m.position.x, o.y + (o.pose === 'sleep' ? 0.92 : 1.02), o.m.position.z); mk.visible = true; o.f = -1; vilNpcPose(false); dither.still = 0; return true;
+      mk.position.set(o.m.position.x, vilMarkY(o), o.m.position.z); mk.visible = true; o.f = -1; vilNpcPose(false); dither.still = 0; return true;
     }
     var K_MARK = Math.PI / 4;
+    function vilMarkY(o) { return o.y + (o.top || 1.8) * VIL.R * (o.pose === 'sleep' ? 0.78 : 1) + 0.3; }   /* 머리 위 표시 = 그 몸의 꼭대기 (모자 포함) 위 0.3 m — 12-01: 몸 틀마다 키가 다르다 (예전 문어면 1.02 m 그대로) */
 
     /* ── 카페 자리 (계약 C6): 첫 식탁의 길 쪽 걸상 옆까지 걷고 → 폴짝 앉아 식탁 쪽을 본다. 스틱을 밀면 일어난다 (소파 · 놀이방 식탁과 같은 규칙).
        앉고 일어날 때 document 에 'ppol:cafe-seat' ({ detail: { on } }) 를 쏜다 — 카페 갈래가 스틱으로 일어난 것도 알 수 있게 ── */
@@ -7690,12 +7867,12 @@ var SCENE3D = (function () {
     function vilRoomNpc(key) {   /* 그 방의 가게 문어 (npcSet 의 같은 문어) 를 방 안 keeper 자리에 한 벌 더 세운다 — 바깥 판매대의 문어와 같은 색 · 모자 */
       var RM = VR.rooms[key]; if (!RM || !VILLAGE.ROOMS[key].slots.keeper) return;
       var nid = key === 'salon' ? 'stylist' : key, w = null; VIL.want.forEach(function (q) { if (q.id === nid) w = q; });
-      var old = VR.npc[key], k = w ? w.color + '|' + w.hat + '|' + w.pose : '';
+      var old = VR.npc[key], k = w ? w.color + '|' + w.hat + '|' + w.pose + '|' + w.body : '';
       var ks = VR.keepSpot && VR.keepSpot[key]; if (ks) ks.on = !!w;   /* 가게 문어 단추는 그 문어가 그려져 있을 때만 (11-28 검토: 문어 없이 단추만 남아 '창만 뜨는' 일이 없게) */
       if (old && old.key === k) return;
       if (old) { RM.g.remove(old.m); old.m.geometry.dispose(); delete VR.npc[key]; }
       if (!w) { dither.still = 0; return; }
-      var s = VILLAGE.ROOMS[key].slots.keeper, m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep'), vilRoomMat()); m.receiveShadow = false; m.position.set(s[0], s[1], s[2]); m.rotation.y = s[3]; m.scale.setScalar(VIL.R); m.name = 'npc-in-' + key; RM.g.add(m);
+      var s = VILLAGE.ROOMS[key].slots.keeper, m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), vilRoomMat()); m.receiveShadow = false; m.position.set(s[0], s[1], s[2]); m.rotation.y = s[3]; m.scale.setScalar(VIL.R); m.name = 'npc-in-' + key; RM.g.add(m);
       VR.npc[key] = { m: m, key: k, y: s[1], f: -1, pose: w.pose }; dither.still = 0;
       if (key === 'salon' && VIL.salon && VIL.salon.seated) vilStylist(true);   /* 앉아 있는 동안 다시 지어졌으면 (색 · 모자가 바뀜) 의자 옆 그대로 */
     }
@@ -7703,9 +7880,9 @@ var SCENE3D = (function () {
       var RM = VR.rooms[key]; if (!RM) return; RM.guests = RM.guests || {}; var seen = {};
       VIL.want.forEach(function (w) {
         if (w.room !== key || !w.slot) return; var s = VILLAGE.ROOMS[key].slots[w.slot]; if (!s) return; seen[w.id] = true;
-        var k = w.color + '|' + w.hat + '|' + w.pose + '|' + w.slot, o = RM.guests[w.id]; if (o && o.key === k) return;
+        var k = w.color + '|' + w.hat + '|' + w.pose + '|' + w.slot + '|' + w.body, o = RM.guests[w.id]; if (o && o.key === k) return;
         if (o) { RM.g.remove(o.m); o.m.geometry.dispose(); }
-        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep'), vilRoomMat()), R = VIL.R, sl = w.pose === 'sleep'; m.receiveShadow = false;
+        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), vilRoomMat()), R = VIL.R, sl = w.pose === 'sleep'; m.receiveShadow = false;
         m.position.set(s[0], s[1], s[2]); m.rotation.y = s[3]; m.scale.set(R * (sl ? 1.08 : 1), R * (sl ? 0.78 : 1), R * (sl ? 1.08 : 1)); m.name = 'npc-guest-' + w.id; RM.g.add(m);
         RM.guests[w.id] = { m: m, key: k };
       });
@@ -9277,7 +9454,7 @@ var SCENE3D = (function () {
       stage: vilStageInfo, stageDress: vilStageDress, npcPlace: vilNpcPlace, npcPose: vilNpcPoseSet,
       cafeRecord: vilCafeRecord, debugVillageRoom: vilRoomDebug, villageRooms: function () { var o = {}, nv = function (m) { return m && m.geometry ? m.geometry.attributes.position.count : 0; }, hn = Object.keys(VR.hallNpc).map(function (id) { var q = VR.hallNpc[id]; return { id: id, pose: q.pose, at: [q.m.position.x, q.y, q.m.position.z], verts: nv(q.m) }; }); Object.keys(VR.rooms).forEach(function (k) { var RM = VR.rooms[k]; o[k] = { keeper: !!VR.npc[k], keeperVerts: VR.npc[k] ? nv(VR.npc[k].m) : 0, guests: Object.keys(RM.guests || {}), guestVerts: Object.keys(RM.guests || {}).reduce(function (a, id) { a[id] = nv(RM.guests[id].m); return a; }, {}), lamps: !!(RM.lamp && RM.lamp.visible), cup: !!(RM.cup && RM.cup.visible), record: !!(RM.rec && RM.rec.on), look: RM.look || null, frontHigh: RM.frontHigh || 0, shelf: RM.shelfGoods ? RM.shelfGoods.geometry.attributes.position.count : 0 }; }); return { cur: vilRoomKey(), rooms: o, hallNpcs: hn, lift: +plG.position.y.toFixed(3), reg: typeof ROOM_REG !== 'undefined' && !!ROOM_REG }; },
       villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageHat: vilHatInfo, debugVillageLineup: vilLineup, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },
-      villageInfo: function () { var c = {}; (CUTS.yard || []).forEach(function (e) { if (/^vil/.test(e.key)) c[e.key] = e.cut; }); return { on: VIL.on, built: VIL.built, stub: VIL.stub, npcs: Object.keys(VIL.npcs).map(function (id) { var o = VIL.npcs[id]; return { id: id, pose: o.pose, at: [o.m.position.x, o.m.position.y, o.m.position.z], visible: o.m.visible, verts: o.m.geometry.attributes.position.count }; }), marks: Object.keys(VIL.marks).filter(function (id) { return VIL.marks[id].visible; }), cut: c, cup: !!(VIL.cup && VIL.cup.visible), seated: VIL.cafe.seated, lamps: !!(VIL.lampGlow && VIL.lampGlow.visible), snow: !!VIL.snowOn && VIL.snow.length > 0, snowN: VIL.snowOn ? VIL.snow.filter(function (o) { return o.m.geometry.attributes.position.count > o.n; }).length : 0, calls: callsBy.yard || 0, reg: { builders: WIDE_REG.builders.length, spots: WIDE_REG.spots.length, boxes: WIDE_REG.boxes.length, circles: WIDE_REG.circles.length, segments: WIDE_REG.segments.length, frame: WIDE_REG.frame.length } }; },
+      villageInfo: function () { var c = {}; (CUTS.yard || []).forEach(function (e) { if (/^vil/.test(e.key)) c[e.key] = e.cut; }); return { on: VIL.on, built: VIL.built, stub: VIL.stub, npcs: Object.keys(VIL.npcs).map(function (id) { var o = VIL.npcs[id]; return { id: id, pose: o.pose, at: [o.m.position.x, o.m.position.y, o.m.position.z], visible: o.m.visible, verts: o.m.geometry.attributes.position.count, body: o.body, top: o.top }; }), marks: Object.keys(VIL.marks).filter(function (id) { return VIL.marks[id].visible; }), cut: c, cup: !!(VIL.cup && VIL.cup.visible), seated: VIL.cafe.seated, lamps: !!(VIL.lampGlow && VIL.lampGlow.visible), snow: !!VIL.snowOn && VIL.snow.length > 0, snowN: VIL.snowOn ? VIL.snow.filter(function (o) { return o.m.geometry.attributes.position.count > o.n; }).length : 0, calls: callsBy.yard || 0, reg: { builders: WIDE_REG.builders.length, spots: WIDE_REG.spots.length, boxes: WIDE_REG.boxes.length, circles: WIDE_REG.circles.length, segments: WIDE_REG.segments.length, frame: WIDE_REG.frame.length } }; },
 
       /* [7-N] */
 

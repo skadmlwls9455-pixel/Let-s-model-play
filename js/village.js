@@ -338,8 +338,13 @@ var VILLAGE = (function () {
   }
   function homeOf(room) { var o = null; Object.keys(HOMES).forEach(function (id) { if (HOMES[id].room === room) o = id; }); return o; }
   function lockedLine(id) { var H = HOMES[id]; return H ? '문이 잠겨 있어. 지금은 ' + H.dayName + '에 있어.' : ''; }   /* 11-24 리드: 집 목소리 반말 (-어) 로 맞춤 */
-  var HATS = ['none', 'beret', 'apron', 'cap', 'pencil', 'toque', 'rope', 'combs'], POSES = ['stand', 'sleep'];   /* 11-28 주인: 마을 문어 여덟이 다 다른 머리 — 새 넷 (연필 · 구름 모자 · 밧줄 머리띠 · 빗 셋, docs/NPC_BIBLE.md 6 절). 목록 밖 id 는 장면이 none 으로 그린다 */
+  var HATS = ['none', 'beret', 'apron', 'cap', 'pencil', 'toque', 'rope', 'combs'], POSES = ['stand', 'sleep'];
+  /* 12-01 주인 ("애들이 생김새 다 똑같고 … 랍스타라던지 두족류를 섞어서"): 마을 사람 여덟은 종부터 다르다 — 몸 틀 (장면의 vilOctGeo).
+     basic = 예전 문어 (콘테스트 경쟁자 · 표에 없는 id). 심사 셋 (judge0..2) 은 바이블의 첫째 · 둘째 · 셋째 심사 = 시침 · 모아 · 느루 의 몸. npcSet 의 body 로 바꿀 수 있다 */
+  var BODIES = ['basic', 'octopus', 'dumbo', 'squid', 'cuttle', 'nautilus', 'lobster', 'crab', 'hermit'];
+  var NPC_BODY = { clothes: 'cuttle', goods: 'lobster', cafe: 'nautilus', 'sleep-1': 'squid', 'sleep-2': 'crab', 'sleep-3': 'dumbo', 'sleep-4': 'octopus', stylist: 'hermit', judge0: 'cuttle', judge1: 'lobster', judge2: 'nautilus' };
+  function bodyOf(id, want) { return BODIES.indexOf(want) >= 0 ? want : NPC_BODY[id] || 'basic'; }   /* (이름이 NPC_BODY 인 까닭: 길 찾기의 몸 반지름 BODY 와 겹치지 않게) */   /* 11-28 주인: 마을 문어 여덟이 다 다른 머리 — 새 넷 (연필 · 구름 모자 · 밧줄 머리띠 · 빗 셋, docs/NPC_BIBLE.md 6 절). 목록 밖 id 는 장면이 none 으로 그린다 */
   return { xz: xz, st: st, local: local, at: at, lot: lot, spot: spot, npc: npc, inWalk: inWalk,
-    WALK: WALK, LOTS: LOTS, DECK: DECK, STALL: STALL, STAGE: STAGE, PLAZA: PLAZA, CAFE: CAFE, SPOTS: SPOTS, NPCS: NPCS, LAMPS: LAMPS, NLAMP: NLAMP, POTS: POTS, BOARD: BOARD, CIRCLES: CIRCLES, BOXES: BOXES, BENCH: BENCH, route: route, ROOMS: ROOMS, HOME_LOTS: HOME_LOTS, HOMES: HOMES, where: where, homeOf: homeOf, lockedLine: lockedLine, DOORS: DOORS, CAFE_DOOR: CAFE_DOOR, SHOW: SHOW, PLAZA_SHOW: PLAZA_SHOW, EXTRA: EXTRA, SEGMENTS: SEGMENTS, HATS: HATS, POSES: POSES };
+    WALK: WALK, LOTS: LOTS, DECK: DECK, STALL: STALL, STAGE: STAGE, PLAZA: PLAZA, CAFE: CAFE, SPOTS: SPOTS, NPCS: NPCS, LAMPS: LAMPS, NLAMP: NLAMP, POTS: POTS, BOARD: BOARD, CIRCLES: CIRCLES, BOXES: BOXES, BENCH: BENCH, route: route, ROOMS: ROOMS, HOME_LOTS: HOME_LOTS, HOMES: HOMES, where: where, homeOf: homeOf, lockedLine: lockedLine, DOORS: DOORS, CAFE_DOOR: CAFE_DOOR, SHOW: SHOW, PLAZA_SHOW: PLAZA_SHOW, EXTRA: EXTRA, SEGMENTS: SEGMENTS, HATS: HATS, BODIES: BODIES, BODY: NPC_BODY, bodyOf: bodyOf, POSES: POSES };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = VILLAGE;
