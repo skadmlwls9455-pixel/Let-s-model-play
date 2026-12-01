@@ -378,8 +378,13 @@ async function scenarioMain(browser) {
   await page.setViewportSize({ width: 360, height: 740 }); await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
   console.log('   포스터 단추 줄:', JSON.stringify(pdRow));
   ok(pdRow.length === 4 && pdRow.every(function (q) { return q.n === 4 && q.oneRow && q.closeIn && q.fs >= 16 && q.minW >= 44 && q.minH >= 44; }) && pdRow.some(function (q) { return q.scrolls; }), '포스터 창: 단추 넷이 한 줄 · 창을 연 그 자리에서 닫기가 보인다 (글이 창보다 길어도) · 글 16px · 44px 이상 — 360x740 · 320x568 × 두 글꼴');
+  await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'system'); });   /* 12-01 (검토): 일기가 창 안에 드는 글꼴에서 편다 — 저절로 굴러간 자리에서 끝줄이 단추 줄 밑에 서면 안 된다 */
   await page.click('#pd-flip');
   await page.waitForTimeout(reducedWait(700));
+  await page.waitForFunction(function () { var d = document.getElementById('poster-dialog'), y = d.scrollTop; return new Promise(function (r) { setTimeout(function () { r(d.scrollTop === y); }, 250); }); }, null, { timeout: 10000 });   /* 부드러운 굴림이 멈출 때까지 */
+  var byPos = await page.evaluate(function () { var by = document.querySelector('#pd-back .by'), bar = document.querySelector('#poster-dialog .btn-row').getBoundingClientRect(), d = document.getElementById('poster-dialog').getBoundingClientRect(), q = by ? by.getBoundingClientRect() : null; document.documentElement.setAttribute('data-font', 'pixel');
+    return q ? { by: [Math.round(q.top), Math.round(q.bottom)], bar: Math.round(bar.top), dlg: Math.round(d.bottom), hidden: q.bottom > bar.top + 0.5 && q.top < d.bottom } : null; });
+  ok(!!byPos && !byPos.hidden, "'일기' 를 편 뒤 저절로 굴러간 자리: 일기 끝줄 ('고른 이') 이 단추 줄 밑에 가려지지 않는다 (위에 보이거나 아직 아래) " + JSON.stringify(byPos));
   ok(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); }), '뒤집기 → .flip');
   var dh = await page.evaluate(function () { var b = document.getElementById('pd-flip'); return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: b.textContent, label: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded') }; });
   ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '접기' && dh.label === '일기 접기' && dh.exp === 'true', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '접기' (낭독기 '일기 접기' · 펼침)");
@@ -8183,7 +8188,7 @@ async function scenarioU7(browser) {
     return { txt: e.textContent, aria: e.getAttribute('aria-label'), hidden: e.hidden, w: r.width, l: r.left, r: r.right, vis: r.width > 0 && r.height > 0 && r.right <= innerWidth && r.left >= 0, cut: n.scrollWidth > n.clientWidth, nameR: nr.right, pipsL: pr.left, pipsR: pr.right, pipsW: pr.width, tagR: tg.right, tagW: tg.width, n: APP.dayCount, fs: parseFloat(getComputedStyle(e).fontSize), doc: document.title }; }); }
   var d0 = await dayNow();
   console.log('   day:', JSON.stringify(d0));
-  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (가방의 '들어온 날 N일' 과 같은 수)");
+  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (오늘 선물 줄의 '들어온 날 N일째' 와 같은 수)");
   ok(d0.vis && !d0.cut && d0.pipsW >= 55 && d0.tagW > 0 && d0.l >= d0.tagR - 0.5 && d0.fs >= 12, '360 px: 이름 (안 잘림) · 데모 · 등불 칸 · D+N 이 다 보이고 안 겹친다 (글자 ' + d0.fs + 'px)');
   ok(d0.doc === '뚜루 · 뽈뽈 문어', "탭 제목 '<이름> · 뽈뽈 문어' (" + d0.doc + ')');
   /* 설정 구역 접기 (11-21): 선물 상자 · 내 모습만 펼쳐서 열린다 · 제목 줄 (summary) 을 누르면 펼쳐진다 · 닫았다 다시 열어도 그대로 (쪽이 사는 동안) · 꺾쇠는 그림 (글자 없음) */

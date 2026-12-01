@@ -3097,12 +3097,29 @@ var APP = (function () {
     if (window.UIART) UIART.onInspect(t);
     dlg.scrollTop = 0;
     showDialog(dlg);
+    snapPosterBtns(); requestAnimationFrame(snapPosterBtns); if (document.fonts && document.fonts.ready) document.fonts.ready.then(snapPosterBtns);   /* 12-01: 글꼴이 늦게 와도 */
+  }
+  /* 12-01 (P0-12 검토): 픽셀 글꼴에선 단추 넷이 줄을 나눠 가지며 (늘어난 단추 가운데) 글 시작이 기기 px 사이에 떨어져 Galmuri 점이 번졌다 (2.625 · 3 배율).
+     → 단추마다 글 시작의 기기 px 끝수만큼 왼쪽 여백을 줄이고 오른쪽 여백에 더한다 (단추 크기 · 자리는 그대로). 시스템 글꼴 · 닫힌 창은 손대지 않는다 */
+  function snapPosterBtns() {
+    var dlg = $('poster-dialog'); if (!dlg) return;
+    var bs = [].slice.call(dlg.querySelectorAll('.btn-row .btn'));
+    bs.forEach(function (b) { b.style.removeProperty('padding-left'); b.style.removeProperty('padding-right'); });
+    if (!dlg.open || document.documentElement.getAttribute('data-font') !== 'pixel') return;
+    var d = window.devicePixelRatio || 1;
+    bs.forEach(function (b) {
+      if (b.hidden || !b.firstChild) return;
+      var rg = document.createRange(); rg.selectNodeContents(b);
+      var L = rg.getBoundingClientRect().left * d, f = L - Math.round(L); if (Math.abs(f) < 0.01) return;
+      var cs = getComputedStyle(b); b.style.paddingLeft = ((parseFloat(cs.paddingLeft) || 0) - f / d) + 'px'; b.style.paddingRight = ((parseFloat(cs.paddingRight) || 0) + f / d) + 'px';
+    });
   }
   /* 일기 전체 보기: .flip = 두 칸 아래로 뒷면 일기(코드 이름 receipt, 링크 포함)를 펼친 상태 */
   function setReceiptOpen(on) {
     var fl = $('flipper'), b = $('pd-flip');
     fl.classList.toggle('flip', on); if (on) questMark('diary');
     b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? '접기' : '일기'; b.setAttribute('aria-label', on ? '일기 접기' : '일기 전체 보기');   /* 12-01 (P0-12): 단추 넷이 한 줄에 들게 글은 짧게 · 긴 이름은 낭독기에 (보이는 글을 품은 이름) */
+    snapPosterBtns();
   }
   function flipPoster() {
     var fl = $('flipper'), on = !fl.classList.contains('flip');
@@ -4893,6 +4910,7 @@ var APP = (function () {
     bindStick();   /* 발자국 손잡이 · 방향키 (11-08 움직이기) */
     bindTip();   /* '데모' · 등불 → 작은 말풍선 */
     $('pd-flip').addEventListener('click', flipPoster);
+    window.addEventListener('resize', function () { var d = $('poster-dialog'); if (d && d.open) snapPosterBtns(); });   /* 12-01: 폭 · 배율이 바뀌면 단추 글 시작을 다시 기기 px 에 */
     $('pd-front').addEventListener('click', flipPoster);
     $('pd-close').addEventListener('click', function () { $('poster-dialog').close(); });
     $('pd-save').addEventListener('click', function () { savePNG(); });
@@ -5459,7 +5477,7 @@ var APP = (function () {
   /* ───────────────────────── 7차 갈래 자리 (11-21) ─────────────────────────
      갈래마다 제 표시 줄 바로 아래에만 새 코드를 쓴다. 표시 줄과 그 사이 빈 줄은 건드리지 않는다 (합칠 때 부딪히지 않게). */
   /* [7-U] 화면 고침 · 빈 화면 */
-  /* 11-21 날 수 (주인: "D-14 처럼"): 상태 줄의 방 제목 자리에 'D+N' — N 은 가방 · 선물 줄의 '들어온 날 N일째' 와 같은 수 (연 날의 수. 쉬어도 줄지 않는다).
+  /* 11-21 날 수 (주인: "D-14 처럼"): 상태 줄의 방 제목 자리에 'D+N' — N 은 오늘 선물 줄의 '들어온 날 N일째' 와 같은 수 (연 날의 수. 쉬어도 줄지 않는다).
      첫 날을 세기 전(이름 짓기 전 · 첫 선물 전)엔 아무것도 안 보인다. 읽기만 한다 (S.user 를 여기서 만들지 않는다) */
   /* 11-21 설정 구역 접기 (주인: 선물 상자 · 내 모습만 펼쳐 두고 나머지는 접어 줘): 구역마다 details.set-sec — 제목 (h3 · 내 모습은 초상이 든 .set-parts-h) 이 summary.
      제목 차례 · id · 안쪽 칸은 그대로다 (지은 조각을 제목마다 묶기만 한다). 펼침 상태는 쪽이 사는 동안 기억 (시트는 열 때마다 새로 그린다). 맨 아래 '만든 것들' 링크는 구역 밖 */
