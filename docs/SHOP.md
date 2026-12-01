@@ -23,7 +23,7 @@
 | 마네킹 톡 | `roomTag(i)`: 그 위에 꼬리표 카드 (그림 · 이름 · 값표 · `입어 보기` / 벗기 · `계산대에서 살 수 있어`, 가진 것은 `입고 있어` 또는 입기) | `#btn-mq-0..3` (멀면 먼저 걸어간다) |
 | 입어 보기 | `roomTry`: 내가 갈아입고 한 바퀴, 그 마네킹은 민몸. **아무것도 저장 안 함** · `shop.tryon` | `APP.tryOn` · `scene.playerPose('twirl')` |
 | 거울 | `roomMirror`: 가까이 → 자세 → 돌아옴 · `shop.mirror` | `#btn-room-mirror` · `scene.playerCloseup` |
-| 계산 | 계산대 · 가게 문어 톡 → 계산대 앞으로 걸어가 `shopListOpen(kind, 'card')`: 계산대 위 목록 카드 (아래 「계산대 목록」). 산 옷은 옷장에 넣은 것만 값을 낸다 · 입어 보던 옷은 입은 채 (입어 보지 않고 산 옷은 옷장에만) · 마네킹엔 팔림 표 (내일까지) · `shop.pay { shells }` | `#btn-room-counter` · `#btn-npc-clothes` · `#btn-npc-goods` · `APP.ownItem` · `APP.wear` |
+| 계산 | 계산대 · 가게 문어 톡 → 계산대 앞으로 걸어가 `shopListOpen(kind, 'card')`: 계산대 위 목록 카드 (아래 「계산대 목록」). 산 옷은 옷장에 넣은 것만 값을 낸다 · 입어 보던 옷은 입은 채 (입어 보지 않고 산 옷은 옷장에만) · 마네킹엔 팔림 표 (내일까지) · `shop.pay` (조개 수 없이) | `#btn-room-counter` · `#btn-npc-clothes` · `#btn-npc-goods` · `APP.ownItem` · `APP.wear` |
 | 나감 | `roomSet(null)`: 안 산 옷은 마네킹으로, 내 옷은 제자리로 · `shop.leave` | `APP.tryOff` |
 | 잡화점 | 선반 그림 = 그날 파는 것 (`scene.goodsShelf(items)` — 들어갈 때 · 산 뒤 · 날이 바뀔 때). `roomShelf(i)`: 선반 톡 → 그 물건 이름 · 값 · `계산대에서 살 수 있어` (진열 차례대로, 빈 자리는 빈 선반) · `goods.enter` | `#btn-shelf-0..5` · `scene.goodsShelf` |
 
@@ -38,7 +38,7 @@
 - 줄: 그림 48 · 이름 · 값표. 옷은 줄 톡 = 담기 / 빼기 (`aria-pressed`), 잡화는 `−` `+` (씨앗은 그날 남은 수까지, 염료는 9 까지 · 단추 이름에 지금 개수). 가진 것 · 다 판 것 · 지금 것은 흐린 줄 (톡하면 `이미 가지고 있어` · `오늘은 이게 다야` · `지금 이거야`).
 - 담으면 조개가 모자라는 줄은 안 담기고 값표가 흔들리며 한 줄: `조개가 N개 모자라`. 갈래마다 하나인 목록 (미용실) 은 바뀌어 빠질 같은 갈래 것을 빼고 센다 (값 있는 새 색 A 를 담은 채 B 를 누르면 B 값만 — 11-28 검토).
 - **담기는 아무것도 쓰지 않는다.** `사기 (합계)` 를 누른 뒤에만, 한 번 (뜬 뒤 0.6 s 안의 누름은 안 받음 · 두 번 톡해도 한 번). 값 · 가진 조개 · 가짐은 그 자리에서 다시 본다 (`SHOP.buy` 를 한 개씩 — 옷장이 안 받은 옷은 값을 안 낸다).
-- 계산 뒤 같은 카드가 영수증으로 1.5 s (`산 것 · N 냈어`, 묻는 말 · 단추 없음, 포커스는 합계 줄) → 닫힘 · 가게 문어 대본 한 줄.
+- 계산 뒤 같은 카드가 영수증으로 1.5 s (`산 것 · N 냈어`, 묻는 말 · 단추 없음, 포커스는 합계 줄 — 낭독기가 산 것 이름까지 읽게 그 줄에 `sr-only` 이름) → 닫힘 · 가게 문어 대본 한 줄. 값 낸 순간은 이 둘뿐 — '… 샀어 / 바꿨어' 알림은 없다 (12-01 UI 피로 P0-5).
 - `닫기` · Esc · 카드 밖 톡 · 방을 나감 → 담은 것은 버린다 (조개는 안 나간다). 닫으면 포커스는 계산대 (의자) 단추로. 어느 길로 접어도 `onClose` 가 돈다 (11-28 검토: 카드 밖 톡 · Esc 는 예전에 건너뛰어 미용실 미리 보기가 남았다). 대사창 (`#npc-box`) 톡은 말 넘기기라 카드를 접지 않는다.
 - 다른 탭의 저장 · 날 바뀜: 담은 것은 두고 조개 · 가짐 · 남은 수만 새로 (담은 수는 남은 수에 맞춘다). 영수증 동안에는 다시 그리지 않는다.
 - 두 글꼴 16px 바닥 · 누를 것 44px · 줄만 굴러가고 머리 · 단추는 늘 보인다 (320 폭은 `−` `+` 를 아랫줄로, 가로 화면은 상태 줄과 큰 단추 사이 높이까지).
@@ -95,7 +95,7 @@ beach = { day: 'YYYY-MM-DD' | null, picked: [자리] }
 | `#btn-shop-clothes` · `#btn-shop-goods` (건물) | `APP.openShop('clothes' | 'goods')` 로만 열린다 |
 | `APP.wardrobe` · `ownItem` · `itemThumb` (캐릭터) | 옷가게는 열리지 않는다. `itemThumb` 만 없으면 그 옷만 바꿔 입은 내 캐릭터 샷 |
 | `scene.beachShells` · `#btn-beach-shell-N` (바깥) | 조개 줍기는 `APP.beachPick(i)` 로만 |
-| `APP.npcSay(id, key, vars)` (NPC) | 아무 말도 없다. 있으면 방: 들어올 때 `shop.enter` · `goods.enter` · 입어 볼 때 `shop.tryon` · 거울 `shop.mirror` · 산 뒤 `shop.pay { shells }` · 나갈 때 `shop.leave`. 시트: 열 때 `shop.hello` (선반이 비었으면 `shop.none`) · 산 뒤 `shop.thanks`. 미용실은 위 「미용실」 |
+| `APP.npcSay(id, key, vars)` (NPC) | 아무 말도 없다. 있으면 방: 들어올 때 `shop.enter` · `goods.enter` · 입어 볼 때 `shop.tryon` · 거울 `shop.mirror` · 산 뒤 `shop.pay` (조개 수는 안 넘긴다 — 영수증이 같은 수를 보인다) · 나갈 때 `shop.leave`. 시트: 열 때 `shop.hello` (선반이 비었으면 `shop.none`) · 산 뒤 `shop.thanks`. 미용실은 위 「미용실」 |
 | `ppol:salon-seat` · `#btn-salon-chair` (건물) · `APP.salonCatalogue` · `salonBuy` (캐릭터) | 미용실 목록이 안 뜬다 · 값 있는 새 색은 목록에 없다 |
 | `scene.beachShellNear(i)` · `beachShellGo(i)` (바깥) | 조개 단추를 누르면 바로 줍는다. 있으면 멀 때 먼저 걸어가고 닿으면 줍는다 |
 
