@@ -338,7 +338,7 @@ v0 머리칼(큰 구 덮개 + 가운데 갈래 혹 구)은 혹처럼 보였다. 
 머리를 덮는 장식 (`plHat`: 베레모 · 밀짚모자 · 야구모자 · 두건) 을 쓰면 정수리로 삐치는 가닥 · 윗머리 볼륨은 뺀다. 짧은 머리는 뒤통수 아래를 `nape` 껍질로 덮는다 (뒤에서 민머리로 보이지 않게).
 
 ### 옷장 목록 (가게 · 콘테스트가 읽는다)
-`SCENE3D.PLAYER_PARTS` 의 물건마다 `tags` (느낌 낱말 + 색 갈래 `c-…` 하나) 와 `shop` (`{ price }` | `null`). 적는 곳은 `PLAYER_META` 한 표. **이번 판 전부터 있던 id 는 전부 `shop: null`**. 몸 · 머리 · 앞머리 · 색 · 눈 · 눈썹 · 코 · 입 · 볼은 팔지 않는다.
+`SCENE3D.PLAYER_PARTS` 의 물건마다 `tags` (느낌 낱말 + 색 갈래 `c-…` 하나) 와 `shop` (`{ price }` | `null`). 적는 곳은 `PLAYER_META` 한 표. **이번 판 전부터 있던 id 는 전부 `shop: null`**. 몸 · 머리 · 앞머리 · 눈 · 눈썹 · 코 · 입 · 볼은 팔지 않는다. 머리 색은 처음 여섯은 그냥, 11-28 의 새 여섯은 미용실에서 판다 (§8).
 
 | 갈래 | id | 이름 | 낱말 | 값 |
 |---|---|---|---|---|
@@ -365,10 +365,10 @@ v0 머리칼(큰 구 덮개 + 가운데 갈래 혹 구)은 혹처럼 보였다. 
 | shoes | hightop | 하이탑 | sporty cool c-black | 14 |
 | shoes | sandal | 샌들 | fresh sea c-brown | 그냥 |
 | acc | none / ribbon / beret / glasses / catears / strawhat | 없음 / 리본 / 베레모 / 동글안경 / 고양이귀 / 밀짚모자 | — / cute c-red / neat cosy c-red / neat c-black / cute star c-black / fresh flower c-yellow | 그냥 |
-| acc | cap | 야구모자 | sporty cool c-blue | 12 |
+| acc | cap | 야구모자 | sporty cool c-blue | 4 (11-24 가게 갈래) |
 | acc | bandana | 두건 | cool sea c-blue | 그냥 |
 | acc | headphones | 헤드폰 | cool star c-white | 20 |
-| acc | scarf | 목도리 | warm cosy c-orange | 14 |
+| acc | scarf | 목도리 | warm cosy c-orange | 5 (11-24 가게 갈래) |
 | acc | sqglasses | 네모안경 | neat cool c-black | 그냥 |
 | acc | bag | 작은 가방 | neat cosy c-brown | 16 |
 
@@ -391,3 +391,32 @@ v0 머리칼(큰 구 덮개 + 가운데 갈래 혹 구)은 혹처럼 보였다. 
 
 ### 마네킹
 위층 마네킹은 흰 원피스 대신 문어 티 (`plDollTee`: 짧은 소매 · 밑단 · 가슴의 빨간 문어). 단추 · 이름 (`마네킹 · 옷 물들이기`) 은 그대로.
+
+## §8 11-28 — 미용실 머리 색 여섯
+
+주인 결정 '마을에 미용실, 조개로' · 주인 규칙 "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서 가능하게 하자." 를 머리 색에도.
+처음 여섯 (금발 · 밤갈색 · 먹남색 · 은빛 · 분홍 · 연두) 은 그대로 그냥. 새 여섯은 미용실 의자에서만 입어 보고 산다. 한 번 산 색은 옷장 (머리 → 색) 에서도 고른다.
+
+| id | 이름 | hex (알베도) | 머리칼에서 가장 넓은 칸 (apollo) | 색 갈래 | 값 (조개) | 비고 |
+|---|---|---|---|---|---|---|
+| `scarlet` | 다홍 | `#d8503a` | #cf573c (그늘 #a53030) | c-red | 8 | 문어 몸 색이 빨강 쪽이면 문어 램프 칸 (#e8463c) 에 앉는다 |
+| `tangerine` | 귤빛 | `#e27a34` | #da863e (그늘 #a53030) | c-orange | 8 | `#e8863a` 는 밝은 단이 금발의 #de9e41 로 떠서 한 톤 붉게. 빨강 쪽 문어면 #ff7f57 |
+| `sky` | 하늘빛 | `#6fb8d8` | #73bed3 (그늘 #3c5e8b) | c-blue | 10 | |
+| `violet` | 보랏빛 | `#8a4a9a` | #a23e8c (그늘 #402751) | c-purple | 10 | |
+| `pine` | 솔잎색 | `#4a8a3a` | #468232 (그늘 #25562e) | c-green | 10 | 연두 (#a8ca58) 와 두 칸 차 |
+| `plum` | 자두빛 | `#7a2440` | #752438 (그늘 #411d31) | c-red | 12 | `#8a2a44` 는 다홍의 그늘 칸 #a53030 이 넓어 한 톤 어둡게 |
+
+- 열두 색의 가장 넓은 칸이 서로 다르다 (`tools/test-player-parts-live.js` 가 잰다). 문어 몸 색 여덟 (빨강 · 파랑 · 초록 · 보라 · 노랑 · 분홍 · 주황 · 먹색) 에서 재도 그렇다 — 팔레트에 문어 램프 칸이 더해져서 빨강 · 주황 쪽 색은 문어 색에 따라 앉는 칸이 달라진다 (금발 · 분홍도 마찬가지).
+- 못 넣은 색: 까망 (먹남색과 1× 에서 안 갈린다) · 하양 (은빛과 같은 칸) · 민트 (apollo 에 칸이 없어 물빛 #a4dddb 로 뜬다) · 쪽빛 (이름 · 칸 모두 먹남색 옆).
+- 눈썹 색: `mixHex(머리 색, FIXED.ink, 0.45)` — 새 여섯은 진한 색이라 회색으로 뜨지 않는다.
+- 빨강 쪽 머리 (`PL_HAIR_RED`: 다홍 · 귤빛 · 자두빛): 빨간 리본 · 양갈래 방울 · 포니테일 매듭이 머리에 묻혀서 **흰색** (`plTieHex`), 베레모는 밤갈색 머리처럼 **초록**. 옷장 꼬리표의 색 갈래도 그려진 색을 따른다 (`PL_ITEM_FAMILY` 에 리본 추가: 빨강 → c-red · 흰색 → c-white). 물들인 리본은 물든 색 그대로 (`ACC_MAIN.ribbon` 에 흰색도 바탕).
+- 색 갈래 (`c-…`) 는 `PLAYER_META` 의 `hairColor:id` 줄 — 콘테스트 색 심사가 `APP.wearing()` 의 머리 낱말로 읽는다 (앱 `hairFamily`: 장면 꼬리표가 주인, 2D 목록엔 앱의 표).
+
+앱 (`js/app.js` `[7-P]`), 가게 갈래 (미용실 목록) 가 부른다:
+- `APP.salonCatalogue()` → `{ styles: [{ id, name, price, owned }], colors: [{ id, name, hex, price, owned }] }` — 목록 차례 그대로. 머리 모양은 전부 값 0.
+- `APP.salonBuy(kind, id)` → `true | false` (`kind` = `'hairColor'` | `'hair'`): `S.user.owned['hairColor:id'] = 산 날` 만 적는다 (옷과 같은 자리 · 두 탭 합치기 · 모르는 열쇠 보존도 같다). 조개를 빼고 입히는 것은 부른 쪽. 이미 가진 것은 그대로 `true`, 모르는 것은 `false`.
+- `APP.tryOn(cat, id)` 는 `hairColor` · `hair` · `bangs` 도 받는다 (없는 색도 — 저장 없음, 방을 나오면 벗는다). `APP.setPlayerPart('hairColor', id)` 는 없는 색을 거절한다.
+- 옷장 머리 → 색: 가진 색은 색 동그라미 (묶음 `.look-colors`), 없는 색은 그 아래 타일 격자 (`.look-tiles.look-hc-locks`) 에 이름 + 자물쇠만 (`.look-tile.locked` — 색 값 · 그림이 마디에 없다). 누르면 '마을 미용실에서 팔아.'.
+- 미용 의자에서 일어나면 (`ppol:salon-seat { on: false }`) 입혀 본 머리 색 · 모양 · 앞머리는 벗는다 (옷 입어 보기는 그대로).
+- 옛 기록: `owned` 에 머리 색 열쇠가 없으니 그대로 (처음 여섯은 값이 없어 늘 가진 것). 2D 목록 (`PLAYER_FALLBACK`) 에도 같은 여섯과 값.
+

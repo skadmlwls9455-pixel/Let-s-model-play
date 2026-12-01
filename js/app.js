@@ -233,7 +233,8 @@ var APP = (function () {
   var PLAYER_FALLBACK = {
     hair: [['bob', '단발'], ['short', '숏컷'], ['long', '긴생머리'], ['twin', '양갈래'], ['pony', '포니테일'], ['wave', '웨이브'], ['crop', '크롭컷'], ['dandy', '댄디컷'], ['tousle', '부스스'], ['part', '중단발'], ['curl', '곱슬'], ['twoblock', '투블럭'], ['lowtail', '꽁지머리']],
     bangs: [['spiky', '삐죽'], ['full', '일자'], ['side', '옆가르마'], ['center', '가운데'], ['see', '시스루']],
-    hairColor: [['blonde', '금발', '#ffc16a'], ['brown', '밤갈색', '#9a5a3a'], ['ink', '먹남색', '#1e2a44'], ['silver', '은빛', '#cfc9c0'], ['pink', '분홍', '#de8fa9'], ['lime', '연두', '#a0d070']],
+    hairColor: [['blonde', '금발', '#ffc16a'], ['brown', '밤갈색', '#9a5a3a'], ['ink', '먹남색', '#1e2a44'], ['silver', '은빛', '#cfc9c0'], ['pink', '분홍', '#de8fa9'], ['lime', '연두', '#a0d070'],
+      ['scarlet', '다홍', '#d8503a', 8], ['tangerine', '귤빛', '#e27a34', 8], ['sky', '하늘빛', '#6fb8d8', 10], ['violet', '보랏빛', '#8a4a9a', 10], ['pine', '솔잎색', '#4a8a3a', 10], ['plum', '자두빛', '#7a2440', 12]],   /* 11-28: 뒤의 여섯은 미용실에서만 파는 색 (넷째 = 조개 값, 장면 목록과 같은 값) */
     eyes: [['round', '동그란'], ['sparkle', '반짝'], ['sleepy', '졸린'], ['almond', '또렷'], ['smile', '웃는'], ['dot', '점'], ['calm', '차분'], ['upturn', '날렵'], ['droop', '순한'], ['narrow', '눈웃음']],
     brow: [['none', '없음'], ['soft', '둥근'], ['flat', '일자'], ['bold', '짙은']],
     body: [['a', '동글'], ['b', '반듯']],
@@ -244,7 +245,7 @@ var APP = (function () {
     skin: [['peach', '살구', '#ffd096'], ['fair', '밝은', '#ffe2c4'], ['honey', '꿀빛', '#e9b27c'], ['chestnut', '밤빛', '#c48a5c'], ['cocoa', '카카오', '#8f5d3e']],
     outfit: [['dress', '원피스'], ['knit', '니트'], ['hoodie', '후드'], ['overall', '멜빵'], ['raincoat', '비옷'], ['hanbok', '한복'], ['uniform', '교복'], ['varsity', '야구점퍼'], ['flannel', '체크셔츠'], ['octee', '문어 티'], ['shirt', '셔츠'], ['jersey', '운동복'], ['sailor', '세일러', null, 24], ['fisher', '어부 니트', null, 22], ['windbreak', '바람막이', null, 20], ['cardigan', '가디건', null, 18], ['suit', '정장', null, 36]],   /* 넷째 값 = 가게 값 (조개) — 장면 목록의 shop 과 같게 */
     shoes: [['flat', '단화'], ['boot', '부츠'], ['sneaker', '운동화'], ['loafer', '로퍼'], ['hightop', '하이탑', null, 14], ['sandal', '샌들']],
-    acc: [['none', '없음'], ['ribbon', '리본'], ['beret', '베레모'], ['glasses', '동글안경'], ['catears', '고양이귀'], ['strawhat', '밀짚모자'], ['cap', '야구모자', null, 12], ['bandana', '두건'], ['headphones', '헤드폰', null, 20], ['scarf', '목도리', null, 14], ['sqglasses', '네모안경'], ['bag', '작은 가방', null, 16]]
+    acc: [['none', '없음'], ['ribbon', '리본'], ['beret', '베레모'], ['glasses', '동글안경'], ['catears', '고양이귀'], ['strawhat', '밀짚모자'], ['cap', '야구모자', null, 4], ['bandana', '두건'], ['headphones', '헤드폰', null, 20], ['scarf', '목도리', null, 5], ['sqglasses', '네모안경'], ['bag', '작은 가방', null, 16]]
   };
   /* 11-21: 새로 시작하는 사람의 모습 (DEFAULT) 과 이번 판 전의 기본 (LEGACY — 이미 있던 모습의 빈 칸 · 모르는 id 는 이쪽으로: 저장된 모습이 그대로 보인다). 장면의 PLAYER_DEFAULT · PLAYER_LEGACY 와 같은 값 */
   var PLAYER_FALLBACK_DEFAULT = { hair: 'tousle', bangs: 'spiky', hairColor: 'brown', skin: 'peach', eyes: 'round', eyeColor: 'dark', nose: 'tri', mouth: 'smile', cheek: 'none', outfit: 'octee', shoes: 'sneaker', acc: 'none', brow: 'soft', body: 'a' };
@@ -3578,7 +3579,7 @@ var APP = (function () {
     var was = normalizePlayer(S.settings.player)[cat];
     if (!setPlayerPart(cat, id)) return;
     var box = $('look-items'), c = S.settings.player;
-    if (box) box.querySelectorAll('[data-part="' + cat + '"][data-id]').forEach(function (q) { chipOn(q, q.dataset.id === c[cat]); });
+    if (box) box.querySelectorAll('[data-part="' + cat + '"][data-id]:not(.locked)').forEach(function (q) { chipOn(q, q.dataset.id === c[cat]); });   /* 잠긴 칸은 고를 수 없어 눌림 표시도 없다 (11-28 검토: 고를 때마다 잠긴 칸에 aria-pressed false 가 붙었다) */
     lookEyeNote(); lookNow(); lookDrawStage(); lookQueueThumbs();
     var got = /^(outfit|shoes|acc)$/.test(cat) && c[cat] !== was ? setsCheck() : ''; if (got) toast('세트 도감에 적었어: ' + got);   /* 11-12 (검증 C14): 세트는 옷 · 신발 · 장식이 바뀌었을 때만 본다 (기본 옷이 곧 '다락방 차림' 이라 머리만 바꿔도 적혔다) */
   }
@@ -3591,8 +3592,15 @@ var APP = (function () {
       var cat = sec[0], isColor = cat === 'hairColor' || cat === 'eyeColor';
       if (multi) frag.appendChild(h('h3', { class: 'look-sec', text: sec[1] }));
       var grp = h('div', { class: isColor ? 'look-colors' : 'look-tiles', role: 'group', 'aria-label': multi ? lookCatName(cat) : t.name, 'data-part': cat });
-      P[cat].forEach(function (x) {
+      var list = P[cat], lockBox = null;
+      if (isColor) list = list.filter(function (x) { return isOwned(cat, x.id); }).concat(list.filter(function (x) { return !isOwned(cat, x.id); }));   /* 11-28: 가진 색 동그라미가 먼저, 아직 없는 미용실 색은 그 아래 줄 */
+      list.forEach(function (x) {
         var b;
+        if (isColor && !isOwned(cat, x.id)) {   /* 11-28 미용실에서만 파는 색 (주인: "미리 보여주지 말고 이름만"): 색 동그라미 없이 이름 + 자물쇠 — 색 값은 마디 어디에도 두지 않는다. 누르면 어디서 구하는지 한 줄 */
+          if (!lockBox) lockBox = h('div', { class: 'look-tiles look-hc-locks', 'data-part': cat });   /* 색 동그라미 묶음 바로 아래의 타일 격자 (다른 잠긴 칸과 같은 두 줄 맞춤) — 묶음 (role=group) 은 가진 색만 */
+          b = h('button', { type: 'button', class: 'look-tile locked', 'data-part': cat, 'data-id': x.id }, [h('span', { class: 'look-name' }, lookNameNodes(x.name)), h('span', { class: 'look-lock' }, [h('span', { class: 'sr-only', text: '잠김' })])]);
+          b.addEventListener('click', function () { toast('마을 미용실에서 팔아.'); }); lockBox.appendChild(b); return;
+        }
         if (isColor) { b = h('button', { type: 'button', class: 'preset pl-color', 'data-part': cat, 'data-id': x.id, 'data-hex': x.hex || null, title: x.name, 'aria-label': x.name }); b.style.background = x.hex || 'var(--panel2)'; }
         else {
           var lock = !isOwned(cat, x.id);   /* 아직 없는 물건 = 잠긴 칸 — 11-24 (주인: "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서"): 그림 · 값 없이 이름 + 자물쇠. 누르면 어디서 구하는지 한 줄 */
@@ -3605,7 +3613,7 @@ var APP = (function () {
         b.addEventListener('click', function () { lookPick(cat, x.id); });
         grp.appendChild(b);
       });
-      frag.appendChild(grp);
+      frag.appendChild(grp); if (lockBox) frag.appendChild(lockBox);
       if (cat === 'eyeColor') frag.appendChild(h('p', { class: 'help look-eye-note', id: 'look-eye-note' }));
       if (cat === 'brow') frag.appendChild(h('p', { class: 'help look-eye-note', id: 'look-brow-note', hidden: 'hidden' }));
     });
@@ -5706,7 +5714,11 @@ var APP = (function () {
      가진 것 = shop 이 없는 물건 전부 (이번 판 전부터 있던 것 포함) + S.user.owned['갈래:id'] (산 날). 적는 곳은 ownItem 하나. 입고 있는가와는 따로다 (옛 빌드 탭이 모습을 기본으로 되돌려도 가진 것은 남는다) */
   var WARD_CATS = [['hair', '머리', 'hair'], ['outfit', '옷', 'body'], ['shoes', '신발', 'feet'], ['acc', '장식', 'head']];
   var LOOK_FRAME = { 'acc:scarf': 'body', 'acc:bag': 'body', 'acc:emperor_cape': 'body' };   /* 몸에 걸치는 장식은 몸 구도로 찍는다 */
-  var HAIR_FAMILY = { blonde: 'c-yellow', brown: 'c-brown', ink: 'c-black', silver: 'c-white', pink: 'c-pink', lime: 'c-green' };
+  var HAIR_FAMILY = { blonde: 'c-yellow', brown: 'c-brown', ink: 'c-black', silver: 'c-white', pink: 'c-pink', lime: 'c-green', scarlet: 'c-red', tangerine: 'c-orange', sky: 'c-blue', violet: 'c-purple', pine: 'c-green', plum: 'c-red' };
+  function hairFamily(id) {   /* 머리 색의 색 갈래: 장면 목록의 꼬리표 (c-…) 가 주인 · 2D 목록엔 꼬리표가 없어 위 표로 */
+    var x = partOf('hairColor', id), t = x && Array.isArray(x.tags) ? x.tags.filter(function (q) { return q.indexOf('c-') === 0; })[0] : null;
+    return t || HAIR_FAMILY[id] || null;
+  }
   function partOf(cat, id) { var l = playerParts()[cat] || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function ownedMap() { return isObj(S.user) && isObj(S.user.owned) ? S.user.owned : {}; }
   function isOwned(cat, id) { var x = partOf(cat, id); if (!x) return false; if (x.award) return !!ownedMap()[cat + ':' + id]; return !isObj(x.shop) || !!ownedMap()[cat + ':' + id]; }   /* 11-24: 상 (award) 은 받아야 가진다 — 가게 값이 없어도 */
@@ -5750,7 +5762,7 @@ var APP = (function () {
       var cat = k[0], x = partOf(cat, c[cat]); if (!x) return null;
       var tags = itemTagsNow(cat, x), hex = isObj(dy[cat]) ? dy[cat][x.id] : null, fam = null;
       if (typeof hex === 'string') DYES.forEach(function (d) { if (d[2] === hex.toLowerCase()) fam = 'c-' + d[0]; });
-      if (cat === 'hair') fam = HAIR_FAMILY[c.hairColor] || null;
+      if (cat === 'hair') fam = hairFamily(c.hairColor);
       if (fam) tags = tags.filter(function (t) { return t.indexOf('c-') !== 0; }).concat([fam]);
       return { cat: cat, id: x.id, name: x.name, tags: tags };
     }).filter(Boolean);
@@ -5761,7 +5773,7 @@ var APP = (function () {
   function lookNowWorn() { var c = Object.assign({}, S.settings.player); Object.keys(TRY || {}).forEach(function (k) { c[k] = TRY[k]; }); return normalizePlayer(c); }
   function tryApply() { if (scene && typeof scene.setPlayer === 'function') { try { scene.setPlayer(lookNowWorn()); } catch (e) { console.warn('[app] tryOn', e); } } }
   function tryOn(cat, id) {
-    if (!partOf(cat, id) || ['outfit', 'shoes', 'acc', 'hair'].indexOf(cat) < 0) return false;
+    if (!partOf(cat, id) || ['outfit', 'shoes', 'acc', 'hair', 'hairColor', 'bangs'].indexOf(cat) < 0) return false;   /* 11-28: 미용실 의자에서 머리 색 · 앞머리도 미리 */
     if (S.settings.player[cat] === id) { delete TRY[cat]; tryApply(); return true; }
     TRY[cat] = id; tryApply(); return true;
   }
@@ -5769,6 +5781,24 @@ var APP = (function () {
   function trying() { return Object.assign({}, TRY); }
   function wear(cat, id) { var ok = setPlayerPart(cat, id); if (ok) { delete TRY[cat]; tryApply(); } return ok; }
   document.addEventListener('ppol:room', function (e) { if (!(e && e.detail && e.detail.key) && Object.keys(TRY).length) tryOff(); });
+  /* 11-28 마을 미용실 (주인 결정 '마을에 미용실, 조개로' · 가게 갈래와의 약속): 미용실 목록이 읽는 것과 값을 받은 뒤 부르는 것.
+     salonCatalogue() → { styles: [{ id, name, price, owned }], colors: [{ id, name, hex, price, owned }] } — 목록 차례 그대로 (처음부터 가진 것이 앞). price = 조개 값 (처음부터 가진 것은 0).
+     salonBuy(kind, id) → true | false: kind = 'hairColor' | 'hair'. '가짐' 에만 적는다 (S.user.owned['갈래:id'] = 산 날, 옷과 같은 자리) — 조개를 빼고 입히는 것은 부른 쪽. 이미 가진 것은 그대로 true · 모르는 것은 false.
+     한 번 산 색은 옷장 (머리 → 색) 에서도 고른다. 아직 없는 색은 옷장에 이름과 자물쇠만 — 입어 보기 (tryOn('hairColor', id)) 와 사기는 미용실에서 */
+  var SALON_CATS = { hair: 'styles', hairColor: 'colors' };
+  function salonCatalogue() {
+    var P = playerParts(), out = {};
+    Object.keys(SALON_CATS).forEach(function (cat) {
+      out[SALON_CATS[cat]] = (P[cat] || []).filter(function (x) { return !x.award; }).map(function (x) {
+        var o = { id: x.id, name: x.name, price: isObj(x.shop) ? Math.max(0, x.shop.price | 0) : 0, owned: isOwned(cat, x.id) };
+        if (cat === 'hairColor') o.hex = x.hex || null;
+        return o;
+      });
+    });
+    return out;
+  }
+  function salonBuy(kind, id) { return Object.prototype.hasOwnProperty.call(SALON_CATS, kind) && typeof id === 'string' ? ownItem(kind, id) : false; }
+  document.addEventListener('ppol:salon-seat', function (e) { if (!(e && e.detail && e.detail.on)) ['hairColor', 'hair', 'bangs'].forEach(function (c) { if (TRY[c]) tryOff(c); }); });   /* 의자에서 일어나면 입혀 본 머리는 벗는다 (검증: 목록을 바깥 톡 · Esc 로 닫으면 목록의 닫힘 처리가 안 불려, 안 산 색이 방을 나갈 때까지 남았다) */
   function itemThumb(cat, id, sizePx) {   /* 그 물건 하나만 바꿔 입은 내 캐릭터 그림 (새 canvas · 32 px 의 정수 배) | null (2D 장면 · 모르는 물건) */
     if (!partOf(cat, id) || !lookCanShot()) return null;
     var fr = LOOK_FRAME[cat + ':' + id], k = Math.max(1, Math.round((+sizePx || 32) / 32)), look = {};
@@ -7746,7 +7776,7 @@ var APP = (function () {
     get mealClose() { return mealClose ? { dish: mealClose.dish, eaten: mealClose.eaten.slice(), line: mealClose.line } : null; },
 
     /* [7-P] */
-    wardrobe: wardrobe, wearing: wearing, itemThumb: itemThumb, ownItem: ownItem, isOwned: isOwned, tryOn: tryOn, tryOff: tryOff, trying: trying, wear: wear,
+    wardrobe: wardrobe, wearing: wearing, itemThumb: itemThumb, ownItem: ownItem, isOwned: isOwned, tryOn: tryOn, tryOff: tryOff, trying: trying, wear: wear, salonCatalogue: salonCatalogue, salonBuy: salonBuy,
 
     /* [7-W] */
     goPlace: goPlace, travelOpen: travelOpen,

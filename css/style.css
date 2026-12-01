@@ -1825,6 +1825,10 @@ dialog[open]::backdrop { animation: dlg-bd-in var(--t-ui) var(--ease-enter) both
 .look-tile.locked .look-lock { min-height: 0; }
 .look-lock { display: flex; align-items: center; justify-content: center; min-height: 20px; }
 .look-tile .look-lock .shell-amt .shell-ico, :root[data-font="pixel"] .look-tile .look-lock .shell-amt .shell-ico { display: block; width: 16px; height: 16px; margin: 0 2px 0 0; }
+/* 11-28 옷장 머리 → 색: 아직 없는 미용실 색은 색 동그라미 없이 이름 + 자물쇠 (위의 잠긴 칸 그대로) — 가진 색 동그라미 묶음 아래의 타일 격자 (.look-tiles 두 줄) */
+.look-hc-locks { margin-top: 8px; }
+/* 11-28 (검증): 2D 장면 (그림 없는 글자 타일) 에서도 잠긴 칸의 자물쇠가 이름을 덮지 않게 — 위 .no-shot 의 padding 4px 이 잠긴 칸의 30px 을 이겨 픽셀 글꼴 (기본) 에서 14 px 겹쳤다 (옷 · 신발 · 장식의 잠긴 칸도) */
+.look-body.no-shot .look-tile.locked, :root[data-font="pixel"] .look-body.no-shot .look-tile.locked { padding-top: 30px; }
 
 
 /* [7-W] 바깥 한 장 · 해안가 · 이동 */

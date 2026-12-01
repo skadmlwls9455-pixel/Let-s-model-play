@@ -1227,8 +1227,8 @@ async function scenario2D(browser) {
       saved: APP.state.settings.player.hair, stored: JSON.parse(localStorage.getItem('ppolppol_v2')).settings.player.hair, look: p ? p.look.hair : null };
   });
   ok(p2s.note && !p2s.port && p2s.sum === '부스스 · 문어 티', '2D 내 모습 (설정): 안내 한 줄 · 미리보기 캔버스 없음 · 요약 줄 ' + JSON.stringify(p2s));
-  ok(p2d.tabs === 6 && p2d.tiles === 18 && p2d.names && p2d.canvases === 0 && /미리보기가 없어/.test(p2d.note || '') && p2d.noShot && !p2d.stage && p2d.over <= 0 && p2d.vover <= 0 && p2d.doc <= 0,
-    '2D 옷장: 갈래 탭 6 · 그림 없는 글자 타일 11 (머리 6 + 앞머리 5, 11-10) + 안내 한 줄 · 전신 칸 없음 · 넘침 없음 ' + JSON.stringify(p2d));
+  ok(p2d.tabs === 6 && p2d.tiles === 24 && p2d.names && p2d.canvases === 0 && /미리보기가 없어/.test(p2d.note || '') && p2d.noShot && !p2d.stage && p2d.over <= 0 && p2d.vover <= 0 && p2d.doc <= 0,
+    '2D 옷장: 갈래 탭 6 · 그림 없는 글자 타일 24 (머리 13 + 앞머리 5 + 11-28 미용실 색의 잠긴 칸 6) + 안내 한 줄 · 전신 칸 없음 · 넘침 없음 ' + JSON.stringify(p2d));
   ok(p2d.on === 'twin' && p2d.saved === 'twin' && p2d.stored === 'twin' && p2d.look === 'twin', '2D 옷장: 타일을 누르면 켜지고 저장 (2D 장면도 look 기억) ' + JSON.stringify([p2d.on, p2d.saved, p2d.stored, p2d.look]));
   await page.screenshot({ path: path.join(SHOTS, 'phone-2d-look.png') });
   await page.click('#look-close'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
@@ -8646,6 +8646,73 @@ async function scenarioPlayer7(browser) {
     return [a, b];
   });
   if (bt) ok(bt[0].ward === 'c-green' && bt[0].worn === 'c-green' && bt[1].ward === 'c-red' && bt[1].worn === 'c-red', 'P7 베레모 색 꼬리표 = 그려진 색: 밤갈색 머리 → 초록 · 금발 → 빨강 (옷장 목록 · 입은 것) ' + JSON.stringify(bt));
+  /* 11-28 미용실 머리 색 (주인 결정 '마을에 미용실, 조개로' · "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서"):
+     처음 여섯은 그대로 공짜 · 새 여섯은 미용실에서만 (값 8~12) · 가진 것 기록은 옷과 같은 자리 · 옷장 머리 → 색 에서 가진 색은 동그라미, 없는 색은 이름 + 자물쇠만 (색 값이 마디에 없다) */
+  var hc = await page.evaluate(async function () {
+    var A = APP, r = {}, threeD = A.sceneMode === '3d', NEW = ['scarlet', 'tangerine', 'sky', 'violet', 'pine', 'plum'];
+    function saved() { return JSON.parse(localStorage.getItem('ppolppol_v2')); }
+    function wait(ms) { return new Promise(function (f) { setTimeout(f, ms); }); }
+    function fam(t) { return (t || []).filter(function (q) { return q.indexOf('c-') === 0; }).join(); }
+    function grp() { return document.querySelector('#look-items .look-colors[data-part="hairColor"]'); }
+    function lockBox() { return document.querySelector('#look-items .look-hc-locks[data-part="hairColor"]'); }
+    function cells() { var g = grp(), lb = lockBox(); return { circles: [].map.call(g.querySelectorAll('[data-id]'), function (b) { return (b.classList.contains('preset') && b.classList.contains('pl-color') ? '' : '?') + b.dataset.id; }).join(), locked: lb ? [].map.call(lb.querySelectorAll('.look-tile.locked'), function (b) { return b.dataset.id + '=' + b.querySelector('.look-name').textContent; }).join() : '', after: !!lb && lb.previousElementSibling === g && lb.classList.contains('look-tiles') && !lb.getAttribute('role') }; }
+    A.setPlayerPart('hairColor', 'blonde'); A.setPlayerPart('acc', 'none');
+    var cat = A.salonCatalogue(), P = A.playerParts();
+    r.keys = Object.keys(cat).sort().join(); r.styles = cat.styles.length === P.hair.length && cat.styles.every(function (x) { return x.price === 0 && x.owned === true && typeof x.name === 'string' && !!x.name; });
+    r.colors = cat.colors.map(function (x) { return x.id + ':' + x.price + ':' + (x.owned ? 1 : 0); }).join(' '); r.hex = cat.colors.every(function (x) { return /^#[0-9a-f]{6}$/.test(x.hex) && typeof x.name === 'string' && x.name.length >= 2 && x.name.length <= 4; });
+    r.names = cat.colors.slice(6).map(function (x) { return x.name; }).join();
+    r.refuse = A.setPlayerPart('hairColor', 'sky'); r.still = A.state.settings.player.hairColor;
+    r.bad = [A.salonBuy('hairColor', 'nope'), A.salonBuy('outfit', 'suit'), A.salonBuy('hairColor'), A.salonBuy('toString', 'sky')].join();
+    /* 입어 보기: 머리 색 · 모양 · 앞머리를 받는다 (없는 색도) · 저장은 그대로 · 방을 나오면 벗는다 */
+    r.tryOn = [A.tryOn('hairColor', 'sky'), A.tryOn('hair', 'long'), A.tryOn('bangs', 'center'), A.tryOn('skin', 'fair'), A.tryOn('hairColor', 'nope')].join(); r.trying = JSON.stringify(A.trying());
+    var lk = threeD ? A.scene.player().look : { hairColor: 'sky', hair: 'long', bangs: 'center' }, sv = saved().settings.player;
+    r.tryScene = [lk.hairColor, lk.hair, lk.bangs].join(); r.trySaved = sv.hairColor === A.state.settings.player.hairColor && sv.hairColor === 'blonde' && !(saved().user.owned || {})['hairColor:sky'];
+    document.dispatchEvent(new CustomEvent('ppol:room', { detail: { key: null } })); r.tryOff = JSON.stringify(A.trying()) + (threeD ? A.scene.player().look.hairColor : 'blonde');
+    A.tryOn('hairColor', 'plum'); A.tryOn('outfit', 'sailor'); document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: true } })); r.seatOn = JSON.stringify(A.trying());
+    document.dispatchEvent(new CustomEvent('ppol:salon-seat', { detail: { on: false } })); r.seatOff = JSON.stringify(A.trying()); A.tryOff(); var sl = document.getElementById('shop-list'); r.seatList = !sl || !sl.querySelector('.ls-item');
+    /* 옷장 머리 → 색 */
+    var d = document.getElementById('look-sheet'); if (d.open) d.close(); A.openLook(); document.getElementById('look-tab-hair').click(); await wait(250);
+    var g = grp(), html = (g.outerHTML + lockBox().outerHTML).toLowerCase(), locks = [].slice.call(lockBox().querySelectorAll('.look-tile.locked'));
+    r.cells0 = cells();
+    r.noHex = cat.colors.slice(6).every(function (x) { return html.indexOf(x.hex.toLowerCase()) < 0; }) && locks.every(function (b) { return !b.dataset.hex && !b.getAttribute('style') && !b.title && !b.querySelector('canvas') && !!b.querySelector('.look-lock .sr-only') && b.getAttribute('aria-pressed') === null; });
+    r.size = locks.every(function (b) { var q = b.getBoundingClientRect(); return q.width >= 44 && q.height >= 44; });
+    document.getElementById('toast').textContent = ''; lockBox().querySelector('.look-tile.locked[data-id="sky"]').click(); await wait(80);
+    r.toast = document.getElementById('toast').textContent; r.lockLook = A.state.settings.player.hairColor;
+    /* 사기 (미용실이 값을 받은 뒤 부른다): 가짐에 산 날 · 조개는 안 건드린다 · 옷장에 동그라미로 */
+    var sh0 = (A.state.user || {}).shells; r.buy = A.salonBuy('hairColor', 'sky'); r.day = (saved().user.owned || {})['hairColor:sky']; r.shells = (A.state.user || {}).shells === sh0;
+    r.again = A.salonBuy('hairColor', 'sky') && (saved().user.owned || {})['hairColor:sky'] === r.day; r.free = A.salonBuy('hairColor', 'pink') && !(saved().user.owned || {})['hairColor:pink'] && A.salonBuy('hair', 'long') && !(saved().user.owned || {})['hair:long'];
+    await wait(80); r.cells1 = cells();
+    grp().querySelector('.preset.pl-color[data-id="sky"]').click(); await wait(120);
+    r.worn = A.state.settings.player.hairColor + ',' + saved().settings.player.hairColor; r.on = [].map.call(grp().querySelectorAll('.on[aria-pressed="true"]'), function (b) { return b.dataset.id; }).join();
+    r.cat1 = A.salonCatalogue().colors.filter(function (x) { return x.id === 'sky'; }).map(function (x) { return x.price + ':' + x.owned; }).join();
+    r.famSky = fam((A.wearing().filter(function (x) { return x.cat === 'hair'; })[0] || {}).tags);
+    r.fams = P.hairColor.map(function (x) { A.state.settings.player.hairColor = x.id; var f = fam((A.wearing().filter(function (q) { return q.cat === 'hair'; })[0] || {}).tags); return f; }).join(); A.state.settings.player.hairColor = 'sky';
+    /* 빨강 쪽 머리 (다홍 · 귤빛 · 자두빛): 빨간 베레모 · 리본이 머리에 묻히지 않게 베레모는 초록 · 리본은 흰색 — 꼬리표도 그 색 */
+    if (threeD) {
+      A.salonBuy('hairColor', 'scarlet'); A.setPlayerPart('hairColor', 'scarlet');
+      A.setPlayerPart('acc', 'beret'); r.beret = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags);
+      A.setPlayerPart('acc', 'ribbon'); r.ribbon = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags);
+      A.setPlayerPart('hairColor', 'sky'); r.ribbonSky = fam((A.wearing().filter(function (x) { return x.cat === 'acc'; })[0] || {}).tags); A.setPlayerPart('acc', 'none');
+    }
+    document.getElementById('look-sheet').close();
+    return r;
+  });
+  ok(hc.keys === 'colors,styles' && hc.styles && hc.hex && hc.colors === 'blonde:0:1 brown:0:1 ink:0:1 silver:0:1 pink:0:1 lime:0:1 scarlet:8:0 tangerine:8:0 sky:10:0 violet:10:0 pine:10:0 plum:12:0' && hc.names === '다홍,귤빛,하늘빛,보랏빛,솔잎색,자두빛',
+    'P7 미용실 목록 (APP.salonCatalogue): 머리 모양은 전부 공짜 · 처음 여섯 색은 가진 것 (값 0) · 새 여섯 색은 값 8~12 · 이름 2~4 자 ' + JSON.stringify([hc.colors, hc.names]));
+  ok(hc.refuse === false && hc.still === 'blonde' && hc.bad === 'false,false,false,false', 'P7 없는 색은 setPlayerPart 가 안 받는다 · salonBuy 는 모르는 색 · 다른 갈래를 안 받는다 ' + JSON.stringify([hc.refuse, hc.still, hc.bad]));
+  ok(hc.tryOn === 'true,true,true,false,false' && hc.trying === '{"hairColor":"sky","hair":"long","bangs":"center"}' && hc.tryScene === 'sky,long,center' && hc.trySaved && hc.tryOff === '{}blonde' && hc.seatOn === '{"hairColor":"plum","outfit":"sailor"}' && hc.seatOff === '{"outfit":"sailor"}',
+    'P7 입어 보기: 머리 색 (없는 색도) · 모양 · 앞머리를 받는다 · 장면만 바뀌고 저장 · 가짐은 그대로 · 방을 나오면 벗는다 · 미용 의자에서 일어나면 머리만 벗는다 (옷은 그대로) ' + JSON.stringify([hc.tryOn, hc.trying, hc.tryScene, hc.trySaved, hc.tryOff, hc.seatOn, hc.seatOff]));
+  ok(hc.cells0.circles === 'blonde,brown,ink,silver,pink,lime' && hc.cells0.locked === 'scarlet=다홍,tangerine=귤빛,sky=하늘빛,violet=보랏빛,pine=솔잎색,plum=자두빛' && hc.cells0.after && hc.noHex && hc.size,
+    'P7 옷장 머리 → 색: 가진 여섯은 색 동그라미 (묶음) · 없는 여섯은 그 아래 타일 격자에 이름 + 자물쇠만 (색 값 · 그림이 마디에 없다 · 44px 이상) ' + JSON.stringify([hc.cells0, hc.noHex, hc.size]));
+  ok(hc.toast === '마을 미용실에서 팔아.' && hc.lockLook === 'blonde', 'P7 잠긴 색을 누르면 «' + hc.toast + '» 한 줄 · 모습은 그대로');
+  ok(hc.buy === true && /^\d{4}-\d\d-\d\d$/.test(hc.day || '') && hc.shells && hc.again && hc.free && hc.cells1.circles === 'blonde,brown,ink,silver,pink,lime,sky' && hc.cells1.locked === 'scarlet=다홍,tangerine=귤빛,violet=보랏빛,pine=솔잎색,plum=자두빛' && hc.worn === 'sky,sky' && hc.on === 'sky' && hc.cat1 === '10:true',
+    'P7 salonBuy: 가짐에 산 날 (조개는 부른 쪽이 낸다 · 다시 불러도 그 날 그대로 · 공짜 색 · 모양은 적지 않는다) → 옷장에 동그라미로 들어와 고를 수 있다 ' + JSON.stringify([hc.buy, hc.day, hc.cells1, hc.worn, hc.on, hc.cat1]));
+  ok(hc.famSky === 'c-blue' && hc.fams === 'c-yellow,c-brown,c-black,c-white,c-pink,c-green,c-red,c-orange,c-blue,c-purple,c-green,c-red', 'P7 머리 색의 색 낱말 (콘테스트 색 심사가 읽는다): 열두 색마다 하나 ' + hc.fams);
+  if (hc.beret !== undefined) ok(hc.beret === 'c-green' && hc.ribbon === 'c-white' && hc.ribbonSky === 'c-red', 'P7 빨강 쪽 머리 (다홍): 베레모 초록 · 리본 흰색으로 그려지고 꼬리표도 그 색 · 하늘빛 머리의 리본은 빨강 ' + JSON.stringify([hc.beret, hc.ribbon, hc.ribbonSky]));
+  await page.reload();
+  await page.waitForFunction(function () { return window.APP && APP.state && APP.scene; }, null, { timeout: 20000 });
+  var hr = await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('ppolppol_v2')); return { worn: APP.state.settings.player.hairColor, scene: APP.sceneMode === '3d' ? APP.scene.player().look.hairColor : 'sky', owned: APP.isOwned('hairColor', 'sky') && !APP.isOwned('hairColor', 'plum'), later: o.user.owned['outfit:later-thing'] }; });
+  ok(hr.worn === 'sky' && hr.scene === 'sky' && hr.owned && hr.later === '2027-01-01', 'P7 새로 열어도 산 머리 색 · 고른 색 그대로 · 모르는 owned 열쇠도 그대로 ' + JSON.stringify(hr));
   ok(s.bag.length === 0, '[P7] 페이지 에러/콘솔 에러 0' + (s.bag.length ? ' → ' + s.bag.join(' | ') : ''));
   await s.ctx.close();
 }
