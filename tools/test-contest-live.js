@@ -10,6 +10,7 @@
  *   D 일요일: 넘기기 → 바로 결과 · 조개 한 번 · 토요일 기록도 남음
  *   E 두 탭: 한 탭이 나간 뒤 다른 탭이 나가면 같은 결과 · 조개는 한 번
  *   F 움직임 줄이기: 쇼 없이 바로 결과
+ *   H (12-01 P0-8) 쇼 동안 윗줄 오늘 · 앨범 · 망치 · 등불 숨김 · '채점 규칙' 은 '데모' 꼬리표 틀 · 끝나면 돌아옴
  *   H 장면 안의 콘테스트: 무대 톡 → 참가 카드 (#scene 안) → 쇼 박자 → 팻말 → 단상 → 결과 카드 · 넘기기 · 뒷길 (시트)
  *   G 그림이 또렷 (기기 픽셀 정수 배) · 저장된 다른 값 그대로 · 옷가게 문어 대본 부름 한 번
  */
@@ -59,6 +60,17 @@ function SCENE_STUB() {
   sc.playerPlace = function (x, z, y) { window.__sc.push(['me', x, z, y]); };
 }
 function chip(page) { return page.evaluate(function () { var b = document.getElementById('btn-bag'), n = b && b.querySelector('.shell-n'); return n ? +n.textContent : null; }); }
+/* 12-01 P0-8: 윗줄 (오늘 · 앨범 · 망치 · 등불 · 설정 · '데모' 꼬리표) 이 보이는가와 쇼 띠의 '채점 규칙' 꼬리표 ('데모' 꼬리표와 같은 틀 · 바탕 있음) */
+function topRow(page) {
+  return page.evaluate(function () {
+    function vis(id) { var e = document.getElementById(id); if (!e) return 'absent'; if (e.hidden || !e.getClientRects().length) return 'none'; return getComputedStyle(e).visibility; }
+    var rule = document.querySelector('.ct-whud .ct-rule'), bt = document.getElementById('brain-tag'), rs = rule && getComputedStyle(rule), bs = bt && getComputedStyle(bt);
+    return { cls: document.documentElement.classList.contains('contest-live'), brain: vis('brain-tag'), today: vis('btn-today'), album: vis('btn-album'), furn: vis('btn-furn'), pips: vis('pips'), settings: vis('btn-settings'),
+      rule: rule ? rs.visibility : 'absent', ruleBg: rs ? rs.backgroundColor : '',
+      frame: rs && bs ? ['fontFamily', 'fontWeight', 'fontSize', 'boxShadow', 'borderTopWidth', 'borderTopStyle', 'borderRadius'].filter(function (k) { return rs[k] !== bs[k]; }).map(function (k) { return k + ' ' + rs[k] + ' / ' + bs[k]; }) : null };
+  });
+}
+function rowBack(t) { return !t.cls && t.today === 'visible' && t.furn === 'visible' && t.pips === 'visible' && t.brain === 'visible'; }
 function calls(page, kind) { return page.evaluate(function (k) { return window.__sc.filter(function (c) { return c[0] === k; }); }, kind); }
 function wcard(page) { return page.evaluate(function () { var c = document.getElementById('ct-wcard'); return c ? { kind: c.dataset.kind, inScene: !!c.closest('#scene'), dialog: !!c.closest('dialog'), text: c.innerText, go: !!document.getElementById('ct-w-go'), avoid: c.hasAttribute('data-npc-avoid') } : null; }); }
 async function open(ctx, o) {
@@ -327,12 +339,18 @@ async function main() {
   check((await calls(page, 'npose')).filter(function (c) { return c[2] === 'sit'; }).length >= 3, '심사 문어 셋이 앉음');
   await shot(page, '8-live-entry');
   await page.waitForTimeout(700);
+  var row0 = await topRow(page);
+  check(rowBack(row0), '쇼 전: 윗줄 오늘 · 망치 · 등불 · 데모 꼬리표 보임 ' + JSON.stringify(row0));
   await page.evaluate(function () { window.__ctLiveSeen = {}; window.__ctLiveRec = setInterval(function () { var s = APP.contestLive; if (s) window.__ctLiveSeen[s.stage + s.n] = 1; }, 20); });   /* 장면 쇼 박자도 페이지 안에서 20 ms 마다 (바깥 물음은 바쁜 CI 에서 첫 걸음을 놓친다 — 리드 03e0479 와 같은 고침) */
   await page.click('#ct-w-go');
   e = await entry(page, SAT);
   check(e && e.paid && (await shells(page)) === s0 + e.shells && !!(await page.evaluate(function () { return APP.contestLive; })), '나가기 → 조개 한 번 · 쇼 시작');
   check((await chip(page)) === null || (await chip(page)) === s0, '장면 쇼 동안 조개 칩은 아직 예전 수');
   check(await page.evaluate(function () { return !!document.querySelector('.ct-whud .ct-rule') && !!document.getElementById('ct-w-skip') && !document.querySelector('dialog[open]'); }), "쇼 중: 넘기기 · '채점 규칙' · 시트 없음");
+  var row1 = await topRow(page);
+  check(row1.cls && row1.today === 'hidden' && row1.furn === 'hidden' && row1.pips === 'hidden' && (row1.album === 'hidden' || row1.album === 'none') && row1.settings === 'visible', '쇼 동안 (P0-8): 윗줄 오늘 · 앨범 · 망치 · 등불은 visibility hidden (html.contest-live) · 설정은 그대로 ' + JSON.stringify(row1));
+  check(row1.brain === 'visible' && row1.rule === 'visible' && !/rgba\(0, 0, 0, 0\)|transparent/.test(row1.ruleBg), "쇼 동안: '데모' 꼬리표 · '채점 규칙' 보임 (채점 규칙에 바탕 있음 · " + row1.ruleBg + ')');
+  check(row1.frame && row1.frame.length === 0, "쇼 띠의 '채점 규칙' 은 '데모' 꼬리표와 같은 틀 (글꼴 · 굵기 · 크기 · 테 · 그림자 없음) " + JSON.stringify(row1.frame));
   seen = {}; t0 = Date.now();
   while (Date.now() - t0 < 30000) {
     r = await page.evaluate(function () { var s = APP.contestLive; return s ? s.stage + s.n : null; });
@@ -346,6 +364,8 @@ async function main() {
   check(took > 6000 && took < 20000, '쇼 길이 (' + took + 'ms)');
   r = await wcard(page);
   check(r && r.kind === 'result' && r.inScene && !r.dialog && r.text.indexOf('채점 규칙') >= 0 && r.text.indexOf(e.rank + '등') >= 0, "결과 카드: 등수 · '채점 규칙'");
+  var row2 = await topRow(page);
+  check(rowBack(row2), '쇼를 끝까지 본 뒤: 윗줄이 돌아옴 ' + JSON.stringify(row2));
   await page.waitForTimeout(500);
   check(await page.evaluate(function () { var sr = document.getElementById('scene').getBoundingClientRect(); return Array.prototype.every.call(document.querySelectorAll('#ct-world .ct-wplac'), function (p, i) { var r = p.getBoundingClientRect(); return Math.abs((r.left + r.width / 2 - sr.left) - (40 + (i + 1) * 64)) < 3; }); }), '팻말이 심사 문어 자리 (화면 좌표) 에 붙음');
   check(await page.evaluate(function () { return document.querySelectorAll('#ct-world .ct-wplac').length === 3 && Array.prototype.every.call(document.querySelectorAll('#ct-world .ct-wplac'), function (p) { var n = p.querySelectorAll('.ct-stars canvas').length; return n >= 1 && n <= 3 && !!p.getAttribute('aria-label'); }); }), '심사 팻말 셋 (별 1~3)');
@@ -372,6 +392,8 @@ async function main() {
   var eL = await entry(page, SUN);
   r = await wcard(page);
   check(r && r.kind === 'result' && !(await page.evaluate(function () { return APP.contestLive; })) && (await shells(page)) === s0 + eL.shells, '넘기기 → 바로 결과 카드 · 조개 한 번');
+  var row3 = await topRow(page);
+  check(rowBack(row3), '넘겨서 끝낸 뒤: 윗줄이 돌아옴 ' + JSON.stringify(row3));
   await page.waitForTimeout(2500);
   check((await shells(page)) === s0 + eL.shells && (await wcard(page)).kind === 'result' && (await page.evaluate(function () { return document.querySelectorAll('#ct-world .ct-wplac').length; })) === 3, '넘긴 뒤 남은 박자가 아무것도 안 바꿈');
   check(page._errs.length === 0, '오류 없음');

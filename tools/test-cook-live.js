@@ -386,9 +386,11 @@ async function L4(browser) {   /* flip with the fake clock: bands, waiting, no e
   await T2.pause();   /* the hand is due 11 s after heat-on and the loop below stops 170 ms short of it: exact on a paused clock */
   await T2.tap(144, 176);
   var heat = (await T2.live()).st.heatAt, hintSeen = false;
-  for (var w = 0; w < 10800; w += 400) { await T2.go(400); if ((await T2.live()).hint) hintSeen = true; }
+  var glowSeen = false, glow2 = null;   /* 12-01 r5 P0-10: the breathing outline keeps the same clock as the hand */
+  for (var w = 0; w < 10800; w += 400) { await T2.go(400); var lw = await T2.live(); if (lw.hint) hintSeen = true; if (lw.glow) glowSeen = true; if (w === 1600) glow2 = lw.glow; }
   var l2 = await T2.live();
   check(!hintSeen && l2.st.heatAt === heat, 'L4: after heat-on no ghost hand before crisp + 5 s');
+  check(glow2 === false && !glowSeen, 'L4: 2 s after heat-on the outline does not breathe, nor anywhere before crisp + 5 s (P0-10)');
   await T2.go(500);
   l2 = await T2.live();
   check(l2.hint === 'idle' && l2.band === 2, 'L4: crisp + 5 s -> one ghost hand (the chip shows)');
@@ -396,6 +398,7 @@ async function L4(browser) {   /* flip with the fake clock: bands, waiting, no e
   await T2.go(50000);
   l2 = await T2.live();
   check(l2.kind === 'flip' && l2.phase === 'step' && !l2.done && l2.band === 2 && l2.progress === 0.5, 'L4: 60 s after heat-on it still waits at crisp (no burn, no auto flip)');
+  check(l2.glow === true, 'L4: well past crisp + 5 s (the hand gone) the outline breathes again (P0-10)');
   var text = await T2.dlgText();
   check(BANDS.every(function (b) { return text.indexOf(b) < 0; }), 'L4: no band word anywhere in the visible DOM');
   var aria = await T2.aria();   /* read from the .ck-say node itself (MutationObserver), not from COOK.live().said */

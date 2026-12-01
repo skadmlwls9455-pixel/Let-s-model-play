@@ -22,7 +22,7 @@ async function open(browser, q, look, reduce) {   /* reduce = 움직임 줄이�
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push('pageerror: ' + e.message); });
   page.on('console', function (m) { if (m.type() === 'error') errs.push('console: ' + m.text()); });
-  await page.addInitScript({ content: 'window.__ppolAwakeMs = 0; localStorage.setItem("ppolppol_v2", ' + JSON.stringify(JSON.stringify(rec)) + '); window.__ppolTest = { today: "2026-11-14" }; window.__ppolLook = ' + JSON.stringify(look || { hour: 13, weather: 'clear' }) + ';' });
+  await page.addInitScript({ content: 'window.__ppolAwakeMs = 0; localStorage.setItem("ppolppol_v2", ' + JSON.stringify(JSON.stringify(rec)) + '); window.__ppolTest = { today: "2026-11-14" }; window.__ppolLook = ' + JSON.stringify(Object.assign({ season: 'autumn' }, look || { hour: 13, weather: 'clear' })) + ';' });   /* 철은 가을로 고정 (12-01: 철을 기기 달력으로 정하니 12 월엔 겨울이라 눈 · 지붕 시험이 날짜 따라 깨졌다) */
   await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0' + (q || ''));
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 30000 });
   return { ctx: ctx, page: page, errs: errs };
@@ -342,6 +342,41 @@ async function village(page) {
       ok(tA.h17 === 'sit,sit,sit' && tA.k17 === 'sit' && tA.y17 === 'cafe,clothes,goods' && tA.y13 === Y0, '시간 칸이 바뀌어 (13 → 17 시) 집 문어를 다시 놓아도 npcPose 의 자세는 남는다 (심사 ' + tA.h17 + ' · 옷가게 ' + tA.k17 + ' · 밖 ' + tA.y17 + ')');
       ok(tA.nE === 5 && tA.y2 === Y0 && tA.h2 === 0, 'npcSet([], { extras: true }) 는 콘테스트 문어만 지운다');
       ok(tA.nA === 0 && tA.y3 === '' && tA.h3 === 0 && tA.nB === 5 && tA.y4 === Y0, 'npcSet([], { all: true }) 는 다 지운다 · 마을 목록을 다시 주면 돌아온다');
+    }
+    /* A9. 11-28 새 머리 넷 (주인 결정 · docs/NPC_BIBLE.md 6 절 — pencil · toque · rope · combs): npcSet 에 그 id 를 넘기면 어디서나 그 머리로 그린다 —
+       바깥 · 가게 방 keeper · 공연장 심사 / 경쟁 · 미용사 · 집 문어 (저녁 식탁). 그린 메시의 꼭짓점 수 = 몸 + 그 머리 (debugVillageHat 이 머리마다 따로 구운 수 — 머리 여덟의 수가 다 달라 어느 머리인지 가른다) */
+    if (hasRooms) {
+      lap('A9. 새 머리');
+      var tH = await page.evaluate(async function (list) {
+        var sc = APP.scene, r = { H: {}, bad: [] }, HAT = { clothes: 'beret', goods: 'pencil', cafe: 'toque', 'sleep-1': 'cap', 'sleep-2': 'apron', 'sleep-3': 'none', 'sleep-4': 'rope', stylist: 'combs', judge0: 'pencil', judge1: 'toque', judge2: 'combs', rival0: 'rope' };
+        VILLAGE.HATS.forEach(function (h) { r.H[h] = sc.debugVillageHat(h); });
+        var col = { clothes: '#3f9c9c', goods: '#cdb94a', cafe: '#a67c62', 'sleep-1': '#9fb5a0', 'sleep-2': '#c8b89a', 'sleep-3': '#8898b0', 'sleep-4': '#d0a0a0', stylist: '#c75c7a', judge0: '#8a8494', judge1: '#8a8494', judge2: '#8a8494', rival0: '#d9694f' };
+        var all = Object.keys(HAT).map(function (id) { return { id: id, color: col[id], hat: HAT[id], pose: 'stand' }; });
+        var want = function (id, v, where) { var h = HAT[id]; if (!h || v !== r.H[h].n) r.bad.push(where + ' ' + id + ' (' + h + ') ' + v + ' ≠ ' + (h ? r.H[h].n : '?')); };
+        var go = async function (fn) { var x = null; fn().then(function (y) { x = y; }); await __V.run(600, function () { return x !== null; }); await __V.run(10); return x; };
+        __V.clock(13); __V.at(30, 0); sc.npcSet(all, { all: true }); await __V.run(4);
+        var out = sc.villageInfo().npcs; r.out = out.map(function (q) { return q.id; }).sort().join(); out.forEach(function (q) { want(q.id, q.verts, '밖'); });
+        var R = sc.villageRooms(); ['clothes', 'goods', 'cafe'].forEach(function (k) { if (R.rooms[k] && R.rooms[k].keeper) want(k, R.rooms[k].keeperVerts, k + ' 방'); else r.bad.push(k + ' 방 문어 없음'); });
+        r.hall = R.hallNpcs.map(function (q) { return q.id; }).sort().join(); R.hallNpcs.forEach(function (q) { want(q.id, q.verts, '공연장'); });
+        var e = await go(function () { return sc.enterRoom('salon'); }), S = sc.villageRooms().rooms.salon; r.salon = !!(e && e.ok);
+        if (S && S.keeper) want('stylist', S.keeperVerts, '미용실'); else r.bad.push('미용실 미용사 없음');
+        await go(function () { return sc.leaveRoom(); });
+        __V.clock(18); await __V.run(6);   /* 저녁: 집 문어는 집 안 식탁 */
+        e = await go(function () { return sc.enterRoom('home4'); }); var Hm = sc.villageRooms().rooms.home4; r.home = !!(e && e.ok);
+        if (Hm && Hm.guestVerts && Hm.guestVerts['sleep-4'] != null) want('sleep-4', Hm.guestVerts['sleep-4'], '집 4 식탁'); else r.bad.push('집 4 에 sleep-4 없음');
+        await go(function () { return sc.leaveRoom(); });
+        __V.clock(13); sc.npcSet(list, { all: true }); await __V.run(4);
+        return r;
+      }, NPCS);
+      var Hn = tH.H, distinct = Object.keys(Hn).map(function (h) { return Hn[h].n; }).filter(function (n, i, a) { return a.indexOf(n) === i; }).length;
+      ok(['pencil', 'toque', 'rope', 'combs'].every(function (h) { return Hn[h] && Hn[h].hat > 0; }) && distinct === 8, '새 머리 넷이 구워진다 · 머리 여덟의 꼭짓점 수가 다 다르다 (' + Object.keys(Hn).map(function (h) { return h + ' ' + Hn[h].hat; }).join(' · ') + ')');
+      var bx = function (h) { return Hn[h] && Hn[h].min ? Hn[h] : { min: [0, 0, 0], max: [0, 0, 0] }; }, P = bx('pencil'), Tq = bx('toque'), Rp = bx('rope'), Cb = bx('combs');
+      ok(P.min[0] > 0.5 && P.max[1] > 1.8, '연필: 머리 오른쪽 옆에만 (x ' + P.min[0].toFixed(2) + ' ~ ' + P.max[0].toFixed(2) + ' — 정수리는 빈다) · 머리 위로 솟는다 (y ' + P.max[1].toFixed(2) + ')');
+      ok(Tq.min[1] > 1.5 && Math.abs(Tq.min[0] + Tq.max[0]) < 0.2 && Tq.max[1] > 2.3, '구름 모자: 머리 위 가운데에 봉긋 (y ' + Tq.min[1].toFixed(2) + ' ~ ' + Tq.max[1].toFixed(2) + ')');
+      ok(Rp.min[0] < -1.05 && Rp.max[0] > 0.9 && Rp.min[2] < -0.9 && Rp.max[2] > 0.9 && Rp.max[1] < 1.7, '밧줄 머리띠: 이마 둘레를 돈다 · 매듭은 왼쪽 (x ' + Rp.min[0].toFixed(2) + ' ~ ' + Rp.max[0].toFixed(2) + ' · y ~ ' + Rp.max[1].toFixed(2) + ')');
+      ok(Cb.min[1] > 1.5 && Cb.max[0] < 0.7 && Cb.min[0] > -0.7 && Cb.max[1] > 2.4, '빗 셋: 정수리에 볏처럼 (x ' + Cb.min[0].toFixed(2) + ' ~ ' + Cb.max[0].toFixed(2) + ' · y ' + Cb.min[1].toFixed(2) + ' ~ ' + Cb.max[1].toFixed(2) + ')');
+      ok(tH.out === 'cafe,clothes,goods,sleep-1,sleep-2,sleep-3,sleep-4' && tH.hall === 'judge0,judge1,judge2,rival0' && tH.salon && tH.home && tH.bad.length === 0,
+        'npcSet 에 새 머리 id 를 넘기면 바깥 · 가게 방 · 공연장 · 미용실 · 집 (저녁) 모두 그 머리로 그린다' + (tH.bad.length ? ' — 어긋남: ' + tH.bad.slice(0, 4).join(' | ') : ''));
     }
     ok(o.errs.length === 0, '오류 없음 (낮): ' + o.errs.slice(0, 3).join(' | '));
     await o.ctx.close();

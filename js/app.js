@@ -179,13 +179,13 @@ var APP = (function () {
   function cornerName(c) { return (W && W.corners && W.corners[c] && W.corners[c].name) || c; }
   function greetingByHour(hr) { return hr < 6 ? '밤이 깊었네' : hr < 9 ? '좋은 아침' : hr < 17 ? '좋은 오후' : hr < 19 ? '노을이 지네' : '밤이네'; }
   var toastTimer = null, toastRow = false;   /* toastRow: 지금 떠 있는 게 '새 줄 알림'(rowToast)인가 */
-  function toast(msg, raw) {   /* <output aria-live=polite> 하나, 한 번에 하나, 2.5초 (UI R21). raw = { part, by }: 그 안의 남의 글(위키 제목 등)만 data-raw. 11-15 (검증 U-4): msg 가 배열이면 글 · 노드 그대로 (조개 그림 + 수) */
+  function toast(msg, raw, top) {   /* top (11-24): 문어 이야기 알림은 화면 위에 (octToast — 주인). <output aria-live=polite> 하나, 한 번에 하나, 2.5초 (UI R21). raw = { part, by }: 그 안의 남의 글(위키 제목 등)만 data-raw. 11-15 (검증 U-4): msg 가 배열이면 글 · 노드 그대로 (조개 그림 + 수) */
     var t = $('toast'); if (!t) return;
-    clearTimeout(rowTimer); rowWait = null; toastRow = false; t.classList.remove('row'); annMark(false);   /* 보통 알림이 새 줄 알림을 밀어낸다 (거꾸로는 아니다 — rowToast) · [7-U] 이건 스스로 뜬 알림이 아니다 (announce) */
+    clearTimeout(rowTimer); rowWait = null; toastRow = false; t.classList.remove('row'); t.classList.toggle('top', !!top); annMark(false);   /* 보통 알림이 새 줄 알림을 밀어낸다 (거꾸로는 아니다 — rowToast) · [7-U] 이건 스스로 뜬 알림이 아니다 (announce) */
     var moved = raiseToast(t);
     if (moved && !t.classList.contains('show')) void t.offsetWidth;   /* 옮긴 직후에도 나타나는 전환이 돌게 */
     t.textContent = ''; (Array.isArray(msg) ? msg : partRaw(msg, raw && raw.part, raw && raw.by)).forEach(function (n) { if (n != null) t.appendChild(typeof n === 'string' ? document.createTextNode(n) : n); }); toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, toastMs(t));   /* [7-U] 11-28 P0: 13자까지 2.5 s · 넘으면 1 s + 글자 수 / 9 s (toastMs) */
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastTopOff(t); }, toastMs(t));   /* [7-U] 11-28 P0: 13자까지 2.5 s · 넘으면 1 s + 글자 수 / 9 s (toastMs) */
   }
   /* 알림 글 시작을 기기 px 에 (UIART.snapLeft) — 11-18: 글 뒤에 오는 조개 그림 + 수 (.shell-amt) 도 따로 맞춘다. 앞 글 ('오늘 선물: ') 의 폭이 기기 px 정수가 아닌 환경
      (글자 폭을 CSS px 로 반올림하는 곳 — CI 기계가 그렇다: 100 CSS px = 262.5 기기 px @2.625) 에선 그림과 수가 반 px 에 걸려 흐렸다. 그림 32 + 여백 4 + 틈 4 = 40 CSS px 라 묶음의 시작만 맞추면 수도 맞는다 */
@@ -234,7 +234,8 @@ var APP = (function () {
   var PLAYER_FALLBACK = {
     hair: [['bob', '단발'], ['short', '숏컷'], ['long', '긴생머리'], ['twin', '양갈래'], ['pony', '포니테일'], ['wave', '웨이브'], ['crop', '크롭컷'], ['dandy', '댄디컷'], ['tousle', '부스스'], ['part', '중단발'], ['curl', '곱슬'], ['twoblock', '투블럭'], ['lowtail', '꽁지머리']],
     bangs: [['spiky', '삐죽'], ['full', '일자'], ['side', '옆가르마'], ['center', '가운데'], ['see', '시스루']],
-    hairColor: [['blonde', '금발', '#ffc16a'], ['brown', '밤갈색', '#9a5a3a'], ['ink', '먹남색', '#1e2a44'], ['silver', '은빛', '#cfc9c0'], ['pink', '분홍', '#de8fa9'], ['lime', '연두', '#a0d070']],
+    hairColor: [['blonde', '금발', '#ffc16a'], ['brown', '밤갈색', '#9a5a3a'], ['ink', '먹남색', '#1e2a44'], ['silver', '은빛', '#cfc9c0'], ['pink', '분홍', '#de8fa9'], ['lime', '연두', '#a0d070'],
+      ['scarlet', '다홍', '#d8503a', 8], ['tangerine', '귤빛', '#e27a34', 8], ['sky', '하늘빛', '#6fb8d8', 10], ['violet', '보랏빛', '#8a4a9a', 10], ['pine', '솔잎색', '#4a8a3a', 10], ['plum', '자두빛', '#7a2440', 12]],   /* 11-28: 뒤의 여섯은 미용실에서만 파는 색 (넷째 = 조개 값, 장면 목록과 같은 값) */
     eyes: [['round', '동그란'], ['sparkle', '반짝'], ['sleepy', '졸린'], ['almond', '또렷'], ['smile', '웃는'], ['dot', '점'], ['calm', '차분'], ['upturn', '날렵'], ['droop', '순한'], ['narrow', '눈웃음']],
     brow: [['none', '없음'], ['soft', '둥근'], ['flat', '일자'], ['bold', '짙은']],
     body: [['a', '동글'], ['b', '반듯']],
@@ -245,7 +246,7 @@ var APP = (function () {
     skin: [['peach', '살구', '#ffd096'], ['fair', '밝은', '#ffe2c4'], ['honey', '꿀빛', '#e9b27c'], ['chestnut', '밤빛', '#c48a5c'], ['cocoa', '카카오', '#8f5d3e']],
     outfit: [['dress', '원피스'], ['knit', '니트'], ['hoodie', '후드'], ['overall', '멜빵'], ['raincoat', '비옷'], ['hanbok', '한복'], ['uniform', '교복'], ['varsity', '야구점퍼'], ['flannel', '체크셔츠'], ['octee', '문어 티'], ['shirt', '셔츠'], ['jersey', '운동복'], ['sailor', '세일러', null, 24], ['fisher', '어부 니트', null, 22], ['windbreak', '바람막이', null, 20], ['cardigan', '가디건', null, 18], ['suit', '정장', null, 36]],   /* 넷째 값 = 가게 값 (조개) — 장면 목록의 shop 과 같게 */
     shoes: [['flat', '단화'], ['boot', '부츠'], ['sneaker', '운동화'], ['loafer', '로퍼'], ['hightop', '하이탑', null, 14], ['sandal', '샌들']],
-    acc: [['none', '없음'], ['ribbon', '리본'], ['beret', '베레모'], ['glasses', '동글안경'], ['catears', '고양이귀'], ['strawhat', '밀짚모자'], ['cap', '야구모자', null, 12], ['bandana', '두건'], ['headphones', '헤드폰', null, 20], ['scarf', '목도리', null, 14], ['sqglasses', '네모안경'], ['bag', '작은 가방', null, 16]]
+    acc: [['none', '없음'], ['ribbon', '리본'], ['beret', '베레모'], ['glasses', '동글안경'], ['catears', '고양이귀'], ['strawhat', '밀짚모자'], ['cap', '야구모자', null, 4], ['bandana', '두건'], ['headphones', '헤드폰', null, 20], ['scarf', '목도리', null, 5], ['sqglasses', '네모안경'], ['bag', '작은 가방', null, 16]]
   };
   /* 11-21: 새로 시작하는 사람의 모습 (DEFAULT) 과 이번 판 전의 기본 (LEGACY — 이미 있던 모습의 빈 칸 · 모르는 id 는 이쪽으로: 저장된 모습이 그대로 보인다). 장면의 PLAYER_DEFAULT · PLAYER_LEGACY 와 같은 값 */
   var PLAYER_FALLBACK_DEFAULT = { hair: 'tousle', bangs: 'spiky', hairColor: 'brown', skin: 'peach', eyes: 'round', eyeColor: 'dark', nose: 'tri', mouth: 'smile', cheek: 'none', outfit: 'octee', shoes: 'sneaker', acc: 'none', brow: 'soft', body: 'a' };
@@ -675,7 +676,7 @@ var APP = (function () {
   function openLog() {
     var d = $('log-sheet'), log = $('log'), t = $('toast'); if (!d || !layoutOne()) return;
     clearTimeout(rowTimer); rowWait = null;
-    if (t && toastRow) { clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; }   /* 방금 알린 줄은 이제 목록에서 읽는다 */
+    if (t && toastRow) { clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); }   /* 방금 알린 줄은 이제 목록에서 읽는다 */
     if (!d.open) {
       sheetDragReset(d); d._openedAt = performance.now();
       if (log) [].forEach.call(log.querySelectorAll('.lrow.in'), function (r) { r.classList.remove('in'); });   /* 닫힌 사이에 붙은 행들이 열 때 한꺼번에 등장 애니메이션을 다시 돌지 않게 */
@@ -710,7 +711,7 @@ var APP = (function () {
   function rowToast() {
     var row = rowWait, t = $('toast'); rowWait = null;
     if (!row || !t || !document.body.contains(row) || !layoutOne() || logOpen()) return;
-    announce(rowKind(row), row);   /* [7-U] 11-28 P0: 스스로 뜨는 것의 문 하나 — 보통 알림(저장 · 복사 …)은 밀어내지 않는다 · 열린 창이 있으면 안 뜬다 (점은 이미 켜져 있다) */
+    announce(rowKind(row), row);   /* [7-U] 11-28 P0: 스스로 뜨는 것의 문 하나 — 보통 알림(저장 · 복사 …)은 밀어내지 않는다 · 열린 창 (11-24 C: 부엌 — 글자 0) 위에는 안 뜬다 (점은 이미 켜져 있다) */
   }
   function rowShow(row) {   /* 새 줄 알림을 띄운다 (announce 만 부른다) */
     var t = $('toast'), lab = row.querySelector('.ltool'), txt = row.querySelector('.ltext'), src = document.querySelector('#btn-today .snd-box svg'), body = h('span', { class: 't-txt' });
@@ -718,12 +719,12 @@ var APP = (function () {
     if (lab && lab.textContent) body.appendChild(document.createTextNode(lab.textContent + ' · '));
     rowLine(txt, body);
     var moved = raiseToast(t); if (moved && !t.classList.contains('show')) void t.offsetWidth;
-    t.textContent = ''; t.classList.add('row');
+    t.textContent = ''; t.classList.add('row'); t.classList.add('top');   /* 11-24 (주인: 뚜루 관련 메세지는 위에): 산책 행 알림은 화면 위 */
     if (src) { var ic = src.cloneNode(true); ic.setAttribute('class', 't-ico'); ic.setAttribute('width', '16'); ic.setAttribute('height', '16'); ic.setAttribute('aria-hidden', 'true'); t.appendChild(ic); }
     t.appendChild(body); toastRow = true; toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; }, toastMs(t));
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; toastTopOff(t); }, toastMs(t));
   }
-  /* 알림 자리: 기본은 바닥 줄 바로 위(--stack-b). 떠 있는 대사 · '돌아왔어' 쪽지와 겹치면 그 위로 올린다 (--toast-b).
+  /* 알림 자리 (아래 알림): 기본은 바닥 줄 바로 위(--stack-b). 떠 있는 대사 · (2D 배치의) '돌아왔어' 쪽지와 겹치면 그 위로 올린다 (--toast-b). 11-24: 문어 이야기 알림은 위 (.top — toastTopPlace), 한 화면 배치의 쪽지도 장면 왼쪽 위 (noteTopPlace).
      등장 애니메이션(transform)에 속지 않게 자리는 offset 으로 잰다. 시트 안으로 옮겨 간 알림은 건드리지 않는다 */
   function restRect(el) {
     var x = 0, y = 0, n = el;
@@ -732,6 +733,7 @@ var APP = (function () {
     return { left: x, top: y, right: x + el.offsetWidth, bottom: y + el.offsetHeight };
   }
   function toastPlace(t) {
+    if (t.classList.contains('top')) { t.style.removeProperty('--toast-b'); toastTopPlace(t); return; }   /* 11-24: 위 알림은 위 띠 밑에 */
     t.style.removeProperty('--toast-b');
     if (!layoutOne() || t.parentNode !== document.body) return;
     var vw = window.innerWidth, vh = window.innerHeight, w = t.offsetWidth, hh = t.offsetHeight, i, pass;
@@ -854,14 +856,14 @@ var APP = (function () {
   }
   function salonRefusal(reason) {   /* 물을 수 없는 까닭 → 말풍선 · 토스트 (기록 0). 거울 없음 · 나감 · 바쁨은 단추가 숨어 있어야 하는 때라 아무 말 없다 */
     if (reason === 'asleep') { bubble(SLEEP_SAY, 1500, 'sleep'); tapSR(SLEEP_SAY); }   /* 깨우지 않는다 · 시트 없음 */
-    else if (reason === 'asked_today') toast(SAL.TEXT.askedToday);
-    else if (reason === 'waiting') toast(SAL.TEXT.waiting);
+    else if (reason === 'asked_today') octToast(SAL.TEXT.askedToday);   /* 11-24: 문어 이야기 알림은 위 */
+    else if (reason === 'waiting') octToast(SAL.TEXT.waiting);
   }
   /* 거울 단추 (#btn-salon) → 시트. 문어는 하던 대로 있는다 (걷는 건 '바꾸기' 를 고른 뒤뿐) */
   function openSalon() {
     var d = $('salon-sheet');
     /* 11-11 미용실은 위층: 3D 에서는 문어가 위층에 따라 올라와 있을 때만 연다. 다락(거울 없음)에서는 열리지 않고, 위층인데 문어가 아래층에서 자고 있으면 한 줄만 (깨우지 않는다 · 기록 0) */
-    if (sceneMode === '3d' && !octWithMe()) { if (SAL && scene && d && roomNow() === 'loft' && !salonRun && !busy && !roomJob) toast(oct.state === 'sleep' ? SLEEP_DOWN_SAY : oct.state === 'away' ? AWAY_SAY : DOWN_SAY); return false; }   /* 11-12 (검증): 깨어서 아래층에 있을 때도 한 줄 (혼자 올라오게 하지는 않는다) */
+    if (sceneMode === '3d' && !octWithMe()) { if (SAL && scene && d && roomNow() === 'loft' && !salonRun && !busy && !roomJob) octToast(oct.state === 'sleep' ? SLEEP_DOWN_SAY : oct.state === 'away' ? AWAY_SAY : DOWN_SAY); return false; }   /* 11-12 (검증): 깨어서 아래층에 있을 때도 한 줄 (혼자 올라오게 하지는 않는다) */
     if (!SAL || !scene || !d || salonRun || busy || (inPlay() && !octWithMe()) || roomJob || introUp() || furnMode) return false;   /* 방(놀이방 · 위층)에서는 문어가 따라 올라와 있을 때만 (11-11 미용실은 위층) · furnMode = 가구 배치 중 */
     if (d.open) return true;
     syncFromStore();   /* 다른 탭이 오늘 이미 물었으면 시트 대신 토스트 */
@@ -1185,12 +1187,14 @@ var APP = (function () {
   var SPOT_DESC = { window: '창가', center: '방 가운데', crate: '나무 상자 옆', blanket: '담요 위', board: '포스터 판 앞', door: '문 앞', salon: (SAL && SAL.TEXT.spot) || '거울 옆' };
   var DOING_DESC = { idle: '쉬고 있어', stay: '쉬고 있어', sleep: '자고 있어', pet: '쓰다듬받고 있어', happy: '통통 뛰고 있어', anticipate: '나갈 채비 중이야', hang: '포스터를 붙이고 있어', carry: '포스터를 들고 있어' };
   function partOfDay(hr) { return hr < 5 ? '밤' : hr < 9 ? '아침' : hr < 17 ? '낮' : hr < 19 ? '저녁' : '밤'; }
+  var HOME_DESC = '문어는 산책에서 돌아왔어. 다락에 가면 귀가를 볼 수 있어.';   /* 11-24 (검토): 귀가 장면을 기다리는 동안 (homeWait) — 쪽지 · 알림과 같은 사실 */
+  function octOutDesc() { return homeWaitOn ? HOME_DESC : oct.state === 'away' || sceneCeremony() === 'depart' ? '문어는 산책 나갔어.' : '문어는 다락방에 있어.'; }
   function sceneDescText() {
     if (sceneView() === 'yard')   /* 11-15 마당: 문어는 따라 나오지 않는다 */
-      return '마당, ' + (WX_DESC[weatherFor(S.room.lantern)] ? WX_DESC[weatherFor(S.room.lantern)] + ' ' : '') + partOfDay(hourNow()) + '. 집 앞에 텃밭 ' + gardenOpen() + '칸이 있어. ' + (oct.state === 'away' || sceneCeremony() === 'depart' ? '문어는 산책 나갔어.' : '문어는 다락방에 있어.');
+      return '마당, ' + (WX_DESC[weatherFor(S.room.lantern)] ? WX_DESC[weatherFor(S.room.lantern)] + ' ' : '') + partOfDay(hourNow()) + '. 집 앞에 텃밭 ' + gardenOpen() + '칸이 있어. ' + octOutDesc();
     if (sceneView() === 'play') {   /* 놀이방 (8물결): 문어는 다락(또는 산책). 11-18: 식탁에 불렀으면 맞은편 · 식탁의 요리 · 따라다니는 효과 (3D 만 — 2D 엔 식탁이 없다) */
       var atT = octAtTable(), md = sceneMode === '3d' && MEALR ? MEALR.sceneDesc(S, todayKey(), S.octopus.name, atT) : '';
-      return '놀이방, ' + partOfDay(hourNow()) + '. 다락방 달리기 오락기랑 작은 부엌이 있어. ' + (md ? md + (atT ? '' : ' ') : '') + (atT ? '' : (oct.state === 'away' || sceneCeremony() === 'depart' ? '문어는 산책 나갔어.' : '문어는 다락방에 있어.'));
+      return '놀이방, ' + partOfDay(hourNow()) + '. 다락방 달리기 오락기랑 작은 부엌이 있어. ' + (md ? md + (atT ? '' : ' ') : '') + (atT ? '' : octOutDesc());
     }
     var lv = S.room.lantern, outside = sceneMode === '3d' && !!scene && typeof scene.place === 'function' && scene.place() === 'exterior';   /* 2D 무대는 바깥을 그리지 않는다 (장소 값만 기억) → 늘 다락 */
     var loft = !outside && sceneView() === 'loft', up = loft && octWithMe();   /* 11-12 (검증): 위층에서도 다락 · 다락 자리를 읽었다 — 위층이면 위층, 문어가 따라 올라와 있으면 '위층', 아래층에 있으면 '아래층' */
@@ -1198,7 +1202,7 @@ var APP = (function () {
     var wx = WX_DESC[weatherFor(lv)], st = oct.state, cname = sceneCeremony();
     /* 출발·귀가 의식은 장면이 스스로 걷고 장소를 바꾼다 (APP 의 oct.state 는 의식이 끝나야 바뀐다) → 의식 이름대로 */
     var who = cname === 'depart' ? '문어는 나가는 중이야.' : cname === 'return' ? '문어는 돌아오는 중이야.'
-      : st === 'away' ? '문어는 산책 나갔어.' : st === 'walk' ? (loft && !up ? '문어는 아래층에서 걸어가는 중이야.' : '문어는 걸어가는 중이야.')   /* 11-12 (검증): 위층에서 들으면 아래층에서 걷는 줄 몰랐다 */
+      : st === 'away' ? (homeWaitOn ? HOME_DESC : '문어는 산책 나갔어.') : st === 'walk' ? (loft && !up ? '문어는 아래층에서 걸어가는 중이야.' : '문어는 걸어가는 중이야.')   /* 11-12 (검증): 위층에서 들으면 아래층에서 걷는 줄 몰랐다 */
       : '문어는 ' + (up ? (oct.anchor === 'salon' ? '위층 ' + SPOT_DESC.salon : '위층') : (loft ? '아래층 ' : '') + (SPOT_DESC[oct.anchor] || '방 가운데')) + '에서 ' + (DOING_DESC[st] || '쉬고 있어') + '.';
     /* 몸 색 한 마디 (docs/SALON.md §3.8 — 색이 문어의 일이 됐으니 못 보는 사람도 안다): 집에 있을 때만 · 지금 장면에 보이는 색 (미용실 연출 중엔 첨벙 전까지 옛 색) */
     var home = !cname && st !== 'away', hex = home && SAL ? (scene && typeof scene.color === 'function' ? scene.color() : S.octopus.color) : null, cn = hex ? SAL.colorName(hex) : null;
@@ -1697,7 +1701,7 @@ var APP = (function () {
   function setBusy(on) {
     if (on && salonRun) salonFinish();   /* 미용실 연출 중에 산책이 시작되면 (데모 조작 · 이벤트 재생) 남은 연출을 끝 상태로 먼저 */
     busy = on; oct.busy = on;
-    if (!on) { flying = null; if (remoteDirty) { remoteDirty = false; renderAll(); applyMotion(); applyFont(); syncSceneLook(); } }
+    if (!on) { flying = null; foreignTrip = null; if (remoteDirty) { remoteDirty = false; renderAll(); applyMotion(); applyFont(); syncSceneLook(); } }
     var go = $('btn-go');
     clearTimeout(skipTimer); skipReady = on ? Date.now() + SKIP_GUARD : 0;
     if (go) {
@@ -1718,6 +1722,7 @@ var APP = (function () {
     salonFinish();   /* 미용실 연출 중이면 남은 연출을 한 번에 감고 (새 색 · 대야 치움 · 남은 행) 초대는 평소대로 */
     var now = Date.now(), rapid = goRapid(now), quick = now - lastGo < SKIP_GUARD; lastGo = now;   /* 11-24 quick: 앞 누름에서 SKIP_GUARD 안 — 모션 줄이기면 출발이 한 프레임이라 두 번 톡의 둘째가 skipReady 를 지나 산책을 바로 끝냈다 */
     if (quick) return;   /* 11-24: 앞 톡에서 600 ms 안의 톡은 무엇도 하지 않는다 — 출발이 늦게 켜지는 기기에선 둘째 톡이 아직 '집에 있음' 을 보고 초대를 또 불러 산책이 바로 끝났다 (점검: 412 · 모션 줄이기 · 19.5시) */
+    if (homeWaitOn) { if (inPlay() || roomJob) backToOctRoom(); return; }   /* 11-24: 문어는 이미 돌아와 귀가 장면을 기다린다 — 다락으로만 (거기서 귀가 장면 전부. 데려오기로 줄이지 않는다). 막 다락에 들어선 0.25 초 안의 톡도 데려오기가 되지 않게 */
     if (inPlay() || roomJob) {   /* 놀이방이면 먼저 문으로 문어 방에 돌아와서 (8물결). 누른 *그때* 의 뜻대로: 다녀오는 중이었으면 데려오기(건너뛰기)만 — 문을 지나는 사이 산책이 끝났으면 아무것도 안 한다 (새 산책이 되지 않게) */
       var wasBusy = busy;
       backToOctRoom().then(function (ok) {
@@ -1829,10 +1834,10 @@ var APP = (function () {
       var planned = res[0];
       if (!planned) {
         S.trips = S.trips.filter(function (t) { return t !== trip; }); save();
-        pre.remove(); setBusy(false); settleOct(); toast('두뇌가 잠깐 멈췄어. 다시 불러 줘');
+        pre.remove(); setBusy(false); settleOct(); octToast('두뇌가 잠깐 멈췄어. 다시 불러 줘');
         return null;
       }
-      if (!woke) questMark('ask');   /* 이번 주 할 일: 묻는 것만 센다 (나갈지는 문어가 정한다). 11-12 (검증 F10): 차례가 정해진 뒤에 — 두뇌가 멈춰 없던 일이 된 물음은 세지 않는다. 11-12 주인 (검증 W5 (b)): 자는 문어를 깨운 누름은 세지 않는다 (그 차례 동안 다시 눌러도 초대가 아니다 — busy) */
+      if (!woke && trip !== foreignTrip) questMark('ask');   /* 이번 주 할 일: 묻는 것만 센다 (나갈지는 문어가 정한다). 11-12 (검증 F10): 차례가 정해진 뒤에 — 두뇌가 멈춰 없던 일이 된 물음은 세지 않는다. 11-12 주인 (검증 W5 (b)): 자는 문어를 깨운 누름은 세지 않는다 (그 차례 동안 다시 눌러도 초대가 아니다 — busy) */
       if (trip.status !== 'done') mergePlan(trip, planned);   /* done = 그사이 다른 탭이 데려왔다 (adoptRemote) → 그 기록 그대로 보여 준다 */
       save();
       /* 외출: 움츠림 뒤 출발 의식(다락 문 → 바깥 → 화면 밖) → 끝나면 로그 공개. 바깥은 나가 있는 동안 그대로 (계절 입자). 집·빈 차례는 의식 없음 */
@@ -1887,7 +1892,7 @@ var APP = (function () {
         if (i > 0) { showTyping(); return gapWait((out ? 1100 + rng() * 1300 : 2200 + rng() * 2300) * speed()).then(function () { if (!out || skipFlag) hideTyping(); }); }
       }).then(function () {
         var row = eventRow(trip, ev);
-        if (window.AUDIO) AUDIO.on('row', { ev: ev, trip: trip, outside: out && !skipFlag, skip: skipFlag });   /* 소리: 공개되는 이벤트마다 (바깥 기웃은 peek 훅) */
+        if (window.AUDIO) AUDIO.on('row', { ev: ev, trip: trip, outside: out && !skipFlag, skip: skipFlag, later: ev.type === 'return' && homeLater() && !reduced() });   /* later (11-24): 귀가 장면을 미룬다 → 귀가 소리는 그 장면 (귀가 의식) 에서 한 번. 움직임 줄이기면 미룬 장면에 귀가 의식이 없으니 지금 낸다 */   /* 소리: 공개되는 이벤트마다 (바깥 기웃은 peek 훅) */
         if (out && !skipFlag) return peekOut(ev, function () { hideTyping(); if (row) appendLogRow(today, row); });
         if (row) appendLogRow(today, row);
         return sceneFor(trip, ev);
@@ -1918,7 +1923,7 @@ var APP = (function () {
       renderAlbum();                                   /* 포스터(정점): 앨범 아이콘으로 날아간다 (앨범을 열면 새 카드만 올라온다) */
       if (!trip.poster) return;
       flyToAlbum(trip);
-      return wait(650).then(function () { announce('state', trip.poster.type === 'note' ? { msg: '쪽지 한 장 남겼어' } : { msg: '새 포스터 · ' + (trip.poster.title || ''), raw: { part: trip.poster.title, by: posterTitleRaw(trip) } }); return wait(400); });   /* [7-U] 11-28 P0: 귀가 의식의 알림도 문 하나를 지난다 (창이 열려 있으면 닫을 때로) */
+      return wait(650).then(function () { announce('state', trip.poster.type === 'note' ? { msg: '쪽지 한 장 남겼어', top: true } : { msg: '새 포스터 · ' + (trip.poster.title || ''), raw: { part: trip.poster.title, by: posterTitleRaw(trip) }, top: true }); return wait(400); });   /* [7-U] 11-28 P0: 귀가 의식의 알림도 문 하나를 지난다 (창이 열려 있으면 닫을 때로) · 11-24 C: 차례를 맺는 한 줄은 위 */
     }).then(function () {
       renderStatus(lit);                               /* 등불 칸 (8번째는 800ms 블룸) */
       renderScene('lantern');
@@ -1931,16 +1936,9 @@ var APP = (function () {
     });
     return revealing.ceremony;
   }
-  /* 이벤트별 장면 연출. skipFlag 면 즉시 */
-  function sceneFor(trip, ev) {
-    var fast = skipFlag || reduced();
-    switch (ev.type) {
-      case 'depart':
-        if (oct.state === 'away') return Promise.resolve();   /* 초대: 의식은 공개 전에 끝났다 */
-        if (fast) { octState('away'); return Promise.resolve(); }
-        return departOut().then(function () { return sleep(400 * speed()); });   /* 이벤트 JSON 재생 등 */
-      case 'return':
-        commitTrip(trip);
+  /* 귀가 장면 (sceneFor 'return' 에서 기록을 남긴 뒤): 다락 문으로 들어와 보드까지 · 포스터. 11-24 에 미룰 수 있게 함수로 뺐다 (안은 그대로) */
+  function returnScene(trip) {
+        var fast = skipFlag || reduced();
         /* 들고 오는 포스터 = 이 여행의 것 (id: 장면이 걸 때 그 포스터의 벽 칸으로 날린다 — 건너뛰기·데모 재생처럼 벽에 먼저 붙었어도) */
         var mode = trip.poster ? 'carry' : 'walk', carryX = trip.poster ? { svg: posterSVG(trip, 48, 64, { mini: true, noExternal: true }), id: trip.id } : null;
         var wasOut = !!(revealing && revealing.outside);
@@ -1990,13 +1988,65 @@ var APP = (function () {
           (wasOut ? runCeremony('leave') : Promise.resolve()).then(function () {
             if (over) return;
             dropOverlay();
-            return runCeremony('return').then(function () {
+            return (homeLater() ? homeWait() : Promise.resolve()).then(function () {   /* 11-24 (검토): 퇴장 의식 동안 마당으로 나갔으면 귀가 의식은 다락에 들어설 때 (마당에 갇히지 않게) */
               if (over) return;
-              over = true; if (R) R.back = null;
-              atHome().then(resolve);
+              return runCeremony('return').then(function () {
+                if (over) return;
+                over = true; if (R) R.back = null;
+                atHome().then(resolve);
+              });
             });
           });
         });
+  }
+  /* 11-24 (주인: "문어 산책 보낸 뒤에 방에만 있지 않고 캐릭터는 캐릭터대로 할 일 할 수 있도록"): 문어가 돌아왔을 때 캐릭터가 다락 밖 (마당 · 마을 · 가게 · 카페 · 바닷가 · 놀이방 · 위층) 이면
+     귀가 장면은 미루고 한 줄만 ('…돌아왔어.' — 놀이방과 바깥 (마당 · 길 · 마을 · 광장 · 바닷가: 장면 보기 'yard') 은 구석 쪽지, 걸어 들어간 방 (가게 · 카페 · 공연장 · 문어 집 · 미용실) 과 위층은 위 알림). 캐릭터가 다락 (이야기 장소) 으로 돌아오면 그때 귀가 장면 · 포스터.
+     큰 버튼 ('보러 갈래?') 은 캐릭터를 다락으로 데려가고, 거기서 귀가 장면 전부 (데려오기로 줄이지 않는다). 기록은 이미 저장했다 — 미루는 것은 장면뿐 (새로 고치면 문어는 집에서 연다: 문어의 '나가 있음' 은 저장하지 않는다).
+     바깥 기웃 자리에 서 있던 문어는 기다림이 시작될 때 (캐릭터가 안 보는 동안) 물러난다 — 다락에 들어서면 '돌아왔어' 다음에 멀어지는 걸음 없이 귀가 길만 (검토 11-24) */
+  var homeWaitOn = false;
+  var foreignTrip = null;   /* 11-24 (검토): 다른 탭이 다른 기록으로 바꾼 뒤에도 이 탭에서 이어지던 산책 — 남은 장면은 빨리 감고, 반영 · 저장은 하지 않는다 (commitTrip · finalPose) */
+  function tripAway(T) {
+    foreignTrip = T; hideBackNote();   /* 떠 있던 '돌아왔어' 쪽지도 옛 기록의 것 */
+    if (revealing && revealing.trip === T) revealing.deferred = null;   /* 귀가 연출 (포스터 날리기 · 등불 칸) 도 옛 기록의 것이라 하지 않는다 */
+    setTimeout(function () { if (busy && flying === T) skip(); }, 0);   /* 기다림 (homeWait) 도 여기서 끝난다 — skipFlag */
+  }
+  function homeLater() { return !skipFlag && sceneMode === '3d' && hasCeremony() && oct.state === 'away' && inPlay(); }
+  function homeLine() { var nm = S.octopus.name || ''; return typeof STR.backNote === 'function' ? STR.backNote(nm) : (nm || '문어') + ' 돌아왔어.'; }
+  function homeGo(waiting) {   /* 기다리는 동안 큰 버튼: '보러 갈래?' (누르면 다락으로 — 거기서 귀가 장면). 끝나면 '다녀오는 중…' 으로 (귀가 장면이 도는 동안) */
+    var go = $('btn-go'); if (!go || !busy) return;
+    go.innerHTML = '<span class="go-txt">' + (waiting ? '보러 갈래?' : '다녀오는 중…') + '</span>';
+    go.setAttribute('aria-label', waiting ? '보러 갈래? ' + homeLine() + ' 누르면 다락으로' : '다녀오는 중. 누르면 바로 돌아오게');   /* 보이는 글이 이름 맨 앞에 (음성 조작 · 화면 낭독기가 같은 말을 듣게) */
+  }
+  function homeWait() {
+    homeWaitOn = true; homeGo(true); updateSceneDesc();
+    var v = sceneView(); if (v === 'play' || v === 'yard') noteBack(); else octToast(homeLine());
+    return new Promise(function (res) {
+      var t = setInterval(function () {
+        if (!skipFlag && inPlay()) {   /* 쪽지는 놀이방 · 마당에서 늘 (가게 · 카페에 들어갔다 나와도 다시) */
+          var n = $('back-note'), w = sceneView(); if ((w === 'play' || w === 'yard') && !roomJob && n && n.hidden) noteBack();
+          return;
+        }
+        clearInterval(t); homeWaitOn = false; homeGo(false); updateSceneDesc(); res();
+      }, 250);
+    });
+  }
+  function homeAway() {   /* 기다림이 시작될 때: 바깥 기웃 자리의 문어는 지금 물러난다 (안 보는 동안 — 다락에 들어서면 귀가 길만) */
+    if (!(revealing && revealing.outside)) return Promise.resolve();
+    revealing.outside = false;
+    return runCeremony('leave');
+  }
+  /* 이벤트별 장면 연출. skipFlag 면 즉시 */
+  function sceneFor(trip, ev) {
+    var fast = skipFlag || reduced();
+    switch (ev.type) {
+      case 'depart':
+        if (oct.state === 'away') return Promise.resolve();   /* 초대: 의식은 공개 전에 끝났다 */
+        if (fast) { octState('away'); return Promise.resolve(); }
+        return departOut().then(function () { return sleep(400 * speed()); });   /* 이벤트 JSON 재생 등 */
+      case 'return':
+        commitTrip(trip);   /* 기록은 돌아온 그 시각에 (장면을 미뤄도) */
+        if (homeLater()) return Promise.all([homeAway(), homeWait()]).then(function () { return returnScene(trip); });   /* 11-24: 캐릭터가 집 (다락) 밖이면 귀가 장면은 다락에 들어설 때 */
+        return returnScene(trip);
       case 'hang_poster':
         if (!trip.poster) return Promise.resolve();
         if (revealing && revealing.homing) { renderWall(); return Promise.resolve(); }   /* 데려온 귀가: 문 앞에서 벽에 바로 (보드까지 걸어가 붙이지 않는다) */
@@ -2005,7 +2055,7 @@ var APP = (function () {
       case 'wrap_up':
         /* 반응이 있을 때만 말풍선 (없으면 말 없이 담담하게 — 반응을 지어내지 않는다). 모델·사람이 쓴 줄은 40자 + '…' 까지 (전체는 로그·일기에) */
         var rx = reactionOf(trip, ev), say1 = rx.line ? (rx.given ? clip(rx.line, REACT_RAW_SHOW) : rx.line) : rx.word;
-        if (say1) bubble(say1, 3000, rx.given && REACT_EXPR[rx.r] ? REACT_EXPR[rx.r] : 'say', { raw: rx.line ? (rx.given ? rawBy(trip) : null) : (rx.raw ? (rawBy(trip) || 'model') : null) });   /* 반응은 단어만 (예전 이모지 머리는 뺐다) · 그들이 쓴 줄 · 네 가지 밖의 반응은 그대로 (reactionSayHTML 과 같은 규칙) */
+        if (say1 && trip !== foreignTrip) bubble(say1, 3000, rx.given && REACT_EXPR[rx.r] ? REACT_EXPR[rx.r] : 'say', { raw: rx.line ? (rx.given ? rawBy(trip) : null) : (rx.raw ? (rawBy(trip) || 'model') : null) });   /* 반응은 단어만 (예전 이모지 머리는 뺐다) · 그들이 쓴 줄 · 네 가지 밖의 반응은 그대로 (reactionSayHTML 과 같은 규칙) */
         octState(reactFace(rx) === 'happy' ? 'happy' : 'idle');   /* 11-15 (주인 C6 b): 웃는 장면 얼굴은 모델 · 사람이 폴짝 · 우쭐을 골랐을 때만 */
         if (trip.status !== 'done') commitTrip(trip);
         var cer = startCeremony();                      /* 로그가 끝났으니 연출 시작 — 문어가 담요로 가는 동안 같이 */
@@ -2031,6 +2081,7 @@ var APP = (function () {
      trip 이 기록이 아니면(복구 resumeRunning 의 { kind }) 마지막 쉬는 차례로 */
   function finalPose(trip) {
     ensureAttic(); dropOverlay();
+    if (trip === foreignTrip) { octState(S.octopus.state === 'sleep' ? 'sleep' : 'idle'); return; }   /* 11-24: 옛 산책의 끝 — 받은 기록의 문어 상태를 바꾸거나 저장하지 않는다 */
     if (trip.kind === 'empty') { octState(S.octopus.state === 'sleep' ? 'sleep' : 'idle'); return; }
     var t = trip.events ? trip : (lastRestTrip() || trip);
     S.octopus.state = 'sleep'; save();   /* 쉬는 중 (깨어 있는 틈이든 낮잠이든) — 지금 새로고침해도 담요에서 */
@@ -2043,7 +2094,7 @@ var APP = (function () {
   }
   /* 상태 반영: 등불 · 방문 · 취향 · 기념품 · 함께한 날 (한 번만) */
   function commitTrip(trip) {
-    if (trip.status === 'done') return;
+    if (trip.status === 'done' || trip === foreignTrip) return;   /* 11-24: 다른 탭이 바꾼 기록에는 옛 산책을 반영하지 않는다 (tripAway) */
     var prevL = applyTrip(trip);
     lastNewPoster = trip.poster ? trip.id : null;
     save(); mine.push({ trip: trip, at: Date.now() });
@@ -2119,7 +2170,7 @@ var APP = (function () {
      다른 문어의 기록(born 이 다름 = 다른 탭에서 초기화·불러오기)이면 mine 은 버린다 (지운 기록을 되살리지 않게) */
   function adoptRemote(raw, obj) {
     var R; try { R = normalize(obj || JSON.parse(raw)); } catch (err) { return false; }   /* obj = storage 이벤트가 이미 읽은 것 (11-13 C6) */
-    var T = busy ? flying : null, same = (S.octopus.born || 0) === (R.octopus.born || 0), now = Date.now();
+    var F = busy && flying && flying !== foreignTrip ? flying : null, same = (S.octopus.born || 0) === (R.octopus.born || 0), now = Date.now(), T = null;
     /* 미용실 물음 (docs/SALON.md §7.5): 이 탭이 쓴 물음(mineAsks, 60 s)이 받은 기록에 빠졌으면 colors 줄과 함께 다시 얹고, 같은 날 물음이 둘이면 이른 것이 정한다 (늦은 것은 dropped).
        다른 문어(born 이 다름)면 SALON.merge 가 mine 을 버린다 */
     var sm = SAL ? SAL.merge(S, R, mineAsks, now) : null;
@@ -2131,9 +2182,14 @@ var APP = (function () {
     if (same) cafeAdopt(S, R);   /* [7-C] 11-21 7차: 이 탭이 센 카페 기록 (먹은 수 · 선물 · 튼 레코드) 을 다른 탭의 저장이 덮지 않게 (CAFE.adopt) */
     S = R; lastSaved = raw;
     var dyeIn = dyeAdopt();   /* 옛 빌드 탭이 물들인 색 (dye 만 바뀜) 을 받아들인다 */
+    /* 11-24 (검토): 다녀오는 중인 여행 (flying) 은 같은 문어의 기록에만 얹는다. 이미 돌아와 기록된 여행 (귀가 장면을 기다리는 동안 — homeWait, 몇 시간일 수도 있다) 은
+       그쪽 기록에도 있거나, 없더라도 돌아온 지 MINE_MS (mine 과 같은 60 초) 안일 때만 — 그 뒤에 그 여행이 빠진 기록이 오면 일부러 바꾼 기록 (다른 탭의 옛 파일 불러오기) 이다.
+       얹지 않을 때 (다른 문어 = 다른 탭의 초기화 · 다른 문어 불러오기 포함) 는 이 탭에 남은 장면만 빨리 감는다 (tripAway — 기록에는 아무것도 쓰지 않는다).
+       예전엔 늘 얹어, 새로 시작한 기록에 옛 문어의 산책 · 등불 · 포스터가 들어갔다 (기다림이 길어지며 쉽게 닿게 됨) */
+    if (F) { if (same && (F.status !== 'done' || !!tripById(F.id) || now - (F.endedAt || 0) <= MINE_MS)) T = F; else tripAway(F); }
     var redo = !!T && carry(T);
     mine = !same ? [] : mine.filter(function (m) {
-      if (now - m.at > MINE_MS) return false;
+      if (now - m.at > MINE_MS || m.trip === foreignTrip) return false;   /* 11-24: 얹지 않기로 한 여행 (tripAway) 은 mine 으로도 얹지 않는다 (60 초 경계에서 두 규칙이 엇갈리지 않게) */
       if (T && m.trip.id === T.id) return true;
       var theirs = tripById(m.trip.id);
       if (!(theirs && theirs.status === 'done') && carry(m.trip)) redo = true;   /* 그쪽도 반영했으면 그쪽 것 그대로 */
@@ -2148,7 +2204,7 @@ var APP = (function () {
   function takeRemote(raw, obj) {
     if (!adoptRemote(raw, obj)) return false;
     weekTell();   /* 11-11 (검증 W1): 다른 탭이 주를 넘기며 지난주 선물을 넣었고 아직 알리지 못했으면 (그 탭이 가려져 있다) 보이는 이 탭이 알린다 */
-    if (busy) { remoteDirty = true; applyGarden(); return true; }   /* 공개 중엔 로그·등불을 다시 그리지 않는다 → 끝날 때 한 번 (setBusy). 11-13: 바깥 밭 (단추 이름 · 심은 것) 만은 지금 — 산책 중에만 떠 있고, 이름만 바꾸면 거둔 꽃이 그대로 그려져 이름과 그림이 엇갈렸다 */
+    if (busy) { remoteDirty = true; applyGarden(); renderBagChip(); applyMotion(); applyFont(); syncSceneLook(); return true; }   /* 11-24 (검토): 조개 · 옷 · 움직임 · 글꼴은 지금 (산책 중에도 캐릭터는 가게 · 마당에 있다). 로그 · 벽 · 등불은 끝날 때 한 번 */   /* 공개 중엔 로그·등불을 다시 그리지 않는다 → 끝날 때 한 번 (setBusy). 11-13: 바깥 밭 (단추 이름 · 심은 것) 만은 지금 — 산책 중에만 떠 있고, 이름만 바꾸면 거둔 꽃이 그대로 그려져 이름과 그림이 엇갈렸다 */
     /* 이 탭이 연출 중인 물음이 방금 밀렸다 (두 탭이 서로 보기 전에 물었고 그쪽이 일렀다 — dropped): 남은 연출을 여기서 접는다 (검증 11-10 E10).
        예전엔 밀린 색으로 걷기 · 대야를 끝까지 한 뒤 몸이 그쪽 색으로 툭 바뀌었다. 감기는 행을 붙이지 않고 (stageRows) 장면 몸색은 기록 (그쪽 답) 으로 맞춘다 */
     if (salonRun) { var mineNow = askById(salonRun.ask.id); if (mineNow && mineNow.status === 'dropped') salonFinish(); }
@@ -2520,7 +2576,7 @@ var APP = (function () {
      soon = 지금 넘겨도 된다 (새로 초대할 때). 아니면 (1분 틱) 방금 끝난 산책은 2분 동안 그대로 보이게 둔다 → 넘겼으면 true */
   function checkDay(soon) {
     if (busy || !logDay || todayKey() === logDay) return false;
-    if (!soon) { var last = null; S.trips.forEach(function (t) { if (t.status === 'done' && (!last || (t.endedAt || 0) > (last.endedAt || 0))) last = t; }); if (last && Date.now() - (last.endedAt || 0) < 120000) return false; }
+    if (!soon) { var last = null; S.trips.forEach(function (t) { if (t.status === 'done' && (!last || (t.endedAt || 0) > (last.endedAt || 0))) last = t; }); if (last && Date.now() - Math.max(last.endedAt || 0, backAt) < 120000) return false; }   /* 11-24 (검토): 미룬 귀가 장면이 끝난 때 (backAt) 부터도 2분 — 방금 본 행이 바로 앨범으로 넘어가지 않게 */
     setDayGreeting(); renderLog(); renderAlbum(); renderShelf();
     renderBagChip();   /* 11-11 (검증 W1): 주가 바뀐 날이면 여기서 새 주로 (열어 둔 탭 — 안 받은 지난주 선물 넣기 · 꼬리표 점 다시) */
     return true;
@@ -3174,7 +3230,8 @@ var APP = (function () {
     var t = $('toast');
     if (t && window.MutationObserver) {
       var lift = function () {
-        if (t.classList.contains('row') && !t.querySelector('.t-txt')) { t.classList.remove('row'); toastRow = false; }   /* 다른 곳(audio.js)이 글을 바꿔 썼으면 한 줄 알림 모양을 벗긴다 */
+        if (t.classList.contains('row') && !t.querySelector('.t-txt')) { t.classList.remove('row'); t.classList.remove('top'); toastRow = false; }   /* 다른 곳(audio.js)이 글을 바꿔 썼으면 한 줄 알림 모양 · 위 자리를 벗긴다 */
+        var ck = $('cook-overlay'); if (ck && ck.open && toastRow && t.classList.contains('show')) { clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); return; }   /* 11-24: 부엌이 열리면 떠 있던 산책 행 알림은 걷는다 (부엌 위엔 글자 없음 — rowToast 와 같은 규칙. 오늘 단추의 점은 그대로) */
         if (t.classList.contains('show') && t.parentNode !== (openDialog() || document.body)) raiseToast(t);
       };
       new MutationObserver(lift).observe(t, { attributes: true, attributeFilter: ['class'] });
@@ -3344,8 +3401,9 @@ var APP = (function () {
   var WALK_FILE_RE = /^(\d{4}-\d{2}-\d{2})-(\d+)\.json$/;
   function walkDone(file, last) { var x = WALK_FILE_RE.exec(file || ''), y = WALK_FILE_RE.exec(last || ''); return !!x && !!y && (y[1] > x[1] || (y[1] === x[1] && +y[2] >= +x[2])); }
   function claudeSync(manual) {
-    var r = claudeRoom(); if (!r || claudeSyncing) return;
+    var r = claudeRoom(); if (!r || claudeSyncing) { if (r && manual && homeWaitOn) octToast(homeLine() + ' 다락에서 귀가를 본 뒤에 이어서 가져올게'); return; }   /* 11-24 (검토): 기다리는 동안 누르면 말없이 지나가지 않게 */
     claudeSyncing = true;
+    var sent = WALK_FILE_RE.test(r.last || '') ? r.last : null;   /* 11-24 (둘째 검토): 이 줄이 아는 자리 — 받기 시작한 자리 → 이 줄이 적은 마지막 자리 (모양을 아는 것만 견준다) */
     var q = r.last ? '?after=' + encodeURIComponent(r.last) : '';
     fetch('/api/walks/' + encodeURIComponent(r.key) + q, { cache: 'no-store' })
       .then(function (res) { return res.ok ? res.json() : null; })
@@ -3358,20 +3416,24 @@ var APP = (function () {
         if (typeof j.lang === 'string' || j.lang === null) { r0.lang = typeof j.lang === 'string' ? j.lang : null; r0.pin = !!j.pin; save(); }   /* 방의 언어 (설정 화면이 보여 준다) */
         var list = (j.walks || []).filter(function (w) { return w && typeof w.file === 'string' && Array.isArray(w.events) && w.events.length; });
         if (!list.length) { claudeSyncing = false; if (manual && !farPending) toast('새로 다녀온 산책이 없어'); farAsk(); return; }
+        var waitTold = false;
         (function next() {
           var w = list.shift();
           if (!w) { claudeSyncing = false; if (j.more) setTimeout(function () { claudeSync(false); }, 800); else farAsk(); return; }
           (function tryImport() {
-            if (busy) return setTimeout(tryImport, 700);
+            if (busy) { if (manual && homeWaitOn && !waitTold) { waitTold = true; octToast(homeLine() + ' 다락에서 귀가를 본 뒤에 이어서 가져올게'); } return setTimeout(tryImport, 700); }
             /* 11-18 (주인: "새 주제인데 이전 포스터랑 그대로 … 저장되는 경우"): 게임이 탭 둘 (탭 + 설치한 앱) 에 열려 있으면 여기까지 온 사이 S 가 바뀌어, 예전 코드는 버려진 객체에 '어디까지 받았나' 를 적었다
                → 다음에 같은 산책을 또 받아 같은 포스터가 새 차례로 한 번 더 저장됐다. ① 지금의 방 객체에 적고 ② 이미 들어온 산책 파일은 다시 재생하지 않는다 (여행에 walk 꼬리표) */
             syncFromStore();   /* 재생을 기다린 사이 (busy) 다른 탭이 같은 산책을 들였을 수 있다 — 꼬리표를 보기 전에 저장소의 지금 기록을 받는다 */
             var cur = claudeRoom(); if (!cur || cur.key !== r.key) { claudeSyncing = false; return; }
+            /* 기다린 사이 기록이 더 옛 자리의 것으로 바뀌었다 (다른 탭의 옛 파일 불러오기 — 기다리던 산책을 얹지 않은 때, adoptRemote): 남은 목록을 이으면 자리가 그 사이 산책을 건너뛴다
+               → 그 기록의 자리부터 다시 받는다 (이미 들어온 산책은 꼬리표가 막는다) */
+            if (sent && !walkDone(sent, cur.last)) { claudeSyncing = false; setTimeout(function () { claudeSync(false); }, 0); return; }
             var tag = (B && B.hashSeed ? B.hashSeed('walk', cur.key).toString(36) : 'w') + ':' + w.file;
             /* 11-18 (검증): 다른 탭 · 설치한 앱이 옛 빌드면 여행에 꼬리표를 안 적는다 — 그 탭이 먼저 들인 산책을 꼬리표만으로는 못 알아봐 한 번 더 들였고 (같은 포스터가 또 저장됨), 자리도 목록의 앞 파일로 되돌려 저장했다
                → 방금 받은 저장소의 자리가 이 파일과 같거나 뒤면 이미 받은 산책이다: 건너뛰고 자리는 그대로 둔다 */
             if (walkDone(w.file, cur.last)) return next();
-            cur.last = w.file;   /* 자리와 꼬리표는 그 여행의 첫 저장 (importEvents 안) 에 같이 나간다 — 예전엔 첫 저장 뒤에 붙여, 그 사이 탭이 닫히면 꼬리표 없는 여행이 남았다 */
+            cur.last = w.file; if (WALK_FILE_RE.test(w.file)) sent = w.file;   /* 자리와 꼬리표는 그 여행의 첫 저장 (importEvents 안) 에 같이 나간다 — 예전엔 첫 저장 뒤에 붙여, 그 사이 탭이 닫히면 꼬리표 없는 여행이 남았다 */
             var ok = !S.trips.some(function (t) { return t && t.walk === tag; }) && importEvents(w.events, { walk: tag });
             save();   /* 재생에 실패한 기록 · 이미 들어온 기록도 다시 잡지 않게 자리를 넘긴다 (그대로 서버에 남아 있다) */
             if (!ok) return next();
@@ -3386,21 +3448,26 @@ var APP = (function () {
   var giftPick = null, giftBusy = false;
   function giftAwards() { try { var r = JSON.parse(localStorage.getItem('ppolppol_runner') || '{}'), a = (r.net && r.net.awards) || {}; return { paper_crown: !!(a.paper_crown && a.paper_crown.length), emperor_cape: !!(a.emperor_cape && a.emperor_cape.length) }; } catch (e) { return {}; } }
   function giftList() { var C = (typeof SCENE3D !== 'undefined' && Array.isArray(SCENE3D.COSTUMES)) ? SCENE3D.COSTUMES : [], aw = giftAwards(); return C.filter(function (c) { return !c.award || aw[c.id]; }); }
-  function giftJosa(w, p) { if (B && typeof B.josa === 'function') return B.josa(w, p); var c = String(w || '').charCodeAt(String(w || '').length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0, P = { '은': ['은', '는'], '이': ['이', '가'], '을': ['을', '를'] }[p]; return P ? (j ? P[0] : P[1]) : p; }   /* 받침대로 은/는 · 이/가 · 을/를 */
+  function giftJosa(w, p) {   /* 받침대로 은/는 · 이/가 · 을/를 — world.js nameJosa 와 같은 규칙 (MEAL.josa: 숫자는 읽는 소리 · 로마자는 l · m · n · ng · 끝의 부호는 안 본다). 11-24 (둘째 검토): 'Tom가' 가 아니라 'Tom이' ('돌아왔어' 줄과 같게) */
+    var s = String(w == null ? '' : w), M = window.MEAL;
+    if (M && typeof M.josa === 'function' && (p === '은' || p === '이' || p === '을')) return M.josa(s, p).slice(s.length);
+    var c = s.charCodeAt(s.length - 1), j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : 0, P = { '은': ['은', '는'], '이': ['이', '가'], '을': ['을', '를'] }[p]; return P ? (j ? P[0] : P[1]) : p;
+  }
   function giftWear() { return isObj(S.settings.octWear) ? S.settings.octWear : {}; }
   function giftOffer(id) {   /* id = 코스튬 | null('맨머리도 괜찮아' — 벗어도 된다고 알려 주기) */
     if (giftBusy) return;
     var name = S.octopus.name || '문어', list = giftList(), c = null; list.forEach(function (x) { if (x.id === id) c = x; });
     if (sceneMode !== '3d' || !scene || typeof scene.setOctWear !== 'function') { toast('지금 화면에서는 내밀 수 없어'); return; }
-    if (oct.state === 'away' || busy) { toast(name + '가 나가 있어'); return; }
-    if (oct.state === 'sleep') { toast(name + '가 자고 있어'); return; }
+    if (homeWaitOn) { octToast(homeLine() + ' 다락에서 귀가를 본 뒤에 내밀어 줘'); return; }   /* 11-24 (검토): 기다리는 동안 '나가 있어' 와 '돌아왔어' 가 엇갈리지 않게 */
+    if (oct.state === 'away' || busy) { octToast(name + giftJosa(name, '이') + ' 나가 있어'); return; }   /* 조사는 이름 받침대로 (말랑이 · 뚜루가) */
+    if (oct.state === 'sleep') { octToast(name + giftJosa(name, '이') + ' 자고 있어'); return; }
     var wear = Object.assign({}, giftWear());
-    if (!c && !wear.head && !wear.back) { toast(name + '는 아무것도 안 쓰고 있어'); return; }
+    if (!c && !wear.head && !wear.back) { octToast(name + giftJosa(name, '은') + ' 아무것도 안 쓰고 있어'); return; }
     var sh = $('settings-sheet'); if (sh && sh.open) sh.close();
     /* 11-11: 문어의 대답은 그날 하루 그대로 선다 — 같은 것을 같은 날 다시 내밀어도 주사위를 새로 굴리지 않는다 (예전엔 내밀 때마다 새 주사위라, 거절해도 몇 번 누르면 '쓰기로 했어' 가 나왔다 = 문어의 선택이 아니었다).
        다른 것은 그날에도 내밀 수 있다. 시드에서 '몇 번째 누름' 을 빼서 같은 날 · 같은 물건이면 답이 같다 */
     var gk = c ? c.id : 'off', ga = isObj(S.settings.giftAsked) && S.settings.giftAsked.day === todayKey() && isObj(S.settings.giftAsked.ids) ? S.settings.giftAsked : (S.settings.giftAsked = { day: todayKey(), ids: {} });   /* ids 없는 기록(손으로 고친 · 남의 빌드) = 오늘 아무것도 안 물어봄 (11-12 검증 C16) */
-    if (ga.ids[gk]) { toast('오늘은 이미 물어봤어. 내일 또 물어볼 수 있어'); return; }
+    if (ga.ids[gk]) { octToast('오늘은 이미 물어봤어. 내일 또 물어볼 수 있어'); return; }
     ga.ids[gk] = 1;
     /* 11-12 (검증 F16): 답은 누른 순간에 정해 물어봤다는 표시와 같은 저장에 (쓰기로 했으면 쓰는 것까지) — 1.3 s 틈에 새로고침해도 물음만 쓰이고 답이 없는 일이 없게. 틈 뒤엔 보여 주기만 */
     var rng = mkRng(B ? B.hashSeed('gift', todayKey(), gk, name) : hash('gift|' + todayKey() + '|' + gk + '|' + name)), yes = rng() < (c ? 0.65 : 0.8), line;
@@ -3422,7 +3489,7 @@ var APP = (function () {
       appendLogRow(ensureTodaySection(), logRow('선물', line + ' (데모 규칙이 고름)', 'c-amber', true));
       var mine = c && c.award && partOf('acc', c.id) ? (awardWardrobe(), isOwned('acc', c.id)) : false;   /* 11-24: 상은 내 옷장에도 (문어의 답과 따로) */
       if (mine) appendLogRow(ensureTodaySection(), logRow('옷장', c.name + giftJosa(c.name, '은') + ' 내 옷장에도 있어. 나도 입어 볼 수 있어.', 'c-amber', true));
-      toast(line + ' (데모 규칙이 고름)' + (mine && !yes ? ' 내 옷장엔 있어.' : ''));
+      octToast(line + ' (데모 규칙이 고름)' + (mine && !yes ? ' 내 옷장엔 있어.' : ''));
     }, 1300);
   }
   function renderGift(frag) {
@@ -3584,7 +3651,7 @@ var APP = (function () {
     var was = normalizePlayer(S.settings.player)[cat];
     if (!setPlayerPart(cat, id)) return;
     var box = $('look-items'), c = S.settings.player;
-    if (box) box.querySelectorAll('[data-part="' + cat + '"][data-id]').forEach(function (q) { chipOn(q, q.dataset.id === c[cat]); });
+    if (box) box.querySelectorAll('[data-part="' + cat + '"][data-id]:not(.locked)').forEach(function (q) { chipOn(q, q.dataset.id === c[cat]); });   /* 잠긴 칸은 고를 수 없어 눌림 표시도 없다 (11-28 검토: 고를 때마다 잠긴 칸에 aria-pressed false 가 붙었다) */
     lookEyeNote(); lookNow(); lookDrawStage(); lookQueueThumbs();
     var got = /^(outfit|shoes|acc)$/.test(cat) && c[cat] !== was ? setsCheck() : ''; if (got) toast('세트 도감에 적었어: ' + got);   /* 11-12 (검증 C14): 세트는 옷 · 신발 · 장식이 바뀌었을 때만 본다 (기본 옷이 곧 '다락방 차림' 이라 머리만 바꿔도 적혔다) */
   }
@@ -3597,8 +3664,15 @@ var APP = (function () {
       var cat = sec[0], isColor = cat === 'hairColor' || cat === 'eyeColor';
       if (multi) frag.appendChild(h('h3', { class: 'look-sec', text: sec[1] }));
       var grp = h('div', { class: isColor ? 'look-colors' : 'look-tiles', role: 'group', 'aria-label': multi ? lookCatName(cat) : t.name, 'data-part': cat });
-      P[cat].forEach(function (x) {
+      var list = P[cat], lockBox = null;
+      if (isColor) list = list.filter(function (x) { return isOwned(cat, x.id); }).concat(list.filter(function (x) { return !isOwned(cat, x.id); }));   /* 11-28: 가진 색 동그라미가 먼저, 아직 없는 미용실 색은 그 아래 줄 */
+      list.forEach(function (x) {
         var b;
+        if (isColor && !isOwned(cat, x.id)) {   /* 11-28 미용실에서만 파는 색 (주인: "미리 보여주지 말고 이름만"): 색 동그라미 없이 이름 + 자물쇠 — 색 값은 마디 어디에도 두지 않는다. 누르면 어디서 구하는지 한 줄 */
+          if (!lockBox) lockBox = h('div', { class: 'look-tiles look-hc-locks', 'data-part': cat });   /* 색 동그라미 묶음 바로 아래의 타일 격자 (다른 잠긴 칸과 같은 두 줄 맞춤) — 묶음 (role=group) 은 가진 색만 */
+          b = h('button', { type: 'button', class: 'look-tile locked', 'data-part': cat, 'data-id': x.id }, [h('span', { class: 'look-name' }, lookNameNodes(x.name)), h('span', { class: 'look-lock' }, [h('span', { class: 'sr-only', text: '잠김' })])]);
+          b.addEventListener('click', function () { toast('마을 미용실에서 팔아.'); }); lockBox.appendChild(b); return;
+        }
         if (isColor) { b = h('button', { type: 'button', class: 'preset pl-color', 'data-part': cat, 'data-id': x.id, 'data-hex': x.hex || null, title: x.name, 'aria-label': x.name }); b.style.background = x.hex || 'var(--panel2)'; }
         else {
           var lock = !isOwned(cat, x.id);   /* 아직 없는 물건 = 잠긴 칸 — 11-24 (주인: "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서"): 그림 · 값 없이 이름 + 자물쇠. 누르면 어디서 구하는지 한 줄 */
@@ -3611,7 +3685,7 @@ var APP = (function () {
         b.addEventListener('click', function () { lookPick(cat, x.id); });
         grp.appendChild(b);
       });
-      frag.appendChild(grp);
+      frag.appendChild(grp); if (lockBox) frag.appendChild(lockBox);
       if (cat === 'eyeColor') frag.appendChild(h('p', { class: 'help look-eye-note', id: 'look-eye-note' }));
       if (cat === 'brow') frag.appendChild(h('p', { class: 'help look-eye-note', id: 'look-brow-note', hidden: 'hidden' }));
     });
@@ -3833,7 +3907,7 @@ var APP = (function () {
                            11-13: 불러온 순간 (그 기록의 lastSeen, 지금보다 크면 지금) — 불러오기 전에 쓰인 다른 탭 기록의 storage 이벤트가 늦게 와도 불러온 것을 되돌리지 않게 (닫힌 탭의 마지막 저장이 몇 ms 뒤에 와서 옛 밭 · 조개가 돌아왔다).
                            지금으로 자르는 까닭: 시계가 앞선 기기의 파일이면 lastSeen 이 미래라, 그 뒤 다른 탭의 초기화 · 저장을 버리고 이 탭이 옛 기록을 되썼다 */
   function importJSON(text) {
-    if (busy) { toast('다녀오는 중이라 못 불러와. 끝나고 해 줘'); return false; }
+    if (busy) { octToast(homeWaitOn ? homeLine() + ' 다락에서 귀가를 본 뒤에 불러와 줘' : '다녀오는 중이라 못 불러와. 끝나고 해 줘'); return false; }   /* 11-24: 기다림은 다락에 가야 끝난다 — 그 길을 말한다 */
     salonFinish();   /* 미용실 연출 중이면 끝 상태로 먼저 (그 물음은 이미 저장돼 있다) */
     var ssh = $('salon-sheet'); if (ssh && ssh.open) ssh.close();
     var prev = { S: S, g: greetingRow, m: memoRow };
@@ -3868,7 +3942,7 @@ var APP = (function () {
     toast('기록을 불러왔어'); return true;
   }
   function resetAll() {
-    if (busy) { toast('다녀오는 중이라 못 지워. 끝나고 해 줘'); return false; }
+    if (busy) { octToast(homeWaitOn ? homeLine() + ' 다락에서 귀가를 본 뒤에 지워 줘' : '다녀오는 중이라 못 지워. 끝나고 해 줘'); return false; }   /* 문어 산책 이야기라 위 알림 (octToast) */
     salonFinish();   /* 미용실 연출 중이면 끝 상태로 먼저 */
     var ssh = $('salon-sheet'); if (ssh && ssh.open) ssh.close();
     store.remove(KEY); clearRest();   /* 11-13 (재검증 S4): 앞 문어의 깨어 있는 틈도 */
@@ -4207,11 +4281,11 @@ var APP = (function () {
      놀이방을 벗어나면(어느 길로든) 걷는다. 글은 보인 뒤에 넣는다 (role=status 가 읽어 준다) */
   var noteTimer = 0;
   function noteBack() {
-    if (!inPlay()) return;
+    if (!inPlay() || foreignTrip) return;   /* 11-24 (둘째 검토): 다른 탭이 기록을 바꾼 뒤 빨리 감는 옛 산책 (tripAway) 은 쪽지를 띄우지 않는다 — returnScene 의 세 자리와 homeWait 의 0.25 초 틱 모두 */
     var n = $('back-note'), t = $('back-note-txt'); if (!n || !t) return;
     var nm = S.octopus.name || '', txt = typeof STR.backNote === 'function' ? STR.backNote(nm) : (nm || '문어') + ' 돌아왔어.';
     if (!n.hidden && t.textContent === txt) return;
-    clearTimeout(noteTimer); t.textContent = ''; n.hidden = false; toastRefit();
+    clearTimeout(noteTimer); t.textContent = ''; n.hidden = false; noteTopPlace(); toastRefit();
     noteTimer = setTimeout(function () {   /* 이름은 따로 (긴 이름은 css 가 줄임표로 — 쪽지가 두 줄을 넘지 않게). 읽어 주는 글은 온전한 문장 그대로 */
       if (n.hidden) return;
       var who = nm || '문어';
@@ -4413,6 +4487,7 @@ var APP = (function () {
     o = o || {};
     if (mealRun) return false;
     var my = mealRun = mealNewRun('coming', e.dish, o.focus, o.ring), red = reduced();
+    my.oct = true;   /* 11-24 (둘째 검토): 문어가 끼는 연출 — 산책이 시작되면 (출발 의식이 문어를 식탁에서 먼저 내려놓아도) 끊는다 (mealTick) */
     mealUI();
     function live() { return mealRun === my && scene === my.scene; }
     var come;
@@ -4429,11 +4504,12 @@ var APP = (function () {
       }).then(function () {
         if (!live()) return;
         var cur = MEALR.entryFor(S, my.dish) || e, a = cur.ask || {}, tp = MEALR.toastParts(cur, S.octopus.name);
-        if (tp) toast(tp.tail ? [tp.text, ' ', h('span', { class: 'lby', text: tp.tail })] : [tp.text]);
+        if (tp) octToast(tp.tail ? [tp.text, ' ', h('span', { class: 'lby', text: tp.tail })] : [tp.text]);
         if (a.action === 'stop') { mealAbort(my, false); return; }   /* 다락으로 돌아가기로 함 (개발용 · 나중 모델 길): 먹지 않고 나간다 */
         var together = a.action === 'eat';
         return mealBeat(my, together ? 'eat' : 'watch', 120).then(function () { return mealWait(my, 500 * speed()); }).then(function () {
           if (!live()) return;
+          if (!octAtTable()) { mealAbort(my, true); return; }   /* 문어가 식탁에 없으면 (그새 산책 · 잠) 같이 먹은 · 지켜본 식사로 적지 않는다 — 요리와 대답은 그대로 */
           return mealEatRun(my, together);
         });
       });
@@ -4515,7 +4591,7 @@ var APP = (function () {
     if (!MEALR) return;
     var my = mealRun;
     if (my) {
-      var gone = scene !== my.scene || sceneMode !== '3d', away = gone || roomNow() !== 'play' || busy || document.hidden;
+      var gone = scene !== my.scene || sceneMode !== '3d', away = gone || roomNow() !== 'play' || (busy && (my.oct || octAtTable())) || document.hidden;   /* 11-24 (검토): 산책 중 (귀가 기다림 포함) 혼자 먹기 · 들고 가기는 끊지 않는다 — 문어가 끼는 연출 (my.oct: 부르기) 이거나 문어가 식탁에 있을 때만 */
       var stood = !away && my.stage !== 'coming' && my.stage !== 'serving' && !mealSeated(), late = Date.now() - my.t0 > 30000 * speed();
       if (away || stood || late) { if (my.stage === 'eating') mealFinish(my, false); else if (my.stage === 'serving') mealServeCut(my); else mealAbort(my, away); }   /* 11-21: 들고 가는 중이면 끝 상태로 (요리는 식탁에 · 부르지 않는다) */
     } else if (octAtTable() && !mealLeaving) {
@@ -4561,7 +4637,8 @@ var APP = (function () {
   }
   function mealInit() {
     var ov = $('cook-overlay');
-    if (ov) ov.addEventListener('close', function () { if (mealServeOnClose()) return; if (!mealAppear) return; mealAppear = false; if (inPlay()) mealTableSync(true); mealUI(); updateSceneDesc(); });   /* 부엌이 닫히면 방금 온 요리가 식탁에 나타난다 */
+    if (ov) ov.addEventListener('close', function () { if (homeWaitOn && inPlay()) { hideBackNote(); noteBack(); }   /* [7-C] 11-24: 부엌에 있는 동안 문어가 돌아왔으면 쪽지 글을 다시 쓴다 — 부엌이 열려 있는 동안엔 화면 낭독기가 못 읽었다 (role=status) */
+      if (mealServeOnClose()) return; if (!mealAppear) return; mealAppear = false; if (inPlay()) mealTableSync(true); mealUI(); updateSceneDesc(); });   /* 부엌이 닫히면 방금 온 요리가 식탁에 나타난다 */
     document.addEventListener('visibilitychange', function () { mealTick(); if (!document.hidden) mealApply(); });
     if (!mealIv) mealIv = setInterval(mealTick, 300);
     mealRefresh();
@@ -4669,7 +4746,7 @@ var APP = (function () {
       /* 스틱 가운데를 누른 자리로 (장면 안쪽으로 반 칸 여유) */
       var host = el.offsetParent || document.body, hr = host.getBoundingClientRect(), half = el.offsetWidth / 2;
       var cx = Math.max(hr.left + half + 4, Math.min(hr.right - half - 4, e.clientX)), cy = Math.max(hr.top + half + 4, Math.min(hr.bottom - half - 4, e.clientY));
-      stk.ox = cx; stk.oy = cy;
+      stk.ox = e.clientX; stk.oy = e.clientY;   /* 11-24 (갈래 P · 검증): 벡터는 진짜 누른 자리에서 잰다 — 그림만 장면 안쪽으로 당긴다. 당긴 자리에서 재면 왼쪽 · 아래 가장자리 40 px 안을 누르기만 해도 (끌지 않아도) 끝까지 민 것이 되어, 90 ms 톡이 문으로 걸어 들어가 되돌아갔다 */
       el.style.left = Math.round(cx - hr.left - half) + 'px'; el.style.top = Math.round(cy - hr.top - half) + 'px'; el.style.bottom = 'auto';
       el.classList.add('on');
       stickFromPointer(el, e);
@@ -5139,7 +5216,7 @@ var APP = (function () {
     if ((!p && !g && !(pn > 0)) || !S.octopus.name) return;
     if (giftWait || document.hidden || (window.INTRO && ['sky', 'title', 'out'].indexOf(INTRO.phase) >= 0) || (t && t.classList.contains('show')) || document.querySelector('#runner-dlg[open], #cook-overlay[open]')) { weekTellT = setTimeout(weekTell, 1000); return; }   /* 11-15 합침 (검증 V4 S5): 달리기 · 부엌 화면 가득 창이 열려 있으면 닫힌 뒤에 (아래 동그라미 · 부엌 위에 2.5 초 겹쳤다) */
     if (g) { delete u.giftTell; save(); toast(['오늘 선물: ', shellAmt(g.shells | 0), ' · 씨앗 1 (들어온 날 ' + (g.n | 0) + '일째)']); if (p || pn > 0) weekTellT = setTimeout(weekTell, 1000); return; }
-    if (pn > 0) { if (revealing) { weekTellT = setTimeout(weekTell, 1000); return; }   /* 귀가 공개가 끝난 뒤에 */
+    if (pn > 0) { if (revealing && !homeWaitOn) { weekTellT = setTimeout(weekTell, 1000); return; }   /* 귀가 공개가 끝난 뒤에 (11-24: 귀가 장면을 기다리는 동안은 기록이 이미 끝났으니 지금) */
       u.plotTold = gardenOpen(); save(); applyGarden(); toast(pn > 1 ? '마당에 밭 ' + pn + '칸이 새로 생겼어' : '마당에 밭 한 칸이 새로 생겼어'); if (p) weekTellT = setTimeout(weekTell, 1000); return; }
     p.told = 1; save(); toast([prevWord(w) + ' 살림에 넣어 뒀어. ', shellAmt(p.shells | 0), ' · 씨앗 ' + (p.seeds | 0)]);   /* 11-15 (검증 U-4 · O-3): 선물 알림의 '조개 N' 도 조개 그림 + 수 (읽어 주기는 sr-only '조개 ' 로 예전 글 그대로) */
   }
@@ -5631,7 +5708,7 @@ var APP = (function () {
     var now = performance.now();
     if (now - ANN.at < ANN.gap && r <= ANN.rank) { annSay(line); return false; }
     ANN.at = now; ANN.rank = r; ANN.n++;
-    if (isRow) rowShow(node); else toast(node.msg, node.raw);
+    if (isRow) rowShow(node); else toast(node.msg, node.raw, node.top);
     annMark(true);
     return true;
   }
@@ -5718,7 +5795,7 @@ var APP = (function () {
     return true;
   }
   function mealServe(t, mode) {
-    if (!MEALR || mealRun || !inPlay() || roomJob || furnMode || busy || document.hidden || !mealApi('playerCarryDish')) return false;
+    if (!MEALR || mealRun || !inPlay() || roomJob || furnMode || document.hidden || !mealApi('playerCarryDish')) return false;   /* 11-24 (검토): 산책 중에도 들고 간다 (부르기는 mealCall 이 문어 사정을 본다) */
     var my = mealRun = mealNewRun('serving', t.id, null, false), p;
     my.mode = mode;
     try { p = Promise.resolve(scene.playerCarryDish({ id: t.id, recipe: t.recipe, look: t.look, seed: t.seed, pic: MEALR.pic(t.recipe, t.look) }, { sit: mode === 'call', instant: reduced() })); }
@@ -5761,6 +5838,7 @@ var APP = (function () {
     var spr = mealCloseSprite({ recipe: e.recipe, look: my.look }); if (!spr) return;
     var pc = MEALR.pic(e.recipe, my.look); mealClose = { dish: my.dish, spr: spr, eaten: [], line: MEALR.biteLine(spr), pic: pc ? pc.id : null };
     mealCloseDraw(); el.hidden = false;
+    noteTopPlace(); toastRefit();   /* [7-C] 11-24: 그림이 뜨는 순간 '돌아왔어' 쪽지 · 위 알림을 그 밑으로 (0.25 초 틱을 기다리지 않게) */
   }
   function mealCloseBite(my, i, who, red) {
     var c = mealClose; if (!c || c.dish !== my.dish) return;
@@ -5771,7 +5849,7 @@ var APP = (function () {
       mealCloseDraw();
     }, (red ? 0 : 170) * speed());   /* 장면의 한입 칸 (2/12 s) 과 같이 */
   }
-  function mealCloseHide() { mealClose = null; var el = $('meal-close'); if (el) el.hidden = true; }
+  function mealCloseHide() { mealClose = null; var el = $('meal-close'), was = !!el && !el.hidden; if (el) el.hidden = true; if (was) { noteTopPlace(); toastRefit(); } }   /* [7-C] 그림이 걷히면 쪽지 · 위 알림은 바로 제자리로 */
   function mealCloseDraw() {
     var c = mealClose, el = $('meal-close'), cv = el && el.querySelector('canvas'), sc = $('scene'); if (!c || !cv || !sc) return;
     var dpr = window.devicePixelRatio || 1, n = Math.max(1, Math.floor(2 * dpr + 1e-6)), s = c.spr, w = s.w, hh = s.h;
@@ -5805,7 +5883,11 @@ var APP = (function () {
      가진 것 = shop 이 없는 물건 전부 (이번 판 전부터 있던 것 포함) + S.user.owned['갈래:id'] (산 날). 적는 곳은 ownItem 하나. 입고 있는가와는 따로다 (옛 빌드 탭이 모습을 기본으로 되돌려도 가진 것은 남는다) */
   var WARD_CATS = [['hair', '머리', 'hair'], ['outfit', '옷', 'body'], ['shoes', '신발', 'feet'], ['acc', '장식', 'head']];
   var LOOK_FRAME = { 'acc:scarf': 'body', 'acc:bag': 'body', 'acc:emperor_cape': 'body' };   /* 몸에 걸치는 장식은 몸 구도로 찍는다 */
-  var HAIR_FAMILY = { blonde: 'c-yellow', brown: 'c-brown', ink: 'c-black', silver: 'c-white', pink: 'c-pink', lime: 'c-green' };
+  var HAIR_FAMILY = { blonde: 'c-yellow', brown: 'c-brown', ink: 'c-black', silver: 'c-white', pink: 'c-pink', lime: 'c-green', scarlet: 'c-red', tangerine: 'c-orange', sky: 'c-blue', violet: 'c-purple', pine: 'c-green', plum: 'c-red' };
+  function hairFamily(id) {   /* 머리 색의 색 갈래: 장면 목록의 꼬리표 (c-…) 가 주인 · 2D 목록엔 꼬리표가 없어 위 표로 */
+    var x = partOf('hairColor', id), t = x && Array.isArray(x.tags) ? x.tags.filter(function (q) { return q.indexOf('c-') === 0; })[0] : null;
+    return t || HAIR_FAMILY[id] || null;
+  }
   function partOf(cat, id) { var l = playerParts()[cat] || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
   function ownedMap() { return isObj(S.user) && isObj(S.user.owned) ? S.user.owned : {}; }
   function isOwned(cat, id) { var x = partOf(cat, id); if (!x) return false; if (x.award) return !!ownedMap()[cat + ':' + id]; return !isObj(x.shop) || !!ownedMap()[cat + ':' + id]; }   /* 11-24: 상 (award) 은 받아야 가진다 — 가게 값이 없어도 */
@@ -5849,7 +5931,7 @@ var APP = (function () {
       var cat = k[0], x = partOf(cat, c[cat]); if (!x) return null;
       var tags = itemTagsNow(cat, x), hex = isObj(dy[cat]) ? dy[cat][x.id] : null, fam = null;
       if (typeof hex === 'string') DYES.forEach(function (d) { if (d[2] === hex.toLowerCase()) fam = 'c-' + d[0]; });
-      if (cat === 'hair') fam = HAIR_FAMILY[c.hairColor] || null;
+      if (cat === 'hair') fam = hairFamily(c.hairColor);
       if (fam) tags = tags.filter(function (t) { return t.indexOf('c-') !== 0; }).concat([fam]);
       return { cat: cat, id: x.id, name: x.name, tags: tags };
     }).filter(Boolean);
@@ -5860,7 +5942,7 @@ var APP = (function () {
   function lookNowWorn() { var c = Object.assign({}, S.settings.player); Object.keys(TRY || {}).forEach(function (k) { c[k] = TRY[k]; }); return normalizePlayer(c); }
   function tryApply() { if (scene && typeof scene.setPlayer === 'function') { try { scene.setPlayer(lookNowWorn()); } catch (e) { console.warn('[app] tryOn', e); } } }
   function tryOn(cat, id) {
-    if (!partOf(cat, id) || ['outfit', 'shoes', 'acc', 'hair'].indexOf(cat) < 0) return false;
+    if (!partOf(cat, id) || ['outfit', 'shoes', 'acc', 'hair', 'hairColor', 'bangs'].indexOf(cat) < 0) return false;   /* 11-28: 미용실 의자에서 머리 색 · 앞머리도 미리 */
     if (S.settings.player[cat] === id) { delete TRY[cat]; tryApply(); return true; }
     TRY[cat] = id; tryApply(); return true;
   }
@@ -5868,6 +5950,24 @@ var APP = (function () {
   function trying() { return Object.assign({}, TRY); }
   function wear(cat, id) { var ok = setPlayerPart(cat, id); if (ok) { delete TRY[cat]; tryApply(); } return ok; }
   document.addEventListener('ppol:room', function (e) { if (!(e && e.detail && e.detail.key) && Object.keys(TRY).length) tryOff(); });
+  /* 11-28 마을 미용실 (주인 결정 '마을에 미용실, 조개로' · 가게 갈래와의 약속): 미용실 목록이 읽는 것과 값을 받은 뒤 부르는 것.
+     salonCatalogue() → { styles: [{ id, name, price, owned }], colors: [{ id, name, hex, price, owned }] } — 목록 차례 그대로 (처음부터 가진 것이 앞). price = 조개 값 (처음부터 가진 것은 0).
+     salonBuy(kind, id) → true | false: kind = 'hairColor' | 'hair'. '가짐' 에만 적는다 (S.user.owned['갈래:id'] = 산 날, 옷과 같은 자리) — 조개를 빼고 입히는 것은 부른 쪽. 이미 가진 것은 그대로 true · 모르는 것은 false.
+     한 번 산 색은 옷장 (머리 → 색) 에서도 고른다. 아직 없는 색은 옷장에 이름과 자물쇠만 — 입어 보기 (tryOn('hairColor', id)) 와 사기는 미용실에서 */
+  var SALON_CATS = { hair: 'styles', hairColor: 'colors' };
+  function salonCatalogue() {
+    var P = playerParts(), out = {};
+    Object.keys(SALON_CATS).forEach(function (cat) {
+      out[SALON_CATS[cat]] = (P[cat] || []).filter(function (x) { return !x.award; }).map(function (x) {
+        var o = { id: x.id, name: x.name, price: isObj(x.shop) ? Math.max(0, x.shop.price | 0) : 0, owned: isOwned(cat, x.id) };
+        if (cat === 'hairColor') o.hex = x.hex || null;
+        return o;
+      });
+    });
+    return out;
+  }
+  function salonBuy(kind, id) { return Object.prototype.hasOwnProperty.call(SALON_CATS, kind) && typeof id === 'string' ? ownItem(kind, id) : false; }
+  document.addEventListener('ppol:salon-seat', function (e) { if (!(e && e.detail && e.detail.on)) ['hairColor', 'hair', 'bangs'].forEach(function (c) { if (TRY[c]) tryOff(c); }); });   /* 의자에서 일어나면 입혀 본 머리는 벗는다 (검증: 목록을 바깥 톡 · Esc 로 닫으면 목록의 닫힘 처리가 안 불려, 안 산 색이 방을 나갈 때까지 남았다) */
   function itemThumb(cat, id, sizePx) {   /* 그 물건 하나만 바꿔 입은 내 캐릭터 그림 (새 canvas · 32 px 의 정수 배) | null (2D 장면 · 모르는 물건) */
     if (!partOf(cat, id) || !lookCanShot()) return null;
     var fr = LOOK_FRAME[cat + ':' + id], k = Math.max(1, Math.round((+sizePx || 32) / 32)), look = {};
@@ -6290,7 +6390,7 @@ var APP = (function () {
     if (room.busy) return; room.busy = true; roomCardClose(); var tok = room.gen, here = function () { return tok === room.gen && room.key === 'clothes'; };
     var close = function (on) { if (!roomScene('playerCloseup')) return Promise.resolve(); try { return roomWait(scene.playerCloseup(on)); } catch (e) { return Promise.resolve(); } };
     var free = function () { if (tok === room.gen) room.busy = false; };
-    close(true).then(function () { if (!here()) return; roomSayAs('clothes', 'shop.mirror'); return roomPose('pose'); }).then(function () { return close(false); }).then(free, free);
+    close(true).then(function () { if (!here()) return; return roomPose('pose'); })   /* 12-01 P0-6: 거울 앞 자세가 대답 — 시침의 shop.mirror 줄은 부르지 않는다 (대본은 둔다) */.then(function () { return close(false); }).then(free, free);
   }
   function roomHop(from) {   /* 산 물건이 가방 (조개 꼬리표) 으로 폴짝 — 움직임 줄이기면 없음 */
     var bag = $('btn-bag'), mo = document.documentElement.getAttribute('data-motion');
@@ -6376,7 +6476,7 @@ var APP = (function () {
     if (nx > n) { var swap = 0; if (x.group) listLines().forEach(function (l) { if (l.x.group === x.group && l.x.key !== x.key) swap += l.n * l.x.price; });   /* 갈래마다 하나: 이걸 담으면 빠질 같은 갈래 것은 빼고 센다 (값 있는 새 색 A 를 담은 채 B 로 바꿀 때 A 값까지 더해 '모자라' 던 것) */
       var need = listTotal() - swap + (nx - n) * x.price, have = shopU().shells; if (need > have) { listSay('조개가 ' + (need - have) + '개 모자라'); var t = document.querySelector('#shop-list [data-key="' + x.key + '"] .ls-price'); furnShake(t || el); listHook('onShort', x, need - have); return; } }
     if (nx && x.group) LST.o.items().forEach(function (y) { if (y.group === x.group && y.key !== x.key) delete LST.cart[y.key]; });   /* 갈래마다 하나 (머리 모양 · 색) */
-    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listRender(); listHook('onChange');
+    LST.cart[x.key] = nx; if (!nx) delete LST.cart[x.key]; listSay(''); listHook('onChange'); listRender();   /* 12-01 (캐릭터 갈래 검토): 미리 입혀 본 (onChange — 미용실) 뒤에 줄을 그린다 — 머리 모양 줄 그림 (itemThumb) 이 지금 입어 보는 색으로 (예전엔 한 번 늦게: 하늘빛을 골라도 모양 그림은 금발) */
     if (nx > n) listHook('onPick', x);
   }
   function listHook(name, a, b) { var f = LST && LST.o[name]; if (typeof f === 'function') { try { f(a, b); } catch (e) { console.warn('[app] list ' + name, e); } } }   /* 목록을 쓰는 쪽의 고리 (onChange · onPick 담은 것 · onShort 모자란 것 · 모자란 수) */
@@ -6456,13 +6556,14 @@ var APP = (function () {
     if (!res || !res.got || !res.got.length) { listSay('못 샀어'); listRender(); return; }
     L.cart = {}; L.done = true; u = shopU();
     var paid = had - u.shells, rows = res.got.map(function (g) { return h('li', {}, [h('span', { class: 'shop-rc-name', text: g.x.name + (g.n > 1 ? ' ' + g.n + '개' : '') }), g.x.price ? shellAmt(g.n * g.x.price) : null]); });
-    var sum = h('p', { class: 'shop-rc-sum', tabindex: '-1' }, paid > 0 ? [shellAmt(paid), h('span', { text: ' 냈어' })] : [h('span', { text: '바꿨어' })]);
+    var names = res.got.map(function (g) { return g.x.name + (g.n > 1 ? ' ' + g.n + '개' : ''); }).join(' · ');
+    var sum = h('p', { class: 'shop-rc-sum', tabindex: '-1' }, [h('span', { class: 'sr-only', text: names + ' · ' })].concat(paid > 0 ? [shellAmt(paid), h('span', { text: ' 냈어' })] : [h('span', { text: '바꿨어' })]));   /* 12-01 (UI 피로 P0-5): 낭독기는 이 합계 줄 (포커스) 로 읽는다 — 산 물건 이름도 함께 (눈에는 위 영수증 줄이 보임) */
     L.host.textContent = ''; L.bodyEl = L.msgEl = L.btnsEl = L.purseEl = null;
     [h('div', { class: 'shop-rc-top' }, [shopSpr('ui.receipt', 0, 32), h('p', { class: 'bag-line shop-purse ls-purse' }, [shellAmt(u.shells)])]), h('ul', { class: 'shop-rc-list' }, rows), sum].forEach(function (k) { L.host.appendChild(k); });   /* 영수증의 조개 수는 세어 내리지만 낭독기에는 한 번만 (live 아님 — 합계 줄로 포커스) */
     if (L.card) { L.card.classList.add('receipt'); roomCardPlace(); }
     sum.focus({ preventScroll: true });
     var n = L.host.querySelector('.shop-purse .shell-n'); if (n) shopCount(had, u.shells, n);
-    toast(res.got.map(function (g) { return g.x.name; }).join(' · ') + (paid > 0 ? eulReul(res.got[res.got.length - 1].x.name) + ' 샀어' : euro(res.got[res.got.length - 1].x.name) + ' 바꿨어'));
+    /* 12-01 (UI 피로 P0-5): '… 샀어 / 바꿨어' 알림은 지웠다 — 같은 자리의 영수증 카드와 직원 대본 한 줄이 이미 말한다 (값 낸 순간 셋 → 둘) */
     if (L.o.onDone) { try { L.o.onDone(res, paid); } catch (e) { console.warn('[app] list done', e); } }
     L.rcT = setTimeout(function () { if (LST !== L) return; var back = L.card ? $(L.o.anchor) : null; listClose(); if (back && !back.hidden && back.offsetParent) back.focus({ preventScroll: true }); if (L.o.after) L.o.after(); }, 1500);   /* 가게 주인이 말하는 동안 보이게 */
   }
@@ -6498,7 +6599,7 @@ var APP = (function () {
       onDone: function (res, paid) {
         if (kind === 'clothes') { res.got.forEach(function (g) { var b = room.basket[g.x.key]; if (b && b.tried) { roomWear(g.x); delete room.basket[g.x.key]; } }); roomDress(); if (room.key) roomPose('pose'); }
         else { if (room.key) { var p = LST && LST.host.querySelector('.shop-rc-top canvas'); roomHop(p); } goodsShelfSync(); }
-        if (room.key) roomSayAs(kind, 'shop.pay', { shells: paid }); else shopSay('shop.thanks');
+        if (room.key) roomSayAs(kind, 'shop.pay'); else shopSay('shop.thanks');   /* 12-01 (P0-5): 조개 수 ({shells}) 는 안 넘긴다 — 영수증이 같은 수를 이미 보인다 (값을 안 넘기면 값 없는 줄) */
       },
       after: function () { if (host !== 'card') renderShop(); else { var cb = $('btn-room-counter'); if (cb && !cb.hidden) cb.focus({ preventScroll: true }); } } });
   }
@@ -6573,6 +6674,67 @@ var APP = (function () {
 
 
   /* [7-C] 카페 (메뉴 · 레코드 · 레시피 선물) */
+  /* 11-24 (주인: "뚜루 관련 메세지도 아래에 띄우면 사용자가 보는 화면에 거슬리는 거 같아서 (게임 할 때는 자꾸 아래에 글자가 떠서 신경쓰였음) 위에 띄우도록"):
+     문어 이야기 알림 (산책 행 알림 · 산책을 맺는 한 줄 · 문어 상태와 대답 알림 · '돌아왔어' 쪽지) 은 화면 위 — 위 띠 (상태 줄 · 아이콘 · 데모 · D+N · 조개) 밑, 그 밖의 위 물건 (달리기 점수 띠 · NPC 대사 · 쪽지) 과 안 겹치게.
+     다른 알림 (가게 · 카페 · 밭) 은 예전처럼 아래 */
+  function octToast(msg, raw) { toast(msg, raw, true); }
+  function toastTopOff(t) { setTimeout(function () { if (!t.classList.contains('show')) t.classList.remove('top'); }, 400); }   /* 사라지는 동안 자리가 튀지 않게 조금 뒤에 */
+  /* 자리 규칙 (갈래 U 에 넘김 — wip/round7/reports/C-r5.md '위 알림 자리'):
+     ① 화면 맨 위 (8px + 안전 영역) 에서 시작해 위 띠 (상태 줄 · 오른쪽 위 단추 묶음 · '데모' 꼬리표 · D+N · 조개 칩 · 저장 경고 · 떠 있는 '데모' 설명 말풍선 #tip) 밑 8px 로.
+     ② 그 아래 움직이는 것 — 먹는 동안의 큰 요리 그림 (#meal-close), N 의 마을 문어 말상자 (#npc-box), 장면 안 카드 (data-npc-avoid: S 의 계산대 목록 · 꼬리표 · 영수증 카드, F 의 콘테스트 카드 · 쇼 띠 — 공연장에선 위쪽), F 의 심사 점수 카드 (.ct-wplac), '돌아왔어' 쪽지 —
+        와 8px 띄워 겹치지 않는 가장 위 틈. 틈이 없으면 그것들 밑. 화면 밖으로는 안 나간다.
+     ③ 화면을 다 덮는 창 (달리기 · 좁은 화면의 콘테스트 시트) 안이면 그 창의 위 띠 (.rn-top · .ct-band) 와 그 안의 말상자만 본다. 비치는 창 (표지판 고르기) 은 뒤의 위 띠를 그대로 본다.
+     ④ 떠 있는 동안 0.25 초마다 다시 잰다 (topWatch) — 뒤에 뜬 말상자 · 카드도 피한다 */
+  function topSafe() { try { return cookSafe().t || 0; } catch (e) { return 0; } }   /* 화면 위 안전 영역 (노치 · 섬) */
+  function topClear(left, right, skip, page, hh) {   /* [left, right] 가로 칸에 높이 hh 가 들어갈 가장 위 y (뷰포트 px). page = 열린 창은 보지 않는다 (장면 안 쪽지 — 창 밑에 있다) */
+    var vh = window.innerHeight, vw = window.innerWidth, host = page ? null : openDialog(), hr = host ? host.getBoundingClientRect() : null;
+    var full = !!hr && hr.top <= 1 && hr.left <= 1 && hr.bottom >= vh - 1 && hr.right >= vw - 1;   /* 화면을 다 덮는 창 (달리기 · 좁은 화면의 콘테스트 시트): 그 뒤의 위 띠는 안 보이니 창의 위 띠만 */
+    if (full && /^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(host).backgroundColor)) full = false;   /* 비치는 창 (표지판 고르기 #travel-pick) 은 뒤의 위 띠가 그대로 보인다 */
+    var shown = function (e) {
+      if (!e || e === skip || e.hidden || (skip && skip.contains && skip.contains(e))) return null;
+      var r = e.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return null;
+      var cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) return null;
+      return r.right > left - 4 && r.left < right + 4 ? r : null;   /* 가로로 겹치는 것만 */
+    };
+    var els = full ? [] : ['status', 'scene-ctl', 'brain-tag', 'day-n', 'btn-bag', 'save-warn', 'meal-close'].map(function (id) { return $(id); });   /* meal-close = 먹는 동안의 큰 요리 그림 (장면 위쪽 가운데) */
+    var tip = $('tip'); if (!full && tip && tip.classList.contains('show')) els.push(tip);   /* '데모' · 등불 설명 말풍선 (떠 있을 때만) */
+    if (host) [].push.apply(els, host.querySelectorAll('.rn-top, .ct-band'));   /* 창의 위 띠: 달리기 점수 띠 · 콘테스트 간판 띠 */
+    ['npc-box', 'back-note'].forEach(function (id) { var e = $(id); if (e && (!full || host.contains(e))) els.push(e); });
+    if (!full) [].push.apply(els, document.querySelectorAll('#scene [data-npc-avoid], #ct-world .ct-wplac'));
+    var rs = els.map(shown).filter(Boolean), h = Math.max(0, hh || 0), y = 8 + topSafe(), moved = true, guard = 0;
+    while (moved && guard++ < 32) {   /* 가장 위 틈: 겹치는 것이 있으면 그 밑으로 내려 다시 본다 (위 띠도 같은 식 — 쌓인 2D 배치처럼 위 띠가 화면 위에 없으면 화면 맨 위에) */
+      moved = false;
+      rs.forEach(function (r) { if (r.bottom + 8 > y && r.top - 8 < y + h) { y = r.bottom + 8; moved = true; } });
+    }
+    return Math.max(8, Math.min(y, vh - h - 8));
+  }
+  var topTick = 0;
+  function topWatch() {   /* 위 알림 · 쪽지가 떠 있는 동안만 돈다 (0.25 초) */
+    if (topTick) return;
+    topTick = setInterval(function () {
+      var t = $('toast'), n = $('back-note'), on = false;
+      if (t && t.classList.contains('show') && t.classList.contains('top')) { toastTopPlace(t, true); on = true; }
+      if (n && !n.hidden && layoutOne()) { noteTopPlace(true); on = true; }
+      if (!on) { clearInterval(topTick); topTick = 0; }
+    }, 250);
+  }
+  function toastTopPlace(t, tick) {
+    var vw = window.innerWidth, w = t.offsetWidth, left = (vw - w) / 2, dpr = window.devicePixelRatio || 1;
+    var v = Math.round(topClear(left, left + w, t, false, t.offsetHeight) * dpr) / dpr + 'px';
+    if (t.style.getPropertyValue('--toast-t') !== v) t.style.setProperty('--toast-t', v);
+    if (!tick && !t.classList.contains('show')) { t.style.transition = 'none'; void t.offsetWidth; t.style.transition = ''; }   /* 위에서 내려오며 나타나게: 숨은 자리를 한 번에 위쪽 (css #toast.top) 으로 — 아니면 아래 알림의 숨은 자리 (아래쪽) 에서 전환이 이어져 밑에서 올라왔다 */
+    if (!tick) topWatch();
+  }
+  function noteTopPlace(tick) {   /* '돌아왔어' 쪽지: 장면 왼쪽 위 (위 띠 밑) */
+    var n = $('back-note'), sc = $('scene'); if (!n || n.hidden || !sc) return;
+    if (!layoutOne()) { n.style.removeProperty('--note-t'); return; }   /* 쌓인 2D 배치: 쪽지는 예전 자리 (장면 아래 왼쪽 — css). 위 자리는 한 화면 배치에서만 */
+    var sr = sc.getBoundingClientRect(), r = n.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+    var v = Math.round(Math.max(8, topClear(r.left, r.right, n, true, n.offsetHeight) - sr.top) * dpr) / dpr + 'px';
+    if (n.style.getPropertyValue('--note-t') !== v) n.style.setProperty('--note-t', v);
+    if (!tick) topWatch();
+  }
+  window.addEventListener('resize', function () { noteTopPlace(); toastRefit(); });
+  (function () { var bn = document.getElementById('back-note'); if (bn && window.ResizeObserver) new ResizeObserver(function () { noteTopPlace(); toastRefit(); }).observe(bn); })();   /* 쪽지 글은 조금 뒤에 채워진다 (noteBack) — 폭이 바뀌면 다시 (조개 칩 밑으로) */
   /* 11-21 카페 (docs/CAFE.md): 규칙은 js/cafe.js (CAFE), 음악은 js/cafe-music.js (CAFE_MUSIC). 여기는 화면만.
      - 카운터 단추 (#btn-cafe-counter, 갈래 V — 없을 수 있다) → 메뉴 시트 → 물음 ('시킬래') 뒤에만 조개가 나간다 (재봉틀과 같은 확인 줄 · 같은 0.6초 규칙).
      - 시킨 것은 화면 아래 쟁반 (#cafe-tray) 에 그림으로 나온다. 케이크 · 꼬치는 세 번 톡으로 먹는다. 다 먹으면 갈래 T 의 APP.recipeEat (없으면 세기만 한다 — 없는 레시피를 받았다고 말하지 않는다).
@@ -7138,6 +7300,7 @@ var APP = (function () {
         if (top + hh > lim) top = Math.max(floor, lim - hh);
       }
     }
+    else if (npcBubble(box, floor, dpr)) return;   /* 12-01 (주인): 말하는 문어가 화면에 보이면 머리 위 말풍선 — 아니면 아래 대사창 */
     else {
       top = Math.max(floor, Math.min(vh, r.bottom) - hh - 12);
       /* 11-24 (넷째 점검): 발자국 손잡이 (#stick) · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것) */
@@ -7170,8 +7333,55 @@ var APP = (function () {
         if (!hit(up)) top = up;
         else for (var yy = up + 8; yy < top; yy += 8) if (!hit(yy)) { top = yy; break; }
       }
+      /* 12-01 (갈래 S 넘겨받음): 위아래 어디도 비지 않으면 (가로 화면에서 미용실 목록 같은 카드가 세로를 다 채울 때) 카드 옆으로 비켜 선다 — 좁혀서 (180px 까지) 왼쪽 · 오른쪽 넓은 쪽부터 */
+      if (cards.length && hit(top)) {
+        var keep = [w, left, hh, top], L0 = Math.max(0, r.left) + 8, R0 = Math.min(vw, r.right) - 8, near = cards.filter(function (c) { return c.right > keep[1] && c.left < keep[1] + keep[0]; });
+        var blk = cards.slice(); ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]')) blk.push(e.getBoundingClientRect()); });
+        var bl = Math.min.apply(null, near.map(function (c) { return c.left; })), br = Math.max.apply(null, near.map(function (c) { return c.right; }));
+        var sides = [[L0, bl - 8], [br + 8, R0]].filter(function (q) { return q[1] - q[0] >= 180; }).sort(function (a, b2) { return (b2[1] - b2[0]) - (a[1] - a[0]); }), placed = false;
+        sides.some(function (q) {
+          w = Math.min(420, q[1] - q[0]); box.style.width = w + 'px'; hh = box.offsetHeight; left = q[0] + (q[1] - q[0] - w) / 2;
+          var clear = function (y) { return !blk.some(function (c) { return c.right > left && c.left < left + w && c.bottom > y - 28 && c.top < y + hh; }); };
+          for (var y2 = Math.max(floor, Math.min(vh, r.bottom) - hh - 12); y2 >= floor; y2 -= 8) if (clear(y2)) { top = y2; placed = true; return true; }
+          return false;
+        });
+        if (!placed) { w = keep[0]; left = keep[1]; hh = keep[2]; top = keep[3]; box.style.width = w + 'px'; }
+      }
     }
     box.style.left = (Math.round(left * dpr) / dpr) + 'px'; box.style.top = (Math.round(top * dpr) / dpr) + 'px';
+  }
+  /* 12-01 (주인: "말하는 문어가 화면에 보이면 머리 위 말풍선, 안 보이거나 가려지면 지금 대사창"). 같은 #npc-box 를 말풍선 꼴 (.bubble) 로 — 이름표 '이름 · 대본' ·
+     읽기 (aria-live) · 누르면 다음 · Esc 는 그대로. 한 줄 14자쯤 두 줄 (풍선 하나 28자 — docs/NPC.md). 이럴 때만 말풍선: 그 문어가 지금 보이는 장소에 그려져 있고,
+     머리가 장면 안 · 상태 줄 칸 아래에 있고, 말풍선 (이름표 포함) 이 화면 안이며 카드 (data-npc-avoid) · 발자국 손잡이 · 큰 단추 · 알림을 덮지 않고, 그 문어도 카드에 가려 있지 않을 때.
+     창 (시트) 이 열려 있으면 늘 대사창. 말풍선은 문어를 따라간다 (npcFollow — 걷기 · 화면 밀기) */
+  function npcBubble(box, floor, dpr) {
+    var run = npcNow; if (!run || box.parentNode !== document.body) { box.classList.remove('bubble'); return false; }
+    var me = npcWhere(run.ln.id), vw = window.innerWidth, vh = window.innerHeight;
+    var no = function () { box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); return false; };
+    if (!me) return no();
+    var sr = me.sr, sL = Math.max(0, sr.left), sR = Math.min(vw, sr.right), sB = Math.min(vh, sr.bottom);
+    if (me.hx < sL + 4 || me.hx > sR - 4 || me.sy < floor || me.sy > sB - 8) return no();   /* 머리가 장면 밖 · 상태 줄 칸 위 */
+    box.classList.add('bubble'); box.style.width = '';
+    var bw = box.offsetWidth, bh = box.offsetHeight, left = Math.min(Math.max(me.hx - bw / 2, sL + 8), sR - 8 - bw), top = me.hy - bh - 12;
+    if (left < sL + 4 || top - 26 < floor - 28 || top + bh > vh - 4) return no();   /* floor 는 상태 줄 칸 아래 + 대사창 이름표 자리 (32) — 말풍선은 이름표 (26) 가 상태 줄 칸 4px 아래까지 */
+    var rects = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid]'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });
+    var covered = rects.some(function (c) { return me.sx > c.left && me.sx < c.right && me.sy > c.top && me.sy < c.bottom; });   /* 문어가 카드에 가려 있다 */
+    ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]')) rects.push(e.getBoundingClientRect()); });
+    var t = $('toast'); if (t && t.classList.contains('show') && t.parentNode === document.body) rects.push(t.getBoundingClientRect());
+    var hitAny = rects.some(function (c) { return c.width && c.right > left && c.left < left + bw && c.bottom > top - 28 && c.top < top + bh + 10; });
+    if (covered || hitAny) return no();
+    box.style.setProperty('--tail-x', Math.round(Math.min(Math.max(me.hx - left, 14), bw - 14)) + 'px');
+    box.style.left = (Math.round(left * dpr) / dpr) + 'px'; box.style.top = (Math.round(top * dpr) / dpr) + 'px';
+    return true;
+  }
+  var npcFollowRaf = 0;
+  function npcFollow(run) {   /* 말이 떠 있는 동안 말풍선이 문어를 따라간다 (대사창일 땐 열 장에 한 번 — 문어가 화면에 들어오면 말풍선으로) */
+    cancelAnimationFrame(npcFollowRaf); var n = 0;
+    (function step() {
+      var box = $('npc-box'); if (npcNow !== run || !box || box.hidden) return;
+      if (box.parentNode === document.body && (box.classList.contains('bubble') || ++n % 10 === 0)) npcPlace(box);
+      npcFollowRaf = requestAnimationFrame(step);
+    })();
   }
   function npcMarkSet(id, on) { if (scene && typeof scene.npcMark === 'function') { try { scene.npcMark(id, on); } catch (e) { /* 장면 쪽 문제는 말을 막지 않는다 */ } } }
   function npcShow() {
@@ -7184,7 +7394,7 @@ var APP = (function () {
     $('npc-tag').textContent = run.ln.tag; $('npc-text').textContent = text;
     $('npc-next').setAttribute('aria-label', run.i < run.ln.bubbles.length - 1 ? '다음 말' : '말 닫기');
     box.setAttribute('data-npc', run.ln.id); box.setAttribute('data-more', run.i < run.ln.bubbles.length - 1 ? '1' : '0');
-    npcPlace(box);
+    npcPlace(box); npcFollow(run);
     if (host !== document.body) [200, 420].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box.parentNode === host) npcPlace(box); }, ms); });   /* 11-24: 시트가 다 올라온 뒤 다시 잰다 (올라오는 동안 재면 8~24px 낮게 놓였다) */
     clearTimeout(npcTimer);
     var th = window.__ppolTest; if (th && typeof th === 'object' && th.npcHold) return;   /* 11-22 테스트 훅: 읽을 시간이 지나도 저절로 넘기지 않는다 (느린 기계에서 시험이 확인하는 사이 닫히지 않게) */
@@ -7197,7 +7407,7 @@ var APP = (function () {
     if (box) {
       var had = box.contains(document.activeElement);
       try { if (box.matches(':popover-open')) box.hidePopover(); } catch (e) { /* popover 없음 */ }
-      box.removeAttribute('popover'); box.hidden = true; $('npc-tag').textContent = ''; $('npc-text').textContent = '';
+      box.removeAttribute('popover'); box.hidden = true; box.classList.remove('bubble'); $('npc-tag').textContent = ''; $('npc-text').textContent = ''; cancelAnimationFrame(npcFollowRaf);
       if (box.parentNode !== document.body) document.body.appendChild(box);
       if (had && run.opener && run.opener.focus && document.contains(run.opener)) { try { run.opener.focus({ preventScroll: true }); } catch (e) { run.opener.focus(); } }
     }
@@ -7205,8 +7415,10 @@ var APP = (function () {
     run.res(!!done);
   }
   /* 계약 C7: APP.npcSay(id, key, vars) → Promise<boolean> (줄을 끝까지 봤으면 true · 접혔거나 보일 수 없으면 false). 갈래는 차례로 돈다 (같은 줄이 연달아 안 나오게 — 난수 없음) */
+  var npcGateSt = { visit: {}, day: '', daySaid: {} };   /* 12-01 P0-6: 직원 말 줄이기 (NPC.gate) — 방에 들고 나면 visit 을 비운다 */
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
+    if (typeof NPCR.gate === 'function' && !NPCR.gate(npcGateSt, id, key, todayKey())) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
@@ -7225,9 +7437,10 @@ var APP = (function () {
       var hall = typeof scene.inRoom === 'function' && scene.inRoom() === 'hall';
       w = (hall && NPC_JUDGE[id] ? scene.npcWhere(NPC_JUDGE[id]) : null) || scene.npcWhere(id);
       if (!w) return null;
-      var q = scene.project(w.x, w.y + 0.35, w.z), sr = $('scene').getBoundingClientRect();
+      var q = scene.project(w.x, w.y + 0.35, w.z), sr = $('scene').getBoundingClientRect(), hq = scene.project(w.x, w.y + 1.15, w.z);   /* hq: 머리 위 (12-01 말풍선 꼬리 끝) */
       if (!q || !isFinite(q.x) || !isFinite(q.y)) return null;
-      return { x: w.x, y: w.y, z: w.z, sx: sr.left + q.x, sy: sr.top + q.y, hall: hall };
+      if (!hq || !isFinite(hq.x) || !isFinite(hq.y)) hq = { x: q.x, y: q.y - 40 };
+      return { x: w.x, y: w.y, z: w.z, sx: sr.left + q.x, sy: sr.top + q.y, hx: sr.left + hq.x, hy: sr.top + hq.y, hall: hall, sr: sr };
     } catch (e) { return null; }
   }
   function npcLook(run, again) {   /* again: 0.45 s 뒤 한 번 더 본다 (그 사이 화면이 되돌아가는 중이었으면 — 앞 말의 roomHome — 처음 잰 자리는 가는 길의 자리다) */
@@ -7236,12 +7449,14 @@ var APP = (function () {
     if (w.hall || document.querySelector('#scene [data-npc-avoid]:not([hidden])')) return false;
     var box = $('npc-box'), br = box && !box.hidden ? box.getBoundingClientRect() : null, vw = window.innerWidth, vh = window.innerHeight, top = 0;
     ['status', 'brain-tag', 'btn-bag', 'scene-ctl'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth) { var r = e.getBoundingClientRect(); if (r.bottom < vh / 2) top = Math.max(top, r.bottom); } });
-    var low = br && br.top > vh / 2 ? br.top - 28 : vh;
-    if (w.sx >= vw * 0.2 && w.sx <= vw * 0.8 && w.sy >= top + 40 && w.sy <= low - 24) {   /* 이미 잘 보인다 */
+    var low = br && br.top > vh / 2 && !box.classList.contains('bubble') ? br.top - 28 : vh, ROOM = 124;   /* ROOM: 머리 위 말풍선 (이름표 26 · 두 줄 76 · 꼬리 12 · 틈) 자리 — 12-01 */
+    if (w.sx >= vw * 0.2 && w.sx <= vw * 0.8 && w.hy >= top + ROOM && w.sy <= low - 24) {   /* 이미 잘 보인다 (머리 위에 말풍선 자리까지) */
       if (!again) setTimeout(function () { if (npcNow === run) { npcLook(run, true); if (box && !box.hidden) npcPlace(box); } }, 450);
       return false;
     }
-    var ok = false; try { ok = !!scene.roomFocus(w.x, w.z, w.y + 0.4); } catch (e) { ok = false; }
+    /* 그 문어를 위에서 3분의 1 쯤에 — 단 머리 위에 말풍선 자리가 남게 (가로 화면처럼 낮은 화면에선 맞출 점을 머리보다 위로 잡아 문어가 그만큼 내려앉게) */
+    var pxm = (w.sy - w.hy) / 0.8, yT = w.sr.top + w.sr.height / 3, lift = pxm > 5 ? Math.max(0, (top + ROOM - yT) / pxm) : 0;
+    var ok = false; try { ok = !!scene.roomFocus(w.x, w.z, lift > 0 ? w.y + 1.15 + lift : w.y + 0.4); } catch (e) { ok = false; }
     if (ok) { npcLooked = true; [320, 700].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box && !box.hidden) npcPlace(box); }, ms); }); }
     return ok;
   }
@@ -7377,6 +7592,7 @@ var APP = (function () {
     document.addEventListener('close', function () { if (npcNow) npcEnd(false); }, true);   /* 말이 떠 있던 창이 닫히면 말도 접는다 */
     window.addEventListener('resize', function () { var box = $('npc-box'); if (npcNow && box) npcPlace(box); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) npcSync(); });
+    window.addEventListener('ppol:room', function () { npcGateSt.visit = {}; }, true);   /* 12-01: 들름이 바뀌면 같은 열쇠를 다시 센다 — 창의 붙잡기 단계라 다른 갈래의 들어올 때 말 (shop.enter …) 보다 먼저 비운다 */
     document.addEventListener('ppol:room', function (e) { if (npcNow && !(npcNow.at >= e.timeStamp)) npcEnd(false); });   /* 방에 들어가거나 나왔다 (W): 그 전부터 떠 있던 말만 접는다 — 같은 방 바뀜에 다른 갈래가 부른 들어올 때 · 나갈 때 말은 (듣는 순서와 상관없이) 살린다 */
     setInterval(npcSync, 60000);   /* 열어 둔 채 날이 바뀌면 */
     var bd = $('btn-plaza-board'); if (bd) bd.addEventListener('click', openStory);
@@ -7589,7 +7805,15 @@ var APP = (function () {
     var e = CT.today(S.user, dk);
     return e ? [logRow(CT.TEXT.label, CT.logLine(e), 'ct-row', false)] : [];
   }
-  function ctLogSync() { renderLog(); }
+  function ctLogSync() {
+    if (!busy) { renderLog(); return; }
+    /* 11-24 (검토 · 둘째 검토): 공개 중 (산책 · 귀가 기다림) 엔 로그를 다시 짓지 않고 콘테스트 한 줄만 맞춘다 — 다시 지으면 아직 안 보인 귀가 행이 먼저 나오고,
+       끝난 뒤 통째로 지으면 방금 본 줄이 사라지거나 자정 넘김이 지킴 (checkDay 의 2분) 없이 일어난다. 다음에 다시 지을 때 제자리 (맨 끝) 로 간다 */
+    var sec = ensureTodaySection(); if (!sec) return;
+    [].forEach.call(sec.querySelectorAll('.lrow.ct-row'), function (r) { r.remove(); });
+    ctDayRows(tripsOn(todayKey())).forEach(function (r) { sec.appendChild(r); });
+    scrollLog();
+  }
   function openContest() {
     var d = $('contest-sheet'); if (!d || !ctApi() || !ctCats().length) return false;   /* 꼬리표 달린 옷 목록이 없으면 (P 갈래 없음 · 깨짐) 열지 않는다 */
     var fresh = !d.open; if (fresh) ctOpenedAt = performance.now();
@@ -7698,7 +7922,10 @@ var APP = (function () {
     ['status', 'brain-tag', 'btn-bag'].forEach(function (id) { var o = $(id); if (!o || o.hidden || !o.offsetParent) return; var q = o.getBoundingClientRect(); if (q.bottom > sr.top && q.top < sr.top + sr.height / 3) top = Math.max(top, Math.round(q.bottom - sr.top) + 8); });   /* 장면 위에 얹힌 상태 줄 · '데모' 표시 · 조개 칩 아래로 */
     el.style.bottom = 'auto'; el.style.top = top + 'px'; el.classList.add('top');
   }
-  function ctCardClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wcard, .ct-whud')).forEach(function (el) { el.remove(); }); }
+  function ctCardClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wcard, .ct-whud')).forEach(function (el) { el.remove(); }); ctHudMark(); }
+  function ctHudMark() {   /* 12-01 P0-8: 쇼 띠 (.ct-whud) 가 뜬 동안만 html.contest-live — 윗줄 오늘 · 앨범 · 망치 · 등불을 숨긴다 (CSS · visibility). 띠를 붙이는 곳 · 지우는 곳 (ctCardClear) 에서 부른다 */
+    var w = ctWorld; document.documentElement.classList.toggle('contest-live', !!(w && document.contains(w) && w.querySelector('.ct-whud')));
+  }
   function ctPlacClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wplac')).forEach(function (el) { el.remove(); }); }
   function ctWorldCard(kind, kids) {   /* 장면 아래쪽에 놓이는 종이 카드 (대사창은 이 카드를 피해 위로 뜬다 — data-npc-avoid) */
     var host = ctHost(); if (!host) return null;
@@ -7783,7 +8010,7 @@ var APP = (function () {
     var L = ctL = { stage: 'start', n: 0, skip: false, done: false, entry: e }, live = function () { return ctL === L && !L.skip; };
     ctSceneKey = null; ctSceneCall('stageDress', true);
     var hud = h('div', { class: 'ct-whud', 'data-npc-avoid': '' }, [h('span', { class: 'ct-rule', text: CT.TEXT.rule }), ctWBtn('ct-w-skip', CT.TEXT.skip, '', function () { ctLiveEnd(L); })]);
-    host.appendChild(hud); ctDock(hud);
+    host.appendChild(hud); ctDock(hud); ctHudMark();
     ctSayAs(CT_JUDGES[0], 'contest.start');
     (function run() {
       var seq = Promise.resolve().then(function () { return ctWaitMs(700); });
@@ -7874,7 +8101,7 @@ var APP = (function () {
     get mealClose() { return mealClose ? { dish: mealClose.dish, eaten: mealClose.eaten.slice(), line: mealClose.line } : null; },
 
     /* [7-P] */
-    wardrobe: wardrobe, wearing: wearing, itemThumb: itemThumb, ownItem: ownItem, isOwned: isOwned, tryOn: tryOn, tryOff: tryOff, trying: trying, wear: wear,
+    wardrobe: wardrobe, wearing: wearing, itemThumb: itemThumb, ownItem: ownItem, isOwned: isOwned, tryOn: tryOn, tryOff: tryOff, trying: trying, wear: wear, salonCatalogue: salonCatalogue, salonBuy: salonBuy,
 
     /* [7-W] */
     goPlace: goPlace, travelOpen: travelOpen,
@@ -7887,6 +8114,7 @@ var APP = (function () {
     get shopRoom() { return { key: room.key, basket: Object.keys(room.basket), tried: Object.keys(room.basket).filter(function (k) { return room.basket[k].tried; }), card: room.card ? room.card.className : null }; },
 
     /* [7-C] */
+    get homeWaiting() { return homeWaitOn; },   /* 11-24 (테스트 · 도구): 캐릭터가 밖이라 귀가 장면을 미루는 중인가 */
     openCafe: openCafe, openRecords: openRecords, cafeStand: cafeStand, cafeSeatTap: cafeSeatTap, cafeCounterTap: cafeCounterTap, cafePlateTap: cafePlateTap,
     get cafe() { return { seated: cafeSeated, ask: cafeAsk, stage: cafeRoom.stage, card: cafeRoom.card, lp: cafeLp.id, sound: cafeLp.sound, music: window.CAFE_MUSIC ? CAFE_MUSIC.state() : null }; },   /* 카페 (테스트 · 도구): 앉았는가 · 묻는 메뉴 · 올린 판 · 소리가 나는가 */
 
