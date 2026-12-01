@@ -5733,12 +5733,23 @@ var APP = (function () {
   function annMark(on) { if (ANN) ANN.on = !!on; }
   function rowLab(row) { var l = row && row.querySelector('.ltool'); return l ? l.textContent : ''; }
   function rowKind(row) { return row.querySelector('.lby') ? 'answer' : ANN_STATE.indexOf(rowLab(row)) >= 0 ? 'state' : 'story'; }
-  function rowSay(row) { var txt = row.querySelector('.ltext'), out = document.createElement('span'), lab = rowLab(row); if (txt) rowLine(txt, out); return (lab ? lab + ' · ' : '') + out.textContent.replace(/\s+/g, ' ').trim(); }
+  function rowSay(row) {   /* 낭독기 한 줄 (노드): 남의 글 표시 (data-raw — 모델이 쓴 말 · 위키 제목) 는 그대로 옮긴다. 12-01: 평문으로 펴면 모델 말의 이모지가 표시 없이 #say-live 에 들어갔다 (스모크 U) */
+    var txt = row.querySelector('.ltext'), out = document.createElement('span'), lab = rowLab(row);
+    if (lab) out.appendChild(document.createTextNode(lab + ' · '));
+    if (txt) rowLine(txt, out);
+    [].forEach.call(out.childNodes, function (n) { if (n.nodeType === 3) n.nodeValue = n.nodeValue.replace(/\s+/g, ' '); });
+    return out;
+  }
+  function liveSet(v) {   /* #say-live 에 한 줄 — 글이면 그대로, 노드면 (data-raw 칸째) 복사해 넣는다 */
+    var sl = $('say-live'); if (!sl || !v) return;
+    if (typeof v === 'string') { sl.textContent = v; return; }
+    sl.textContent = ''; sl.appendChild(v.cloneNode(true));
+  }
   function annPlain(node) { var m = node && node.msg; return Array.isArray(m) ? m.map(function (x) { return typeof x === 'string' ? x : x && x.textContent || ''; }).join('') : String(m || ''); }
   function annSay(text) {   /* 낭독기 한 줄 — 창이 열린 동안엔 닫을 때 (annClosed) */
     if (!text) return;
     if (openDialog()) { ANN.miss = text; return; }
-    var sl = $('say-live'); if (sl) sl.textContent = text;
+    liveSet(text);
   }
   function rowTale(row) {   /* 12-01: 산책을 공개하는 동안의 귀가 · 방 · 요약 줄도 — 귀가 요약 한 장 (walkNotice) 에 든다. 그 셋은 낭독기에도 요약 한 번만 (같은 말을 두 번 읽지 않게) */
     var lab = rowLab(row), sum = !!revealing && (lab === '귀가' || lab === '방' || lab === '요약');
@@ -5803,7 +5814,7 @@ var APP = (function () {
     var line = ANN.home ? homeLine() : ANN.miss;
     ANN.home = false; ANN.miss = null;
     if (ANN.held) { annFlush(); return; }
-    if (line) { var sl = $('say-live'); if (sl) sl.textContent = line; }
+    if (line) liveSet(line);
   }
   /* 알림 길이: 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s (선물 대답 40자가 2.5 s 에 사라지고 정직 꼬리가 맨 끝이던 것). 낭독기 전용 글 (sr-only) 은 세지 않는다 */
   function toastMs(t) {
