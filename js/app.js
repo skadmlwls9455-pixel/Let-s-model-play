@@ -7040,6 +7040,7 @@ var APP = (function () {
         if (top + hh > lim) top = Math.max(floor, lim - hh);
       }
     }
+    else if (npcBubble(box, floor, dpr)) return;   /* 12-01 (주인): 말하는 문어가 화면에 보이면 머리 위 말풍선 — 아니면 아래 대사창 */
     else {
       top = Math.max(floor, Math.min(vh, r.bottom) - hh - 12);
       /* 11-24 (넷째 점검): 발자국 손잡이 (#stick) · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것) */
@@ -7089,6 +7090,39 @@ var APP = (function () {
     }
     box.style.left = (Math.round(left * dpr) / dpr) + 'px'; box.style.top = (Math.round(top * dpr) / dpr) + 'px';
   }
+  /* 12-01 (주인: "말하는 문어가 화면에 보이면 머리 위 말풍선, 안 보이거나 가려지면 지금 대사창"). 같은 #npc-box 를 말풍선 꼴 (.bubble) 로 — 이름표 '이름 · 대본' ·
+     읽기 (aria-live) · 누르면 다음 · Esc 는 그대로. 한 줄 14자쯤 두 줄 (풍선 하나 28자 — docs/NPC.md). 이럴 때만 말풍선: 그 문어가 지금 보이는 장소에 그려져 있고,
+     머리가 장면 안 · 상태 줄 칸 아래에 있고, 말풍선 (이름표 포함) 이 화면 안이며 카드 (data-npc-avoid) · 발자국 손잡이 · 큰 단추 · 알림을 덮지 않고, 그 문어도 카드에 가려 있지 않을 때.
+     창 (시트) 이 열려 있으면 늘 대사창. 말풍선은 문어를 따라간다 (npcFollow — 걷기 · 화면 밀기) */
+  function npcBubble(box, floor, dpr) {
+    var run = npcNow; if (!run || box.parentNode !== document.body) { box.classList.remove('bubble'); return false; }
+    var me = npcWhere(run.ln.id), vw = window.innerWidth, vh = window.innerHeight;
+    var no = function () { box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); return false; };
+    if (!me) return no();
+    var sr = me.sr, sL = Math.max(0, sr.left), sR = Math.min(vw, sr.right), sB = Math.min(vh, sr.bottom);
+    if (me.hx < sL + 4 || me.hx > sR - 4 || me.sy < floor || me.sy > sB - 8) return no();   /* 머리가 장면 밖 · 상태 줄 칸 위 */
+    box.classList.add('bubble'); box.style.width = '';
+    var bw = box.offsetWidth, bh = box.offsetHeight, left = Math.min(Math.max(me.hx - bw / 2, sL + 8), sR - 8 - bw), top = me.hy - bh - 12;
+    if (left < sL + 4 || top - 26 < floor - 28 || top + bh > vh - 4) return no();   /* floor 는 상태 줄 칸 아래 + 대사창 이름표 자리 (32) — 말풍선은 이름표 (26) 가 상태 줄 칸 4px 아래까지 */
+    var rects = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid]'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });
+    var covered = rects.some(function (c) { return me.sx > c.left && me.sx < c.right && me.sy > c.top && me.sy < c.bottom; });   /* 문어가 카드에 가려 있다 */
+    ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]')) rects.push(e.getBoundingClientRect()); });
+    var t = $('toast'); if (t && t.classList.contains('show') && t.parentNode === document.body) rects.push(t.getBoundingClientRect());
+    var hitAny = rects.some(function (c) { return c.width && c.right > left && c.left < left + bw && c.bottom > top - 28 && c.top < top + bh + 10; });
+    if (covered || hitAny) return no();
+    box.style.setProperty('--tail-x', Math.round(Math.min(Math.max(me.hx - left, 14), bw - 14)) + 'px');
+    box.style.left = (Math.round(left * dpr) / dpr) + 'px'; box.style.top = (Math.round(top * dpr) / dpr) + 'px';
+    return true;
+  }
+  var npcFollowRaf = 0;
+  function npcFollow(run) {   /* 말이 떠 있는 동안 말풍선이 문어를 따라간다 (대사창일 땐 열 장에 한 번 — 문어가 화면에 들어오면 말풍선으로) */
+    cancelAnimationFrame(npcFollowRaf); var n = 0;
+    (function step() {
+      var box = $('npc-box'); if (npcNow !== run || !box || box.hidden) return;
+      if (box.parentNode === document.body && (box.classList.contains('bubble') || ++n % 10 === 0)) npcPlace(box);
+      npcFollowRaf = requestAnimationFrame(step);
+    })();
+  }
   function npcMarkSet(id, on) { if (scene && typeof scene.npcMark === 'function') { try { scene.npcMark(id, on); } catch (e) { /* 장면 쪽 문제는 말을 막지 않는다 */ } } }
   function npcShow() {
     var box = $('npc-box'), run = npcNow; if (!box || !run) return;
@@ -7100,7 +7134,7 @@ var APP = (function () {
     $('npc-tag').textContent = run.ln.tag; $('npc-text').textContent = text;
     $('npc-next').setAttribute('aria-label', run.i < run.ln.bubbles.length - 1 ? '다음 말' : '말 닫기');
     box.setAttribute('data-npc', run.ln.id); box.setAttribute('data-more', run.i < run.ln.bubbles.length - 1 ? '1' : '0');
-    npcPlace(box);
+    npcPlace(box); npcFollow(run);
     if (host !== document.body) [200, 420].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box.parentNode === host) npcPlace(box); }, ms); });   /* 11-24: 시트가 다 올라온 뒤 다시 잰다 (올라오는 동안 재면 8~24px 낮게 놓였다) */
     clearTimeout(npcTimer);
     var th = window.__ppolTest; if (th && typeof th === 'object' && th.npcHold) return;   /* 11-22 테스트 훅: 읽을 시간이 지나도 저절로 넘기지 않는다 (느린 기계에서 시험이 확인하는 사이 닫히지 않게) */
@@ -7113,7 +7147,7 @@ var APP = (function () {
     if (box) {
       var had = box.contains(document.activeElement);
       try { if (box.matches(':popover-open')) box.hidePopover(); } catch (e) { /* popover 없음 */ }
-      box.removeAttribute('popover'); box.hidden = true; $('npc-tag').textContent = ''; $('npc-text').textContent = '';
+      box.removeAttribute('popover'); box.hidden = true; box.classList.remove('bubble'); $('npc-tag').textContent = ''; $('npc-text').textContent = ''; cancelAnimationFrame(npcFollowRaf);
       if (box.parentNode !== document.body) document.body.appendChild(box);
       if (had && run.opener && run.opener.focus && document.contains(run.opener)) { try { run.opener.focus({ preventScroll: true }); } catch (e) { run.opener.focus(); } }
     }
@@ -7143,9 +7177,10 @@ var APP = (function () {
       var hall = typeof scene.inRoom === 'function' && scene.inRoom() === 'hall';
       w = (hall && NPC_JUDGE[id] ? scene.npcWhere(NPC_JUDGE[id]) : null) || scene.npcWhere(id);
       if (!w) return null;
-      var q = scene.project(w.x, w.y + 0.35, w.z), sr = $('scene').getBoundingClientRect();
+      var q = scene.project(w.x, w.y + 0.35, w.z), sr = $('scene').getBoundingClientRect(), hq = scene.project(w.x, w.y + 1.15, w.z);   /* hq: 머리 위 (12-01 말풍선 꼬리 끝) */
       if (!q || !isFinite(q.x) || !isFinite(q.y)) return null;
-      return { x: w.x, y: w.y, z: w.z, sx: sr.left + q.x, sy: sr.top + q.y, hall: hall };
+      if (!hq || !isFinite(hq.x) || !isFinite(hq.y)) hq = { x: q.x, y: q.y - 40 };
+      return { x: w.x, y: w.y, z: w.z, sx: sr.left + q.x, sy: sr.top + q.y, hx: sr.left + hq.x, hy: sr.top + hq.y, hall: hall, sr: sr };
     } catch (e) { return null; }
   }
   function npcLook(run, again) {   /* again: 0.45 s 뒤 한 번 더 본다 (그 사이 화면이 되돌아가는 중이었으면 — 앞 말의 roomHome — 처음 잰 자리는 가는 길의 자리다) */
@@ -7154,12 +7189,14 @@ var APP = (function () {
     if (w.hall || document.querySelector('#scene [data-npc-avoid]:not([hidden])')) return false;
     var box = $('npc-box'), br = box && !box.hidden ? box.getBoundingClientRect() : null, vw = window.innerWidth, vh = window.innerHeight, top = 0;
     ['status', 'brain-tag', 'btn-bag', 'scene-ctl'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth) { var r = e.getBoundingClientRect(); if (r.bottom < vh / 2) top = Math.max(top, r.bottom); } });
-    var low = br && br.top > vh / 2 ? br.top - 28 : vh;
-    if (w.sx >= vw * 0.2 && w.sx <= vw * 0.8 && w.sy >= top + 40 && w.sy <= low - 24) {   /* 이미 잘 보인다 */
+    var low = br && br.top > vh / 2 && !box.classList.contains('bubble') ? br.top - 28 : vh, ROOM = 124;   /* ROOM: 머리 위 말풍선 (이름표 26 · 두 줄 76 · 꼬리 12 · 틈) 자리 — 12-01 */
+    if (w.sx >= vw * 0.2 && w.sx <= vw * 0.8 && w.hy >= top + ROOM && w.sy <= low - 24) {   /* 이미 잘 보인다 (머리 위에 말풍선 자리까지) */
       if (!again) setTimeout(function () { if (npcNow === run) { npcLook(run, true); if (box && !box.hidden) npcPlace(box); } }, 450);
       return false;
     }
-    var ok = false; try { ok = !!scene.roomFocus(w.x, w.z, w.y + 0.4); } catch (e) { ok = false; }
+    /* 그 문어를 위에서 3분의 1 쯤에 — 단 머리 위에 말풍선 자리가 남게 (가로 화면처럼 낮은 화면에선 맞출 점을 머리보다 위로 잡아 문어가 그만큼 내려앉게) */
+    var pxm = (w.sy - w.hy) / 0.8, yT = w.sr.top + w.sr.height / 3, lift = pxm > 5 ? Math.max(0, (top + ROOM - yT) / pxm) : 0;
+    var ok = false; try { ok = !!scene.roomFocus(w.x, w.z, lift > 0 ? w.y + 1.15 + lift : w.y + 0.4); } catch (e) { ok = false; }
     if (ok) { npcLooked = true; [320, 700].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box && !box.hidden) npcPlace(box); }, ms); }); }
     return ok;
   }

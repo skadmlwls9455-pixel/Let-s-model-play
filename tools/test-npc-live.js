@@ -257,6 +257,34 @@ function box(p) {
     });
     ok(hats.pencil === '#e8b04a' && hats.eraser === '#e88a9a' && hats.toque === '#efe3c8' && hats.rope === '#c9a45e' && hats.combs === '#9fc7e8' && hats.beret === '#2a3f6a', '초상의 머리: 연필 · 구름 모자 · 밧줄 매듭 · 빗 · 베레: ' + JSON.stringify(hats));
 
+    /* 12-01 (주인): 말하는 문어가 보이면 머리 위 말풍선 ('이름 · 대본' 그대로) · 안 보이거나 카드에 가리면 대사창 */
+    var bub = await p.evaluate(function () {
+      [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+      var S = APP.scene, keep = { where: S.npcWhere, project: S.project, focus: S.roomFocus, home: S.roomHome }, sc = document.getElementById('scene').getBoundingClientRect();
+      var pt = { x: 180, y: 420 }, head = { x: 180, y: 380 }, box = document.getElementById('npc-box'), out = {};
+      S.npcWhere = function (id) { return id === 'clothes' ? { x: 0, y: 0, z: 0 } : null; };
+      S.project = function (x, y) { var q = y > 1 ? head : pt; return { x: q.x - sc.left, y: q.y - sc.top }; };
+      S.roomFocus = function () { return false; }; S.roomHome = function () { return true; };
+      var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); };
+      APP.npcSay('clothes', 'talk');
+      var b = box.getBoundingClientRect();
+      out.vis = { bubble: box.classList.contains('bubble'), tag: document.getElementById('npc-tag').textContent, live: box.querySelector('.npc-say').getAttribute('aria-live'), above: b.bottom <= head.y, around: b.left < head.x && b.right > head.x, face: getComputedStyle(box.querySelector('.npc-frame')).display, inView: b.left >= 0 && b.right <= innerWidth };
+      esc();
+      pt = { x: 180, y: 900 }; head = { x: 180, y: 860 }; APP.npcSay('clothes', 'talk'); out.off = box.classList.contains('bubble'); esc();   /* 화면 밖 */
+      pt = { x: 180, y: 420 }; head = { x: 180, y: 380 };
+      var c = document.createElement('div'); c.setAttribute('data-npc-avoid', ''); c.style.cssText = 'position:absolute;left:40px;top:' + (300 - sc.top) + 'px;width:280px;height:140px'; document.getElementById('scene').appendChild(c);
+      APP.npcSay('clothes', 'talk'); out.card = box.classList.contains('bubble'); var cb = box.getBoundingClientRect(), k = c.getBoundingClientRect(); out.cardOver = cb.right > k.left && cb.left < k.right && cb.bottom > k.top && cb.top < k.bottom; esc(); c.remove();
+      var root = document.documentElement, was = root.getAttribute('data-motion'); root.setAttribute('data-motion', 'reduce');
+      APP.npcSay('clothes', 'talk'); out.reduce = box.classList.contains('bubble') && getComputedStyle(box).animationName === 'none'; esc();
+      if (was == null) root.removeAttribute('data-motion'); else root.setAttribute('data-motion', was);
+      Object.keys(keep).forEach(function (k2) { if (keep[k2] === undefined) delete S[k2]; else S[k2] = keep[k2]; });
+      return out;
+    });
+    ok(bub.reduce === true, '줄인 움직임에선 말풍선이 튀지 않는다');
+    ok(bub.vis.bubble && bub.vis.tag === '시침 · 대본' && bub.vis.live === 'polite' && bub.vis.above && bub.vis.around && bub.vis.face === 'none' && bub.vis.inView, '보이는 문어는 머리 위 말풍선 (이름표 · 읽기 그대로): ' + JSON.stringify(bub.vis));
+    ok(bub.off === false, '문어가 화면 밖이면 대사창');
+    ok(bub.card === false && bub.cardOver === false, '카드에 걸리면 대사창 (카드를 덮지 않음)');
+
     /* 12-01 P0-6: 직원 말 줄이기 — 같은 열쇠는 들름마다 한 번 (방에 들고 나면 다시) · cafe.hello 는 그날 한 번 · 누른 한마디 (talk) 는 세지 않음 */
     var gate = await p.evaluate(function () {
       [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
