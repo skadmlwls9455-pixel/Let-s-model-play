@@ -6628,6 +6628,7 @@ var APP = (function () {
   }
   function listOpen(o) {
     listClose(); var box;
+    if (o.host === 'card' && o.anchor === 'btn-room-counter' && npcNow) npcEnd(false);   /* 12-02 (점검 S1) — 가게 계산대만 (미용실은 앉으며 하는 말이 목록과 같이 간다 — 갈래 S 의 lineOk): 계산대 톡이 플레이어의 다음 일 — 들어올 때의 직원 말이 남아 아래 대사창으로 밀려 목록의 닫기 · 사기 줄을 덮고, 사기 톡이 말 넘기기로 먹히던 것. 목록의 말은 NPC.gate 그대로 */
     if (o.host === 'card') { box = roomCard(o.anchor, 'list' + (o.seeMe ? ' see-me' : ''), o.title, []); if (!box) return null; }
     else { box = o.host; if (!box) return null; }
     box.id = o.host === 'card' ? 'shop-card' : box.id; var inner = h('div', { id: 'shop-list', class: 'shop-list' }); box.appendChild(inner);
@@ -6792,12 +6793,24 @@ var APP = (function () {
     var els = full ? [] : ['status', 'scene-ctl', 'brain-tag', 'day-n', 'btn-bag', 'save-warn', 'meal-close'].map(function (id) { return $(id); });   /* meal-close = 먹는 동안의 큰 요리 그림 (장면 위쪽 가운데) */
     var tip = $('tip'); if (!full && tip && tip.classList.contains('show')) els.push(tip);   /* '데모' · 등불 설명 말풍선 (떠 있을 때만) */
     if (host) [].push.apply(els, host.querySelectorAll('.rn-top, .ct-band'));   /* 창의 위 띠: 달리기 점수 띠 · 콘테스트 간판 띠 */
+    var band = els.slice();   /* 12-02 (점검 C1): 위 띠만 — 아래 칸이 막혔을 때 돌아갈 자리 */
     ['npc-box', 'back-note'].forEach(function (id) { var e = $(id); if (e && (!full || host.contains(e))) els.push(e); });
     if (!full) [].push.apply(els, document.querySelectorAll('#scene [data-npc-avoid], #ct-world .ct-wplac'));
-    var rs = els.map(shown).filter(Boolean), h = Math.max(0, hh || 0), y = 8 + topSafe(), moved = true, guard = 0;
-    while (moved && guard++ < 32) {   /* 가장 위 틈: 겹치는 것이 있으면 그 밑으로 내려 다시 본다 (위 띠도 같은 식 — 쌓인 2D 배치처럼 위 띠가 화면 위에 없으면 화면 맨 위에) */
-      moved = false;
-      rs.forEach(function (r) { if (r.bottom + 8 > y && r.top - 8 < y + h) { y = r.bottom + 8; moved = true; } });
+    var h = Math.max(0, hh || 0);
+    var slot = function (list) {   /* 가장 위 틈: 겹치는 것이 있으면 그 밑으로 내려 다시 본다 (위 띠도 같은 식 — 쌓인 2D 배치처럼 위 띠가 화면 위에 없으면 화면 맨 위에) */
+      var rs = list.map(shown).filter(Boolean), y = 8 + topSafe(), moved = true, guard = 0;
+      while (moved && guard++ < 32) {
+        moved = false;
+        rs.forEach(function (r) { if (r.bottom + 8 > y && r.top - 8 < y + h) { y = r.bottom + 8; moved = true; } });
+      }
+      return y;
+    };
+    var y = slot(els);
+    /* 12-02 (점검 C1 — 주인 11-24 '문어 알림은 위에'): 긴 카드 (가게 · 미용실 목록) 가 위 띠부터 큰 단추 위까지 차면 카드 밑 틈이 화면 아래 — 알림이 큰 단추 · 스틱을 덮었다.
+       그 자리가 아래 조작 (보이는 #stick · #btn-go) 에 닿으면 위 띠 바로 밑으로 돌아간다 (카드 머리 줄을 2.5 초 덮는다 — 알림은 누름을 받지 않는다) */
+    if (!full) {
+      var low = ['stick', 'btn-go'].map(function (id) { return shown($(id)); }).filter(Boolean);
+      if (y > vh * 0.6 || low.some(function (r) { return y + h + 8 > r.top; })) y = slot(band);   /* 화면 아래쪽 (60 % 밑) 도 — 큰 단추가 카드 동안 숨어 있어도 (U card-up) 알림은 위에 */
     }
     return Math.max(8, Math.min(y, vh - h - 8));
   }
@@ -7395,7 +7408,7 @@ var APP = (function () {
   function npcPlace(box) {   /* 장면 아래 가장자리 안쪽 8px · 모달 안이면 그 창 바로 위 (자리가 없으면 화면 위쪽). 기기 px 에 맞춘다 */
     var dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, sc = $('scene'), r = sc ? sc.getBoundingClientRect() : { left: 0, right: vw, bottom: vh };
     var inDlg = box.parentNode !== document.body, w, left, top, hh;
-    if (inDlg) r = { left: 0, right: vw, bottom: vh };
+    if (inDlg) { r = { left: 0, right: vw, bottom: vh }; box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); }   /* 12-02 (점검 N7): 열린 창 안으로 옮긴 줄은 대사창 꼴로 (말풍선 꼴이 남아 꼬리 · 초상 없음이던 것) */
     w = Math.min(420, Math.max(200, Math.min(vw, r.right) - Math.max(0, r.left) - 16));
     box.style.width = w + 'px'; hh = box.offsetHeight;
     left = (Math.max(0, r.left) + Math.min(vw, r.right) - w) / 2;
@@ -7419,6 +7432,7 @@ var APP = (function () {
     }
     else if (npcBubble(box, floor, dpr)) return;   /* 12-01 (주인): 말하는 문어가 화면에 보이면 머리 위 말풍선 — 아니면 아래 대사창 */
     else {
+      box.style.width = w + 'px'; hh = box.offsetHeight;   /* 12-02 (점검 N4): 말풍선을 재 보다 물러선 대사창은 너비를 잃었다 (가운데에서 비켜 · 화면 끝까지) — 다시 맞추고 높이도 다시 잰다 */
       top = Math.max(floor, Math.min(vh, r.bottom) - hh - 12);
       /* 11-24 (넷째 점검): 발자국 손잡이 (#stick) · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것) */
       ['stick', 'btn-go'].forEach(function (id) {

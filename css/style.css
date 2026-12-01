@@ -2177,7 +2177,8 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 :root[data-font="pixel"] .npc-box .npc-text { font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 30px; min-height: 60px; }
 /* 12-01 말풍선 꼴 (주인: 말하는 문어가 보이면 머리 위 말풍선 · app.js npcBubble). 같은 상자 — 이름표 '이름 · 대본' 그대로, 초상은 숨김, 한 줄 14자쯤.
    꼬리는 2px 계단 (번짐 없는 픽셀) — 바깥 짙은 선 (::before) 위에 종이 (::after). --tail-x 는 문어 머리의 가로 자리 */
-.npc-box.bubble { min-height: 0; padding: 6px 10px; gap: 0; width: max-content; max-width: calc(100vw - 16px); box-shadow: inset 0 0 0 2px #fbf4e6, inset -2px -2px 0 2px #c9b892, 3px 3px 0 #2a1d16; }
+/* 12-02 (점검 N1): 한 줄 말풍선도 누르는 곳 (#npc-next = 안쪽 상자) 이 44 px — 테 2px × 2 를 뺀 48 */
+.npc-box.bubble { min-height: 48px; align-items: center; padding: 6px 10px; gap: 0; width: max-content; max-width: calc(100vw - 16px); box-shadow: inset 0 0 0 2px #fbf4e6, inset -2px -2px 0 2px #c9b892, 3px 3px 0 #2a1d16; }
 .npc-box.bubble .npc-frame { display: none; }
 .npc-box.bubble .npc-text, :root[data-font="pixel"] .npc-box.bubble .npc-text { margin: 0; min-height: 0; max-width: 14em; padding-right: 10px; }
 .npc-box.bubble .npc-tag { left: 6px; }

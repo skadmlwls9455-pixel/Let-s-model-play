@@ -144,6 +144,13 @@ async function main() {
   ok(!!m.obs['shop-card'] && m.hits.length === 0, '계산대 카드가 떠 있어도 안 겹침 (y ' + m.rect.y + ' · ' + (m.hits.join(',') || '없음') + ')');
   await shot(p, 'after-9-shop-card');
   await clearToast(p);
+  /* 12-02 (점검 C1): 키 큰 카드 (잡화점 목록 · 320x568 · 가로 화면 — 위 띠부터 큰 단추 위까지 찬 것) 가 떠 있으면 카드 밑 틈이 화면 아래라 알림이 큰 단추 · 스틱 위에 떴다 → 위 띠 바로 밑 (카드 머리를 잠깐 덮는다) */
+  await p.evaluate(function () { var c = document.getElementById('shop-card'), r = c.getBoundingClientRect(); c.style.height = Math.max(120, window.innerHeight - r.top - 64) + 'px'; c.style.maxHeight = 'none'; }); await p.waitForTimeout(200);
+  await fakeTop(p, '뚜루가 나가 있어');
+  m = await measure(p);
+  ok(!!m.obs['shop-card'] && m.rect.b > 0 && m.rect.b < 740 * 0.5 && m.hits.indexOf('stick') < 0 && m.hits.indexOf('btn-go') < 0, '키 큰 계산대 카드가 떠 있어도 문어 알림은 위 (아래 큰 단추 · 스틱 위로 떨어지지 않음 — y ' + m.rect.y + '-' + m.rect.b + ' · 겹침 ' + (m.hits.join(',') || '없음') + ')');
+  await clearToast(p);
+  await p.evaluate(function () { var c = document.getElementById('shop-card'); if (c) { c.style.height = ''; c.style.maxHeight = ''; } });
   await p.evaluate(function () { APP.listClose(true); }); await p.waitForTimeout(500);
   await p.evaluate(function () { return APP.goOutside(); }); await p.waitForTimeout(2500);
   ok(await p.evaluate(function () { return APP.contestOpen() && APP.goInside('hall'); }), '공연장에 들어감 (콘테스트가 열린 날)');

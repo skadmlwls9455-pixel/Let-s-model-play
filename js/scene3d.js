@@ -3577,7 +3577,7 @@ var SCENE3D = (function () {
     }
     function plWalkTo(to, face) {   /* 점까지 걷기 → Promise<walked:boolean>. face = 도착해 볼 방향(rad, 없으면 걸어온 쪽 그대로 — 11-18 주인). 모션 감소 · 숨은 탭 · 컨텍스트 잃음 · 준비 전 · 5 cm 미만 = 바로.
                                        걸음은 스틱과 같은 plMove(2.7 m/s — 스틱은 3.3, 11-24 전 1.8 · 2.2 · 범위·장애물 미끄러짐) 로 경유점(plRoute)을 차례로 — 목표 5 cm 안이면 도착(마지막 점은 정확히 그 자리로), 세 프레임 연속 못 움직이면 다음 점으로(마지막이면 거기서 끝) · 길이 × 1.5 + 0.3 s 가 지나면 끝 (Promise 가 걸리지 않게) */
-      plStop(); if (!PL.clearWalk) PL.clearStep = false;
+      plStop(); if (!PL.clearWalk) { PL.clearStep = false; if (PL.pending.indexOf('clear:') === 0) PL.pending = ''; }   /* 12-02 (점검 P2): 다른 걸음이 시작되면 미뤄 둔 비켜서기 ('clear:') 도 버린다 — 남아 있다가 나중에 그 자리에서 현관 쪽으로 달려가거나 앉은 채 미끄러져 나가던 것 */
       var from = PL.pos.clone(), d = to.clone().sub(from), dist = Math.hypot(d.x, d.z);
       if (st.reduced || ctxLost() || st.hidden || !ready || dist < 0.05) { PL.pos.copy(to); plFaceAfter(face); PL.yaw = PL.wantYaw; PL.moving = false; plSnap(); return Promise.resolve(false); }
       var pts = plRoute(from, to), total = 0, prev = from;
