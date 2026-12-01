@@ -181,11 +181,11 @@ var APP = (function () {
   var toastTimer = null, toastRow = false;   /* toastRow: 지금 떠 있는 게 '새 줄 알림'(rowToast)인가 */
   function toast(msg, raw) {   /* <output aria-live=polite> 하나, 한 번에 하나, 2.5초 (UI R21). raw = { part, by }: 그 안의 남의 글(위키 제목 등)만 data-raw. 11-15 (검증 U-4): msg 가 배열이면 글 · 노드 그대로 (조개 그림 + 수) */
     var t = $('toast'); if (!t) return;
-    clearTimeout(rowTimer); rowWait = null; toastRow = false; t.classList.remove('row');   /* 보통 알림이 새 줄 알림을 밀어낸다 (거꾸로는 아니다 — rowToast) */
+    clearTimeout(rowTimer); rowWait = null; toastRow = false; t.classList.remove('row'); annMark(false);   /* 보통 알림이 새 줄 알림을 밀어낸다 (거꾸로는 아니다 — rowToast) · [7-U] 이건 스스로 뜬 알림이 아니다 (announce) */
     var moved = raiseToast(t);
     if (moved && !t.classList.contains('show')) void t.offsetWidth;   /* 옮긴 직후에도 나타나는 전환이 돌게 */
     t.textContent = ''; (Array.isArray(msg) ? msg : partRaw(msg, raw && raw.part, raw && raw.by)).forEach(function (n) { if (n != null) t.appendChild(typeof n === 'string' ? document.createTextNode(n) : n); }); toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, toastMs(t));   /* [7-U] 11-28 P0: 13자까지 2.5 s · 넘으면 1 s + 글자 수 / 9 s (toastMs) */
   }
   /* 알림 글 시작을 기기 px 에 (UIART.snapLeft) — 11-18: 글 뒤에 오는 조개 그림 + 수 (.shell-amt) 도 따로 맞춘다. 앞 글 ('오늘 선물: ') 의 폭이 기기 px 정수가 아닌 환경
      (글자 폭을 CSS px 로 반올림하는 곳 — CI 기계가 그렇다: 100 CSS px = 262.5 기기 px @2.625) 에선 그림과 수가 반 px 에 걸려 흐렸다. 그림 32 + 여백 4 + 틈 4 = 40 CSS px 라 묶음의 시작만 맞추면 수도 맞는다 */
@@ -198,6 +198,7 @@ var APP = (function () {
   function openDialog() { var ds = document.querySelectorAll('dialog[open]'); return ds.length ? ds[ds.length - 1] : null; }
   function raiseToast(t) {
     var host = openDialog() || document.body, moved = t.parentNode !== host;
+    if (host !== document.body && annHide(t)) return false;   /* [7-U] 11-28 P0-3: 스스로 뜬 알림 (announce) 은 창 안으로 올라가지 않고 걷는다 */
     if (moved) host.appendChild(t);   /* 옮기면 열려 있던 popover 는 저절로 닫힌다 */
     if (host !== document.body && typeof t.showPopover === 'function') { try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch (e) { /* popover 속성 없음 등: 대화상자 안이라 그대로 보인다 */ } }
     if (moved && t.classList.contains('show')) toastSnap(t);   /* 11-18: 떠 있는 채로 옮겼으면 글 시작을 옮긴 자리에서 다시 기기 px 에 (옮기기 전에 잰 몫이 그대로 남았다) */
@@ -695,6 +696,7 @@ var APP = (function () {
     if (!layoutOne() || logOpen()) return;
     if (row.dataset.say) { var sl = $('say-live'); if (sl) sl.textContent = '혼잣말 · ' + row.dataset.say; return; }
     todayDot(true);
+    if (rowTale(row)) return;   /* [7-U] 11-28 P0-3 (나): 산책 이야기 줄 ('기웃' · '기억' · '포스터' · '마무리' · '…' · '요약') 은 알림 없이 점 + 낭독기 한 줄 */
     rowWait = row; clearTimeout(rowTimer); rowTimer = setTimeout(rowToast, 120);
   }
   function rowLine(src, out) {   /* 행의 글을 한 줄로: 곁줄(.sub) · 그림은 빼고, 남의 글 표시(data-raw)는 그대로 옮긴다 */
@@ -708,8 +710,10 @@ var APP = (function () {
   function rowToast() {
     var row = rowWait, t = $('toast'); rowWait = null;
     if (!row || !t || !document.body.contains(row) || !layoutOne() || logOpen()) return;
-    if (t.classList.contains('show') && !toastRow) return;   /* 보통 알림(저장 · 복사 …)은 밀어내지 않는다. 점은 이미 켜져 있다 */
-    var lab = row.querySelector('.ltool'), txt = row.querySelector('.ltext'), src = document.querySelector('#btn-today .snd-box svg'), body = h('span', { class: 't-txt' });
+    announce(rowKind(row), row);   /* [7-U] 11-28 P0: 스스로 뜨는 것의 문 하나 — 보통 알림(저장 · 복사 …)은 밀어내지 않는다 · 열린 창이 있으면 안 뜬다 (점은 이미 켜져 있다) */
+  }
+  function rowShow(row) {   /* 새 줄 알림을 띄운다 (announce 만 부른다) */
+    var t = $('toast'), lab = row.querySelector('.ltool'), txt = row.querySelector('.ltext'), src = document.querySelector('#btn-today .snd-box svg'), body = h('span', { class: 't-txt' });
     if (!txt) return;
     if (lab && lab.textContent) body.appendChild(document.createTextNode(lab.textContent + ' · '));
     rowLine(txt, body);
@@ -717,7 +721,7 @@ var APP = (function () {
     t.textContent = ''; t.classList.add('row');
     if (src) { var ic = src.cloneNode(true); ic.setAttribute('class', 't-ico'); ic.setAttribute('width', '16'); ic.setAttribute('height', '16'); ic.setAttribute('aria-hidden', 'true'); t.appendChild(ic); }
     t.appendChild(body); toastRow = true; toastPlace(t); t.classList.add('show'); toastSnap(t);   /* 11-15 (UI 점검): 글 시작을 기기 px 에 */
-    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; }, 2500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); toastRow = false; }, toastMs(t));
   }
   /* 알림 자리: 기본은 바닥 줄 바로 위(--stack-b). 떠 있는 대사 · '돌아왔어' 쪽지와 겹치면 그 위로 올린다 (--toast-b).
      등장 애니메이션(transform)에 속지 않게 자리는 offset 으로 잰다. 시트 안으로 옮겨 간 알림은 건드리지 않는다 */
@@ -1914,7 +1918,7 @@ var APP = (function () {
       renderAlbum();                                   /* 포스터(정점): 앨범 아이콘으로 날아간다 (앨범을 열면 새 카드만 올라온다) */
       if (!trip.poster) return;
       flyToAlbum(trip);
-      return wait(650).then(function () { if (trip.poster.type === 'note') toast('쪽지 한 장 남겼어'); else toast('새 포스터 · ' + (trip.poster.title || ''), { part: trip.poster.title, by: posterTitleRaw(trip) }); return wait(400); });
+      return wait(650).then(function () { announce('state', trip.poster.type === 'note' ? { msg: '쪽지 한 장 남겼어' } : { msg: '새 포스터 · ' + (trip.poster.title || ''), raw: { part: trip.poster.title, by: posterTitleRaw(trip) } }); return wait(400); });   /* [7-U] 11-28 P0: 귀가 의식의 알림도 문 하나를 지난다 (창이 열려 있으면 닫을 때로) */
     }).then(function () {
       renderStatus(lit);                               /* 등불 칸 (8번째는 800ms 블룸) */
       renderScene('lantern');
@@ -3155,6 +3159,7 @@ var APP = (function () {
       var t = $('toast'), d = e.target;
       if (t && d && d.tagName === 'DIALOG' && d.contains(t)) raiseToast(t);
       if (!window.MutationObserver && d && d.tagName === 'DIALOG') sheetShutAt = performance.now();
+      if (d && d.tagName === 'DIALOG') annClosed();   /* [7-U] 11-28 P0-3: 창 안에서 못 읽힌 한 줄 · 미룬 포스터 알림 */
     }, true);
     /* 대화상자가 닫힌 때를 적는다 (큰 버튼의 SHEET_SETTLE — goTap). close 이벤트는 닫힌 뒤 따로 오는 일(task)이라 바쁜 기기에선 둘째 톡의 click 보다 늦을 수 있다
        → open 속성이 빠지는 것을 지켜본다 (닫은 그 일이 끝나자마자 · 닫기 단추 · 바깥 톡 · Esc · 끌어 닫기 · 코드가 닫음 모두). 나중에 생기는 대화상자(달리기 창)도 본다 */
@@ -4028,6 +4033,7 @@ var APP = (function () {
   function syncRoomUI(v) {
     v = v || sceneView();
     var sc = $('scene'); if (!sc) return;
+    zoneSync(v);   /* [7-U] 11-28 P0-1: html[data-zone] — 장소 따라 윗줄 */
     if (sc.getAttribute('data-view') !== v) sc.setAttribute('data-view', v);
     var lbl = v === 'play' ? '놀이방' : v === 'loft' ? '위층 다락 옷방' : v === 'yard' ? '마당' : '문어의 다락방';
     if (sc.getAttribute('aria-label') !== lbl) sc.setAttribute('aria-label', lbl);
@@ -4041,6 +4047,7 @@ var APP = (function () {
     ['btn-play-door', 'btn-machine', 'btn-salon', 'btn-stair', 'btn-loft-stair', 'btn-sew', 'btn-plot0', 'btn-plot1', 'btn-plot2', 'btn-plot3', 'btn-plot4', 'btn-plot5', 'btn-yard', 'btn-yard-door', 'btn-cook', 'btn-table', 'btn-seat', 'btn-call'].forEach(function (id) { var b = $(id); if (b) b.hidden = true; });
     var d = $('btn-door'); if (d) { d.hidden = false; d.removeAttribute('data-spot'); ['left', 'top', 'width', 'height', 'right', 'bottom'].forEach(function (k) { d.style[k] = ''; }); }
     var sc = $('scene'); if (sc) { sc.setAttribute('data-view', 'attic'); sc.setAttribute('aria-label', '문어의 다락방'); }
+    zoneSync('attic');   /* [7-U] 11-28 P0-1 */
     var sd = $('btn-sew-doll'); if (sd) sd.hidden = true;   /* 11-18 위층 마네킹 단추 (위 목록 줄을 고치지 않고 따로) */
     wideUIReset();   /* 11-21 7차: 표지판 · 조개 단추 · 빠른 이동 창 */
   }
@@ -5556,6 +5563,97 @@ var APP = (function () {
     if (n < 1) el.removeAttribute('aria-label'); else el.setAttribute('aria-label', '들어온 지 ' + n + '일째');
     placeDayN();
   }
+  /* ── 11-28 다섯째 바퀴 UI (주인 11-24: "글이랑 그림이 빼곡하고 ui 가 피곤한 게 최대 단점") — wip/round7/r5/ui/P0.md 갈래 U.
+     더하지 않는다, 빼고 합친다: 장소 따라 윗줄 · 판이 뜨면 큰 단추가 물러남 · 스스로 뜨는 알림의 문 하나 · 알림 길이 ── */
+  /* P0-1 장소 따라 윗줄: html[data-zone] = attic (다락) · home (놀이방 · 위층) · out (마당 · 마을) · in (가게 · 집 안 방) · away (문어를 배웅하는 바깥 화면).
+     css 가 다락 밖에서 망치를 (맨 왼쪽이라 옆 아이콘 자리가 안 튄다), out · in 에서 등불 칸을 뺀다. index.html 의 <html> 이 attic 으로 시작 (첫 syncRoomUI 전 깜빡임 없음) */
+  function zoneOf(v) { return v === 'inside' || roomNow() === 'inside' ? 'in' : v === 'yard' ? 'out' : v === 'play' || v === 'loft' ? 'home' : v === 'exterior' ? 'away' : 'attic'; }
+  function zoneSync(v) { var z = zoneOf(v), root = document.documentElement; if (root.getAttribute('data-zone') !== z) root.setAttribute('data-zone', z); }
+  /* P0-2 판이 뜨면 큰 단추가 물러남: 가게 카드 · 계산대 목록 (#shop-card) · 카페 카드 · 콘테스트 카드 · 쇼 띠 · 마을 문어 대사창이 떠 있는 동안 html.card-up — #btn-go 는 visibility: hidden
+     (판이 닫히면 포커스 차례에 그대로 돌아온다). 카드가 조개 수를 보이면 (.ls-purse · .cafe-purse) html.card-purse — 윗줄 조개 꼬리표도 그동안 숨는다.
+     travel-picking 과 같은 꼴 (:has 아님): 카드가 붙고 떨어지는 곳을 지켜보다 (MutationObserver) 한 번에 고친다. 자리 함수들은 goRect() 로 잰다 — 숨은 큰 단추는 비키지 않는다 */
+  var CARDUP = { on: false, purse: false, q: false, mo: null, ct: null };
+  function cardOn(el) { return !!(el && !el.hidden && el.isConnected); }
+  function cardUpSync() {
+    CARDUP.q = false;
+    var root = document.documentElement, sc = $('shop-card'), cc = $('cafe-card'), ct = $('ct-world');
+    if (CARDUP.mo && ct && CARDUP.ct !== ct) { CARDUP.ct = ct; CARDUP.mo.observe(ct, { childList: true }); }   /* 콘테스트 판은 처음 쓸 때 장면에 붙는다 */
+    var on = cardOn(sc) || cardOn(cc) || cardOn($('npc-box')) || !!(ct && ct.querySelector('.ct-wcard, .ct-whud'));
+    var purse = on && ((cardOn(sc) && !!sc.querySelector('.ls-purse')) || (cardOn(cc) && !!cc.querySelector('.cafe-purse')));
+    if (on !== CARDUP.on) { CARDUP.on = on; root.classList.toggle('card-up', on); }
+    if (purse !== CARDUP.purse) { CARDUP.purse = purse; root.classList.toggle('card-purse', purse); }
+    return on;
+  }
+  function cardUpSoon() { if (CARDUP.q) return; CARDUP.q = true; Promise.resolve().then(cardUpSync); }
+  function cardUpWatch() {
+    if (CARDUP.mo || typeof MutationObserver !== 'function') return;
+    var mo = CARDUP.mo = new MutationObserver(cardUpSoon), sc = $('scene'), cc = $('cafe-card'), nb = $('npc-box');
+    if (sc) mo.observe(sc, { childList: true });   /* #shop-card · #ct-world 는 장면에 붙었다 떨어진다 */
+    if (cc) mo.observe(cc, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true });   /* 칠판 (조개 주머니 있음) ↔ 도장 카드 */
+    if (nb) mo.observe(nb, { attributes: true, attributeFilter: ['hidden'] });
+    cardUpSync();
+  }
+  function goRect() {   /* 카드 · 대사창이 비킬 큰 단추 상자 — 숨어 있으면 (판이 뜬 동안 · 산책 고르는 동안) null */
+    cardUpSync();
+    var go = $('btn-go'); if (!go || !go.offsetParent) return null;
+    return getComputedStyle(go).visibility === 'hidden' ? null : go.getBoundingClientRect();
+  }
+  /* P0-3 · 스스로 뜨는 것의 문 하나 (반박 4절): 새 줄 알림 (rowToast) · 귀가 의식의 새 포스터 · 쪽지 알림은 announce(kind, node) 를 지난다.
+     한 번에 하나 · 사이 4 s — 그 안에 온 같거나 낮은 것은 버린다 (기록 · #say-live 엔 남는다). 높은 것은 낮은 것을 밀어낸다.
+     차례: answer 3 = 누가 골랐나 꼬리 (.lby) 가 든 줄 (미용실 결과 · 식탁) > state 2 = 상태가 바뀐 것 (귀가 · 새 포스터 · 방 · 선물 · 옷장 · 몸 색) > story 1 = 그 밖 (출발 · 집 · 물음 · 대답 …).
+     열린 창 (모달) 이 있으면 띄우지 않는다 — 줄은 점 + 창을 닫을 때 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴), 포스터 알림은 창을 닫을 때로 미룬다 (#say-live 는 모달이 열린 동안 inert).
+     플레이어가 방금 누른 것의 대답 (복사 · 저장 · '조개가 모자라' · '오늘은 이미 물어봤어' — toast() 를 바로 부른 것) 은 이 문을 지나지 않는다: 지금처럼 바로, 열린 창 안에 */
+  var ANN = { on: false, at: -1e9, rank: 0, gap: 4000, held: null, miss: null, home: false, n: 0 };
+  var ANN_RANK = { answer: 3, state: 2, story: 1 };
+  var ANN_STATE = ['귀가', '방', '선물', '옷장', '몸 색'];
+  var WALK_TALE = ['기웃', '기억', '포스터', '마무리', '…', '요약'];   /* P0-3 (나) 검은 목록: 산책 이야기 줄. 미용실 · 식탁 · 선물 · 방 줄은 여기 없다 — 그 꼬리 ('데모 규칙') 가 화면에 나오는 길이다 */
+  function annMark(on) { if (ANN) ANN.on = !!on; }
+  function rowLab(row) { var l = row && row.querySelector('.ltool'); return l ? l.textContent : ''; }
+  function rowKind(row) { return row.querySelector('.lby') ? 'answer' : ANN_STATE.indexOf(rowLab(row)) >= 0 ? 'state' : 'story'; }
+  function rowSay(row) { var txt = row.querySelector('.ltext'), out = document.createElement('span'), lab = rowLab(row); if (txt) rowLine(txt, out); return (lab ? lab + ' · ' : '') + out.textContent.replace(/\s+/g, ' ').trim(); }
+  function annPlain(node) { var m = node && node.msg; return Array.isArray(m) ? m.map(function (x) { return typeof x === 'string' ? x : x && x.textContent || ''; }).join('') : String(m || ''); }
+  function annSay(text) {   /* 낭독기 한 줄 — 창이 열린 동안엔 닫을 때 (annClosed) */
+    if (!text) return;
+    if (openDialog()) { ANN.miss = text; return; }
+    var sl = $('say-live'); if (sl) sl.textContent = text;
+  }
+  function rowTale(row) { if (WALK_TALE.indexOf(rowLab(row)) < 0) return false; annSay(rowSay(row)); return true; }
+  function announce(kind, node) {
+    var t = $('toast'), isRow = !!(node && node.nodeType === 1), r = ANN_RANK[kind] || 1;
+    if (!t || (isRow && !node.querySelector('.ltext'))) return false;
+    var line = isRow ? rowSay(node) : annPlain(node);
+    if (openDialog()) {   /* (가) 창 안으로 올라가지 않는다 */
+      if (!isRow) ANN.held = { kind: kind, node: node };
+      if (isRow && rowLab(node) === '귀가') ANN.home = true;
+      ANN.miss = line; return false;
+    }
+    if (t.classList.contains('show') && !ANN.on) { annSay(line); return false; }   /* 플레이어가 누른 것의 대답이 떠 있으면 밀어내지 않는다 */
+    var now = performance.now();
+    if (now - ANN.at < ANN.gap && r <= ANN.rank) { annSay(line); return false; }
+    ANN.at = now; ANN.rank = r; ANN.n++;
+    if (isRow) rowShow(node); else toast(node.msg, node.raw);
+    annMark(true);
+    return true;
+  }
+  function annHide(t) {   /* 창이 열릴 때 떠 있던 스스로 뜬 알림은 걷는다 (창 안의 알림은 플레이어가 누른 것의 대답만) */
+    if (!ANN || !ANN.on || !t.classList.contains('show')) return false;
+    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; return true;
+  }
+  function annClosed() {   /* 마지막 창이 닫힌 뒤: 그 사이 못 읽힌 것은 낭독기 한 줄 · 미룬 포스터 알림은 문으로 */
+    if (openDialog()) return;
+    var nm = S.octopus.name || '', line = ANN.home ? (typeof STR.backNote === 'function' ? STR.backNote(nm) : (nm || '문어') + ' 돌아왔어.') : ANN.miss, held = ANN.held;
+    ANN.home = false; ANN.miss = null; ANN.held = null;
+    if (line) { var sl = $('say-live'); if (sl) sl.textContent = line; }
+    if (held) announce(held.kind, held.node);
+  }
+  /* 알림 길이: 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s (선물 대답 40자가 2.5 s 에 사라지고 정직 꼬리가 맨 끝이던 것). 낭독기 전용 글 (sr-only) 은 세지 않는다 */
+  function toastMs(t) {
+    var s = '', w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT);
+    while (w.nextNode()) { var p = w.currentNode.parentNode; if (p && p.closest && p.closest('.sr-only')) continue; s += w.currentNode.nodeValue; }
+    var n = Array.from(s.replace(/\s+/g, ' ').trim()).length;
+    return n <= 13 ? 2500 : Math.round(1000 + n * 1000 / 9);
+  }
+  cardUpWatch();   /* 장면 · 카페 카드 · 대사창 자리는 index.html 에 이미 있다 (가게 카드 · 콘테스트 판은 붙을 때 본다) */
 
 
   /* [7-T] 요리 → 식탁 잇기 · 레시피 */
@@ -6114,7 +6212,7 @@ var APP = (function () {
   function roomCardPlace() {   /* 그 단추 (마네킹 · 계산대 · 선반 위에 놓인) 의 화면 자리 바로 위, 장면 안쪽 8px, 기기 px 에 맞춰 */
     var c = room.card, sc = $('scene'); if (!c || !sc) return; var a = $(c.dataset.anchor || ''), dpr = window.devicePixelRatio || 1, sr = sc.getBoundingClientRect(), ar = a && !a.hidden ? a.getBoundingClientRect() : null, w = c.offsetWidth, hh = c.offsetHeight;
     /* 세로 자리는 장면 안에서도 위 상태 줄 아래 · 큰 단추 위 칸만 (장면이 화면을 다 채워 그 둘 밑으로 깔린다 — 이름이 잘리고 위 단추를 덮었다) */
-    var st = $('status'), go = $('btn-go'), str = st && st.offsetParent ? st.getBoundingClientRect() : null, gor = go && go.offsetParent ? go.getBoundingClientRect() : null;
+    var st = $('status'), str = st && st.offsetParent ? st.getBoundingClientRect() : null, gor = goRect();   /* [7-U] 11-28 P0-2: 카드가 뜬 동안 숨은 큰 단추는 비키지 않는다 */
     var sb = str && str.top <= sr.top + 8 && str.bottom > sr.top ? str.bottom : sr.top, gt = gor && gor.top > sr.top && gor.top < sr.bottom ? gor.top : sr.bottom;   /* 장면 위에 겹쳐 있을 때만 (2D 처럼 장면 밖에 있으면 상관없다) */
     var top = Math.max(sr.top, sb) - sr.top + 8, bot = Math.min(sr.bottom, gt > sb + hh ? gt : sr.bottom) - sr.top - 8;
     var X0 = 8, X1 = Math.max(8, sr.width - w - 8), Y1 = Math.max(top, bot - hh), cx = clamp((ar ? ar.left + ar.width / 2 - sr.left : sr.width / 2) - w / 2, X0, X1);
@@ -6627,7 +6725,7 @@ var APP = (function () {
     var dpr = window.devicePixelRatio || 1, sr = sc.getBoundingClientRect(), w = c.offsetWidth, hh = c.offsetHeight;
     var a = cafeRoom.card === 'lp' ? $('btn-cafe-lp') : cafeRoom.card === 'menu' ? $('btn-cafe-menu') : null, ar = a && !a.hidden ? a.getBoundingClientRect() : null;
     if (ar && !(ar.width > 0)) ar = null;
-    var stE = $('status'), go = $('btn-go'), str = stE && stE.offsetParent ? stE.getBoundingClientRect() : null, gor = go && go.offsetParent ? go.getBoundingClientRect() : null;
+    var stE = $('status'), str = stE && stE.offsetParent ? stE.getBoundingClientRect() : null, gor = goRect();   /* [7-U] 11-28 P0-2 */
     var sb = str && str.top <= sr.top + 8 && str.bottom > sr.top ? str.bottom : sr.top, gt = gor && gor.height > 0 && gor.top > sr.top && gor.top < sr.bottom ? gor.top : sr.bottom;
     var top = sb - sr.top + 8, bot = gt - sr.top - 8, X0 = 8, X1 = Math.max(8, sr.width - w - 8), Y1 = Math.max(top, bot - hh), cx = clamp((ar ? ar.left + ar.width / 2 - sr.left : sr.width / 2) - w / 2, X0, X1);
     var pb = null;
@@ -6777,7 +6875,7 @@ var APP = (function () {
     kids.push(up);
     tr.textContent = ''; kids.forEach(function (k) { tr.appendChild(k); }); tr.hidden = false;
     /* 11-21 (검증): 3D 폰 화면에서는 큰 단추 (#btn-go) 가 장면 아랫단에 있다 — 쟁반을 그 위로 올린다 (일어나기가 가려져 눌리지 않았다) */
-    var sc = $('scene'), go = $('btn-go'), sr = sc && sc.getBoundingClientRect(), gr = go && go.getBoundingClientRect();
+    var sc = $('scene'), sr = sc && sc.getBoundingClientRect(), gr = goRect();   /* [7-U] 11-28 P0-2 */
     tr.style.bottom = (sr && gr && gr.height > 0 && gr.top < sr.bottom && gr.bottom > sr.top ? Math.max(8, Math.round(sr.bottom - gr.top) + 8) : 8) + 'px';
   }
   function cafeCrumbs(from) {   /* 부스러기 몇 알 (꾸밈 — 줄인 움직임에서는 없다) */
@@ -7044,7 +7142,7 @@ var APP = (function () {
       top = Math.max(floor, Math.min(vh, r.bottom) - hh - 12);
       /* 11-24 (넷째 점검): 발자국 손잡이 (#stick) · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것) */
       ['stick', 'btn-go'].forEach(function (id) {
-        var e = $(id); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]')) return;
+        var e = $(id); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]') || (id === 'btn-go' && !goRect())) return;   /* [7-U] 11-28 P0-2: 대사창이 뜬 동안 숨은 큰 단추는 비키지 않는다 */
         var k = e.getBoundingClientRect(); if (!k.height || !(k.right > left && k.left < left + w && k.bottom > top - 28 && k.top < top + hh)) return;
         if (k.top - hh - 8 >= floor) top = k.top - hh - 8;
       });
@@ -7588,8 +7686,8 @@ var APP = (function () {
     host.appendChild(ctPosterEl); ctAnchor(ctPosterEl, pt[0], pt[1], pt[2]);
   }
   function ctDock(el) {   /* 장면 아래쪽 카드: 큰 단추 ('산책 갈래?') 가 장면 아래를 덮는 배치면 그 위로 올린다 */
-    var sc = $('scene'), go = $('btn-go'); if (!el || !sc) return;
-    var sr = sc.getBoundingClientRect(), gr = go && go.offsetParent ? go.getBoundingClientRect() : null;
+    var sc = $('scene'); if (!el || !sc) return;
+    var sr = sc.getBoundingClientRect(), gr = goRect();   /* [7-U] 11-28 P0-2 */
     el.style.bottom = (gr && gr.top < sr.bottom && gr.bottom > sr.top ? Math.round(sr.bottom - gr.top) + 10 : 10) + 'px';
     ctDockExit(el);
   }
@@ -7768,6 +7866,7 @@ var APP = (function () {
     /* [7-U] */
     get dayCount() { return dayCount(); },
     get fontFloor() { return { on: FF.on, cost: FF.cost || null, raised: document.querySelectorAll('[data-ff]').length }; },
+    get calm() { return { zone: document.documentElement.getAttribute('data-zone'), cardUp: cardUpSync(), purse: CARDUP.purse, goRect: goRect(), shown: ANN.n, held: !!ANN.held }; }, toast: toast,   /* 11-28 P0 (tools/test-ui-calm-live.js) */
 
     /* [7-T] */
     recipeEat: recipeEat, recipesUnlocked: recipesUnlocked, cookServe: cookServeTest, cookCtx: cookCtx,

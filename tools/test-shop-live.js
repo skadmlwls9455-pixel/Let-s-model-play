@@ -168,7 +168,7 @@ async function clothesRun(browser) {
 const cardBtn = async (page, text, wait) => { if (wait !== false) await page.waitForTimeout(700); await page.click('#shop-card button:has-text("' + text + '")'); if (!(await page.$('#shop-card'))) await page.waitForTimeout(650); };   /* 카드가 닫혔으면 0.6 s 쉼 (빠른 두 번 톡 막이) 이 지난 뒤 다음 누름 */
 const inScene = page => page.evaluate(() => { const c = document.getElementById('shop-card'); if (!c) return null; const sc = document.getElementById('scene').getBoundingClientRect(), r = c.getBoundingClientRect(), st = document.getElementById('status').getBoundingClientRect(), g = document.getElementById('btn-go'), gr = g.getBoundingClientRect();
   if (sc.height < 560) return { ok: true, small: true };
-  const over = st.top <= sc.top + 8 && st.bottom > sc.top, goIn = g.offsetParent && gr.top > sc.top && gr.top < sc.bottom;
+  const over = st.top <= sc.top + 8 && st.bottom > sc.top, goIn = g.offsetParent && getComputedStyle(g).visibility !== 'hidden' && gr.top > sc.top && gr.top < sc.bottom;   /* 11-28 P0-2: 카드가 뜬 동안 큰 단추는 숨는다 — 숨은 단추는 비키지 않는다 */
   return { ok: (!over || r.top >= st.bottom) && (!goIn || r.bottom <= gr.top) && r.left >= sc.left && r.right <= sc.right + 0.5, r: [r.left, r.top, r.right, r.bottom] }; });
 async function roomRun(browser) {
   console.log('== 가게 방 (계산대 목록)');
@@ -195,7 +195,7 @@ async function roomRun(browser) {
   ok(await page.evaluate(() => { const c = document.getElementById('shop-card'); return !!c && c.parentNode.id === 'scene' && c.classList.contains('list') && !!c.querySelector('#shop-list') && !document.querySelector('dialog[open]'); }), '계산대 톡 → 장면 안의 목록 카드');
   let rows = await lsRows(page);
   ok(rows.length === 4 && /입어 보는 중/.test(rows.find(x => x.key === stock[0].key).text), '목록: 네 벌 · 입어 보는 것 표시');
-  ok((await inScene(page)).ok, '목록 카드는 상태 줄 아래 · 큰 단추 위 · 장면 안');
+  ok((await inScene(page)).ok, '목록 카드는 상태 줄 아래 · 장면 안 (큰 단추는 목록이 뜬 동안 숨는다 — 11-28)');
   ok(/조개\s*10/.test(await purse(page)), '목록 위에 조개 10');
   await shot(page, 'room-list-360');
   await lsWait(page);

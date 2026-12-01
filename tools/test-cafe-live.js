@@ -84,8 +84,8 @@ async function realRoom(p, s) {
   ok(r.dlg === 0 && await p.locator('#cafe-card .cafe-item').count() === 3, '카드는 dialog 가 아니다 · 메뉴 셋');
   /* 11-24 (검증): 카드가 내 캐릭터의 화면 상자를 덮지 않는다 · 상태 줄 아래 · 큰 단추 위 */
   var cov = await p.evaluate(function () { var c = document.getElementById('cafe-card').getBoundingClientRect(), sr = document.getElementById('scene').getBoundingClientRect(), pi = APP.scene.player(), f = APP.scene.project(pi.at[0], 0, pi.at[2]), hd = APP.scene.project(pi.at[0], pi.height || 1.5, pi.at[2]), half = Math.max(24, (f.y - hd.y) * 0.45), pb = { l: sr.left + f.x - half, r: sr.left + f.x + half, t: sr.top + hd.y - 8, b: sr.top + f.y + 4 }, go = document.getElementById('btn-go').getBoundingClientRect();
-    return { over: c.left < pb.r && c.right > pb.l && c.top < pb.b && c.bottom > pb.t, card: [c.left, c.top, c.right, c.bottom].map(Math.round), pb: [pb.l, pb.t, pb.r, pb.b].map(Math.round), aboveGo: !(go.height > 0) || c.bottom <= go.top + 1 }; });
-  ok(!cov.over && cov.aboveGo, '칠판 카드는 내 캐릭터를 덮지 않는다 · 큰 단추 위 (' + JSON.stringify(cov) + ')');
+    return { over: c.left < pb.r && c.right > pb.l && c.top < pb.b && c.bottom > pb.t, card: [c.left, c.top, c.right, c.bottom].map(Math.round), pb: [pb.l, pb.t, pb.r, pb.b].map(Math.round), aboveGo: !(go.height > 0) || getComputedStyle(document.getElementById('btn-go')).visibility === 'hidden' || c.bottom <= go.top + 1 }; });   /* 11-28 P0-2: 카드가 뜬 동안 큰 단추는 숨는다 — 숨은 단추는 비키지 않는다 */
+  ok(!cov.over && cov.aboveGo, '칠판 카드는 내 캐릭터를 덮지 않는다 · 큰 단추가 보이면 그 위 (' + JSON.stringify(cov) + ')');
   await shot(p, '21-real-board');
   await p.locator('#cafe-card .cafe-item').nth(1).click(); await p.waitForSelector('#cafe-card .sew-ask'); await p.waitForTimeout(700);
   var br = await p.evaluate(function () { document.querySelector('#cafe-card .sew-yes').click(); return { shells: APP.state.user.shells, stage: APP.cafe.stage, card: !document.getElementById('cafe-card').hidden }; });
