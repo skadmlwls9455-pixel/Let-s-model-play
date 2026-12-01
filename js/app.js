@@ -3102,7 +3102,7 @@ var APP = (function () {
   function setReceiptOpen(on) {
     var fl = $('flipper'), b = $('pd-flip');
     fl.classList.toggle('flip', on); if (on) questMark('diary');
-    b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? '일기 접기' : '일기 전체 보기';
+    b.setAttribute('aria-expanded', on ? 'true' : 'false'); b.textContent = on ? '접기' : '일기'; b.setAttribute('aria-label', on ? '일기 접기' : '일기 전체 보기');   /* 12-01 (P0-12): 단추 넷이 한 줄에 들게 글은 짧게 · 긴 이름은 낭독기에 (보이는 글을 품은 이름) */
   }
   function flipPoster() {
     var fl = $('flipper'), on = !fl.classList.contains('flip');

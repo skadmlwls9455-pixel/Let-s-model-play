@@ -362,12 +362,27 @@ async function scenarioMain(browser) {
   ok(!(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); })), '처음엔 앞면');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(SHOTS, 'poster-front.png') });
-  ok((await page.textContent('#pd-flip')) === '일기 전체 보기', "버튼 '일기 전체 보기' (화면 말은 영수증 대신 일기)");
+  /* 12-01 (UI 피로 P0-12): 단추 넷은 짧은 글 ('일기' · '그림 저장' · '복사' · '닫기') 로 창 아래 한 줄 — 긴 이름은 낭독기에. 창을 열자마자 닫기가 화면 안 (예전엔 포스터 · 글 아래 세 줄이라 굴려야 보였다).
+     360x740 · 320x568 · 픽셀 글꼴과 시스템 글꼴 모두 · 글 16px 이상 · 누르는 곳 44px 이상 */
+  ok((await page.textContent('#pd-flip')) === '일기' && (await page.getAttribute('#pd-flip', 'aria-label')) === '일기 전체 보기' && (await page.textContent('#pd-save')) === '그림 저장' && /그림 저장/.test(await page.getAttribute('#pd-save', 'aria-label') || ''), "단추 글 '일기' · '그림 저장' (낭독기 이름 '일기 전체 보기' · '그림 저장 …')");
+  var pdRow = [];
+  for (var pv of [[360, 740], [320, 568]]) for (var pf of ['pixel', 'system']) {
+    await page.setViewportSize({ width: pv[0], height: pv[1] });
+    pdRow.push(await page.evaluate(async function (a) {
+      document.documentElement.setAttribute('data-font', a.f); var d = document.getElementById('poster-dialog'); d.scrollTop = 0; await new Promise(function (r) { setTimeout(r, 250); });
+      var bs = [].slice.call(d.querySelectorAll('.btn-row .btn')).filter(function (b) { return !b.hidden; }).map(function (b) { var q = b.getBoundingClientRect(); return { t: Math.round(q.top), b: q.bottom, w: Math.round(q.width), h: Math.round(q.height), fs: parseFloat(getComputedStyle(b).fontSize) }; });
+      var c = document.getElementById('pd-close').getBoundingClientRect(), dr = d.getBoundingClientRect();
+      return { at: a.w + 'x' + a.h + ' ' + a.f, n: bs.length, oneRow: bs.every(function (q) { return q.t === bs[0].t; }), closeIn: c.top >= dr.top && c.bottom <= Math.min(innerHeight, dr.bottom) + 0.5, scrolls: d.scrollHeight > d.clientHeight + 4, fs: Math.min.apply(null, bs.map(function (q) { return q.fs; })), minW: Math.min.apply(null, bs.map(function (q) { return q.w; })), minH: Math.min.apply(null, bs.map(function (q) { return q.h; })) };
+    }, { w: pv[0], h: pv[1], f: pf }));
+  }
+  await page.setViewportSize({ width: 360, height: 740 }); await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
+  console.log('   포스터 단추 줄:', JSON.stringify(pdRow));
+  ok(pdRow.length === 4 && pdRow.every(function (q) { return q.n === 4 && q.oneRow && q.closeIn && q.fs >= 16 && q.minW >= 44 && q.minH >= 44; }) && pdRow.some(function (q) { return q.scrolls; }), '포스터 창: 단추 넷이 한 줄 · 창을 연 그 자리에서 닫기가 보인다 (글이 창보다 길어도) · 글 16px · 44px 이상 — 360x740 · 320x568 × 두 글꼴');
   await page.click('#pd-flip');
   await page.waitForTimeout(reducedWait(700));
   ok(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); }), '뒤집기 → .flip');
-  var dh = await page.evaluate(function () { return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: document.getElementById('pd-flip').textContent }; });
-  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '일기 접기', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '일기 접기'");
+  var dh = await page.evaluate(function () { var b = document.getElementById('pd-flip'); return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: b.textContent, label: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded') }; });
+  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '접기' && dh.label === '일기 접기' && dh.exp === 'true', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '접기' (낭독기 '일기 접기' · 펼침)");
   var rows = await page.$$('#pd-back .receipt .row');
   ok(rows.length >= 2, '영수증 정류장 ≥2 (' + rows.length + ')');
   var back = await page.textContent('#pd-back');
