@@ -7759,7 +7759,10 @@ var APP = (function () {
     ['status', 'brain-tag', 'btn-bag'].forEach(function (id) { var o = $(id); if (!o || o.hidden || !o.offsetParent) return; var q = o.getBoundingClientRect(); if (q.bottom > sr.top && q.top < sr.top + sr.height / 3) top = Math.max(top, Math.round(q.bottom - sr.top) + 8); });   /* 장면 위에 얹힌 상태 줄 · '데모' 표시 · 조개 칩 아래로 */
     el.style.bottom = 'auto'; el.style.top = top + 'px'; el.classList.add('top');
   }
-  function ctCardClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wcard, .ct-whud')).forEach(function (el) { el.remove(); }); }
+  function ctCardClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wcard, .ct-whud')).forEach(function (el) { el.remove(); }); ctHudMark(); }
+  function ctHudMark() {   /* 12-01 P0-8: 쇼 띠 (.ct-whud) 가 뜬 동안만 html.contest-live — 윗줄 오늘 · 앨범 · 망치 · 등불을 숨긴다 (CSS · visibility). 띠를 붙이는 곳 · 지우는 곳 (ctCardClear) 에서 부른다 */
+    var w = ctWorld; document.documentElement.classList.toggle('contest-live', !!(w && document.contains(w) && w.querySelector('.ct-whud')));
+  }
   function ctPlacClear() { var host = ctHost(); if (host) Array.prototype.slice.call(host.querySelectorAll('.ct-wplac')).forEach(function (el) { el.remove(); }); }
   function ctWorldCard(kind, kids) {   /* 장면 아래쪽에 놓이는 종이 카드 (대사창은 이 카드를 피해 위로 뜬다 — data-npc-avoid) */
     var host = ctHost(); if (!host) return null;
@@ -7844,7 +7847,7 @@ var APP = (function () {
     var L = ctL = { stage: 'start', n: 0, skip: false, done: false, entry: e }, live = function () { return ctL === L && !L.skip; };
     ctSceneKey = null; ctSceneCall('stageDress', true);
     var hud = h('div', { class: 'ct-whud', 'data-npc-avoid': '' }, [h('span', { class: 'ct-rule', text: CT.TEXT.rule }), ctWBtn('ct-w-skip', CT.TEXT.skip, '', function () { ctLiveEnd(L); })]);
-    host.appendChild(hud); ctDock(hud);
+    host.appendChild(hud); ctDock(hud); ctHudMark();
     ctSayAs(CT_JUDGES[0], 'contest.start');
     (function run() {
       var seq = Promise.resolve().then(function () { return ctWaitMs(700); });
