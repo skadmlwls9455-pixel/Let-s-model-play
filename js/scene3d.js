@@ -344,7 +344,10 @@ var SCENE3D = (function () {
     hair: [{ id: 'bob', name: '단발' }, { id: 'short', name: '숏컷' }, { id: 'long', name: '긴생머리' }, { id: 'twin', name: '양갈래' }, { id: 'pony', name: '포니테일' }, { id: 'wave', name: '웨이브' },
       { id: 'crop', name: '크롭컷' }, { id: 'dandy', name: '댄디컷' }, { id: 'tousle', name: '부스스' }, { id: 'part', name: '중단발' }, { id: 'curl', name: '곱슬' }, { id: 'twoblock', name: '투블럭' }, { id: 'lowtail', name: '꽁지머리' }],   /* 11-21: 짧은 · 중간 머리 일곱 (주인 "남캐도 자유롭게") */
     bangs: [{ id: 'spiky', name: '삐죽' }, { id: 'full', name: '일자' }, { id: 'side', name: '옆가르마' }, { id: 'center', name: '가운데' }, { id: 'see', name: '시스루' }],   /* 앞머리 (주인 11-10 "몇 종류로 확실히 나눠서 선택 가능하게") — 머리 모양과 따로 고른다 */
-    hairColor: [{ id: 'blonde', name: '금발', hex: '#e8a93a' },{ id: 'brown', name: '밤갈색', hex: '#9a5a3a' }, { id: 'ink', name: '먹남색', hex: '#1e2a44' }, { id: 'silver', name: '은빛', hex: '#cfc9c0' }, { id: 'pink', name: '분홍', hex: '#de8fa9' }, { id: 'lime', name: '연두', hex: '#a0d070' }],   /* 금발 #e8a93a → 필 빛에서 #de9e41 (amber[3] 은 #e8c170 로 살결 #e7d5b3 와 거의 같은 칸이라 1× 에서 머리가 한 덩이 공으로 읽혔다 — 리뷰 11-08) */
+    hairColor: [{ id: 'blonde', name: '금발', hex: '#e8a93a' },{ id: 'brown', name: '밤갈색', hex: '#9a5a3a' }, { id: 'ink', name: '먹남색', hex: '#1e2a44' }, { id: 'silver', name: '은빛', hex: '#cfc9c0' }, { id: 'pink', name: '분홍', hex: '#de8fa9' }, { id: 'lime', name: '연두', hex: '#a0d070' },
+      { id: 'scarlet', name: '다홍', hex: '#d8503a' }, { id: 'tangerine', name: '귤빛', hex: '#e27a34' }, { id: 'sky', name: '하늘빛', hex: '#6fb8d8' }, { id: 'violet', name: '보랏빛', hex: '#8a4a9a' }, { id: 'pine', name: '솔잎색', hex: '#4a8a3a' }, { id: 'plum', name: '자두빛', hex: '#7a2440' }],   /* 11-28 (주인 결정 '마을에 미용실, 조개로'): 뒤의 여섯은 미용실에서만 파는 색 (값 = PLAYER_META). 앞의 여섯은 처음부터 가진 색.
+      화면에서 가장 넓은 칸 (apollo): 다홍 #cf573c · 귤빛 #da863e · 하늘빛 #73bed3 · 보랏빛 #a23e8c · 솔잎색 #468232 · 자두빛 #752438 — 앞의 여섯과도 서로도 다른 칸.
+      문어 몸 색이 빨강 쪽이면 다홍 · 귤빛은 문어 램프 칸 (#e8463c · #ff7f57) 에 앉는다 — 그래도 서로 다른 칸. 귤빛 #e8863a 는 밝은 단이 금발의 #de9e41 로 떠서 한 톤 붉게, 자두빛 #8a2a44 는 다홍의 그늘 칸 #a53030 이 넓어 한 톤 어둡게 */   /* 금발 #e8a93a → 필 빛에서 #de9e41 (amber[3] 은 #e8c170 로 살결 #e7d5b3 와 거의 같은 칸이라 1× 에서 머리가 한 덩이 공으로 읽혔다 — 리뷰 11-08) */
     eyes: [{ id: 'round', name: '동그란' }, { id: 'sparkle', name: '반짝' }, { id: 'sleepy', name: '졸린' }, { id: 'almond', name: '또렷' }, { id: 'smile', name: '웃는' }, { id: 'dot', name: '점' }, { id: 'calm', name: '차분' }, { id: 'upturn', name: '날렵' }, { id: 'droop', name: '순한' }, { id: 'narrow', name: '눈웃음' }],   /* 눈동자 그림 스타일 (주인 11-08 피드백 6: 눈 모양이 아니라 '눈동자 그림', 전부 귀엽게) */
     brow: [{ id: 'none', name: '없음' }, { id: 'soft', name: '둥근' }, { id: 'flat', name: '일자' }, { id: 'bold', name: '짙은' }],   /* 11-21 눈썹 (머리 색을 따른다) */
     body: [{ id: 'a', name: '동글' }, { id: 'b', name: '반듯' }],   /* 11-21 몸 둘: a = 예전 그대로 · b = 어깨가 조금 넓고 곧은 몸. 어느 옷이든 둘 다 맞는다 */
@@ -376,7 +379,9 @@ var SCENE3D = (function () {
     'shoes:flat': 'neat c-black', 'shoes:boot': 'warm sea c-blue', 'shoes:sneaker': 'sporty c-red', 'shoes:loafer': 'neat c-brown', 'shoes:hightop': 'sporty cool c-black $14', 'shoes:sandal': 'fresh sea c-brown',
     'acc:none': '', 'acc:ribbon': 'cute c-red', 'acc:beret': 'neat cosy c-red', 'acc:glasses': 'neat c-black', 'acc:catears': 'cute star c-black', 'acc:strawhat': 'fresh flower c-yellow',
     'acc:cap': 'sporty cool c-blue $4', 'acc:bandana': 'cool sea c-blue', 'acc:headphones': 'cool star c-white $20', 'acc:scarf': 'warm cosy c-orange $5', 'acc:sqglasses': 'neat cool c-black', 'acc:bag': 'neat cosy c-brown $16',
-    'acc:paper_crown': 'cute star c-yellow !award', 'acc:emperor_cape': 'cool star warm c-red !award' };   /* !award = 가게에서 안 판다 · 상을 받아야 가진다 */
+    'acc:paper_crown': 'cute star c-yellow !award', 'acc:emperor_cape': 'cool star warm c-red !award',
+    'hairColor:blonde': 'c-yellow', 'hairColor:brown': 'c-brown', 'hairColor:ink': 'c-black', 'hairColor:silver': 'c-white', 'hairColor:pink': 'c-pink', 'hairColor:lime': 'c-green',   /* 11-28 머리 색: 색 갈래 하나 (콘테스트가 머리의 색 낱말로 읽는다) · 값이 있으면 미용실에서 판다 */
+    'hairColor:scarlet': 'c-red $8', 'hairColor:tangerine': 'c-orange $8', 'hairColor:sky': 'c-blue $10', 'hairColor:violet': 'c-purple $10', 'hairColor:pine': 'c-green $10', 'hairColor:plum': 'c-red $12' };   /* !award = 가게에서 안 판다 · 상을 받아야 가진다 */
   Object.keys(PLAYER_PARTS).forEach(function (cat) { PLAYER_PARTS[cat].forEach(function (x) {
     var m = PLAYER_META[cat + ':' + x.id], w = typeof m === 'string' ? m.split(' ').filter(Boolean) : [], aw = w.indexOf('!award') >= 0, pr;
     w = w.filter(function (t) { return t !== '!award'; }); pr = w.length && w[w.length - 1].charAt(0) === '$' ? +w.pop().slice(1) : 0;
@@ -582,7 +587,7 @@ var SCENE3D = (function () {
        화면이 서 있으면 (매끄러운 카메라가 안 움직임) 예전 그대로 가장 가까운 칸. 카메라는 늘 월드 격자 위 (다른 물건도 정수 px 그대로) */
     var _camSD = [0, 0], _clr = new T.Vector3(), CLK = { on: false, place: '', pw: 0, c: [0, 0], rel: [0, 0], ref: [0, 0], dir: [0, 0], at: [0, 0] };
     function camLock(ref) {
-      var want = typeof PL !== 'undefined' && !!PL && !!plG && !!plG.parent && PL.place === PLACE.vis && panOn() && !INTRO.on && !PAN.cut && !!S.pw && (PAN.mode === 'follow' || !!PL.moving || !!PL.stick);
+      var want = typeof PL !== 'undefined' && !!PL && !!plG && !!plG.parent && PL.place === PLACE.vis && panOn() && !INTRO.on && !PAN.cut && !!S.pw && (PAN.mode === 'follow' || ((!!PL.moving || !!PL.stick) && !PL.clearStep));   /* 11-24 (갈래 P): 문으로 들어와 비켜서는 한 걸음 (clearStep — 화면은 서 있다) 은 건너뛴다. 그 걸음이 끝나며 그려진 칸을 밀기에 옮기면 놀이방의 쉬는 밀기가 0 이 아니게 됐다 (−0.33 아트px — 스모크 Z '부엌의 닫기 → 놀이방 그대로') */
       if (!want) {
         var was = CLK.on && CLK.place === PLACE.vis && !GEST.mode && (_camSD[0] || _camSD[1]); CLK.on = false;
         if (!was || !panOn() || PAN.mode) return false;
@@ -2957,18 +2962,21 @@ var SCENE3D = (function () {
        방: 다락 ↔ 놀이방을 문으로 오간다 (문어는 놀이방에 안 간다). 쉬는 자리 PL_REST · 문 앞은 DOOR_ANCHORS. 바깥엔 안 나간다 — 바깥이 보이는 동안은 다락 그룹과 같이 숨는다.
        흐름: 문 톡 → playerWalkTo(문 앞 앵커: 1.8 m/s, 서 있다 출발하면 120 ms 예비 눌림) → 도착해 문을 보고 섬 → (goRoom) 문 열림 → 가로 전환 가운데 프레임에 plEnter(건너편 문 앞, 방 안쪽을 보고)
        → 문 닫힘 → 쉬는 자리로 걷는다. 모션 감소 = 걷기 없이 바로. 탭 숨음 · 컨텍스트 잃음 · 준비 전 = 바로 (Promise 가 걸려 있지 않게, walkPoint 와 같다). */
-    var PL_H = 1.22, PL_HEAD_R = 0.35, PL_HEAD_Y = 0.87, PL_HR = 0.38, PL_HC = [0, 0.90, -0.03], PL_SPEED = 1.8, PL_RUN = 2.2, PL_STRIDE = 0.40, PL_RUN_STRIDE = 0.55, PL_TURN = 24, PL_ANTIC = 0.12, PL_LEG = 0.45, PL_ARM = 0.4, PL_SWAY = 0.045, PL_DASH = 3.74, PL_DASH_STRIDE = 0.85, PL_DASH_HOLD = 0.6, PL_DASH_AUTO = 4;   /* 11-21 뛰기: 반 넘게 민 채 0.6 s = 3.74 m/s (걷기 2.2 의 1.7 배) · 보폭 0.85 · 혼자 걷기는 길이 4 m 넘으면 뛴다 */
+    var PL_H = 1.22, PL_HEAD_R = 0.35, PL_HEAD_Y = 0.87, PL_HR = 0.38, PL_HC = [0, 0.90, -0.03], PL_SPEED = 2.7, PL_RUN = 3.3, PL_STRIDE = 0.60, PL_RUN_STRIDE = 0.82, PL_TURN = 24, PL_ANTIC = 0.12, PL_LEG = 0.45, PL_LEG_W = 0.52, PL_ARM = 0.4, PL_SWAY = 0.045, PL_DASH = 5.6, PL_DASH_STRIDE = 1.25, PL_DASH_HOLD = 0.6, PL_DASH_AUTO = 4;   /* 11-21 뛰기: 반 넘게 민 채 0.6 s = 5.6 m/s (걷기 3.3 의 1.7 배 — 11-24 전 3.74 · 2.2) · 보폭 1.25 · 혼자 걷기는 길이 4 m 넘으면 뛴다 */
+    /* 11-24 (주인 "캐릭터 보폭 대비 이동 시간이 너무 길어서"): 걷기 · 뛰기 · 혼자 걷기를 1.5 배 (2.2 → 3.3 · 3.74 → 5.6 · 1.8 → 2.7 m/s), 보폭도 같은 비로 늘려 걸음 주기 (초당 걸음 수) 는 그대로 — 발이 더 미끄러지지 않게 다리 흔들림도 조금 키운다 (걷기 0.45 → 0.52 · 뛰기 0.85 → 0.95) */
     /* ↑ 걷기 상수:   /* 짧뚱한 몸 = 종종걸음(한 걸음 0.4 m) + 디딤 프레임 좌우 뒤뚱 0.045 rad(머리 꼭대기 ≈ 1 px) */
     var PL_REST = { attic: [1.72, 0, 0.82], play: [0.15, 0, 0.45], yard: [1.95, 0, 0.55] };   /* 11-22 (검토): 다락 쉬는 자리 (1.65, −0.1) 는 앞의 놀이방 문짝 뒤라 첫 화면에서 머리만 보였다 → (1.72, 0.82): 360 · 412 폭 모두 문짝 · 상자에 안 가리고 문어도 안 가리며 온몸이 보인다   /* 11-15 마당: 계단 앞 길가 (밭 첫 줄 바로 위) */   /* 쉬는 자리: 다락 오른쪽 — 가운데 문어와 상자 사이, 화면에서 문어(가운데 앵커)·문짝(x−z 0.62~1.34)과 안 겹친다 (x−z 1.75) · 문 앞까지 1.5 m · 놀이방 빈 바닥 가운데 (문까지 1.7 m) */
-    var PL_CLEAR = { atticPlayDoor: [2.15, 1.6], atticYard: [0.95, -0.55] };   /* 11-22 (검토): 다락의 놀이방 문 앞 (2.95, 1.92) 은 앞의 문짝에, 마당 문 앞 (1.9, −1.95) 은 상자에 몸이 가린다 → 들어온 뒤 한 걸음 비켜설 자리 (360 · 412 폭에서 온몸이 보인다). 쉬는 자리까지 혼자 걸어가지는 않는다 (주인 11-10) */
+    var PL_CLEAR = { atticPlayDoor: [2.15, 1.6], atticYard: [0.95, -0.55], playAtticDoor: [-1.55, 0.25], yardAttic: [1.55, -0.95] };   /* 11-24: 놀이방 · 마당 (현관 마루에서 계단 아래로) 으로 들어와도 (계단은 그대로 발치에 선다 — test-light L5) 문 그림 앞에서 비켜선다 (문 앞에 선 채면 캐릭터 옆을 누른 톡이 문 그림에 떨어져 되돌아갔다) */   /* 11-22 (검토): 다락의 놀이방 문 앞 (2.95, 1.92) 은 앞의 문짝에, 마당 문 앞 (1.9, −1.95) 은 상자에 몸이 가린다 → 들어온 뒤 한 걸음 비켜설 자리 (360 · 412 폭에서 온몸이 보인다). 쉬는 자리까지 혼자 걸어가지는 않는다 (주인 11-10) */
     var PL_FACE = { atticPlayDoor: Math.PI / 2, playAtticDoor: -Math.PI / 2, atticStair: -Math.PI / 2, loftStair: Math.PI / 2, atticYard: Math.PI, yardAttic: -Math.PI / 2 };   /* 11-15: 다락 뒷벽 문간은 −z · 마당 현관 계단은 −x */   /* 문 앞에 서서 보는 쪽 (다락 문은 +x 벽 · 놀이방 문은 −x 벽) — 들어올 땐 반대(방 안쪽) */
     var PLC = (function () {
       var skin = '#ffd096';   /* ≈ mixHex(amber[4], dusk[3], .5) — 필 빛에서 #e7d5b3 로 앉아 흰자 #ebede9 와 한 칸 갈린다 (v0 의 paper·dusk 섞음은 앞면이 흰자와 같은 칸이었다) */
       return { skin: skin, white: PAL.white, pupil: '#1b1b1b', lid: '#c09473', smileArc: '#4d2b32', red: '#c04040', orange: '#e89030', straw: '#dcb878',
         nose: '#c09473', noseTri: '#e89a5a', mouth: '#7a3b34', mouthLo: '#c09473', tongue: '#d5604a', freckle: '#c98a5a' };   /* 눈에 흰색은 없다(옛 sclera #fff4e0 = 흰자·글린트 텍셀은 11-10 에 삭제 — 화면 #ebede9 · 2단 #c7cfcc 가 흰자위로 읽혔다) · lid = 졸린 눈 꺼풀 선(살결 두 칸 아래) · smileArc = 웃는 눈 호 · nose = 콩코(살결 두 칸 아래 #c09473) · noseTri = 세모코(주황 칸) · mouth = 입 선 · mouthLo = 옅은 입꼬리 · tongue = 입 안 · blush = 볼(분홍 칸 #df84a5 — #f09a9a 는 초상의 밝은 쪽 볼이 주황 칸으로 떴고, 더 푸른 #f08ab0 은 1× 그늘 쪽이 보라 칸으로 떨어졌다. #f09aa2 가 둘 다 분홍) · freckle = 주근깨 — 전부 실험실에서 '필 빛 → apollo 칸'을 보고 고른 값(더 옅은 #c98050 · #f4b6a0 은 살결 칸으로 떨어져 안 보였다) · red = 리본·방울·니트·운동화 */
     })();
+    var PL_HAIR_SHOP = { scarlet: 1, tangerine: 1, sky: 1, violet: 1, pine: 1, plum: 1 }, PL_HAIR_RED = { scarlet: 1, tangerine: 1, plum: 1 };   /* 11-28 미용실 색 · 그 가운데 빨강 쪽 (빨간 리본 · 방울 · 베레모가 머리에 묻힌다) */
+    function plTieHex(cfg) { return cfg && PL_HAIR_RED[cfg.hairColor] ? FIXED.white : PLC.red; }   /* 리본 · 머리 방울: 빨강, 빨강 쪽 머리에서는 흰색 */
     function plBrowHex(hc) {   /* 감은 눈 선 색(깜빡임 recolor 용 — 눈썹은 피드백 6 으로 없앴다): 머리칼보다 한 칸 이상 어둡고 살결 위에서 읽히게 색마다 따로 (mixHex(hair, ink) 공식은 금발·은빛·연두에서 푸른 회색이 됐다) */
-      return hc === 'brown' ? mixHex('#9a5a3a', FIXED.ink, 0.45) : hc === 'ink' ? FIXED.ink : hc === 'silver' ? mixHex('#cfc9c0', PAL.slate[1], 0.6) : hc === 'pink' ? mixHex('#de8fa9', PAL.rose[0], 0.6) : hc === 'lime' ? PAL.moss[0] : '#b8742e';   /* 금발 → #be772b (두 단 어두운 꿀색) */
+      return hc === 'brown' ? mixHex('#9a5a3a', FIXED.ink, 0.45) : hc === 'ink' ? FIXED.ink : hc === 'silver' ? mixHex('#cfc9c0', PAL.slate[1], 0.6) : hc === 'pink' ? mixHex('#de8fa9', PAL.rose[0], 0.6) : hc === 'lime' ? PAL.moss[0] : PL_HAIR_SHOP[hc] ? mixHex(plPart('hairColor', hc).hex, FIXED.ink, 0.45) : '#b8742e';   /* 금발 → #be772b (두 단 어두운 꿀색). 11-28 미용실 색 여섯은 진한 색이라 먹색을 섞어도 회색으로 뜨지 않는다 (다홍 · 귤빛 → 붉은 밤색, 하늘빛 → 짙은 파랑, 보랏빛 · 솔잎색 · 자두빛 → 한 단 어둡게) */
     }
     /* 눈 (11-09 얼굴 수술, FACE_V3 §5): 흰자 구를 얹는 대신 **머리 곡면에 붙은 텍스처 조각 2장**. 눈 하나 = 화면 **4×4 px**(가로 4 · 세로 4, 1×, 27 px/m — 머리 폭 19 px 의 21 %; 6×6 = 32 % 는 주인 11-09 "너무 땡그래 · 너무 큼", 4×5 세로 타원은 주인 11-10 "세로 타원형이라 좀 무섭게 느껴짐" → 가로 그대로 · 맨 아랫줄 하나를 덜어 정원)짜리 사각형을 쉬는 자세의 카메라 방향으로 머리 타원체(반지름 +PL_EYE.lift)에 투영한 곡면 조각(4×4 칸 격자)
        → 정면에선 텍셀 1 = 화면 정확히 1 px(어느 줌 멈춤에서도 비율이 정수인 1×·2× 에서), 옆·뒤로 돌아도 조각이 머리 표면에서 0.3 cm(머리 구 폴리곤의 정점은 이상 타원체 위라 조각이 늘 바깥) 이상 안 떠서 눈이 얼굴 윤곽 밖으로 나오지 않는다(옛 흰자 구는 45° 에서 반구 덩어리가 불거졌다 — 주인 11-09 "눈동자가 튀어나온 게 무서워").
@@ -3109,7 +3117,7 @@ var SCENE3D = (function () {
           [-1, 1].forEach(function (s) { plTaper(L, [s * 0.28, 0.68, 0.12], [s * 0.30, 0.44, 0.15], 0.055, 0.045, hex, 8); L.push({ g: Sph(0.045, 7, 5), m: M(s * 0.30, 0.42, 0.15), c: hex }); }); },   /* 얼굴 양옆 긴 가닥 둘 (어깨 앞) */
         twin: function (L, cfg, hex) {
           PL_PARTS.hair._cap(L, hex); L.push({ g: Sph(PL_HR, 18, 6, 142, 256, 1.30, 0.60), m: HM(), c: hex });   /* 양갈래: 옆+뒷머리 귀까지 */
-          var tie = PLC.red;   /* 방울: 빨강 (rose[1] 은 밤갈색 머리와 같은 칸이고 금발 옆에선 갈색 덩어리) */
+          var tie = plTieHex(cfg);   /* 방울: 빨강 (rose[1] 은 밤갈색 머리와 같은 칸이고 금발 옆에선 갈색 덩어리) · 빨강 쪽 머리는 흰색 */
           [-1, 1].forEach(function (s) {
             L.push({ g: Sph(0.065, 8, 6), m: M(s * 0.36, 0.80, -0.02), c: hex });   /* 매듭 (껍질 밖 0.06) */
             plTaper(L, [s * 0.38, 0.78, -0.02], [s * 0.47, 0.62, 0], 0.085, 0.105, hex, 8); plTaper(L, [s * 0.47, 0.62, 0], [s * 0.44, 0.44, 0.03], 0.105, 0.05, hex, 8); L.push({ g: Sph(0.105, 8, 6), m: M(s * 0.47, 0.62, 0), c: hex });   /* 11-10: 실 같던 다발을 물방울 모양으로 굵게 */   /* 다발 체인: 살짝 벌어졌다 모임 */
@@ -3118,7 +3126,7 @@ var SCENE3D = (function () {
           PL_PARTS.hair._cap(L, hex);
           L.push({ g: Sph(PL_HR, 18, 6, 142, 256, 1.30, 0.55), m: HM(), c: hex }, { g: Sph(PL_HR, 6, 4, 142, 25, 1.85, 0.25), m: HM(), c: hex }, { g: Sph(PL_HR, 6, 4, 13, 25, 1.85, 0.25), m: HM(), c: hex }, { g: Sph(0.075, 8, 6), m: M(0, 0.92, -0.36), c: hex });   /* 포니테일: 매끈한 캡 + 귀 아래 짧은 옆 가닥 둘 + 뒤통수 낮은 매듭 */
           plTaper(L, [0.04, 0.90, -0.40], [0.16, 0.70, -0.43], 0.085, 0.11, hex, 8); plTaper(L, [0.16, 0.70, -0.43], [0.33, 0.48, -0.33], 0.11, 0.05, hex, 8); L.push({ g: Sph(0.11, 8, 6), m: M(0.16, 0.70, -0.43), c: hex });   /* 11-10: 꼬리를 물방울 모양으로 굵게 */
-          L.push({ g: Sph(0.05, 7, 5), m: M(0.33, 0.48, -0.33), c: hex }, { g: Sph(0.05, 6, 5), m: M(0.02, 0.93, -0.40), c: PLC.red }); },   /* 꼬리는 매듭에서 60° 아래로 떨어지며 +x(오른쪽 어깨 뒤)로 호를 그린다 — 첫 마디가 거의 수평(0.99 → 0.86)이던 v1 은 옆에서 머리 옆 뿔처럼 보였다(리뷰 11-08). 끝 x 0.355 가 소매 0.30 밖이라 정면에서도 1.5 px 보인다 */
+          L.push({ g: Sph(0.05, 7, 5), m: M(0.33, 0.48, -0.33), c: hex }, { g: Sph(0.05, 6, 5), m: M(0.02, 0.93, -0.40), c: plTieHex(cfg) }); },   /* 꼬리는 매듭에서 60° 아래로 떨어지며 +x(오른쪽 어깨 뒤)로 호를 그린다 — 첫 마디가 거의 수평(0.99 → 0.86)이던 v1 은 옆에서 머리 옆 뿔처럼 보였다(리뷰 11-08). 끝 x 0.355 가 소매 0.30 밖이라 정면에서도 1.5 px 보인다 */
         wave: function (L, cfg, hex) {
           PL_PARTS.hair._cap(L, hex);
           L.push({ g: Sph(PL_HR, 18, 8, 142, 256, 1.30, 1.10), m: HM(), c: hex }, { g: Cyl(0.27, 0.33, 0.24, 16), m: M(0, 0.49, -0.17, 0, 0, 0, 1, 1, 0.55), c: hex });   /* 웨이브: 위는 매끈(0.62) + 어깨 높이 뒤 끝단 닫힌 납작 원기둥 y 0.37~0.61 */
@@ -3126,8 +3134,8 @@ var SCENE3D = (function () {
           [-1, 1].forEach(function (s) { L.push({ g: Sph(0.065, 8, 6), m: M(s * 0.26, 0.60, 0.05), c: hex }); }); } },   /* 턱 옆 '뻗친 끝' 컬 */
       acc: {
         none: function () {},
-        ribbon: function (L, cfg) { var c = PLC.red; L.push({ g: Sph(0.055, 8, 6), m: M(0.30, 1.04, 0.17), c: c }, { g: Sph(0.055, 8, 6), m: M(0.35, 0.98, 0.16), c: c }, { g: Sph(0.035, 6, 4), m: M(0.325, 1.01, 0.175), c: c }); },   /* 오른쪽 귀 위 작은 리본 (고리 2 + 매듭, 껍질 밖 0.03~0.06) — 빨강 #a53030: rose[1] 은 금발 옆에서 어두운 갈색 덩어리였다 */
-        beret: function (L, cfg) { var c = cfg.hairColor === 'brown' ? PAL.moss[1] : PLC.red; L.push({ g: Sph(0.40, 16, 8, 0, 360, 0, 1.25), m: M(0.03, 1.10, -0.02, 0, 0, -0.20, 1, 0.55, 1), c: c }, { g: Sph(0.035, 6, 4), m: M(0.03, 1.335, -0.02), c: c }); },   /* 납작한 타원이 왼쪽으로 기움 + 꼭지. 테두리 1.169 → 앞머리·눈은 보인다. 빨강 #a53030 (rose[0] 와인색 r 0.42 × 0.6 은 금발 위 어두운 팬케이크로 읽혔다 — 리뷰 11-08), 꼭대기 1.32 > 머리칼 1.285 */
+        ribbon: function (L, cfg) { var c = plTieHex(cfg); L.push({ g: Sph(0.055, 8, 6), m: M(0.30, 1.04, 0.17), c: c }, { g: Sph(0.055, 8, 6), m: M(0.35, 0.98, 0.16), c: c }, { g: Sph(0.035, 6, 4), m: M(0.325, 1.01, 0.175), c: c }); },   /* 오른쪽 귀 위 작은 리본 (고리 2 + 매듭, 껍질 밖 0.03~0.06) — 빨강 #a53030: rose[1] 은 금발 옆에서 어두운 갈색 덩어리였다 */
+        beret: function (L, cfg) { var c = cfg.hairColor === 'brown' || PL_HAIR_RED[cfg.hairColor] ? PAL.moss[1] : PLC.red; L.push({ g: Sph(0.40, 16, 8, 0, 360, 0, 1.25), m: M(0.03, 1.10, -0.02, 0, 0, -0.20, 1, 0.55, 1), c: c }, { g: Sph(0.035, 6, 4), m: M(0.03, 1.335, -0.02), c: c }); },   /* 납작한 타원이 왼쪽으로 기움 + 꼭지. 테두리 1.169 → 앞머리·눈은 보인다. 빨강 #a53030 (rose[0] 와인색 r 0.42 × 0.6 은 금발 위 어두운 팬케이크로 읽혔다 — 리뷰 11-08), 꼭대기 1.32 > 머리칼 1.285 */
         glasses: function (L) { var c = PAL.slate[1]; [-1, 1].forEach(function (s) { L.push({ g: new T.TorusGeometry(0.125, 0.016, 6, 16), m: EM(s, 0, 0.045, 0.07), c: c }); }); L.push({ g: box(0.05, 0.03, 0.04), m: M(0, PL_EYE.y + 0.045, 0.37), c: c }); },   /* 동글안경: 구멍 r 0.109 ≥ 눈 조각 반높이 0.074(4×4 정원 — 11-10) 라 눈이 다 보인다(고리 중심 x = 눈 중심 ±4 px · 눈 앞 0.07 · y +0.045 — 눈 앞으로 나온 만큼 화면에선 1.2 px 내려가 눈 윗줄이 테에 걸렸다, 11-09). 고리 · 다리는 PL_EYE.y 를 따라가므로 11-10 눈 중심 0.90 → 0.93 과 같이 올라갔다(화면에서 고리 중심 = 눈 중심 17 px, 치수는 그대로). 4×5 눈에 맞춰 고리 0.14 → 0.125(두 고리 사이 콧등 1 px), 테 관 0.016 = 1 px 선 의도(0.025 먹색은 2× 에서 고글처럼 두꺼웠다 — 리뷰 11-08) · 회청 slate[1], 알은 비움(새 재질 금지) */
         catears: function (L, cfg) {
           var c = cfg.hairColor === 'ink' ? PAL.slate[2] : PAL.slate[0];   /* 먹남색 머리면 한 칸 밝은 회청 */
@@ -3247,7 +3255,7 @@ var SCENE3D = (function () {
     var PL_DYES = { outfit: {}, shoes: {}, acc: {} }, OUTFIT_MAIN = { dress: [PAL.navy[3], PAL.navy[2]], knit: [PLC.red, PAL.rose[1]], hoodie: [PAL.slate[3], PAL.slate[2]], overall: ['#4a78b0', '#33568a'], raincoat: [PLC.orange, PAL.amber[1]],
       hanbok: ['#d8425a', '#a82f48'], uniform: [PAL.navy[3]], varsity: ['#b8322e', '#8a2420'], flannel: ['#b4423a', '#5a2a2a'] };
     var SHOES_MAIN = { flat: [PAL.slate[1]], boot: [PAL.navy[1], PAL.navy[3]], sneaker: [PLC.red], loafer: [PAL.rose[0]] },   /* 흰 밑창 · 양말은 그대로 */
-      ACC_MAIN = { ribbon: [PLC.red], beret: [PLC.red, PAL.moss[1]], glasses: [PAL.slate[1]], catears: [PAL.slate[0], PAL.slate[2]], strawhat: [PAL.rose[1]] };   /* 베레모 · 고양이귀는 머리 색에 따라 둘 중 하나 (둘 다 바탕) · 밀짚모자는 띠 · 귀 속은 그대로 */
+      ACC_MAIN = { ribbon: [PLC.red, FIXED.white], beret: [PLC.red, PAL.moss[1]], glasses: [PAL.slate[1]], catears: [PAL.slate[0], PAL.slate[2]], strawhat: [PAL.rose[1]] };   /* 베레모 · 고양이귀는 머리 색에 따라 둘 중 하나 (둘 다 바탕) · 밀짚모자는 띠 · 귀 속은 그대로 */
     function plDyeOf(cat, cfg) { var m = PL_DYES[cat]; return (m && cfg && m[cfg[cat]]) || null; }
     function plDyeList(L, from, mains, dye, allMain) {   /* L[from…] 가운데 바탕색 조각만: 첫째 바탕 → 그 색 · 나머지 바탕 → 한 톤 어둡게 (allMain 이면 전부 그 색) */
       if (!dye || !mains) return L;
@@ -3409,7 +3417,8 @@ var SCENE3D = (function () {
         var cands = [[nx, nz], [nx, z0], [x0, nz]];
         var slid = false;
         var stick = !!PL_IN.v && !PL.walking;
-        for (var ci = 0; ci < 3; ci++) { var q = yardClamp(x0, z0, cands[ci][0], cands[ci][1]); if (plPen(q[0], q[1], boxes, circ) <= p0 && (!stick || Math.abs(q[0] - x0) + Math.abs(q[1] - z0) > 1e-6)) { PL.pos.set(q[0], PL.pos.y, q[1]); slid = true; break; } }   /* 스틱: 걷는 곳 가장자리에 도로 맞춰져 제자리인 후보는 넘긴다 (둥근 것과 가장자리 사이에 끼어 섰다 — 독립 검증) */
+        for (var ci = 0; ci < 3; ci++) { var q = yardClamp(x0, z0, cands[ci][0], cands[ci][1]); if (plPen(q[0], q[1], boxes, circ) <= p0 && (!stick || (Math.abs(q[0] - x0) + Math.abs(q[1] - z0) > 1e-6 && (q[0] - x0) * dx + (q[1] - z0) * dz > 1e-3 * (dx * dx + dz * dz)))) { PL.pos.set(q[0], PL.pos.y, q[1]); slid = true; break; } }   /* 스틱: 걷는 곳 가장자리에 도로 맞춰져 제자리인 후보는 넘긴다 (둥근 것과 가장자리 사이에 끼어 섰다 — 독립 검증).
+           11-24 (갈래 P · 걸음 1.5 배 검증): 미는 쪽으로 나아가지 않는 후보도 넘긴다 — 가장자리 (45° 띠 끝 · 바닷가 · 잔교 끝) 를 똑바로 밀면 x 만 · z 만 후보가 가장자리에 도로 맞춰지며 옆으로 미끄러지다 두 점을 프레임마다 오갔다. 예전부터 있던 일이지만 한 걸음이 커지며 그려진 캐릭터가 1 아트px 씩 떨었다 (예전엔 반 칸 아래) */
         if (!slid && stick) {   /* 11-21 7차: 스틱으로 둥근 것 (바위 · 표지판 · 그루터기 · 나무) 에 걸리면 둘레를 따라 돌아간다 — x 만 · z 만으로는 한가운데로 걸어 들 때 멈춰 섰다. 혼자 걷는 길 (plWalkTo) 은 예전 그대로 (막히면 다음 점으로) */
           var stp = Math.hypot(dx, dz);
           for (var cj = 0; cj < circ.length && !slid; cj++) {
@@ -3567,8 +3576,8 @@ var SCENE3D = (function () {
       return (plRouteAll(from, a, boxes, circles) || [a]).concat([b], plRouteAll(b, to, boxes, circles) || [to]);
     }
     function plWalkTo(to, face) {   /* 점까지 걷기 → Promise<walked:boolean>. face = 도착해 볼 방향(rad, 없으면 걸어온 쪽 그대로 — 11-18 주인). 모션 감소 · 숨은 탭 · 컨텍스트 잃음 · 준비 전 · 5 cm 미만 = 바로.
-                                       걸음은 스틱과 같은 plMove(1.8 m/s — 스틱은 2.2 · 범위·장애물 미끄러짐) 로 경유점(plRoute)을 차례로 — 목표 5 cm 안이면 도착(마지막 점은 정확히 그 자리로), 세 프레임 연속 못 움직이면 다음 점으로(마지막이면 거기서 끝) · 길이 × 1.5 + 0.3 s 가 지나면 끝 (Promise 가 걸리지 않게) */
-      plStop();
+                                       걸음은 스틱과 같은 plMove(2.7 m/s — 스틱은 3.3, 11-24 전 1.8 · 2.2 · 범위·장애물 미끄러짐) 로 경유점(plRoute)을 차례로 — 목표 5 cm 안이면 도착(마지막 점은 정확히 그 자리로), 세 프레임 연속 못 움직이면 다음 점으로(마지막이면 거기서 끝) · 길이 × 1.5 + 0.3 s 가 지나면 끝 (Promise 가 걸리지 않게) */
+      plStop(); if (!PL.clearWalk) PL.clearStep = false;
       var from = PL.pos.clone(), d = to.clone().sub(from), dist = Math.hypot(d.x, d.z);
       if (st.reduced || ctxLost() || st.hidden || !ready || dist < 0.05) { PL.pos.copy(to); plFaceAfter(face); PL.yaw = PL.wantYaw; PL.moving = false; plSnap(); return Promise.resolve(false); }
       var pts = plRoute(from, to), total = 0, prev = from;
@@ -3579,7 +3588,7 @@ var SCENE3D = (function () {
       PL.antic = hold; PL.walks++;
       return new Promise(function (resolve) {
         function arrive(snap) { cancelled = true; if (snap) PL.pos.copy(to); PL.walking = null; PL.antic = 0; plFaceAfter(face); resolve(true); }
-        PL.walking = { dash: dash, cancel: function () { cancelled = true; }, finish: function () { if (!cancelled) arrive(true); },
+        PL.walking = { dash: dash, spd: spd, cancel: function () { cancelled = true; }, finish: function () { if (!cancelled) arrive(true); },
           step: function (dt) {
             if (cancelled) return;
             k += dt; PL.antic = Math.max(0, hold - k);
@@ -3593,9 +3602,10 @@ var SCENE3D = (function () {
           } };
       });
     }
+    function plAutoStride() { var ws = PL.walking && PL.walking.spd; return ws > 0 ? PL_STRIDE * clamp(ws / PL_SPEED, 0.5, PL_RUN_STRIDE / PL_STRIDE) : PL_STRIDE; }   /* 11-24 (걸음 1.5 배 · 검증): 혼자 걷기의 보폭은 그 걸음의 속도를 따른다 — 길을 정해 천천히 걷는 걸음 (콘테스트 무대 1.6 m/s) 이 넓어진 보폭 0.60 을 그대로 쓰면 초당 걸음 수가 8 → 5.3 으로 떨어져 발이 미끄러졌다. 이제 어느 속도든 초당 9 걸음 */
     function plRest(instant) { var r = PL_REST[PL.place] || PL_REST.attic, to = new T.Vector3(r[0], 0, r[2]); PL.pending = ''; if (instant) { plStop(); PL.pos.copy(to); plFaceAfter(null); PL.yaw = PL.wantYaw; PL.moving = false; plSnap(); } else plWalkTo(to, null); }
     function plEnter(to, from) {   /* 문 전환 가운데 프레임 (runDoor 의 swap): 들어온 방 문 앞에 서서 방 안쪽을 보고, 문이 닫히면 쉬는 자리로. 바깥(문어가 아직 산책 중)으로 나왔으면 내 캐릭터는 다락 쉬는 자리에 (안 보이는 곳에서 바로) */
-      if (to === 'yard') PL.yardArm = false; if (to === 'attic' && from === 'yard') PL.yardBack = false;   /* 11-18 방에 들어온 프레임의 문 잠금 둘: 마당 현관 (계단을 내려갔다 와야 다시 들어간다) · 다락의 마당 문 (쥔 채 들어오면 벗어날 때까지). 아래 '방 안쪽을 본 채' 줄을 고치지 않고 여기서 건다 (다른 가지가 그 윗줄을 고친다) — 그 사이 읽는 곳이 없어 차례는 상관없다 */
+      if (to === 'yard') { PL.yardArm = false; PL.yardStep = false; } if (to === 'attic' && from === 'yard') PL.yardBack = false;   /* 11-18 방에 들어온 프레임의 문 잠금 둘: 마당 현관 (계단을 내려갔다 와야 다시 들어간다) · 다락의 마당 문 (쥔 채 들어오면 벗어날 때까지). 아래 '방 안쪽을 본 채' 줄을 고치지 않고 여기서 건다 (다른 가지가 그 윗줄을 고친다) — 그 사이 읽는 곳이 없어 차례는 상관없다 */
       if (to === 'attic' || isRoomP(to)) {
         var g = groupOf(to); if (plG.parent !== g) g.add(plG); fpClear(g);
         var an = to === 'play' ? 'playAtticDoor' : to === 'loft' ? 'loftStair' : to === 'yard' ? 'yardAttic' : from === 'loft' ? 'atticStair' : from === 'yard' ? 'atticYard' : 'atticPlayDoor', a = DOOR_ANCHORS[an];
@@ -3603,7 +3613,7 @@ var SCENE3D = (function () {
         PL.sit = false; PL.hop = null; PL.tbl = false; var mb0 = TB.meBite; TB.meBite = null; if (mb0) mb0.done(false); plStop(); PL.place = to;
         if (near && plInRoom(cl[0], cl[1]) && plPen(cl[0], cl[1], plBoxes(), []) <= 0) { aside = true; ax = cl[0]; az = cl[1]; }   /* 비킬 자리가 비어 있을 때만 (옮긴 가구 안에 서지 않게 — 아니면 예전처럼 문 앞에 서고 걸어서 비킨다) */
         PL.pos.set(ax, 0, az); PL.yaw = PL.wantYaw = PL_FACE[an] + Math.PI; PL.faceCam = false;
-        /* 11-18 주인: 돌린 각에서 들어와도 방 안쪽을 본 채 (카메라 쪽으로 돌려 세우던 11-15 규칙은 뺐다) */ PL.moving = false; PL.phase = Math.ceil(PL.phase); PL.pending = PL_CLEAR[an] && !aside ? 'clear:' + an : ''; PL.doorArm = false; PL.doorCd = 0.5; plSnap();   /* 11-10: 문을 지난 뒤 혼자 쉬는 자리로 걸어가지 않는다 (주인 "자동으로 중앙으로 돌아가는 건 어색") — 들어온 문 앞에 그대로 선다 */
+        /* 11-18 주인: 돌린 각에서 들어와도 방 안쪽을 본 채 (카메라 쪽으로 돌려 세우던 11-15 규칙은 뺐다) */ PL.moving = false; PL.phase = Math.ceil(PL.phase); PL.pending = PL_CLEAR[an] && !aside ? 'clear:' + an : ''; PL.doorArm = false; PL.doorCd = 0.5; PL.enterT = performance.now(); PL.enterAn = an; PL.enterAt = a; PL.backDoor = an === 'atticPlayDoor' || an === 'playAtticDoor' ? an : ''; PL.backT = 0; plSnap();   /* 11-10: 문을 지난 뒤 혼자 쉬는 자리로 걸어가지 않는다 (주인 "자동으로 중앙으로 돌아가는 건 어색") — 들어온 문 앞에 그대로 선다 */
       } else { if (plG.parent !== atticG) atticG.add(plG); fpClear(atticG); PL.place = 'attic'; plRest(true); }
     }
     var WIDE_WALK = 8;   /* 11-19 넓은 바깥: 울타리 밖에서 집 문까지 남은 길 (m — 여기 → 울타리 문 → 계단 발치 → 문 앞, 곧은 선으로) 이 이보다 길면 걷지 않는다. 울타리 문에서 문 앞까지가 6.48 m 라 울타리 문 1.5 m 안에서만 걸어 들어온다 (걸음 5 s 쯤까지 — 마당 안의 가장 긴 걸음 6.6 s 보다 짧다) */
@@ -3662,6 +3672,7 @@ var SCENE3D = (function () {
     }
     function stepPlayer(dt) {
       PL.doorCd = Math.max(0, (PL.doorCd || 0) - dt);   /* 문으로 막 들어온 뒤의 짧은 쉼 — 스틱을 쥐든 안 쥐든 흐른다 */
+      if (PL.enterT && (DQ.active || DQ.pending || PLACE.trans) && performance.now() - PL.enterT < 4000) PL.enterT = performance.now();   /* 11-24: 문 톡 막기 창 (plDoorTapBlocked) 은 문 연출이 끝나 손가락이 닿을 수 있게 된 때부터 센다 */
       PL.t += dt;
       var allowed = playerInputAllowed();
       if (!allowed) { PL_IN.v = null; PL_IN.held = false; }   /* 막힌 동안은 매 프레임 누르던 입력을 놓는다 (전이 프레임만 지우면 막힌 채 들어온 입력이 남아 방이 다시 보일 때 입력 없이 움직였다 — 리뷰 11-09) */
@@ -3676,17 +3687,28 @@ var SCENE3D = (function () {
       if (v && PL.sit && !PL.hop) plStand();   /* 앉아 있다가 스틱 · 방향키를 밀면 일어난다 */
       if (PL.hop || PL.sit) v = null;
       if (v) {   /* 스틱 · 방향키: 가던 길(쉬는 자리 등)은 취소, 화면 축 → 월드 수평 축, 범위·장애물 보정 뒤 적용. 막혀서 한 발짝도 못 가면 서서 그쪽을 본다 */
-        if (PL.walking) plStop(); PL.pending = ''; PL.antic = 0; PL.heldStop = false; PL.lift = 0;
+        if (PL.walking) plStop(); PL.pending = ''; PL.antic = 0; PL.heldStop = false; PL.lift = 0; PL.clearStep = false;
         PL_IN.rh.set(_r.x, 0, _r.z).normalize(); PL_IN.fh.set(PL_IN.rh.z, 0, -PL_IN.rh.x);   /* 화면 오른쪽 · 화면 위 = 카메라에서 멀어지는 수평 방향 */
-        var wx = PL_IN.rh.x * v.x + PL_IN.fh.x * v.y, wz = PL_IN.rh.z * v.x + PL_IN.fh.z * v.y, step = PL_RUN * dt / (st.speed || 1), dashK = plDashHeld(v, dt) ? PL_DASH / PL_RUN : 1;   /* 스틱 · 방향키는 종종 달리기 2.2 m/s (주인 11-10 "억지로 느리게 한 느낌" — 1.2 는 방 하나 건너는 데 4초였다). 문 앞까지 혼자 걷기는 1.8 */
-        stick = (dashK > 1 && plMove(wx * step * dashK, wz * step * dashK)) || plMove(wx * step, wz * step);   /* 11-21 뛰는 걸음이 둘레에 걸리면 걷는 걸음으로 한 번 더 (벽 앞에 뛰는 걸음만큼 틈이 남지 않게) */
+        var wx = PL_IN.rh.x * v.x + PL_IN.fh.x * v.y, wz = PL_IN.rh.z * v.x + PL_IN.fh.z * v.y, step = PL_RUN * dt / (st.speed || 1), dashK = plDashHeld(v, dt) ? PL_DASH / PL_RUN : 1;   /* 스틱 · 방향키는 종종 달리기 3.3 m/s (11-24 전 2.2 — 주인 11-10 "억지로 느리게 한 느낌": 1.2 는 방 하나 건너는 데 4초였다). 문 앞까지 혼자 걷기는 2.7 */
+        stick = (dashK > 1 && plMove(wx * step * dashK, wz * step * dashK)) || plMove(wx * step, wz * step) || plMove(wx * step / 2, wz * step / 2) || plMove(wx * step / 4, wz * step / 4);   /* 11-21 뛰는 걸음이 둘레에 걸리면 걷는 걸음으로 한 번 더 (벽 앞에 뛰는 걸음만큼 틈이 남지 않게).
+           11-24 (걸음 1.5 배 · 검증): 걷는 걸음도 걸리면 반 걸음 · 반의 반 걸음으로 — 한 걸음이 커져 (0.1 s 프레임에 0.33 m) 상자 앞에 남는 틈이 0.22 → 0.33 m 로 늘었고, 느린 폰 (13 fps 아래) 에선 현관 문 · 계단 발치의 좁은 띠 (0.25 ~ 0.30 m) 에 못 들어섰다. 이제 틈 0.08 m 아래 */
         PL.faceCam = false; PL.wantYaw = Math.atan2(wx, wz);
         /* 문에 닿은 채 문 쪽으로 걸으면 넘어간다 (주인 11-10 "닿은 채로 걸어가면 슥 넘어가는"): 문 앞 앵커 0.45 m 안에서 문이 있는 벽 쪽(다락 문 = +x · 놀이방 문 = −x)으로 밀 때 한 번 on.playerDoor(가는 방).
-           방금 그 문으로 들어왔으면(PL.doorArm false) 문 앞을 한 번 벗어났다 와야 한다 — 들어오자마자 되돌아가지 않게 */
+           방금 그 문으로 들어왔으면 (PL.backDoor — 11-24) 문 앞을 벗어나기 전엔 0.4 s 밀어야 넘어간다 (아래) — 들어오자마자 되돌아가지 않게. 11-10 의 doorArm 잠금은 문엔 안 쓴다 (계단만) */
         var pushN = Math.hypot(wx, wz) || 1;
         (PL.place === 'play' ? [['playAtticDoor', -1, 'attic', 0.85]] : PL.place === 'loft' || PL.place === 'yard' || PL.place === 'inside' ? [] : [['atticPlayDoor', 1, 'play', 0.85]]).forEach(function (q) {   /* [앵커, 미는 쪽(x 부호), 가는 곳, 문 양옆 폭] — 계단도 문처럼 발치에서 밀면 넘어간다 */
-          var dAn = DOOR_ANCHORS[q[0]];
-          if (!PL.doorCd && Math.abs(PL.pos.x - dAn[0]) < 0.75 && Math.abs(PL.pos.z - dAn[2]) < q[3] && q[1] * wx / pushN > 0.25 && !DQ.active && !DQ.pending && !PLACE.trans) { PL.doorCd = 0.4; emit('playerDoor', q[2]); }   /* 한 번 쏘고 꺼지지 않는다: 앱이 바쁜 틈이라 못 받았어도 계속 밀고 있으면 0.4 s 뒤 다시 쏜다 */
+          var dAn = DOOR_ANCHORS[q[0]], dZone = Math.abs(PL.pos.x - dAn[0]) < 0.75 && Math.abs(PL.pos.z - dAn[2]) < q[3], dTow = q[1] * wx / pushN;
+          /* 11-24 (주인 "요리 방이랑 거실이랑 잘못 누르면 와리가리" · 검증): 방금 그 문으로 들어왔으면 (PL.backDoor) 문 앞을 한 번 벗어나기 (앵커에서 1.6 m — 아래 stepPlayer) 전에는
+             문 쪽으로 (예전과 같은 벽 쪽 ±75°) 0.4 s 밀어야 넘어간다. 들어와 선 자리가 문 구역 바로 밖 (5 ~ 15 cm) 이라, 걸으려고 스틱을 살짝만 밀어도 여덟 방향 중 셋이 곧장 되돌아갔다
+             (도착 0.24 s · 2.4 s 뒤 모두 3/8, 스틱 가장자리를 90 ms 누르기만 해도). 0.4 s 는 문 구역에 처음 든 프레임부터 세고, 벽을 타고 미끄러지다 구역을 벗어나도 그쪽으로 미는 동안은 이어 센다
+             (앱의 goRoom 이 문 앞까지 걸어간 뒤 연다 — walkFirst). 11-10 의 '한 번 벗어나야' 잠금은 그날 뺐었다 (45f014d3: 바로 돌아서 밀면 잠긴 채 벽을 타고 미끄러져 문을 지나쳤다 —
+             주인 "부엌 → 방이 안 넘어감") → 이번엔 잠그지 않고 늦출 뿐이다: 방향키 하나 (벽에 45°) · 문 그림 쪽 비스듬히도 0.4 s 면 넘어간다. 벗어난 뒤는 예전 그대로 (바로) */
+          if (PL.backDoor === q[0]) {
+            PL.backT = dTow > 0.25 && (dZone || PL.backT > 0) ? (PL.backT || 0) + dt : 0;
+            if (PL.backT >= 0.4 && !PL.doorCd && !DQ.active && !DQ.pending && !PLACE.trans) { PL.doorCd = 0.4; PL.backT = 0; emit('playerDoor', q[2]); }
+            return;
+          }
+          if (!PL.doorCd && dZone && dTow > 0.25 && !DQ.active && !DQ.pending && !PLACE.trans) { PL.doorCd = 0.4; emit('playerDoor', q[2]); }   /* 한 번 쏘고 꺼지지 않는다: 앱이 바쁜 틈이라 못 받았어도 계속 밀고 있으면 0.4 s 뒤 다시 쏜다 */
         });
         /* 계단: 위층에선 어느 쪽에서든 계단 구멍에 붙어 그쪽으로 밀면 내려간다 — 비스듬히 걸어와도. 막 오르내린 뒤엔 스틱을 놓거나 다른 쪽으로 틀 때까지 잠긴다 (같은 방향을 쥔 채 도착하므로 되튀지 않게).
            11-18 다락 계단은 발치에서만: 발치 칸 (계단 앞 0.5 m · 계단 폭) 에 서서 오르는 쪽 (−x) 으로 밀 때 — 긴 옆면에 붙어 밀어서는 오르지 않는다 (소파를 옮겨 옆면이 열려도 옆구리에 닿아 위층으로 가 버리지 않게, 주인 "잘못 방문") */
@@ -3700,9 +3722,9 @@ var SCENE3D = (function () {
         /* 11-15 마당 문: 다락 뒷벽 문간(문어 산책 문) 앞에서 벽 쪽(−z)으로 · 11-18 마당에선 현관 계단을 걸어 올라 마루 위 문 앞에서 문 쪽(−x)으로 밀면 넘어간다 (문어가 그 문으로 들어오는 동안 — 귀가 의식 — 은 앱 goRoom 이 거절. 11-24: 나가는 동안엔 열려 있다) */
         var yq = PL.place === 'attic' ? DOOR_ANCHORS.atticYard : PL.place === 'yard' ? DOOR_ANCHORS.yardAttic : null;
         if (PL.place === 'attic' && PL.yardBack === false && yq && (!(Math.abs(PL.pos.x - yq[0]) < 0.42 && PL.pos.z - yq[2] < 0.3) || -wz / pushN < 0.1)) PL.yardBack = true;   /* 11-18 (검증): 마당에서 위쪽 (−x−z) 을 쥔 채 들어오면 이어 걷는 방향이 이 문 조건 (−z) 에도 맞아 0.2 s 뒤 마당으로 되튀었다 (쉼 0.5 s 의 절반을 전환이 쓴다) → 문간을 벗어나거나 다른 쪽으로 틀 때까지 잠근다 (계단의 doorArm 과 같은 뜻) */
-        if (PL.place === 'yard' && !PL.yardArm && PL.pos.x > EXT.HX1 + 0.62) PL.yardArm = true;   /* 11-18: 집에서 막 나와 마루에 선 채 뒤돌아 밀어도 들어가지 않는다 — 계단을 한 칸 넘게 내려갔다 와야 문이 다시 듣는다 (스틱을 놓아도 풀리지 않는다) */
+        if (PL.place === 'yard' && !PL.yardArm && PL.pos.x > EXT.HX1 + 0.62 && (!PL.yardStep || Math.hypot(PL.pos.x - DOOR_ANCHORS.yardAttic[0], PL.pos.z - DOOR_ANCHORS.yardAttic[2]) > 1.75)) PL.yardArm = true;   /* 11-24 (검토): 집에서 나와 계단 발치로 저절로 비켜섰으면 (PL.yardStep — 문 앞에서 1.14 m) 집에서 1.75 m 넘게 걸어가야 — 저절로 내려간 걸음이 잠금을 풀어 0.3 s 만 밀어도 집으로 되돌아갔다 */   /* 11-18: 집에서 막 나와 마루에 선 채 뒤돌아 밀어도 들어가지 않는다 — 계단을 한 칸 넘게 내려갔다 와야 문이 다시 듣는다 (스틱을 놓아도 풀리지 않는다) */
         if (yq && !PL.doorCd && !DQ.active && !DQ.pending && !PLACE.trans && (PL.place === 'attic' ? PL.yardBack !== false && Math.abs(PL.pos.x - yq[0]) < 0.42 && PL.pos.z - yq[2] < 0.3 && -wz / pushN > 0.5 : PL.yardArm && Math.abs(PL.pos.z - yq[2]) < 0.4 && PL.pos.x < EXT.HX1 + 0.5 && PL.pos.x > EXT.HX1 && -wx / pushN > 0.5)) { PL.doorCd = 0.4; emit('playerDoor', PL.place === 'attic' ? 'yard' : 'attic'); }   /* 11-18 (검증): x > HX1 = 마루 위일 때만 — 아래 끝이 없어서 집 뒤 (같은 z 띠) 에서 서쪽으로 밀어도 집 안으로 넘어갔다 */
-      } else if (PL.held && !held) { PL.doorArm = true; PL.yardBack = true; if (PL.heldStop) { PL.settleT = 0; PL.heldStop = false; } }   /* 손을 떼면(막힌 채 서 있다 떼도 · 데드존에 잡고만 있다 떼도) 보던 쪽 그대로 (11-18 주인) + 도착 눌림 한 번 — 전이는 '잡고 있었나'(held) 기준 */
+      } else if (PL.held && !held) { PL.doorArm = true; PL.yardBack = true; PL.backT = 0; if (PL.heldStop) { PL.settleT = 0; PL.heldStop = false; } }   /* 손을 떼면(막힌 채 서 있다 떼도 · 데드존에 잡고만 있다 떼도) 보던 쪽 그대로 (11-18 주인) + 도착 눌림 한 번 — 전이는 '잡고 있었나'(held) 기준 */
       if (allowed && !PL.walking && PL.place === 'attic' && !PL.sit && !PL.hop) {   /* 문어가 걸어와 내 캐릭터 위에 서면(문어 걷기는 플레이어를 모른다 — 걷기 시작 때 plAvoidOct 가 미리 비켜세우지만 길이 지나가기도 한다) 둥근 장애물 밖으로 밀려난다 — 걷는 속도로, 스틱을 쥐고 있어도(문어가 미는 셈), 미끄러짐은 plMove 몫 (리뷰 11-09) */
         var circ = plCircles(), pen = plPen(PL.pos.x, PL.pos.z, [], circ);
         if (pen > 1e-3) {
@@ -3715,15 +3737,16 @@ var SCENE3D = (function () {
       }
       if (!v) plDashHeld(null, dt);
       PL.stick = stick; PL.held = held; PL.pushed = pushed;
+      if (PL.backDoor && !(PL.backT > 0)) { var bdA = DOOR_ANCHORS[PL.backDoor]; if (!bdA || Math.hypot(PL.pos.x - bdA[0], PL.pos.z - bdA[2]) > 1.6) PL.backDoor = ''; }   /* 들어온 문 앞을 한 번 벗어났다 (스틱이든 톡해서 걷든) → 그 문의 스틱 늦춤 끝. 문 쪽으로 밀어 세는 동안은 끝내지 않는다 (벽을 타고 1.6 m 밖으로 미끄러져도 0.4 s 가 차면 넘어가게) */
       if (PL.walking) PL.walking.step(dt);
       var dash = !st.reduced && (stick ? PL.dash : !!(PL.walking && PL.walking.dash));   /* 11-21 뛰는 걸음새인가 (스틱 = 오래 쥠 · 혼자 걷기 = 먼 길) */
       if (PL.pending === 'rest' && !DQ.active && !PLACE.trans) plRest(false);   /* 들어온 문이 닫힌 뒤: 쉬는 자리로 */
-      if (PL.pending.indexOf('clear:') === 0 && !DQ.active && !PLACE.trans && !PL_IN.held) { var cq = PL_CLEAR[PL.pending.slice(6)]; PL.pending = ''; if (cq && PL.place === 'attic') plWalkTo(new T.Vector3(cq[0], 0, cq[1]), null); }   /* 11-22 (검토): 문이 닫히면 문짝 · 상자에 가리지 않는 자리로 한 걸음 (쥔 채 들어왔으면 그 걸음이 이어지고 비키지 않는다) */
+      if (PL.pending.indexOf('clear:') === 0 && !DQ.active && !PLACE.trans && !PL_IN.held) { var cq = PL_CLEAR[PL.pending.slice(6)]; PL.pending = ''; if (cq && (PL.place === 'attic' || isRoomP(PL.place))) { PL.clearWalk = true; plWalkTo(new T.Vector3(cq[0], 0, cq[1]), null); PL.clearWalk = false; PL.clearStep = !!PL.walking && PL.place !== 'yard'; if (PL.place === 'yard') PL.yardStep = true; } }   /* clearStep = 방 안에서 비켜서는 한 걸음 중 (화면이 안 따라가는 걸음) — camLock 이 건너뛴다 */   /* 11-22 (검토): 문이 닫히면 문짝 · 상자에 가리지 않는 자리로 한 걸음 (쥔 채 들어왔으면 그 걸음이 이어지고 비키지 않는다) */
       var red = st.reduced, moving = ((!!PL.walking && PL.antic <= 0) || stick || pushed) && !red;
       var mx = PL.pos.x - PL.last.x, mz = PL.pos.z - PL.last.z; if (Math.hypot(mx, mz) > 1e-6) PL_IN.dir.set(mx, 0, mz).normalize();   /* 진행 방향 (발자국 회전·옆 오프셋) */
-      if (moving) { if (!PL.moving) { PL.last.copy(PL.pos); PL.n = Math.floor(PL.phase); } PL.phase += Math.min(0.3, Math.hypot(PL.pos.x - PL.last.x, PL.pos.z - PL.last.z)) / (dash ? PL_DASH_STRIDE : stick ? PL_RUN_STRIDE : PL_STRIDE); }
+      if (moving) { if (!PL.moving) { PL.last.copy(PL.pos); PL.n = Math.floor(PL.phase); } PL.phase += Math.min(0.45, Math.hypot(PL.pos.x - PL.last.x, PL.pos.z - PL.last.z)) / (dash ? PL_DASH_STRIDE : stick ? PL_RUN_STRIDE : plAutoStride()); }   /* 11-24 (걸음 1.5 배): 한 프레임 걸음 상한 0.3 → 0.45 m (뛰기 5.6 m/s 가 19 fps 아래에서 상한에 걸려 발이 느려졌다) */
       else if (PL.moving) { PL.phase = Math.ceil(PL.phase - 1e-6); if (held) PL.heldStop = true; else PL.settleT = 0; }   /* 멈춤 = 서기 프레임 + 착지 눌림 한 번 (잡은 채 멈췄으면 — 데드존 · 벽에 막힘 — 눌림은 놓을 때) */
-      PL.last.copy(PL.pos); PL.moving = moving; PL.settleT += dt;
+      PL.last.copy(PL.pos); PL.moving = moving; PL.settleT += dt; if (PL.clearStep && !PL.walking && !moving) PL.clearStep = false;
       stepFoot(dt);
       if (PL.sit || PL.hop) { if (PL.sit || (PL.hop && PL.hop.sit)) PL.wantYaw = PL.sitYaw || 0; } else if (PL.faceCam && !PL.walking) PL.wantYaw = camYaw();   /* 카메라 쪽은 검사 훅 debugPlayerYaw(null) 일 때만 — 놀이에선 마지막 방향 그대로 (11-18 주인) */
       var dy = angDiff(PL.wantYaw, PL.yaw);
@@ -3736,7 +3759,7 @@ var SCENE3D = (function () {
       if (moving && (f & 1) && f !== PL.frame) plFoot(f === 1 ? -1 : 1);   /* 디딤 프레임에 들어설 때 = 한 걸음: 발자국 + on.playerStep() */
       PL.frame = f;
       dash = dash && moving; PL.dashing = dash;
-      var legA = dash ? 0.85 : PL_LEG, armA = dash ? 0.95 : PL_ARM;   /* 뛰기: 다리 · 팔을 크게 */
+      var legA = dash ? 0.95 : PL_LEG_W, armA = dash ? 1.0 : PL_ARM;   /* 뛰기: 다리 · 팔을 크게 */
       plLegL.rotation.x = -sw * legA; plLegR.rotation.x = sw * legA;
       if (PL.sit) plLegL.rotation.x = plLegR.rotation.x = -1.35;   /* 앉은 다리: 앞으로 뻗는다 */
       plArmL.rotation.x = sw * armA; plArmR.rotation.x = -sw * armA;
@@ -6228,7 +6251,7 @@ var SCENE3D = (function () {
     /* 11-24 (검토): 옷장 꼬리표의 색 갈래 (c-…) 가 그려진 색과 어긋나지 않게. 모습 (머리 색 등) 에 따라 색이 바뀌는 물건 (베레모: 밤갈색 머리면 초록) 은 꼬리표도 그 모습에서 그려지는 색을 따른다.
        plMainHex(cat, id, look) = 그 모습에서 실제로 그려지는 바탕색 (물들이기 전 · 빌더가 만든 조각 가운데 바탕색 표 …_MAIN 에 있는 첫 색). itemTags(cat, id, look) = 목록 꼬리표에서 색 갈래만 그 색의 갈래로 (모습에 따라 색이 안 바뀌는 물건은 목록 그대로) */
     /* 모습에 따라 그려지는 색이 바뀌는 물건의 색 갈래 (그 물건 빌더와 같은 색 값으로 적는다 — 빌더의 색을 바꾸면 여기도). 표에 없는데 색이 바뀌는 물건이 생기면 tools/test-player-parts-live.js 가 잡는다 */
-    var PL_ITEM_FAMILY = { 'acc:beret': [[PLC.red, 'c-red'], [PAL.moss[1], 'c-green']], 'acc:catears': [[PAL.slate[0], 'c-black'], [PAL.slate[2], 'c-black']] };
+    var PL_ITEM_FAMILY = { 'acc:ribbon': [[PLC.red, 'c-red'], [FIXED.white, 'c-white']], 'acc:beret': [[PLC.red, 'c-red'], [PAL.moss[1], 'c-green']], 'acc:catears': [[PAL.slate[0], 'c-black'], [PAL.slate[2], 'c-black']] };
     function plFamilyOf(cat, id, hex) { var t = PL_ITEM_FAMILY[cat + ':' + id]; if (!t || !hex) return null; for (var i = 0; i < t.length; i++) if (String(t[i][0]).toLowerCase() === hex) return t[i][1]; return null; }
     function plMainHex(cat, id, look) {
       var cfg = normalizePlayer(Object.assign({}, look || PL.look, (function () { var o = {}; o[cat] = id; return o; })())), L = [], mains = cat === 'outfit' ? OUTFIT_MAIN[id] : cat === 'shoes' ? SHOES_MAIN[id] : cat === 'acc' ? ACC_MAIN[id] : null;
@@ -6252,7 +6275,7 @@ var SCENE3D = (function () {
     function itemTags(cat, id, look) {
       var x = plPart(cat, id); if (!x) return null;
       var tags = Array.isArray(x.tags) ? x.tags.slice() : [];
-      if (!plTagVaries(cat, id)) return tags;
+      if (!PL_ITEM_FAMILY[cat + ':' + id] || !plTagVaries(cat, id)) return tags;   /* 11-28 (검토): 색 표에 없는 물건은 훑지 않는다 — 머리 색이 12 라 물건마다 모습 60 개를 지어 옷장 첫 열기가 두 배로 느려졌다 (답은 어차피 목록 그대로 · 표 빠짐은 debugItemColour 로 시험이 잡는다) */
       var fam = plFamilyOf(cat, id, plMainHex(cat, id, look)); if (!fam) return tags;
       return tags.filter(function (t) { return t.indexOf('c-') !== 0; }).concat([fam]);
     }
@@ -8289,7 +8312,34 @@ var SCENE3D = (function () {
     function setCovered(on) { on = !!on; if (!!st.covered === on) return; st.covered = on; dither.still = 0; if (!on) loop(); }   /* 11-22: 덮인 동안 그리기만 멈춘다 — 시뮬레이션 (문어 걸음 · 산책 연출 · 문 · 날씨) 은 화면 밖 (T4) 처럼 30 fps 로 돈다. 예전처럼 고리 전체를 멈추면 달리기 · 부엌을 연 채 끝나야 하는 산책이 영영 안 끝났다 (스모크 S · CI 9652270) */
 
 
-    function pick(cx, cy) {   /* 클라이언트 CSS px (PointerEvent clientX/Y) → 탭 표적 메시 | null */
+    /* 11-24 (주인 "요리 방이랑 거실이랑 잘못 누르면 와리가리"): 문으로 들어오면 내 캐릭터가 그 문 바로 앞에 선다 → 문 단추의 넓힌 칸 (44 px 이상) 이 캐릭터 몸을 덮어, 캐릭터 · 그 발밑을 누른 톡이 문이 되어 되돌아갔다 (놀이방 도착 뒤 캐릭터 둘레 톡 42 칸 중 15, 마당 30).
+       → 문 단추로 읽힌 톡을 버린다: ① 내 캐릭터 몸 (머리 위 ~ 발밑, 어깨 폭) 위 톡은 언제든 문 · 계단이 아니다 — 비켜선 자리에서도 몸이 문 그림과 겹친다 (360 px: 놀이방 문 그림 오른쪽 끝이 몸 가운데 4 px 옆 · 마당은 현관 그림 안 · 마당에서 들어온 다락 자리는 발이 놀이방 문 그림 위), 창을 4 s 로 끊었더니 그 뒤에 몸을 누르면 여전히 되돌아갔다 (검증 6/6).
+         ② 방에 막 들어온 뒤 0.8 s 는 모든 문 ③ 4 s 까지는 방금 지나온 그 문의 그림 밖 넓힌 칸 톡 (plDoorTapBlocked — 계단은 빼고). 그 밖은 예전 그대로 (마당 현관처럼 문 바로 앞에 선 채 문을 누르면 들어간다). 키보드 · 단추 직접 누름은 그대로 */
+    var DOOR_SPOT_IDS = ['playAttic', 'atticPlay', 'atticYard', 'yardAttic'], STAIR_SPOT_IDS = ['atticStair', 'loftStair'];   /* 시간 창 (②③) 은 문만 — 계단은 도착하자마자 계단 그림을 다시 눌러 되돌아가는 것이 예전 그대로 (스모크 Z 가 그 길을 쓴다 · 주인 말은 문). 몸 위 톡 (①) 은 계단도 */
+    function plTapOnBody(cx, cy) {
+      if (!PL || !plG.parent || !plG.parent.visible || PL.place !== PLACE.vis) return false;
+      var r = canvas.getBoundingClientRect(); plG.updateMatrixWorld();
+      var top = plG.localToWorld(new T.Vector3(0, PL_H + 0.08, 0)).project(camera), foot = plG.localToWorld(new T.Vector3(0, -0.05, 0)).project(camera);
+      var tx = r.left + (top.x + 1) / 2 * r.width, ty = r.top + (1 - top.y) / 2 * r.height, fy = r.top + (1 - foot.y) / 2 * r.height, hw = Math.max(10, (fy - ty) * 0.3);
+      return cy >= ty - 4 && cy <= fy + 4 && Math.abs(cx - tx) <= hw;
+    }
+    function pick(cx, cy) {
+      var o = pick0(cx, cy), id = o && o.userData && o.userData.kind === 'spot' ? o.userData.spot : null;
+      if (id && (DOOR_SPOT_IDS.indexOf(id) >= 0 || STAIR_SPOT_IDS.indexOf(id) >= 0) && plTapOnBody(cx, cy)) return null;   /* ① 내 캐릭터 몸 위 톡은 문 · 계단이 아니다 (언제든) */
+      if (id && DOOR_SPOT_IDS.indexOf(id) >= 0 && plDoorTapBlocked(id, cx, cy)) return null;
+      return o;
+    }
+    var DOOR_SPOT_ANCHOR = { playAttic: 'playAtticDoor', atticPlay: 'atticPlayDoor', atticYard: 'atticYard', yardAttic: 'yardAttic' };
+    function plDoorTapBlocked(id, cx, cy) {
+      if (!PL || !PL.enterT) return false;
+      var age = performance.now() - PL.enterT; if (age < 800) return true;   /* ② 막 들어온 뒤 0.8 s 는 어느 문도 */
+      var cs = PL_CLEAR[PL.enterAn], near = PL.enterAt && Math.min(Math.hypot(PL.pos.x - PL.enterAt[0], PL.pos.z - PL.enterAt[2]), cs ? Math.hypot(PL.pos.x - cs[0], PL.pos.z - cs[1]) : 9) <= 1.6;
+      if (age > 4000 || DOOR_SPOT_ANCHOR[id] !== PL.enterAn || !near) return false;   /* 그 뒤 4 s 까지, 방금 지나온 그 문 · 아직 그 문 둘레 (도착 자리 또는 비켜선 자리에서 1.6 m 안 — 마당에서 들어온 다락의 비켜선 자리는 도착 자리에서 1.69 m) 에 있을 때만: */
+      var s = spotInfo(id); if (!s || !s.art) return false;   /* ③ 넓힌 칸은 버리고 문 그림 자체만 */
+      var r = container.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, a = s.art;
+      return !(x >= a.l && x <= a.r && y >= a.t && y <= a.b);
+    }
+    function pick0(cx, cy) {   /* 클라이언트 CSS px (PointerEvent clientX/Y) → 탭 표적 메시 | null */
       var r = canvas.getBoundingClientRect();
       ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
@@ -9685,7 +9735,7 @@ var SCENE3D = (function () {
          소프트웨어 렌더 (시험 · CI) 에선 debugStep 을 한 호출 안에서 백 번쯤 이어 부르면 그릴 것이 밀려, 바로 뒤의 캡처 · 누름이 30 s 제한을 넘긴다 (11-18 CI: '저녁 빛 · 계단' L8 · 스모크 T 의 '톡마다 몸이 작게 톡' 이 그렇게 멈췄다 — CPU 한 코어에 묶으면 로컬에서도 재현) */
       debugSim: function (dt, n) { st.paused = true; cancelAnimationFrame(raf); st.force = true; st.simOnly = true; try { for (var i = 0, m = Math.max(1, n | 0); i < m; i++) frame((lastDraw || 0) + Math.max(0.001, +dt || 1 / 12) * 1000); } finally { st.simOnly = false; st.force = false; } },
       wide: function () { return YARD_WIDE ? { on: true, T: WIDE.T, S_OUT: WIDE.S_OUT, S1: WIDE.S1, gate: WIDE.gate, trees: WIDE_IM ? WIDE_IM.map(function (w) { return [w.im.count - w.base, w.list.length]; }) : null, shadow: [sun.shadow.camera.left, sun.shadow.camera.right, sun.shadow.camera.bottom, sun.shadow.camera.top] } : { on: false }; },   /* 11-18 넓은 바깥 (시험 중 — ?wide=1) */
-      debugPlayerAt: function (x, z) { plStop(); PL.pending = ''; PL.pos.set(+x || 0, 0, +z || 0); PL.moving = false; plSnap(); if (YARD_WIDE && PLACE.vis === 'yard' && PL.place === 'yard' && yardOut(PL.pos.x, PL.pos.z)) { wideCentreOn(); placeCamera(); } return plInfo(); },   /* 11-21 7차: 울타리 밖으로 옮기면 넓은 바깥의 화면도 따라온다 (시험이 멀리 옮긴 뒤 화면 밖을 재지 않게) */
+      debugPlayerAt: function (x, z) { plStop(); PL.pending = ''; PL.yardStep = false; PL.backT = 0; PL.pos.set(+x || 0, 0, +z || 0); PL.moving = false; plSnap(); if (YARD_WIDE && PLACE.vis === 'yard' && PL.place === 'yard' && yardOut(PL.pos.x, PL.pos.z)) { wideCentreOn(); placeCamera(); } return plInfo(); },   /* 11-24: 옮기면 '저절로 비켜선 자리' (yardStep) · 문 쪽 밀기 셈은 지난 것 · 11-21 7차: 울타리 밖으로 옮기면 넓은 바깥의 화면도 따라온다 (시험이 멀리 옮긴 뒤 화면 밖을 재지 않게) */
       debugPlayerYaw: function (deg) { if (deg == null) { PL.faceCam = true; return; } PL.faceCam = false; PL.wantYaw = PL.yaw = deg * DEG; },
       debugPlayerBlink: function (s) { PL.blinkLeft = s == null ? 0.12 : Math.max(0, +s || 0); if (!PL.blinkLeft) PL.blinkT = 9; },   /* 0 = 눈을 뜨고 9 s 동안 안 감는다 (파츠 시트 칸이 깜빡임 프레임에 찍히지 않게) */
       debugPlayerEyes: function (v) { plEyes.visible = v !== false; return { lod: PL.lod, shut: PL.shut }; },
