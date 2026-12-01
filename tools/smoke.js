@@ -362,12 +362,32 @@ async function scenarioMain(browser) {
   ok(!(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); })), '처음엔 앞면');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(SHOTS, 'poster-front.png') });
-  ok((await page.textContent('#pd-flip')) === '일기 전체 보기', "버튼 '일기 전체 보기' (화면 말은 영수증 대신 일기)");
+  /* 12-01 (UI 피로 P0-12): 단추 넷은 짧은 글 ('일기' · '그림 저장' · '복사' · '닫기') 로 창 아래 한 줄 — 긴 이름은 낭독기에. 창을 열자마자 닫기가 화면 안 (예전엔 포스터 · 글 아래 세 줄이라 굴려야 보였다).
+     360x740 · 320x568 · 픽셀 글꼴과 시스템 글꼴 모두 · 글 16px 이상 · 누르는 곳 44px 이상 */
+  ok((await page.textContent('#pd-flip')) === '일기' && (await page.getAttribute('#pd-flip', 'aria-label')) === '일기 전체 보기' && (await page.textContent('#pd-save')) === '그림 저장' && /그림 저장/.test(await page.getAttribute('#pd-save', 'aria-label') || ''), "단추 글 '일기' · '그림 저장' (낭독기 이름 '일기 전체 보기' · '그림 저장 …')");
+  var pdRow = [];
+  for (var pv of [[360, 740], [320, 568]]) for (var pf of ['pixel', 'system']) {
+    await page.setViewportSize({ width: pv[0], height: pv[1] });
+    pdRow.push(await page.evaluate(async function (a) {
+      document.documentElement.setAttribute('data-font', a.f); var d = document.getElementById('poster-dialog'); d.scrollTop = 0; await new Promise(function (r) { setTimeout(r, 250); });
+      var bs = [].slice.call(d.querySelectorAll('.btn-row .btn')).filter(function (b) { return !b.hidden; }).map(function (b) { var q = b.getBoundingClientRect(); return { t: Math.round(q.top), b: q.bottom, w: Math.round(q.width), h: Math.round(q.height), fs: parseFloat(getComputedStyle(b).fontSize) }; });
+      var c = document.getElementById('pd-close').getBoundingClientRect(), dr = d.getBoundingClientRect();
+      return { at: a.w + 'x' + a.h + ' ' + a.f, n: bs.length, oneRow: bs.every(function (q) { return q.t === bs[0].t; }), closeIn: c.top >= dr.top && c.bottom <= Math.min(innerHeight, dr.bottom) + 0.5, scrolls: d.scrollHeight > d.clientHeight + 4, fs: Math.min.apply(null, bs.map(function (q) { return q.fs; })), minW: Math.min.apply(null, bs.map(function (q) { return q.w; })), minH: Math.min.apply(null, bs.map(function (q) { return q.h; })) };
+    }, { w: pv[0], h: pv[1], f: pf }));
+  }
+  await page.setViewportSize({ width: 360, height: 740 }); await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
+  console.log('   포스터 단추 줄:', JSON.stringify(pdRow));
+  ok(pdRow.length === 4 && pdRow.every(function (q) { return q.n === 4 && q.oneRow && q.closeIn && q.fs >= 16 && q.minW >= 44 && q.minH >= 44; }) && pdRow.some(function (q) { return q.scrolls; }), '포스터 창: 단추 넷이 한 줄 · 창을 연 그 자리에서 닫기가 보인다 (글이 창보다 길어도) · 글 16px · 44px 이상 — 360x740 · 320x568 × 두 글꼴');
+  await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'system'); });   /* 12-01 (검토): 일기가 창 안에 드는 글꼴에서 편다 — 저절로 굴러간 자리에서 끝줄이 단추 줄 밑에 서면 안 된다 */
   await page.click('#pd-flip');
   await page.waitForTimeout(reducedWait(700));
+  await page.waitForFunction(function () { var d = document.getElementById('poster-dialog'), y = d.scrollTop; return new Promise(function (r) { setTimeout(function () { r(d.scrollTop === y); }, 250); }); }, null, { timeout: 10000 });   /* 부드러운 굴림이 멈출 때까지 */
+  var byPos = await page.evaluate(function () { var by = document.querySelector('#pd-back .by'), bar = document.querySelector('#poster-dialog .btn-row').getBoundingClientRect(), d = document.getElementById('poster-dialog').getBoundingClientRect(), q = by ? by.getBoundingClientRect() : null; document.documentElement.setAttribute('data-font', 'pixel');
+    return q ? { by: [Math.round(q.top), Math.round(q.bottom)], bar: Math.round(bar.top), dlg: Math.round(d.bottom), hidden: q.bottom > bar.top + 0.5 && q.top < d.bottom } : null; });
+  ok(!!byPos && !byPos.hidden, "'일기' 를 편 뒤 저절로 굴러간 자리: 일기 끝줄 ('고른 이') 이 단추 줄 밑에 가려지지 않는다 (위에 보이거나 아직 아래) " + JSON.stringify(byPos));
   ok(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); }), '뒤집기 → .flip');
-  var dh = await page.evaluate(function () { return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: document.getElementById('pd-flip').textContent }; });
-  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '일기 접기', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '일기 접기'");
+  var dh = await page.evaluate(function () { var b = document.getElementById('pd-flip'); return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: b.textContent, label: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded') }; });
+  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '접기' && dh.label === '일기 접기' && dh.exp === 'true', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '접기' (낭독기 '일기 접기' · 펼침)");
   var rows = await page.$$('#pd-back .receipt .row');
   ok(rows.length >= 2, '영수증 정류장 ≥2 (' + rows.length + ')');
   var back = await page.textContent('#pd-back');
@@ -5695,14 +5715,14 @@ async function scenarioWeek(browser) {
   /* 시계가 한 주 뒤로 갔다가 다시 앞으로: 뒤로 갈 때 한 번 넣고(옛 주가 사라지므로), 돌아와도 또 넣지 않는다 */
   var r4 = await roll({ shells: 20, seeds: 1, days: [WK1, '2026-11-11', SUN], week: WEEK() }, '2026-11-08');
   var r5 = await roll({}, SUN);
-  ok(/^조개 32 · 씨앗 3 /.test(r4.bag.top) && r4.bag.prev === '전에 안 받은 주간 선물은 살림에 넣어 뒀어 (조개 12 · 씨앗 2).' && r4.chip === '조개 32',   /* 11-13 (C5): 넣은 주(11-09)가 바로 앞 주가 아니다 (시계가 뒤로) — '지난주' 라고 하지 않는다 */ '살림을 여는 톡이 주를 넘겨도 그 시트의 맨 윗줄이 이미 넣은 수 («' + r4.bag.top + '») · 한 줄 · 꼬리표 «' + r4.chip + '»');
+  ok(/^조개 32 · 씨앗 3$/.test(r4.bag.top) && r4.bag.prev === '전에 안 받은 주간 선물은 살림에 넣어 뒀어 (조개 12 · 씨앗 2).' && r4.chip === '조개 32',   /* 11-13 (C5): 넣은 주(11-09)가 바로 앞 주가 아니다 (시계가 뒤로) — '지난주' 라고 하지 않는다 */ '살림을 여는 톡이 주를 넘겨도 그 시트의 맨 윗줄이 이미 넣은 수 («' + r4.bag.top + '») · 한 줄 · 꼬리표 «' + r4.chip + '»');
   ok(r4.key === '2026-11-02' && r4.shells === 32 && r4.seeds === 3 && r4.prev && r5.mem.key === WK1 && r5.shells === 32 && r5.seeds === 3 && r5.mem.shells === 32 && !r5.mem.prev, '시계가 한 주 뒤로 갔다 다시 와도 한 번만 넣는다 (뒤로: 조개 ' + r4.shells + ' · 다시 앞으로: ' + r5.shells + ')');
 
   /* 4. 불러오기: 지난주에 다섯 가지를 하고 안 받은 기록을 새 주에 불러오면, 그 기록을 오늘 연 것과 같다 — 그 기록의 조개 위에 한 번 */
   await setUser(pb, MON, { shells: 500, seeds: 50 });
   var imp = await pb.evaluate(function (rec) { return APP.importJSON(JSON.stringify(rec)); }, REC(USER({ shells: 7, seeds: 0, giftDay: MON })));
   var i1 = await bagOf(pb), i2 = await snap(pb), i3 = (await bagOf(pb), await snap(pb));
-  ok(imp && i2.key === MON && i2.shells === 19 && i2.seeds === 2 && i1.prev === LINE && /^조개 19 · 씨앗 2 /.test(i1.top) && i3.shells === 19 && i3.seeds === 2, '불러오기: 불러온 기록의 조개 7 · 씨앗 0 위에 지난주 선물 한 번 (조개 ' + i2.shells + ' · 씨앗 ' + i2.seeds + ') · 살림에 한 줄 · 다시 열어도 그대로');
+  ok(imp && i2.key === MON && i2.shells === 19 && i2.seeds === 2 && i1.prev === LINE && /^조개 19 · 씨앗 2$/.test(i1.top) && i3.shells === 19 && i3.seeds === 2, '불러오기: 불러온 기록의 조개 7 · 씨앗 0 위에 지난주 선물 한 번 (조개 ' + i2.shells + ' · 씨앗 ' + i2.seeds + ') · 살림에 한 줄 · 다시 열어도 그대로');
 
   /* 5. 같은 주인데 칸 하나가 모르는 일이면 (나중 빌드가 일을 빼거나 이름을 바꿈) 그 칸만 바꾼다: 받은 표시 · 다른 칸의 진행 · 바꾼 횟수는 그대로. 길이가 모자라면 모자란 칸만 채운다 */
   var KEEP = ['ask:2:0', null, 'run:1:1', 'look:1:0', 'furn:1:0', 'harvest:0:3', 'water:1:2'];
@@ -7068,11 +7088,17 @@ async function scenarioGarden(browser) {
     await c1.close();
   }
 
-  /* 7. 11-15: 3D 살림 시트엔 밭 단추 없이 '텃밭은 마당에 있어.' 한 줄 · 2D 폴백 (마당 장면 없음) 은 열린 칸 단추 그대로 */
+  /* 7. 11-15: 3D 살림 시트엔 밭 단추가 없다 · 2D 폴백 (마당 장면 없음) 은 '텃밭' 소제목 + 열린 칸 단추 그대로.
+     12-01 (UI 피로 P0-11): 3D 는 '텃밭' 소제목째 빼고, 씨앗이 있는데 열린 칸에 심은 게 없을 때만 '씨앗은 마당 밭에 심어.' 한 줄 (예전 '텃밭은 마당에 있어.').
+     머리 줄은 조개 · 씨앗만 (들어온 날은 윗줄 D+N) · 조개 버는 곳 한 줄은 늘 (2D 엔 바닷가 없음) · '쉬어도 잃는 건 없어.' 는 들어온 날 2일까지만 */
   var c2 = await ctxOf({ rec: REC(USER()) }), p2 = await tab(c2, '&scene=2d'), p3 = await tab(c2);
-  function noteOf(pg) { return pg.evaluate(function () { document.getElementById('btn-bag').click(); var t = [].map.call(document.querySelectorAll('#bag-body .set-note'), function (x) { return x.textContent; }).filter(function (x) { return /밭/.test(x); })[0] || ''; var n = document.querySelectorAll('#bag-body .bag-plot').length; document.getElementById('bag-close').click(); return { mode: APP.sceneMode, t: t, n: n }; }); }
+  function noteOf(pg) { return pg.evaluate(function () { document.getElementById('btn-bag').click(); var b = document.getElementById('bag-body'), t = [].map.call(b.querySelectorAll('.set-note'), function (x) { return x.textContent; }).filter(function (x) { return /밭/.test(x); })[0] || ''; var n = b.querySelectorAll('.bag-plot').length, h3 = [].map.call(b.querySelectorAll('h3'), function (x) { return x.textContent; }).join(), earn = (document.getElementById('bag-earn') || {}).textContent || '', top = (b.querySelector('.bag-line') || {}).textContent || ''; document.getElementById('bag-close').click(); return { mode: APP.sceneMode, t: t, n: n, h3: h3, earn: earn, top: top, days: APP.state.user.days.length, seeds: APP.state.user.seeds }; }); }
   var n2 = await noteOf(p2), n3 = await noteOf(p3);
-  ok(n2.mode === '2d' && n2.n === 3 && n2.t === '' && n3.mode === '3d' && n3.n === 0 && n3.t === '텃밭은 마당에 있어.', '2D 시트: 밭 단추 ' + n2.n + '개 · 3D 시트: 단추 ' + n3.n + '개 · «' + n3.t + '»');
+  console.log('   살림 시트 (2D · 3D):', JSON.stringify([n2, n3]));
+  ok(n2.mode === '2d' && n2.n === 3 && n2.t === '' && /텃밭/.test(n2.h3) && n3.mode === '3d' && n3.n === 0 && n3.seeds > 0 && n3.t === '씨앗은 마당 밭에 심어.' && !/텃밭/.test(n3.h3), '2D 시트: «텃밭» 소제목 · 밭 단추 ' + n2.n + '개 · 3D 시트: 소제목 없이 단추 ' + n3.n + '개 · 씨앗 ' + n3.seeds + ' · 빈 밭 «' + n3.t + '»');
+  ok(n3.days === 1 && !/들어온 날/.test(n3.top) && !/들어온 날/.test(n2.top) && n3.earn === '조개는 바닷가 · 달리기 · 선물에서. 쉬어도 잃는 건 없어.' && n2.earn === '조개는 달리기 · 선물에서. 쉬어도 잃는 건 없어.', '살림 머리: «' + n3.top + '» (들어온 날 없음) · 버는 곳 «' + n3.earn + '» (2D «' + n2.earn + '»)');
+  var n4 = await p3.evaluate(function () { var u = APP.state.user; u.days = ['2026-11-01', '2026-11-02', u.days[u.days.length - 1]]; u.garden[1] = { color: 'red', water: 0, watered: u.days[2] }; APP.save(); document.getElementById('btn-bag').click(); var r = { earn: (document.getElementById('bag-earn') || {}).textContent || '', plant: !!document.getElementById('bag-plant') }; document.getElementById('bag-close').click(); return r; });
+  ok(n4.earn === '조개는 바닷가 · 달리기 · 선물에서.' && !n4.plant, '들어온 날 3일부터는 «' + n4.earn + '» 만 · 밭에 심은 게 있으면 밭 한 줄 없음');
   await c2.close();
 
   /* 8. 모르는 꽃 색 (손댄 기록 · 나중 빌드): 살림이 열리고 · 꽃으로 보이고 · 물 · 거두기가 되고 · 저장된 색은 그대로 · 객체가 아닌 칸만 빈 칸 */
@@ -7385,7 +7411,7 @@ async function scenarioGarden(browser) {
   ok(a3 && a1y && a0y && y2.seeds === 2 && y2.dyes.red === 1 && JSON.stringify(y2.g) === '[null,2,0,0,null,null]' && JSON.stringify(y2.scene) === '[null,2,0,0]' && y2.q.plant === 1 && y2.q.water === 1 && y2.q.harvest === 1,
     '마당에서 톡: 넷째 칸 심기 · 둘째 칸 물 (꽃) · 첫째 칸 거두기 → 빨강 염료 1 · 주간 할 일 심기 ' + y2.q.plant + ' · 물 ' + y2.q.water + ' · 거두기 ' + y2.q.harvest + ' · 밭 ' + JSON.stringify(y2.g));
   var bagY = await pY.evaluate(function () { document.getElementById('btn-bag').click(); var o = { plots: document.querySelectorAll('#bag-body .bag-plot').length, note: [].map.call(document.querySelectorAll('#bag-body .set-note'), function (x) { return x.textContent; }).join(' | ') }; document.getElementById('bag-close').click(); return o; });
-  ok(bagY.plots === 0 && /텃밭은 마당에 있어\./.test(bagY.note) && /빨강 1/.test(bagY.note), '살림 시트: 밭 단추 없음 · «텃밭은 마당에 있어.» · 염료 수는 그대로 (' + bagY.note.slice(-40) + ')');
+  ok(bagY.plots === 0 && !/밭/.test(bagY.note) && /빨강 1/.test(bagY.note), '살림 시트: 밭 단추 없음 · 심은 칸이 있으면 밭 한 줄도 없음 (12-01 P0-11) · 염료 수는 그대로 (' + bagY.note.slice(-40) + ')');
   /* 현관 톡 → 다락 */
   await pY.waitForFunction(function () { return !APP.goResting && !document.querySelector('dialog[open]'); }, null, { timeout: WAIT });
   var hd = await pY.evaluate(function () { var q = document.getElementById('btn-yard-door').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
@@ -8186,7 +8212,7 @@ async function scenarioU7(browser) {
     return { txt: e.textContent, aria: e.getAttribute('aria-label'), hidden: e.hidden, w: r.width, l: r.left, r: r.right, vis: r.width > 0 && r.height > 0 && r.right <= innerWidth && r.left >= 0, cut: n.scrollWidth > n.clientWidth, nameR: nr.right, pipsL: pr.left, pipsR: pr.right, pipsW: pr.width, tagR: tg.right, tagW: tg.width, n: APP.dayCount, fs: parseFloat(getComputedStyle(e).fontSize), doc: document.title }; }); }
   var d0 = await dayNow();
   console.log('   day:', JSON.stringify(d0));
-  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (가방의 '들어온 날 N일' 과 같은 수)");
+  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (오늘 선물 줄의 '들어온 날 N일째' 와 같은 수)");
   ok(d0.vis && !d0.cut && d0.pipsW >= 55 && d0.tagW > 0 && d0.l >= d0.tagR - 0.5 && d0.fs >= 12, '360 px: 이름 (안 잘림) · 데모 · 등불 칸 · D+N 이 다 보이고 안 겹친다 (글자 ' + d0.fs + 'px)');
   ok(d0.doc === '뚜루 · 뽈뽈 문어', "탭 제목 '<이름> · 뽈뽈 문어' (" + d0.doc + ')');
   /* 설정 구역 접기 (11-21): 선물 상자 · 내 모습만 펼쳐서 열린다 · 제목 줄 (summary) 을 누르면 펼쳐진다 · 닫았다 다시 열어도 그대로 (쪽이 사는 동안) · 꺾쇠는 그림 (글자 없음) */

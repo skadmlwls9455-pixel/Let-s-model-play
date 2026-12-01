@@ -366,7 +366,8 @@ dialog[open] { animation: dlg-in var(--t-ui) var(--ease-enter) both; }
   --ip-w: min(100vw - 32px, 760px); --ip-cw: calc(var(--ip-w) - 30px);   /* 패널 폭 · 안쪽 폭(패딩 28 + 테두리 2) — UA max-width 는 끈다 */
   background: var(--ip-bg); color: var(--ip-fg); border: 1px solid #16121c; border-radius: 4px;
   box-shadow: inset 0 0 0 1px var(--ip-rim), 0 12px 32px rgba(10,8,20,.5);
-  width: var(--ip-w); max-width: none; max-height: calc(100dvh - 24px); padding: 14px; overflow-y: auto; overscroll-behavior: contain; text-align: left;
+  width: var(--ip-w); max-width: none; max-height: calc(100dvh - 24px); padding: 14px 14px 0; overflow-y: auto; overscroll-behavior: contain; text-align: left;   /* 12-01: 아래 여백은 단추 줄이 가진다 (줄이 창 아래에 붙어 선다) */
+  scroll-padding-bottom: 84px;   /* 12-01 (검토): '일기' 를 펼쳐 굴릴 때 · 키보드로 옮길 때 일기 끝줄 ('고른 이') 이 단추 줄 (68px) 밑에 서지 않게 */
 }
 .flipper { --t-flip: var(--t-scene); --pf: 1; }
 .flipper.again { --t-flip: var(--t-flip-again); }
@@ -395,12 +396,17 @@ dialog[open] { animation: dlg-in var(--t-ui) var(--ease-enter) both; }
 .flipper .face.back { display: none; margin-top: 14px; border-radius: 3px; overflow: hidden; color: var(--ink); background: var(--paper0); box-shadow: 0 0 0 1px rgba(10,8,20,.5); }
 .flipper.flip .face.back { display: block; animation: fade-only var(--t-flip) var(--ease-enter) both; }
 .poster-modal .btn-row { margin-top: 14px; }
-.poster-modal .btn { background: rgba(255,250,240,.06); border-color: var(--ip-rim); color: var(--ip-fg); box-shadow: inset 0 1px 0 rgba(255,250,240,.06); font-size: 14px; padding: 8px 14px; }
+/* 12-01 (UI 피로 P0-12): 단추 넷 ('일기' · '그림 저장' · '복사' · '닫기') 을 창 아래 한 줄로 붙인다 — 창을 열자마자 닫기가 보이게 (예전엔 포스터 · 글 아래 세 줄, 굴려야 보였다).
+   줄은 창 안쪽 끝까지 (옆 여백을 덮는다) · 창의 안쪽 테 (아래 · 옆) 는 줄 위에 다시 그린다 · 320 폭에서 한 줄에 들게 단추 옆 여백은 줄이고 남는 폭은 고루 나눈다 */
+.poster-modal .btn-row { position: sticky; bottom: 0; z-index: 2; flex-wrap: wrap; gap: 6px; margin: 14px -14px 0; padding: 10px 10px 14px; background: var(--ip-bg);
+  box-shadow: inset 1px 0 0 var(--ip-rim), inset -1px 0 0 var(--ip-rim), inset 0 -1px 0 var(--ip-rim), inset 0 1px 0 var(--ip-line); }   /* 위 가름선은 줄 안쪽에 (옆 테가 그 끝을 덮는다) */
+.poster-modal .btn { background: rgba(255,250,240,.06); border-color: var(--ip-rim); color: var(--ip-fg); box-shadow: inset 0 1px 0 rgba(255,250,240,.06); font-size: 16px; padding: 8px 10px; flex: 1 1 auto; min-width: 44px; white-space: nowrap; }   /* 12-01: 시스템 글꼴에서도 16px (14 → 16) · 글은 음절 사이에서 끊지 않는다 (316px 보다 좁으면 줄이 두 줄로) */
 @media (min-width: 600px) {
   .inspect { grid-template-columns: 58fr 42fr; gap: 18px; }
   .flipper .face.front { height: calc(min(100dvh - 150px, (var(--ip-cw) - 18px) * .58 * 4 / 3) * var(--pf)); }
   .inspect-text { padding-top: 4px; font-size: 15px; }
   .inspect-text .lead { font-size: 18px; }
+  .poster-modal .btn { flex: 0 0 auto; padding: 8px 14px; }   /* 12-01: 넓은 창에선 단추를 늘리지 않고 가운데 (예전 크기) */
 }
 
 /* 영수증 (뒷면 HTML, §6.2) — 종이 위 글자는 테마 무관 ink 토큰 */
@@ -707,7 +713,7 @@ dialog[open] { animation: dlg-in var(--t-ui) var(--ease-enter) both; }
   --ip-bg: #151d28; --ip-rim: #577277; --ip-fg: #ebede9; --ip-muted: #a8b5b2; --ip-line: #394a50; --accent: #e8c170; --teal: #73bed3;
   --ip-cw: calc(var(--ip-w) - 32px);
   border: 2px solid #090a14; border-radius: 0; background-color: var(--ip-bg); background-image: none; color: var(--ip-fg);
-  box-shadow: inset 0 0 0 2px var(--ip-bg), inset 0 0 0 3px var(--ip-rim), 4px 4px 0 #090a14; padding: 16px;
+  box-shadow: inset 0 0 0 2px var(--ip-bg), inset 0 0 0 3px var(--ip-rim), 4px 4px 0 #090a14; padding: 16px 16px 0;   /* 12-01: 아래 여백은 단추 줄이 */
 }
 :root[data-font="pixel"] .flipper .face.front { border-radius: 0; border: 2px solid #090a14; box-shadow: 2px 2px 0 #090a14; background: var(--paper0); position: relative; }
 :root[data-font="pixel"] .flipper .face.front::after { content: ''; position: absolute; inset: 0; pointer-events: none; background-image: var(--grain); background-size: 12px 12px; image-rendering: pixelated; }
@@ -718,9 +724,12 @@ dialog[open] { animation: dlg-in var(--t-ui) var(--ease-enter) both; }
 :root[data-font="pixel"] .inspect-text .meta, :root[data-font="pixel"] .inspect-text .first-chip, :root[data-font="pixel"] .inspect-text .miss { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
 :root[data-font="pixel"] .inspect-text .voice { border-left: 4px solid var(--ip-line); padding-left: 10px; }
 :root[data-font="pixel"] .flipper .face.back { border-radius: 0; border: 2px solid #090a14; box-shadow: 2px 2px 0 #090a14; }
-:root[data-font="pixel"] .poster-modal .btn { background-color: #202e37; background-image: none; border-color: #090a14; color: var(--ip-fg); font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 20px; padding: 8px 12px; box-shadow: inset 2px 2px 0 #577277, inset -2px -2px 0 #090a14, 2px 2px 0 #090a14; }
+:root[data-font="pixel"] .poster-modal .btn-row { gap: 4px; margin: 14px -16px 0; padding: 8px 6px 16px;   /* 12-01 (P0-12): 픽셀 창의 안쪽 테 (2px 바탕 + 1px 선) 를 줄 위에 다시 · 글 20px 그대로 한 줄에 들게 옆 여백 4 */
+  box-shadow: inset 2px 0 0 var(--ip-bg), inset -2px 0 0 var(--ip-bg), inset 0 -2px 0 var(--ip-bg), inset 3px 0 0 var(--ip-rim), inset -3px 0 0 var(--ip-rim), inset 0 -3px 0 var(--ip-rim), inset 0 2px 0 var(--ip-line); }   /* 위 가름선은 안쪽 테 사이에만 (테가 끊기지 않게) */
+:root[data-font="pixel"] .poster-modal .btn { background-color: #202e37; background-image: none; border-color: #090a14; color: var(--ip-fg); font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 20px; padding: 8px 4px; box-shadow: inset 2px 2px 0 #577277, inset -2px -2px 0 #090a14, 2px 2px 0 #090a14; }
 :root[data-font="pixel"] .poster-modal .btn:active { box-shadow: inset 2px 2px 0 #577277, inset -2px -2px 0 #090a14; }
 @media (min-width: 600px) {
+  :root[data-font="pixel"] .poster-modal .btn { padding: 8px 12px; }
   :root[data-font="pixel"] .inspect-text { font-size: var(--fs-b20, 20px); }
   :root[data-font="pixel"] .inspect-text .lead { font-size: var(--fs-u24, 24px); }
 }
