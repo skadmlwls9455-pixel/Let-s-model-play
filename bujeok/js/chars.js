@@ -59,7 +59,7 @@
     var L = -ex, R = ex;
     if (e === 'big') s += big(L, ey) + big(R, ey);
     else if (e === 'grin' || e === 'gentle') s += happy(L, ey) + happy(R, ey);
-    else if (e === 'wink') s += dot(L, ey) + line('M' + (R - 5.5) + ' ' + (ey - 3.5) + 'L' + (R + 4.5) + ' ' + ey + 'L' + (R - 5.5) + ' ' + (ey + 3.5), col, FW);
+    else if (e === 'wink') s += dot(L, ey) + line('M' + (R + 5.5) + ' ' + (ey - 3.5) + 'L' + (R - 4.5) + ' ' + ey + 'L' + (R + 5.5) + ' ' + (ey + 3.5), col, FW);
     else if (e === 'proud') s += content(L, ey) + content(R, ey);
     else s += dot(L, ey) + dot(R, ey);
 
