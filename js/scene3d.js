@@ -695,7 +695,7 @@ var SCENE3D = (function () {
     }
     function plFollow(arrive) {   /* 스틱 · 방향키로 걷는 동안만 (arrive = 방을 옮긴 뒤 한 번, 아래 PAN.arrive): 캐릭터가 화면 안쪽(가장자리에서 1.1 m)에 들도록 밀 목표. 이미 들어 있으면 null (화면을 빼앗지 않는다).
                                      11-18: 문 · 계단을 톡해 혼자 걸어가는 동안에도 (PL.camGap m — playerWalkTo) — 계단 발치는 360px 폰의 기본 구도에서 화면 밖이라, 안 따라가면 캐릭터가 화면 밖으로 걸어 나갔다 */
-      var wideAuto = YARD_WIDE && (PLACE.vis === 'yard' || PLACE.vis === 'inside'),   /* 11-22 (검증): 방 안에서 무엇을 톡해 걸어갈 때도 화면이 따라간다 */ auto = !arrive && typeof PL !== 'undefined' && PL && !PL.stick && PL.walking && (PL.camGap > 0 || wideAuto) && !GEST.mode;   /* 11-21 7차: 넓은 바깥에선 혼자 걷는 길 (가게 · 카페 자리 · 조개로 가는 걸음) 도 늘 따라간다 — 화면보다 맵이 훨씬 커서 안 따라가면 캐릭터가 화면 밖으로 걸어 나갔다 */
+      var wideAuto = YARD_WIDE && (PLACE.vis === 'yard' || PLACE.vis === 'inside'),   /* 11-22 (검증): 방 안에서 무엇을 톡해 걸어갈 때도 화면이 따라간다 */ auto = !arrive && typeof PL !== 'undefined' && PL && !PL.stick && PL.walking && !PL.clearStep && (PL.camGap > 0 || wideAuto) && !GEST.mode;   /* 11-21 7차: 넓은 바깥에선 혼자 걷는 길 (가게 · 카페 자리 · 조개로 가는 걸음) 도 늘 따라간다 — 화면보다 맵이 훨씬 커서 안 따라가면 캐릭터가 화면 밖으로 걸어 나갔다 */
       if (typeof PL === 'undefined' || !PL || !(PL.stick || arrive || auto) || !(PLACE.vis === 'attic' || isRoomP(PLACE.vis)) || PL.place !== PLACE.vis) return null;
       var b = panBox();
       if (YARD_WIDE && PLACE.vis === 'yard' && _wideKeep.on) {   /* 넓은 바깥: 따라가기는 예전 띠 경계로 잰다 (걸으면 화면이 띠 안으로 돌아온다). 돌려 보기가 넓혀 둔 몫 (panBox) 은 화면이 지나온 데까지로 줄인다 — 걷다 서도 튀지 않고, 다시 넓어지지 않는다 */
@@ -3577,7 +3577,7 @@ var SCENE3D = (function () {
     }
     function plWalkTo(to, face) {   /* 점까지 걷기 → Promise<walked:boolean>. face = 도착해 볼 방향(rad, 없으면 걸어온 쪽 그대로 — 11-18 주인). 모션 감소 · 숨은 탭 · 컨텍스트 잃음 · 준비 전 · 5 cm 미만 = 바로.
                                        걸음은 스틱과 같은 plMove(2.7 m/s — 스틱은 3.3, 11-24 전 1.8 · 2.2 · 범위·장애물 미끄러짐) 로 경유점(plRoute)을 차례로 — 목표 5 cm 안이면 도착(마지막 점은 정확히 그 자리로), 세 프레임 연속 못 움직이면 다음 점으로(마지막이면 거기서 끝) · 길이 × 1.5 + 0.3 s 가 지나면 끝 (Promise 가 걸리지 않게) */
-      plStop(); if (!PL.clearWalk) PL.clearStep = false;
+      plStop(); if (!PL.clearWalk) { PL.clearStep = false; if (PL.pending.indexOf('clear:') === 0) PL.pending = ''; }   /* 12-02 (점검 P2): 다른 걸음이 시작되면 미뤄 둔 비켜서기 ('clear:') 도 버린다 — 남아 있다가 나중에 그 자리에서 현관 쪽으로 달려가거나 앉은 채 미끄러져 나가던 것 */
       var from = PL.pos.clone(), d = to.clone().sub(from), dist = Math.hypot(d.x, d.z);
       if (st.reduced || ctxLost() || st.hidden || !ready || dist < 0.05) { PL.pos.copy(to); plFaceAfter(face); PL.yaw = PL.wantYaw; PL.moving = false; plSnap(); return Promise.resolve(false); }
       var pts = plRoute(from, to), total = 0, prev = from;
@@ -3741,7 +3741,7 @@ var SCENE3D = (function () {
       if (PL.walking) PL.walking.step(dt);
       var dash = !st.reduced && (stick ? PL.dash : !!(PL.walking && PL.walking.dash));   /* 11-21 뛰는 걸음새인가 (스틱 = 오래 쥠 · 혼자 걷기 = 먼 길) */
       if (PL.pending === 'rest' && !DQ.active && !PLACE.trans) plRest(false);   /* 들어온 문이 닫힌 뒤: 쉬는 자리로 */
-      if (PL.pending.indexOf('clear:') === 0 && !DQ.active && !PLACE.trans && !PL_IN.held) { var cq = PL_CLEAR[PL.pending.slice(6)]; PL.pending = ''; if (cq && (PL.place === 'attic' || isRoomP(PL.place))) { PL.clearWalk = true; plWalkTo(new T.Vector3(cq[0], 0, cq[1]), null); PL.clearWalk = false; PL.clearStep = !!PL.walking && PL.place !== 'yard'; if (PL.place === 'yard') PL.yardStep = true; } }   /* clearStep = 방 안에서 비켜서는 한 걸음 중 (화면이 안 따라가는 걸음) — camLock 이 건너뛴다 */   /* 11-22 (검토): 문이 닫히면 문짝 · 상자에 가리지 않는 자리로 한 걸음 (쥔 채 들어왔으면 그 걸음이 이어지고 비키지 않는다) */
+      if (PL.pending.indexOf('clear:') === 0 && !DQ.active && !PLACE.trans && !PL_IN.held) { var cq = PL_CLEAR[PL.pending.slice(6)]; PL.pending = ''; if (cq && (PL.place === 'attic' || isRoomP(PL.place))) { PL.clearWalk = true; plWalkTo(new T.Vector3(cq[0], 0, cq[1]), null); PL.clearWalk = false; PL.clearStep = !!PL.walking; if (PL.place === 'yard') PL.yardStep = true; } }   /* clearStep = 문으로 들어와 비켜서는 한 걸음 중 — 화면이 따라가지 않는다 (camLock · plFollow 둘 다, 마당 · 넓은 바깥도). 12-01 (리드 · CI 스모크 X · test-light L8): 마당에선 따라가게 두었더니 들어서자마자 누른 텃밭 칸이 화면이 밀려 옆 칸이 됐고 (wide=0 마당의 밀기 값도 0 이 아니게) */   /* 11-22 (검토): 문이 닫히면 문짝 · 상자에 가리지 않는 자리로 한 걸음 (쥔 채 들어왔으면 그 걸음이 이어지고 비키지 않는다) */
       var red = st.reduced, moving = ((!!PL.walking && PL.antic <= 0) || stick || pushed) && !red;
       var mx = PL.pos.x - PL.last.x, mz = PL.pos.z - PL.last.z; if (Math.hypot(mx, mz) > 1e-6) PL_IN.dir.set(mx, 0, mz).normalize();   /* 진행 방향 (발자국 회전·옆 오프셋) */
       if (moving) { if (!PL.moving) { PL.last.copy(PL.pos); PL.n = Math.floor(PL.phase); } PL.phase += Math.min(0.45, Math.hypot(PL.pos.x - PL.last.x, PL.pos.z - PL.last.z)) / (dash ? PL_DASH_STRIDE : stick ? PL_RUN_STRIDE : plAutoStride()); }   /* 11-24 (걸음 1.5 배): 한 프레임 걸음 상한 0.3 → 0.45 m (뛰기 5.6 m/s 가 19 fps 아래에서 상한에 걸려 발이 느려졌다) */
@@ -8368,7 +8368,10 @@ var SCENE3D = (function () {
     }
     /* 11-24 (S · 리드): 방을 나가려고 문 쪽으로 걷기 시작하면 (새 걸음이 문 앞 선 자리를 향하면) 'ppol:room-leaving' { key } 를 한 번 보낸다 — 미용사의 salon.leave 처럼
        그 방 사람이 아직 보일 때 인사하게 (js/app.js [7-V]). 문 단추를 바로 누른 때 (키보드 · 앉은 채) 는 app 쪽이 roomLeaving 으로 같은 일을 한다 (들어온 동안 한 번) */
-    try { document.addEventListener('ppol:room', function () { VR.leaveSaid = null; }); } catch (e) { /* noop */ }
+    try { document.addEventListener('ppol:room', function (e) {   /* 들어선 때 · 자리 (아래 vilExitTapBlocked · vilExitPushSync — 방이 다 보인 때부터 센다) */
+      VR.leaveSaid = null; var k = e && e.detail && e.detail.key; VR.enterT = k ? performance.now() : 0; VR.enterAt = k ? [PL.pos.x, PL.pos.z] : null; VR.pushFree = !k; VR.pushT = 0;
+      if (k && VIL.on && ROOM_REG[k] && VILLAGE.ROOMS[k]) ROOM_REG[k].pushOut = false;   /* 마을 방만 (village.js 없이 장면만 쓰는 페이지 · 다른 갈래의 시험 방은 그대로) */
+    }); } catch (e) { /* noop */ }
     function vilLeaveWatch(key) {
       var w = PL.walking; if (!w) { VR.leaveW = null; return; }
       if (VR.leaveW === w) return; VR.leaveW = w;
@@ -8377,11 +8380,45 @@ var SCENE3D = (function () {
       var dy = PL.wantYaw - Math.atan2(dx, dz); dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       if (Math.abs(dy) < 0.35) vilLeaving(key);
     }
+    /* 12-01 (갈래 P 발견 · 리드 — 주인의 '와리가리' 와 같은 병): 방에 들어서면 내 캐릭터가 문 안 자리 (R.door) 에 서는데, '밖으로' 칸 (예전엔 문 앞 1 m 상자 — 화면에 107×121 px) 이
+       그 몸을 통째로 덮어 몸 둘레 톡 절반 · 몸 위 톡은 거의 다 밖으로 나갔다 (아홉 방 모두). 다락 문과 같은 규칙 (갈래 P 의 plTapOnBody · plDoorTapBlocked):
+       ① 내 캐릭터 몸 위 톡은 언제든 '밖으로' 가 아니다 ② 방이 다 보이고 0.8 s 는 '밖으로' 톡을 안 받는다 (진짜 시각 — 시뮬레이션만 밀어선 안 지난다)
+       ③ 4 s 까지, 들어선 자리 1.6 m 안이면 넓힌 칸은 버리고 '밖으로' 그림 상자만 (새 상자는 기본 배율에서 64×73 px 라 넓힌 칸 = 그림 상자 — 화면 가장자리에 잘린 상자만 거른다).
+       고친 것의 몸통은 '밖으로' 상자를 문 깔개 위로 줄인 것 (VILLAGE.ROOMS 의 roomExit) 과 ①. 방 안 톡 고르기 (pick0 의 방 안 줄) 가 부른다. 키보드 · 단추 직접 누름은 그대로 · 스틱은 아래 vilExitPushSync */
+    function vilTapOnBody(cx, cy) {   /* 내 캐릭터 몸 (머리 위 ~ 발밑 · 키의 0.3 씩 양옆 + 5 px) 위 톡인가 — 갈래 P 의 plTapOnBody 와 같은 셈에 여유만 (lane/7-v 바탕엔 그 함수가 없어 따로 둔다).
+                                       여유 5 px · 위아래 6 px: 키의 0.3 은 그린 몸보다 좁아 손 · 팔 끝과 발 (몸 상자 밖 0 ~ 7 px) 을 누르면 '밖으로' 였다 (12-01 검토) */
+      if (!PL || !plG.parent || !plG.parent.visible || PL.place !== PLACE.vis) return false;
+      var r = canvas.getBoundingClientRect(); plG.updateMatrixWorld();
+      var top = plG.localToWorld(new T.Vector3(0, PL_H + 0.08, 0)).project(camera), foot = plG.localToWorld(new T.Vector3(0, -0.05, 0)).project(camera);
+      var tx = r.left + (top.x + 1) / 2 * r.width, ty = r.top + (1 - top.y) / 2 * r.height, fy = r.top + (1 - foot.y) / 2 * r.height, hw = Math.max(10, (fy - ty) * 0.3) + 5;
+      return cy >= ty - 6 && cy <= fy + 6 && Math.abs(cx - tx) <= hw;
+    }
+    function vilExitTapBlocked(id, cx, cy) {
+      if (!id || !/\.roomExit$/.test(id) || PLACE.vis !== 'inside') return false;
+      if (vilTapOnBody(cx, cy)) return true;   /* ① */
+      var age = VR.enterT ? performance.now() - VR.enterT : 1e9; if (age < 800) return true;   /* ② */
+      if (age > 4000 || !VR.enterAt || Math.hypot(PL.pos.x - VR.enterAt[0], PL.pos.z - VR.enterAt[1]) > 1.6) return false;
+      var s = spotInfo(id); if (!s || !s.art) return false;   /* ③ */
+      var r = container.getBoundingClientRect(), x = cx - r.left, y = cy - r.top, a = s.art;
+      return !(x >= a.l && x <= a.r && y >= a.t && y <= a.b);
+    }
+    /* 12-01: 스틱도 다락 문과 같은 규칙 (갈래 P 의 PL.backDoor): 들어선 자리에서 1.6 m 를 한 번 벗어나기 전엔 문 쪽 (문이 있는 벽 쪽 ±75°) 으로 0.4 s 밀어야 나간다 — 잠그지 않고 늦출 뿐.
+       들어선 자리가 문 밀기 선 (앞벽 − 여유) 에서 0.3 m 라, 걸으려고 스틱을 문 쪽 (화면 왼쪽 아래) 으로 0.1 s 만 밀어도 나가 버렸다 (집 · 옷가게 — 0.3 s 면 왼쪽 · 아래도).
+       방 걸음 (inMove — 갈래 W) 은 그대로 두고, 그 방 등록 (vilRoomReg 가 만든 ROOM_REG[key]) 의 pushOut 을 프레임마다 켜고 끈다. 0.4 s 는 문 밀기 칸에 든 프레임부터 · 벽을 타고 칸을 벗어나도 그쪽으로 미는 동안 이어 센다 */
+    function vilExitPushSync(key, dt) {
+      var R = ROOM_REG[key], VRm = VIL.on && VILLAGE.ROOMS[key]; if (!R || !VRm || !R.door) return;
+      if (!VR.pushFree && (!VR.enterAt || Math.hypot(PL.pos.x - VR.enterAt[0], PL.pos.z - VR.enterAt[1]) > 1.6)) VR.pushFree = true;
+      var hx = R.half[0] - PL_MARGIN, hz = R.half[1] - PL_MARGIN, d = R.door, onX = Math.abs(d[0]) / R.half[0] >= Math.abs(d[1]) / R.half[1];
+      var tow = PL_IN.v && !PL.walking ? (onX ? Math.sin(PL.wantYaw) : Math.cos(PL.wantYaw)) : 0, zone = onX ? PL.pos.x > hx - 0.05 && Math.abs(PL.pos.z - d[1]) < 0.8 : PL.pos.z > hz - 0.05 && Math.abs(PL.pos.x - d[0]) < 0.8;
+      VR.pushT = tow > 0.25 && (zone || VR.pushT > 0) ? (VR.pushT || 0) + dt : 0;
+      R.pushOut = !!(VR.pushFree || VR.pushT >= 0.4);
+    }
     function vilLeaving(key) {   /* 한 번 들어온 동안 한 번 (문 쪽으로 걷다 말았다 다시 가도 되풀이하지 않는다 — 들어올 때 'ppol:room' 이 지운다) */
       if (!key || VR.leaveSaid === key) return false; VR.leaveSaid = key;
       try { document.dispatchEvent(new CustomEvent('ppol:room-leaving', { detail: { key: key } })); } catch (e) { /* noop */ } return true;
     }
     function vilRoomFrame(key, dt) {   /* ROOM_REG[key].frame: 방이 보이는 동안 */
+      vilExitPushSync(key, dt);   /* 맨 먼저 — 아래에서 일찍 돌아가거나 던져도 스틱 문 밀기가 들어온 동안 잠기지 않게 (늦출 뿐) */
       var RM = VR.rooms[key]; if (!RM) return; VR.cur = key; VIL.t += dt;
       vilRoomLight(RM, false); vilSeatSync();
       var o = VR.npc[key]; if (o) { var f = st.reduced ? 0 : Math.floor(VIL.t / 0.8) % 2; if (f !== o.f) { o.f = f; o.m.position.y = o.y + (f ? PX : 0); dither.still = 0; } }
@@ -8533,7 +8570,7 @@ var SCENE3D = (function () {
       ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       var okOct = octTappable(), sp;
-      if (PLACE.vis === 'inside') { sp = spotAt(cx, cy, WIDE_SPOT_KEYS.filter(function (k) { return WIDE_SPOT[k].room === IN.key; })); return sp ? spotHit(sp) : null; }   /* 11-22 방 안: 등록부의 자리만 */
+      if (PLACE.vis === 'inside') { sp = spotAt(cx, cy, WIDE_SPOT_KEYS.filter(function (k) { return WIDE_SPOT[k].room === IN.key; })); if (sp && vilExitTapBlocked(sp, cx, cy)) sp = null; return sp ? spotHit(sp) : null; }   /* 11-22 방 안: 등록부의 자리만 · 12-01 [7-V]: '밖으로' 는 몸 위 · 막 들어선 뒤 톡을 거른다 (vilExitTapBlocked) */
       if (PLACE.vis === 'play') {   /* 11-18: 식탁 자리가 오락기 아랫단 · 조리대 옆에 붙어 단추 칸이 겹친다 → 톡한 자리에 처음 보이는 면으로 (오락기 · 조리대 · 식탁), 그 밖은 넓힌 칸 */
         var pv = playSurface(); if (pv && SPOTS[pv] && spotInfo(pv)) return spotHit(pv);
         sp = spotAt(cx, cy, ['playAttic', 'machine', 'counter', 'table']); return sp ? spotHit(sp) : null;

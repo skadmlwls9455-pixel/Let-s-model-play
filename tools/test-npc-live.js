@@ -176,10 +176,10 @@ function box(p) {
       APP.npcSay('clothes', 'shop.enter');
       var hit = function (a, k) { return a.right > k.left && a.left < k.right && a.bottom > k.top && a.top < k.bottom; };
       var b = document.getElementById('npc-box').getBoundingClientRect(), out = [];
-      ['stick', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && hit(b, e.getBoundingClientRect())) out.push(id); });
+      ['stick', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden' && hit(b, e.getBoundingClientRect())) out.push(id); });   /* 11-28 P0-2: 대사창이 뜬 동안 큰 단추는 숨는다 (html.card-up) — 숨은 단추는 비키지 않는다 */
       s.hidden = was; s.style.removeProperty('display'); return out;
     });
-    ok(stk.length === 0, '대사창이 발자국 손잡이 · 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
+    ok(stk.length === 0, '대사창이 발자국 손잡이 · (보이는) 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
     await p.keyboard.press('Escape');
     /* 시트 위의 대사 글자도 16px 이상 (픽셀 글꼴을 끈 설정) */
     var sf = await p.evaluate(function () {
@@ -288,11 +288,15 @@ function box(p) {
       APP.npcSay('clothes', 'talk');
       var b = box.getBoundingClientRect();
       out.vis = { bubble: box.classList.contains('bubble'), tag: document.getElementById('npc-tag').textContent, live: box.querySelector('.npc-say').getAttribute('aria-live'), above: b.bottom <= head.y, around: b.left < head.x && b.right > head.x, face: getComputedStyle(box.querySelector('.npc-frame')).display, inView: b.left >= 0 && b.right <= innerWidth };
+      out.nextH = [Math.round(document.getElementById('npc-next').getBoundingClientRect().height)];   /* 12-02 (점검 N1): 말풍선의 누르는 곳 */
       esc();
+      var root0 = document.documentElement, f0 = root0.getAttribute('data-font'); root0.setAttribute('data-font', 'system');
+      APP.npcSay('clothes', 'talk'); out.nextH.push(box.classList.contains('bubble') ? Math.round(document.getElementById('npc-next').getBoundingClientRect().height) : -1); esc();
+      if (f0 == null) root0.removeAttribute('data-font'); else root0.setAttribute('data-font', f0);
       pt = { x: 180, y: 900 }; head = { x: 180, y: 860 }; APP.npcSay('clothes', 'talk'); out.off = box.classList.contains('bubble'); esc();   /* 화면 밖 */
       pt = { x: 180, y: 420 }; head = { x: 180, y: 380 };
       var c = document.createElement('div'); c.setAttribute('data-npc-avoid', ''); c.style.cssText = 'position:absolute;left:40px;top:' + (300 - sc.top) + 'px;width:280px;height:140px'; document.getElementById('scene').appendChild(c);
-      APP.npcSay('clothes', 'talk'); out.card = box.classList.contains('bubble'); var cb = box.getBoundingClientRect(), k = c.getBoundingClientRect(); out.cardOver = cb.right > k.left && cb.left < k.right && cb.bottom > k.top && cb.top < k.bottom; esc(); c.remove();
+      APP.npcSay('clothes', 'talk'); out.card = box.classList.contains('bubble'); var cb = box.getBoundingClientRect(), k = c.getBoundingClientRect(); out.cardOver = cb.right > k.left && cb.left < k.right && cb.bottom > k.top && cb.top < k.bottom; out.cardBox = { w: Math.round(cb.width), mid: Math.round((cb.left + cb.right) / 2), sceneMid: Math.round((sc.left + sc.right) / 2), styleW: box.style.width }; esc(); c.remove();
       var root = document.documentElement, was = root.getAttribute('data-motion'); root.setAttribute('data-motion', 'reduce');
       APP.npcSay('clothes', 'talk'); out.reduce = box.classList.contains('bubble') && getComputedStyle(box).animationName === 'none'; esc();
       if (was == null) root.removeAttribute('data-motion'); else root.setAttribute('data-motion', was);
@@ -303,6 +307,8 @@ function box(p) {
     ok(bub.vis.bubble && bub.vis.tag === '시침 · 대본' && bub.vis.live === 'polite' && bub.vis.above && bub.vis.around && bub.vis.face === 'none' && bub.vis.inView, '보이는 문어는 머리 위 말풍선 (이름표 · 읽기 그대로): ' + JSON.stringify(bub.vis));
     ok(bub.off === false, '문어가 화면 밖이면 대사창');
     ok(bub.card === false && bub.cardOver === false, '카드에 걸리면 대사창 (카드를 덮지 않음)');
+    ok(bub.nextH.length === 2 && bub.nextH.every(function (v) { return v >= 44; }), '12-02 (점검 N1): 말풍선의 누르는 곳이 44 px 이상 (픽셀 글꼴 · 시스템 글꼴) ' + JSON.stringify(bub.nextH));
+    ok(bub.cardBox && bub.cardBox.styleW !== '' && bub.cardBox.w >= 200 && Math.abs(bub.cardBox.mid - bub.cardBox.sceneMid) <= 2, '12-02 (점검 N4): 말풍선을 재 보다 물러선 대사창은 너비를 되찾아 장면 가운데 ' + JSON.stringify(bub.cardBox));
 
     /* 12-01 P0-6: 직원 말 줄이기 — 같은 열쇠는 들름마다 한 번 (방에 들고 나면 다시) · cafe.hello 는 그날 한 번 · 누른 한마디 (talk) 는 세지 않음 */
     var gate = await p.evaluate(function () {

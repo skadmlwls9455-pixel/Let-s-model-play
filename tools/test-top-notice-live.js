@@ -71,7 +71,7 @@ async function main() {
   ok(A.bag.errors.length === 0, '페이지 오류 없음' + (A.bag.errors.length ? ': ' + A.bag.errors.join(' | ') : ''));
   await A.ctx.close();
 
-  console.log('== 2. 달리기 중: 집에 있는 차례의 알림과 맺는 한 줄');
+  console.log('== 2. 달리기 중: 집에 있는 차례의 알림과 맺는 한 줄 (12-01 주인: 맺는 한 줄 = 귀가 요약 한 장 — 집에 있던 차례는 \'오늘 바뀐 것 · …\')');
   A = await open(browser, { kind: 'home' }); p = A.page;
   await p.evaluate(function () { window.__seen = []; var t = document.getElementById('toast'); setInterval(function () { if (!t.classList.contains('show')) return; var d = document.getElementById('runner-dlg'), r = t.getBoundingClientRect(), top = d && d.querySelector('.rn-top'), tb = top ? top.getBoundingClientRect().bottom : 0, low = 0; if (d && d.open) [].forEach.call(d.querySelectorAll('button'), function (b) { var q = b.getBoundingClientRect(); if (q.width > 0 && q.top > window.innerHeight / 2 && q.right > r.left && q.left < r.right && q.bottom > r.top && q.top < r.bottom) low++; }); window.__seen.push({ txt: t.textContent.trim().slice(0, 14), top: t.classList.contains('top'), y: Math.round(r.top), b: Math.round(r.bottom), band: Math.round(tb), inDlg: !!(d && d.open && d.contains(t)), low: low }); }, 100); });
   await p.click('#btn-go');
@@ -80,11 +80,11 @@ async function main() {
   ok(await until(p, function () { var b = document.getElementById('btn-machine'); return APP.room === 'play' && b && !b.hidden; }, 20000), '차례가 도는 동안 놀이방으로');
   await p.evaluate(function () { document.getElementById('btn-machine').click(); });
   ok(await until(p, function () { var d = document.getElementById('runner-dlg'); return d && d.open; }, 20000), '달리기를 연다');
-  if (await until(p, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /쪽지 한 장|새 포스터/.test(t.textContent); }, 120000)) { await p.waitForTimeout(350); await shot(p, 'after-7b-runner-closing'); }   /* 맺는 한 줄이 떠 있는 동안의 사진 */
+  if (await until(p, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /쪽지 한 장|새 포스터|오늘 바뀐 것|돌아왔어 · /.test(t.textContent); }, 120000)) { await p.waitForTimeout(350); await shot(p, 'after-7b-runner-closing'); }   /* 맺는 한 줄이 떠 있는 동안의 사진 */
   ok(await until(p, function () { var t = APP.state.trips.slice(-1)[0]; return t && t.status === 'done' && !document.getElementById('btn-go').classList.contains('away'); }, 120000), '차례가 끝난다 (집에 있는 차례)');
   await p.waitForTimeout(3200);
   var seen = (await p.evaluate(function () { return window.__seen; })).filter(function (x) { return x.inDlg; });
-  var closing = seen.filter(function (x) { return /쪽지 한 장|새 포스터/.test(x.txt); });
+  var closing = seen.filter(function (x) { return /쪽지 한 장|새 포스터|오늘 바뀐 것|돌아왔어 · /.test(x.txt); });
   ok(seen.length > 0, '달리기 중에 알림이 떴다 (' + seen.length + ' 번 봄 · 글: ' + seen.map(function (x) { return x.txt; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(' / ') + ')');
   ok(closing.length > 0, '맺는 한 줄도 달리기 중에 떴다');
   ok(seen.every(function (x) { return x.top && x.y >= x.band && x.b < 370 && x.low === 0; }), '모두 점수 띠 밑 · 화면 위쪽 · 아래 단추를 덮지 않음 (' + JSON.stringify(seen.filter(function (x) { return !(x.top && x.y >= x.band && x.b < 370 && x.low === 0); }).slice(0, 2)) + ')');
@@ -144,6 +144,13 @@ async function main() {
   ok(!!m.obs['shop-card'] && m.hits.length === 0, '계산대 카드가 떠 있어도 안 겹침 (y ' + m.rect.y + ' · ' + (m.hits.join(',') || '없음') + ')');
   await shot(p, 'after-9-shop-card');
   await clearToast(p);
+  /* 12-02 (점검 C1): 키 큰 카드 (잡화점 목록 · 320x568 · 가로 화면 — 위 띠부터 큰 단추 위까지 찬 것) 가 떠 있으면 카드 밑 틈이 화면 아래라 알림이 큰 단추 · 스틱 위에 떴다 → 위 띠 바로 밑 (카드 머리를 잠깐 덮는다) */
+  await p.evaluate(function () { var c = document.getElementById('shop-card'), r = c.getBoundingClientRect(); c.style.height = Math.max(120, window.innerHeight - r.top - 64) + 'px'; c.style.maxHeight = 'none'; }); await p.waitForTimeout(200);
+  await fakeTop(p, '뚜루가 나가 있어');
+  m = await measure(p);
+  ok(!!m.obs['shop-card'] && m.rect.b > 0 && m.rect.b < 740 * 0.5 && m.hits.indexOf('stick') < 0 && m.hits.indexOf('btn-go') < 0, '키 큰 계산대 카드가 떠 있어도 문어 알림은 위 (아래 큰 단추 · 스틱 위로 떨어지지 않음 — y ' + m.rect.y + '-' + m.rect.b + ' · 겹침 ' + (m.hits.join(',') || '없음') + ')');
+  await clearToast(p);
+  await p.evaluate(function () { var c = document.getElementById('shop-card'); if (c) { c.style.height = ''; c.style.maxHeight = ''; } });
   await p.evaluate(function () { APP.listClose(true); }); await p.waitForTimeout(500);
   await p.evaluate(function () { return APP.goOutside(); }); await p.waitForTimeout(2500);
   ok(await p.evaluate(function () { return APP.contestOpen() && APP.goInside('hall'); }), '공연장에 들어감 (콘테스트가 열린 날)');

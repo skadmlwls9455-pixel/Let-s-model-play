@@ -362,12 +362,32 @@ async function scenarioMain(browser) {
   ok(!(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); })), '처음엔 앞면');
   await page.waitForTimeout(350);
   await page.screenshot({ path: path.join(SHOTS, 'poster-front.png') });
-  ok((await page.textContent('#pd-flip')) === '일기 전체 보기', "버튼 '일기 전체 보기' (화면 말은 영수증 대신 일기)");
+  /* 12-01 (UI 피로 P0-12): 단추 넷은 짧은 글 ('일기' · '그림 저장' · '복사' · '닫기') 로 창 아래 한 줄 — 긴 이름은 낭독기에. 창을 열자마자 닫기가 화면 안 (예전엔 포스터 · 글 아래 세 줄이라 굴려야 보였다).
+     360x740 · 320x568 · 픽셀 글꼴과 시스템 글꼴 모두 · 글 16px 이상 · 누르는 곳 44px 이상 */
+  ok((await page.textContent('#pd-flip')) === '일기' && (await page.getAttribute('#pd-flip', 'aria-label')) === '일기 전체 보기' && (await page.textContent('#pd-save')) === '그림 저장' && /그림 저장/.test(await page.getAttribute('#pd-save', 'aria-label') || ''), "단추 글 '일기' · '그림 저장' (낭독기 이름 '일기 전체 보기' · '그림 저장 …')");
+  var pdRow = [];
+  for (var pv of [[360, 740], [320, 568]]) for (var pf of ['pixel', 'system']) {
+    await page.setViewportSize({ width: pv[0], height: pv[1] });
+    pdRow.push(await page.evaluate(async function (a) {
+      document.documentElement.setAttribute('data-font', a.f); var d = document.getElementById('poster-dialog'); d.scrollTop = 0; await new Promise(function (r) { setTimeout(r, 250); });
+      var bs = [].slice.call(d.querySelectorAll('.btn-row .btn')).filter(function (b) { return !b.hidden; }).map(function (b) { var q = b.getBoundingClientRect(); return { t: Math.round(q.top), b: q.bottom, w: Math.round(q.width), h: Math.round(q.height), fs: parseFloat(getComputedStyle(b).fontSize) }; });
+      var c = document.getElementById('pd-close').getBoundingClientRect(), dr = d.getBoundingClientRect();
+      return { at: a.w + 'x' + a.h + ' ' + a.f, n: bs.length, oneRow: bs.every(function (q) { return q.t === bs[0].t; }), closeIn: c.top >= dr.top && c.bottom <= Math.min(innerHeight, dr.bottom) + 0.5, scrolls: d.scrollHeight > d.clientHeight + 4, fs: Math.min.apply(null, bs.map(function (q) { return q.fs; })), minW: Math.min.apply(null, bs.map(function (q) { return q.w; })), minH: Math.min.apply(null, bs.map(function (q) { return q.h; })) };
+    }, { w: pv[0], h: pv[1], f: pf }));
+  }
+  await page.setViewportSize({ width: 360, height: 740 }); await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
+  console.log('   포스터 단추 줄:', JSON.stringify(pdRow));
+  ok(pdRow.length === 4 && pdRow.every(function (q) { return q.n === 4 && q.oneRow && q.closeIn && q.fs >= 16 && q.minW >= 44 && q.minH >= 44; }) && pdRow.some(function (q) { return q.scrolls; }), '포스터 창: 단추 넷이 한 줄 · 창을 연 그 자리에서 닫기가 보인다 (글이 창보다 길어도) · 글 16px · 44px 이상 — 360x740 · 320x568 × 두 글꼴');
+  await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'system'); });   /* 12-01 (검토): 일기가 창 안에 드는 글꼴에서 편다 — 저절로 굴러간 자리에서 끝줄이 단추 줄 밑에 서면 안 된다 */
   await page.click('#pd-flip');
   await page.waitForTimeout(reducedWait(700));
+  await page.waitForFunction(function () { var d = document.getElementById('poster-dialog'), y = d.scrollTop; return new Promise(function (r) { setTimeout(function () { r(d.scrollTop === y); }, 250); }); }, null, { timeout: 10000 });   /* 부드러운 굴림이 멈출 때까지 */
+  var byPos = await page.evaluate(function () { var by = document.querySelector('#pd-back .by'), bar = document.querySelector('#poster-dialog .btn-row').getBoundingClientRect(), d = document.getElementById('poster-dialog').getBoundingClientRect(), q = by ? by.getBoundingClientRect() : null; document.documentElement.setAttribute('data-font', 'pixel');
+    return q ? { by: [Math.round(q.top), Math.round(q.bottom)], bar: Math.round(bar.top), dlg: Math.round(d.bottom), hidden: q.bottom > bar.top + 0.5 && q.top < d.bottom } : null; });
+  ok(!!byPos && !byPos.hidden, "'일기' 를 편 뒤 저절로 굴러간 자리: 일기 끝줄 ('고른 이') 이 단추 줄 밑에 가려지지 않는다 (위에 보이거나 아직 아래) " + JSON.stringify(byPos));
   ok(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); }), '뒤집기 → .flip');
-  var dh = await page.evaluate(function () { return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: document.getElementById('pd-flip').textContent }; });
-  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '일기 접기', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '일기 접기'");
+  var dh = await page.evaluate(function () { var b = document.getElementById('pd-flip'); return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: b.textContent, label: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded') }; });
+  ok(/^일기 · \d{4}\.\d{2}\.\d{2}$/.test(dh.h3) && dh.h3.indexOf(dh.id) < 0 && dh.btn === '접기' && dh.label === '일기 접기' && dh.exp === 'true', "뒷면 머리 '" + dh.h3 + "' (여행 id 없음) · 버튼 '접기' (낭독기 '일기 접기' · 펼침)");
   var rows = await page.$$('#pd-back .receipt .row');
   ok(rows.length >= 2, '영수증 정류장 ≥2 (' + rows.length + ')');
   var back = await page.textContent('#pd-back');
@@ -1233,9 +1253,8 @@ async function scenario2D(browser) {
   await page.screenshot({ path: path.join(SHOTS, 'phone-2d-look.png') });
   await page.click('#look-close'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
   await page.waitForFunction(function (t) { return document.getElementById('set-look-sum').textContent === t; }, '양갈래 · 문어 티', { timeout: 3000 }).catch(function () {});   /* close 이벤트는 닫힌 뒤 한 박자 늦게 온다 — 요약 줄은 그때 바뀐다 */
-  var p2c = await page.evaluate(function () { return { sum: document.getElementById('set-look-sum').textContent, under: document.getElementById('settings-sheet').open, focus: document.activeElement && document.activeElement.id }; });
-  ok(p2c.sum === '양갈래 · 문어 티' && p2c.under && p2c.focus === 'set-look-open', "2D 옷장: '다 골랐어' → 설정으로 돌아옴 · 요약 줄이 새 모습 " + JSON.stringify(p2c));
-  await page.click('#set-close'); await page.waitForSelector('#settings-sheet[open]', { state: 'hidden' });
+  var p2c = await page.evaluate(function () { return { sum: document.getElementById('set-look-sum').textContent, under: document.getElementById('settings-sheet').open, dlg: document.querySelectorAll('dialog[open]').length, focus: document.activeElement && document.activeElement.id }; });
+  ok(p2c.sum === '양갈래 · 문어 티' && !p2c.under && p2c.dlg === 0 && p2c.focus === 'btn-settings', "2D 옷장: '다 골랐어' → 설정으로 돌아가지 않고 장면으로 (열린 판 0 · 12-01 P0-7) · 포커스는 설정 단추 · 요약 줄이 새 모습 " + JSON.stringify(p2c));
   await page.screenshot({ path: path.join(SHOTS, 'phone-2d-fallback.png') });
   ok(s.bag.length === 0, '2D 폴백 콘솔/페이지 에러 없음' + (s.bag.length ? ' → ' + s.bag.join(' | ') : ''));
   await s.ctx.close();
@@ -1461,7 +1480,7 @@ async function scenarioAlbumIcon(browser) {
     order: [].map.call(document.querySelectorAll('#scene-ctl .icon-btn'), function (x) { return x.id; }).join(','), statusIcons: document.querySelectorAll('#status #btn-album, #status #btn-settings, #status .icon-btn').length,
     one: document.documentElement.getAttribute('data-layout') === 'one', today: !document.getElementById('btn-today').hidden }; });
   /* 한 화면 배치 (주인 11-08 · 3D): 묶음 맨 앞에 '오늘의 산책' 쪽지 단추가 하나 더 있다 (2D 폴백에선 숨는다 — 목록이 페이지에 그대로 있으므로) */
-  ok(b0.hidden && b0.inCtl && !b0.sound && b0.gear && b0.order === 'btn-today,btn-furn,btn-album,btn-settings' && b0.today === b0.one && b0.statusIcons === 0, '첫 포스터 전엔 앨범 아이콘 숨김 · [오늘의 산책 (한 화면 배치만 보임)] 가구 (11-10) · 앨범 · ⚙ = 장면 오른쪽 위 묶음 (소리는 설정 안, 11-08) · 상태 줄엔 아이콘 없음 ' + JSON.stringify(b0));
+  ok(b0.hidden && b0.inCtl && !b0.sound && b0.gear && b0.order === 'btn-furn,btn-today,btn-album,btn-settings' && b0.today === b0.one && b0.statusIcons === 0, '첫 포스터 전엔 앨범 아이콘 숨김 · 가구 (11-10 · 11-28 맨 왼쪽: 다락 밖에선 빠진다) · [오늘의 산책 (한 화면 배치만 보임)] · 앨범 · ⚙ = 장면 오른쪽 위 묶음 (소리는 설정 안, 11-08) · 상태 줄엔 아이콘 없음 ' + JSON.stringify(b0));
   var rs = await page.evaluate(function () { APP.openSettings(); var t = document.getElementById('set-body').textContent; document.getElementById('settings-sheet').close(); return t; });
   ok(/누가 고르나/.test(rs) && /모델이 아니라 미리 만든 규칙이 골라/.test(rs) && /고른 이는 포스터와 쪽지 뒷면/.test(rs) && !/MCP/.test(rs), "설정 '누가 고르나' 한 줄: 규칙이 고른다 · 고른 이는 포스터·쪽지 뒷면 (MCP 같은 말 없이 — 이름 창과 같다)");
   /* 날아가는 포스터 관찰: #scene 에 붙었다 떨어지는 .album-fly, 붙는 순간의 애니메이션 길이·칸 위치 */
@@ -1480,8 +1499,8 @@ async function scenarioAlbumIcon(browser) {
       corner: r.right <= sc.right + 0.5 && r.top >= sc.top - 0.5 && sc.right - r.right < 50 + 88 && r.top - sc.top < 50 && document.getElementById('scene-ctl').getBoundingClientRect().right > sc.right - 10, fly: window.__fly.slice(), font: document.documentElement.getAttribute('data-font') };
   });
   console.log('   album icon:', JSON.stringify({ w: a1.w, h: a1.h, dot: a1.dot, fly: a1.fly }));
-  /* 11-10 위쪽 바: 아이콘이 넷이라 360 폭에선 한 칸 40×44 (css ≤379 — 이름이 안 잘리게), 380 부터 44×44. 폭마다 재는 건 아래 '좁은 폭' 검사 */
-  ok(!a1.hidden && a1.w === 40 && a1.h >= 44 && a1.label === '추억 앨범' && a1.corner, "앨범 아이콘: 장면 오른쪽 위 · 누르는 곳 40×44 (360 폭 · " + a1.w + '×' + a1.h + ") · aria-label '추억 앨범'");
+  /* 11-28 P0 (반박 S1): 아이콘은 어느 폭에서나 누르는 곳 44×44 (예전 360 폭은 40×44 — 이제 바 안의 등불 칸이 작아진다). 폭마다 재는 건 아래 '좁은 폭' 검사 */
+  ok(!a1.hidden && a1.w >= 44 && a1.h >= 44 && a1.label === '추억 앨범' && a1.corner, "앨범 아이콘: 장면 오른쪽 위 · 누르는 곳 44×44 (360 폭 · " + a1.w + '×' + a1.h + ") · aria-label '추억 앨범'");
   ok(a1.dot && a1.desc === '새로 붙은 포스터가 있어', '산책 뒤 새 포스터 점 (숫자 없음) + 화면 낭독기 설명');
   var f = a1.fly[0] || {}, g = a1.font === 'pixel' ? 2 : 1;
   var snapped = (f.kf || []).length >= 4 && f.kf.every(function (t) { var m = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(t || ''); return m && +m[1] % g === 0 && +m[2] % g === 0; });
@@ -1581,9 +1600,9 @@ async function scenarioAlbumIcon(browser) {
       if (w === 320 && font === 'pixel') await page.screenshot({ path: path.join(SHOTS, 'status-320-pixel.png'), clip: { x: 0, y: 0, width: 320, height: 420 } });
     }
   }
-  /* 아이콘 넷(오늘 · 가구 · 앨범 · 설정)의 누르는 곳: 높이는 늘 44, 폭은 380 부터 44 · 340–379 는 40 · 그 아래는 36 (css 11-10 위쪽 바). 이름 · 등불은 아이콘 묶음 밑으로 들어가지 않는다 */
-  var bad = fit.filter(function (x) { return x.cut.length || x.docW > x.w || x.ctl > x.w || x.btnN !== 4 || x.btnH < 44 || x.btnW !== (x.w >= 380 ? 44 : x.w >= 340 ? 40 : 36) || x.over > 0; });
-  ok(!bad.length && fit.length === 16, '320–480 px · 픽셀·시스템: 1–4 글자 이름 안 잘림 · 가로 스크롤 없음 · 아이콘 넷 (높이 44 · 폭 44/40/36) · 이름 · 등불이 묶음과 안 겹침 · 놀이방 문 화면 안' + (bad.length ? ' ✗ ' + JSON.stringify(bad) : ''));
+  /* 아이콘 넷(가구 · 오늘 · 앨범 · 설정)의 누르는 곳: 어느 폭에서나 44 × 44 (11-28 P0 — 예전 340–379 는 40 · 그 아래는 36). 이름 · 등불은 아이콘 묶음 밑으로 들어가지 않는다 (좁은 폭은 등불 칸이 작다) */
+  var bad = fit.filter(function (x) { return x.cut.length || x.docW > x.w || x.ctl > x.w || x.btnN !== 4 || x.btnH < 44 || x.btnW < 44 || x.over > 0; });
+  ok(!bad.length && fit.length === 16, '320–480 px · 픽셀·시스템: 1–4 글자 이름 안 잘림 · 가로 스크롤 없음 · 아이콘 넷 (누르는 곳 44 × 44) · 이름 · 등불이 묶음과 안 겹침 · 놀이방 문 화면 안' + (bad.length ? ' ✗ ' + JSON.stringify(bad) : ''));
   await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
   await page.setViewportSize({ width: 360, height: 740 });
   reportErrors(s.bag, 'L');
@@ -2360,7 +2379,7 @@ async function scenarioWave7(browser) {
   });
   console.log('   player:', JSON.stringify(nv));
   ok(!nv.text && !nv.ids.length && nv.api === 'undefined' && nv.inv.join() === 'btn-go' && nv.demo, "플레이어 화면: '방 보기' 글자·버튼·시트 없음 · 따로 된 건너뛰기 없음 · 초대 바는 큰 버튼 하나");
-  ok(nv.gear.label === '설정' && nv.gear.inCtl && nv.gear.w === 40 && nv.gear.h >= 44, "⚙ 설정 아이콘: 장면 오른쪽 위 묶음 · aria-label '설정' · 누르는 곳 40×44 (360 폭 — 아이콘 넷, 380 부터 44×44 · 시나리오 L 이 폭마다 잰다) " + nv.gear.w + '×' + nv.gear.h);
+  ok(nv.gear.label === '설정' && nv.gear.inCtl && nv.gear.w >= 44 && nv.gear.h >= 44, "⚙ 설정 아이콘: 장면 오른쪽 위 묶음 · aria-label '설정' · 누르는 곳 44×44 (11-28 P0: 어느 폭에서나 — 시나리오 L 이 폭마다 잰다) " + nv.gear.w + '×' + nv.gear.h);
   ok(nv.door.label === '놀이방' && nv.door.w >= 44 && nv.door.h >= 44 && nv.door.spot === 'over' && nv.door.over && nv.door.inside && !nv.door.popup && nv.door.img, "놀이방 문 (8물결): 다락 안 3D 문 위 투명 단추 (data-spot over · 장면 안 · aria-label '놀이방' · 44px 이상 · 창을 여는 단추가 아님) · 바깥용 16×16 픽셀 그림은 그대로 실림 " + JSON.stringify(nv.door));
   /* 1b. 문 앞(장면 오른쪽 위 묶음 바로 아래)에서 긴 말: 비켜 서도 말풍선과 겹치는 버튼은 말풍선이 보이는 동안 숨는다 (투명 · 탭 통과) — 겹치지 않는 버튼은 그대로.
          예전엔 묶음 전체를 0.3 으로 옅게만 해서 아이콘(이번 물결에 ⚙ 이 늘어 셋)이 말풍선 글자 위에 그려졌다. 말풍선이 사라지면 모두 돌아온다 */
@@ -2496,12 +2515,13 @@ async function scenarioWave7(browser) {
   function lookOn(x) { return x.groups.map(function (g) { return g.on === 1 ? g.onId : '?' + g.on; }).join(); }
   var port0 = await portSig(page);
   await page.click('#set-look-open'); await page.waitForSelector('#look-sheet[open]'); await lookWait(page);
+  var lookDlg = await page.evaluate(function () { return document.querySelectorAll('dialog[open]').length; });
   var lookSt = { hair: await lookRead(page) };
   for (var lookI = 1; lookI < LOOK_IDS.length; lookI++) { await lookTabGo(page, LOOK_IDS[lookI]); lookSt[LOOK_IDS[lookI]] = await lookRead(page); }
   var lookAll = LOOK_IDS.map(function (id) { return lookSt[id]; }), lookGroups = [].concat.apply([], lookAll.map(function (x) { return x.groups; })), stage0 = lookSt.hair.stage;
   console.log('   look:', JSON.stringify({ focus: lookSt.hair.focus, rail: lookSt.hair.rail, tabs: lookSt.hair.tabs.map(function (t) { return t.name + ' ' + t.w + 'x' + t.h; }), groups: lookGroups.map(function (g) { return g.part + ':' + g.n + (g.thumbs ? ' 그림 ' + g.drawn + ' 서로 다른 ' + g.distinct + ' 잉크≥' + g.ink : ''); }),
     stage: stage0, now: lookAll.map(function (x) { return x.now; }), more: lookAll.map(function (x) { return [x.more, x.room]; }) }));
-  ok(lookSt.hair.open && lookSt.hair.under && lookSt.hair.focus === 'look-h' && lookSt.hair.close === '다 골랐어' && lookSt.hair.closeIn, "옷장: '모습 바꾸기' → 설정 위에 옷장 시트 · 포커스는 제목으로 · 아래 '다 골랐어' 단추가 화면 안 " + JSON.stringify([lookSt.hair.focus, lookSt.hair.close, lookSt.hair.closeIn]));
+  ok(lookSt.hair.open && !lookSt.hair.under && lookDlg === 1 && lookSt.hair.focus === 'look-h' && lookSt.hair.close === '다 골랐어' && lookSt.hair.closeIn, "옷장: '모습 바꾸기' → 설정 위에 옷장 시트 · 포커스는 제목으로 · 아래 '다 골랐어' 단추가 화면 안 " + JSON.stringify([lookSt.hair.focus, lookSt.hair.close, lookSt.hair.closeIn]));
   ok(lookSt.hair.rail.role === 'tablist' && lookSt.hair.rail.label === '고를 갈래' && lookSt.hair.rail.ori === 'vertical' && lookSt.hair.tabs.map(function (t) { return t.id; }).join() === LOOK_IDS.join() && lookSt.hair.tabs.map(function (t) { return t.name; }).join('/') === '머리/눈/얼굴/옷/신발/장식'
     && lookSt.hair.tabs.every(function (t) { return t.ctl === 'look-items' && t.ico && t.w >= 44 && t.h >= 44; }), '옷장 갈래 탭: tablist(360px 에선 세로) · 머리 · 눈 · 얼굴 · 옷 · 신발 · 장식 · 탭마다 픽셀 그림 + 이름 · 44px 이상 ' + JSON.stringify(lookSt.hair.tabs.map(function (t) { return [t.name, t.w, t.h, t.ico]; })));
   ok(LOOK_IDS.every(function (id) { var x = lookSt[id]; return x.sel === id && x.zero === id && x.panel.role === 'tabpanel' && x.panel.by === 'look-tab-' + id; }), '옷장 갈래 탭: 누른 탭 하나만 aria-selected · tabindex 0 (나머지 -1) · 고를 것 칸(tabpanel)의 이름 = 그 탭 ' + JSON.stringify(lookAll.map(function (x) { return [x.sel, x.zero, x.panel.by]; })));
@@ -2577,8 +2597,8 @@ async function scenarioWave7(browser) {
   await page.click('#look-close'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
   await page.waitForFunction(function (t) { return document.getElementById('set-look-sum').textContent === t; }, '긴생머리 · 원피스 · 리본', { timeout: 3000 }).catch(function () {});   /* close 이벤트는 닫힌 뒤 한 박자 늦게 온다 — 요약 줄은 그때 바뀐다 */
   var port1 = await portSig(page);
-  var lookClosed = await page.evaluate(function () { return { under: document.getElementById('settings-sheet').open, sum: document.getElementById('set-look-sum').textContent, focus: document.activeElement && document.activeElement.id }; });
-  ok(lookClosed.under && lookClosed.sum === '긴생머리 · 원피스 · 리본' && lookClosed.focus === 'set-look-open', "옷장: '다 골랐어' → 옷장만 닫히고 설정은 그대로 · 요약 줄이 새 모습 · 포커스는 '모습 바꾸기' 로 " + JSON.stringify(lookClosed));
+  var lookClosed = await page.evaluate(function () { return { under: document.getElementById('settings-sheet').open, dlg: document.querySelectorAll('dialog[open]').length, sum: document.getElementById('set-look-sum').textContent, focus: document.activeElement && document.activeElement.id }; });
+  ok(!lookClosed.under && lookClosed.dlg === 0 && lookClosed.sum === '긴생머리 · 원피스 · 리본' && lookClosed.focus === 'btn-settings', "옷장: '다 골랐어' → 설정으로 돌아가지 않고 장면으로 (열린 판 0 · 12-01 P0-7) · 요약 줄이 새 모습 · 포커스는 설정 단추로 " + JSON.stringify(lookClosed));
   if (port0 && port1) ok(port0.ink > 0 && port1.h !== port0.h, '옷장을 닫으면 설정의 미리보기 그림도 새 모습으로 다시 그려진다');
   /* 새로고침 = 같은 저장소를 읽는 새 탭: 고른 모습이 그대로 · 장면도 그 모습으로 시작 (3D + player().look 이 있을 때) */
   var P2 = await s.ctx.newPage(); watchErrors(P2, s.bag);
@@ -2637,6 +2657,7 @@ async function scenarioWave7(browser) {
   ok(s3.bag.length === 0, '[S 불러오기·초기화] 페이지 에러/콘솔 에러 0' + (s3.bag.length ? ' → ' + s3.bag.join(' | ') : ''));
   await s3.ctx.close();
   /* 2d. 옷장 다시 열기 → 마지막에 보던 갈래 · 앞모습부터 → 기본 모습으로 되돌린다 (뒤 검사·스크린샷은 기본 모습으로) → 320–412 px · 픽셀·시스템 · 여섯 갈래 넘침 검사 → Esc 는 옷장만 닫는다 */
+  await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');   /* 12-01 P0-7: 옷장을 닫으면 설정도 닫혀 있다 — 다시 연다 */
   await page.click('#set-look-open'); await page.waitForSelector('#look-sheet[open]'); await lookWait(page);
   var lookRe = await lookRead(page);
   ok(lookRe.sel === 'face' && lookRe.focus === 'look-h' && (!CAN_SHOT || (lookRe.turn === '뒤 보기' && lookRe.stage.label === '내 모습 앞모습')), '옷장을 다시 열면: 마지막에 보던 갈래(얼굴) 그대로 · 미리보기는 앞모습부터 ' + JSON.stringify([lookRe.sel, lookRe.turn, lookRe.stage && lookRe.stage.label]));
@@ -2678,8 +2699,9 @@ async function scenarioWave7(browser) {
   await page.keyboard.press('Escape'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
   await page.waitForFunction(function (t) { return document.getElementById('set-look-sum').textContent === t; }, '단발 · 원피스 · 리본', { timeout: 3000 }).catch(function () {});   /* close 이벤트는 닫힌 뒤 한 박자 늦게 온다 — 요약 줄은 그때 바뀐다 */
   var port2 = await portSig(page);
-  var lookEnd = await page.evaluate(function () { return { under: document.getElementById('settings-sheet').open, sum: document.getElementById('set-look-sum').textContent, focus: document.activeElement && document.activeElement.id, def: JSON.stringify(APP.state.settings.player) === JSON.stringify(SCENE3D.PLAYER_LEGACY) }; });
-  ok(lookEnd.under && lookEnd.sum === '단발 · 원피스 · 리본' && lookEnd.focus === 'set-look-open' && lookEnd.def && (!port0 || (!!port2 && port2.h === port0.h)), "Esc 는 맨 위 옷장만 닫는다 (설정은 그대로) · 요약 줄 · 미리보기 · 저장이 기본 모습으로 · 포커스는 '모습 바꾸기' 로 " + JSON.stringify(lookEnd));
+  var lookEnd = await page.evaluate(function () { return { under: document.getElementById('settings-sheet').open, dlg: document.querySelectorAll('dialog[open]').length, sum: document.getElementById('set-look-sum').textContent, focus: document.activeElement && document.activeElement.id, def: JSON.stringify(APP.state.settings.player) === JSON.stringify(SCENE3D.PLAYER_LEGACY) }; });
+  ok(!lookEnd.under && lookEnd.dlg === 0 && lookEnd.sum === '단발 · 원피스 · 리본' && lookEnd.focus === 'btn-settings' && lookEnd.def && (!port0 || (!!port2 && port2.h === port0.h)), "Esc 는 옷장을 닫고 장면으로 (설정은 '모습 바꾸기' 때 이미 닫힘 · 열린 판 0 · 12-01 P0-7) · 요약 줄 · 미리보기 · 저장이 기본 모습으로 · 포커스는 설정 단추로 " + JSON.stringify(lookEnd));
+  await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');   /* 아래 소리 칸 검사는 설정 안에서 */
 
   ok(st.music && st.sfx, '설정: 소리 칸 (js/audio.js 가 붙인 음악 · 효과음 크기)');
   /* 소리 켜기·끄기 (주인 11-08 "환경 설정에서 음량 음소거 하게"): 장면 위 스피커는 없고, 설정 › 소리 칸 맨 위 '켜기' 체크 칸 하나 — AUDIO 상태와 같이 간다 */
@@ -2693,7 +2715,7 @@ async function scenarioWave7(browser) {
   sn0.axName = await page.getByRole('checkbox', { name: '소리 켜기', exact: true }).count();   /* 화면 낭독기 이름 = 칸 제목 '소리' + 글자 '켜기' (aria-labelledby) */
   console.log('   sound:', JSON.stringify(sn0));
   /* 한 화면 배치 (11-10)엔 맨 앞에 '오늘의 산책' 쪽지 단추가 하나 더 있다 (2D 폴백엔 없다 — 목록이 페이지에 그대로 보여서) */
-  ok(!sn0.speaker && (sn0.ctl === 'btn-album,btn-settings' || (yOne && sn0.ctl === 'btn-today,btn-furn,btn-album,btn-settings')), '장면 오른쪽 위 묶음에 소리 단추 없음 (' + (yOne ? '오늘의 산책 · 가구 · ' : '') + '앨범 · 설정뿐) — ' + sn0.ctl);
+  ok(!sn0.speaker && (sn0.ctl === 'btn-album,btn-settings' || (yOne && sn0.ctl === 'btn-furn,btn-today,btn-album,btn-settings')), '장면 오른쪽 위 묶음에 소리 단추 없음 (' + (yOne ? '오늘의 산책 · 가구 · ' : '') + '앨범 · 설정뿐) — ' + sn0.ctl);
   ok(sn0.has && sn0.type === 'checkbox' && sn0.name === '켜기' && sn0.axName === 1 && sn0.cls === 'set' && sn0.first && sn0.focusable && sn0.h >= 44, "설정 › 소리 맨 위 '켜기' 체크 칸 ('소리 / 소리' 겹침 없이 · 낭독 이름 '소리 켜기' · 음악 · 효과음 위 · 다른 켜고 끄기 줄과 같은 모양 · Tab 으로 감 · 줄 높이 " + sn0.h + 'px)');
   ok(sn0.avail && sn0.checked === false && sn0.en === false && sn0.note === '', '처음엔 빈 칸 = 꺼짐 (AUDIO 와 같음) · 보통 때 안내 줄 없음');
   await page.click('#set-sound');
@@ -3529,7 +3551,10 @@ async function scenarioSalon(browser) {
     await pa.evaluate(function () { APP.scene.recenter(); }); await pa.waitForTimeout(600);
   }
   /* 3f. 11-15 가구 모드는 다락에서만: 거울이 있는 위층에서 망치를 누르면 모드가 열리지 않고 (흔들림만) 거울 단추 · 시트는 그대로 */
-  if (await pa.$('#btn-furn:not([hidden])')) {
+  /* 12-01 (UI 피로 P0-1, 갈래 U): 망치는 다락에서만 보인다 (html[data-zone] — 다락 밖에선 흔들리기만 하던 죽은 단추를 숨김). 위층에선 안 보여야 하고, 보일 때 (2D 등) 만 예전 흔들림 검사 */
+  var furnVis = await pa.evaluate(function () { var b = document.getElementById('btn-furn'); if (!b || b.hidden) return false; var cs = getComputedStyle(b); return cs.display !== 'none' && cs.visibility !== 'hidden' && b.getClientRects().length > 0; });
+  if (await pa.evaluate(function () { return document.documentElement.dataset.zone || ''; })) ok(!furnVis, '12-01 P0-1: 위층에선 망치 단추가 안 보인다 (가구 모드는 다락 일 · data-zone ' + await pa.evaluate(function () { return document.documentElement.dataset.zone; }) + ')');
+  if (furnVis) {
     await pa.click('#btn-furn'); await pa.waitForTimeout(400);
     var fm = await pa.evaluate(function () { var b = document.getElementById('btn-salon'), r = APP.openSalon(), o = { room: APP.room, on: document.documentElement.classList.contains('furn-on'), hidden: b.hidden, opened: r, sheet: document.getElementById('salon-sheet').open }; if (o.sheet) document.getElementById('salon-sheet').close(); return o; });
     ok(fm.room === 'loft' && !fm.on && !fm.hidden && fm.opened && fm.sheet, '위층에서 망치를 눌러도 가구 모드는 열리지 않는다 (다락 일) · 거울 단추 · 시트는 그대로 ' + JSON.stringify(fm));
@@ -4633,6 +4658,7 @@ async function scenarioGlyphs(browser) {
   await page.click('#set-look-open'); await page.waitForSelector('#look-sheet[open]');
   for (var lookTab of [['hair', '머리'], ['eyes', '눈'], ['face', '얼굴'], ['outfit', '옷'], ['shoes', '신발'], ['acc', '장식']]) { await page.click('#look-tab-' + lookTab[0]); await page.waitForTimeout(120); await scan('옷장 · ' + lookTab[1]); }
   await page.click('#look-close'); await page.waitForSelector('#look-sheet[open]', { state: 'hidden' });
+  await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');   /* 12-01 P0-7: 옷장을 닫으면 장면으로 — 설정을 다시 연다 */
   await page.evaluate(function () { [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); });   /* 11-21: 설정 구역은 접혀서 열린다 → 펼치고 누른다 */
   await page.click('#set-reset'); await page.waitForTimeout(150); await scan('설정 · 초기화 한 번 누름 (다시 누르면 지워짐)');
   var dl = page.waitForEvent('download', { timeout: 4000 }).catch(function () { return null; });
@@ -5293,7 +5319,7 @@ async function scenarioBringBack(browser) {
   var c0f = clicks.length ? clicks[0].fr : 0;
   function firstF(f) { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'tick' && tl[i].t >= c0 && f(tl[i])) return tl[i].fr - c0f; return -1; }   /* 누른 뒤 그 일이 보일 때까지 그린 프레임 수 */
   var fRet = firstF(function (x) { return x.cer === 'return'; });
-  var tRet = first(function (x) { return x.cer === 'return'; }), tToast = first(function (x) { return /^새 포스터 · /.test(x.toast); }), tPip = first(function (x) { return x.pip; }), tDone = (function () { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'flip' && tl[i].t >= c0 && !tl[i].away) return Math.round(tl[i].t - c0); return -1; })();
+  var tRet = first(function (x) { return x.cer === 'return'; }), tToast = first(function (x) { return /돌아왔어 · .*포스터 1/.test(x.toast); })   /* 12-01 (주인): 새 포스터 알림은 귀가 요약 한 장 ('<이름>가 돌아왔어 · 등불 +1 · … 포스터 1') 에 합쳤다 — 등불 칸 뒤에 뜬다 */, tPip = first(function (x) { return x.pip; }), tDone = (function () { for (var i = 0; i < tl.length; i++) if (tl[i].k === 'flip' && tl[i].t >= c0 && !tl[i].away) return Math.round(tl[i].t - c0); return -1; })();
   console.log('   데려오기 시간표 (ms, 누른 뒤): 귀가 ' + tRet + ' · 토스트 ' + tToast + ' · 등불 ' + tPip + ' · 버튼 ' + tDone + ' · 누름 ' + clicks.length);
   ok(clicks.length >= 2, '나가 있는 동안 두 번 눌렀다 (데려오기 + 귀가 중 한 번 더)');
   /* 폰(60 fps)에선 귀가 ≈ 0.7 s · 토스트 ≈ 1 s · 버튼 ≈ 2 s. 헤드리스 소프트웨어 GL · 다른 일로 바쁜 기계에선 프레임과 타이머가 늦어(장면 dt 상한 0.1 s) 벽시계로는 몇 배까지 늘어난다 →
@@ -5307,7 +5333,7 @@ async function scenarioBringBack(browser) {
      지키는 것은 그대로: 데려오면 짧은 귀가 (긴 귀가는 길 · 계단을 걸어 20 s 를 훌쩍 넘는다) */
   /* 11-23 (CI 37eb9b0 · 1f443c8): 소프트웨어 GL 러너가 3~6 fps 로 그리면 장면 시간 (dt 상한 0.1 s) 이 벽시계보다 느리게 흘러 짧은 귀가도 토스트 14.6 s · 버튼 18 s 가 된다
      (같은 기계에서 552fe54 와 프레임 · 콜 수 같음 — 코드가 느려진 것 아님). '짧은 판' 은 위의 retFrames (5~45) 가 지킨다 — 벽시계는 순서와 넉넉한 상한만 (db95288: 토스트 25.7 s → 60 s · 버튼 70 s) */
-  ok(tToast > tRet && tToast - tRet <= 60000 && tPip >= tToast, "짧은 귀가에 '새 포스터 · …' 토스트 → 등불 칸 (귀가 시작부터 토스트 " + (tToast - tRet) + ' · 등불 ' + (tPip - tRet) + ' ms)');
+  ok(tToast > tRet && tToast - tRet <= 60000 && tPip >= 0 && tToast >= tPip, "짧은 귀가 → 등불 칸 → 귀가 요약 한 장 '… 돌아왔어 · … 포스터 1' (귀가 시작부터 등불 " + (tPip - tRet) + ' · 요약 ' + (tToast - tRet) + ' ms)');
   ok(tDone >= tPip && tDone - tRet <= 70000, '버튼은 짧은 귀가 뒤 돌아온다 (귀가 시작부터 ' + (tDone - tRet) + ' ms · 귀가 중 한 번 더 눌러도 새 산책 없음: 차례 ' + Bq.ntrips + ')');
   ok(Bq.fly >= 1 && Bq.phase === 'awake' && Bq.sleeps === 0, '포스터가 앨범으로 날아가고 · 문어는 깨어 있다 (잠 훅 아직 0 · ' + Bq.phase + ')');
   ok(Bq.roomRow.length === 1 && Bq.roomRow[0].text === '창턱에 이끼 화분이 놓였어' && !Bq.roomRow[0].expr, "데려와도 '방' 줄 — 집 목소리 사실 문장, 문어 초상 없음 (" + JSON.stringify(Bq.roomRow) + ')');
@@ -5319,7 +5345,7 @@ async function scenarioBringBack(browser) {
   await A.ctx.close(); await Bq.ctx.close();
   /* 모션 줄이기: 날아가지 않아도 토스트 · 등불 칸 · 방 줄은 보인다 */
   var R = await run('reduce');
-  var toastR = R.tl.some(function (x) { return x.k === 'tick' && /^새 포스터 · /.test(x.toast); }), pipR = R.tl.some(function (x) { return x.k === 'tick' && x.pip; });
+  var toastR = R.tl.some(function (x) { return x.k === 'tick' && /돌아왔어 · .*포스터 1/.test(x.toast); }), pipR = R.tl.some(function (x) { return x.k === 'tick' && x.pip; });   /* 12-01: 토스트 = 귀가 요약 한 장 */
   ok(R.fly === 0 && toastR && pipR && R.roomRow.length === 1, "모션 줄이기 + 데려오기: 앨범으로 날지 않지만 토스트 · 등불 칸 · '방' 줄은 보인다 (fly " + R.fly + ')');
   ok(R.dbl && R.dbl.second >= 0 && R.dbl.second < 900 && R.dbl.n === R.dbl.n0 && !R.dbl.away && R.ntrips === 1, '모션 줄이기 + 두 번 톡: 둘째 톡(버튼이 돌아온 바로 그때)은 새 산책이 되지 않는다 ' + JSON.stringify(R.dbl));
   ok(!R.bag.length, '[K 모션 줄이기] 페이지 에러 0' + (R.bag.length ? ': ' + R.bag.join(' | ') : ''));
@@ -5491,7 +5517,8 @@ async function scenarioLayoutOne(browser) {
       if (window.__rowT.indexOf(k) < 0) window.__rowT.push(k);
     }).observe(t, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   });
-  must(await page.evaluate(function (e) { return APP.importEvents(e); }, [{ type: 'depart', t: 0, hint: '' },
+  /* 11-28 P0-3: 산책 이야기 줄 (기웃 · 마무리) 은 이제 알림 없이 점 + 낭독기 — 모델의 말은 알림이 남은 '출발' 줄의 힌트 (그들의 글) 로 본다 */
+  must(await page.evaluate(function (e) { return APP.importEvents(e); }, [{ type: 'depart', t: 0, hint: '모자 구경 🎩' },
     { type: 'peek', t: 800, target: { kind: 'room', id: 'hat', title: '모자' }, status: 'builtin', ms: 2500, aside: ASIDE, note: NOTE },
     { type: 'return', t: 4500, reason: 'enough' }, { type: 'wrap_up', t: 5500, reaction: '두근 ✨', line: '좋았어 😌' }]), '모델 차례 재생 시작');
   await page.waitForSelector('#btn-go.away', { timeout: 10000 }).catch(function () {});
@@ -5695,14 +5722,14 @@ async function scenarioWeek(browser) {
   /* 시계가 한 주 뒤로 갔다가 다시 앞으로: 뒤로 갈 때 한 번 넣고(옛 주가 사라지므로), 돌아와도 또 넣지 않는다 */
   var r4 = await roll({ shells: 20, seeds: 1, days: [WK1, '2026-11-11', SUN], week: WEEK() }, '2026-11-08');
   var r5 = await roll({}, SUN);
-  ok(/^조개 32 · 씨앗 3 /.test(r4.bag.top) && r4.bag.prev === '전에 안 받은 주간 선물은 살림에 넣어 뒀어 (조개 12 · 씨앗 2).' && r4.chip === '조개 32',   /* 11-13 (C5): 넣은 주(11-09)가 바로 앞 주가 아니다 (시계가 뒤로) — '지난주' 라고 하지 않는다 */ '살림을 여는 톡이 주를 넘겨도 그 시트의 맨 윗줄이 이미 넣은 수 («' + r4.bag.top + '») · 한 줄 · 꼬리표 «' + r4.chip + '»');
+  ok(/^조개 32 · 씨앗 3$/.test(r4.bag.top) && r4.bag.prev === '전에 안 받은 주간 선물은 살림에 넣어 뒀어 (조개 12 · 씨앗 2).' && r4.chip === '조개 32',   /* 11-13 (C5): 넣은 주(11-09)가 바로 앞 주가 아니다 (시계가 뒤로) — '지난주' 라고 하지 않는다 */ '살림을 여는 톡이 주를 넘겨도 그 시트의 맨 윗줄이 이미 넣은 수 («' + r4.bag.top + '») · 한 줄 · 꼬리표 «' + r4.chip + '»');
   ok(r4.key === '2026-11-02' && r4.shells === 32 && r4.seeds === 3 && r4.prev && r5.mem.key === WK1 && r5.shells === 32 && r5.seeds === 3 && r5.mem.shells === 32 && !r5.mem.prev, '시계가 한 주 뒤로 갔다 다시 와도 한 번만 넣는다 (뒤로: 조개 ' + r4.shells + ' · 다시 앞으로: ' + r5.shells + ')');
 
   /* 4. 불러오기: 지난주에 다섯 가지를 하고 안 받은 기록을 새 주에 불러오면, 그 기록을 오늘 연 것과 같다 — 그 기록의 조개 위에 한 번 */
   await setUser(pb, MON, { shells: 500, seeds: 50 });
   var imp = await pb.evaluate(function (rec) { return APP.importJSON(JSON.stringify(rec)); }, REC(USER({ shells: 7, seeds: 0, giftDay: MON })));
   var i1 = await bagOf(pb), i2 = await snap(pb), i3 = (await bagOf(pb), await snap(pb));
-  ok(imp && i2.key === MON && i2.shells === 19 && i2.seeds === 2 && i1.prev === LINE && /^조개 19 · 씨앗 2 /.test(i1.top) && i3.shells === 19 && i3.seeds === 2, '불러오기: 불러온 기록의 조개 7 · 씨앗 0 위에 지난주 선물 한 번 (조개 ' + i2.shells + ' · 씨앗 ' + i2.seeds + ') · 살림에 한 줄 · 다시 열어도 그대로');
+  ok(imp && i2.key === MON && i2.shells === 19 && i2.seeds === 2 && i1.prev === LINE && /^조개 19 · 씨앗 2$/.test(i1.top) && i3.shells === 19 && i3.seeds === 2, '불러오기: 불러온 기록의 조개 7 · 씨앗 0 위에 지난주 선물 한 번 (조개 ' + i2.shells + ' · 씨앗 ' + i2.seeds + ') · 살림에 한 줄 · 다시 열어도 그대로');
 
   /* 5. 같은 주인데 칸 하나가 모르는 일이면 (나중 빌드가 일을 빼거나 이름을 바꿈) 그 칸만 바꾼다: 받은 표시 · 다른 칸의 진행 · 바꾼 횟수는 그대로. 길이가 모자라면 모자란 칸만 채운다 */
   var KEEP = ['ask:2:0', null, 'run:1:1', 'look:1:0', 'furn:1:0', 'harvest:0:3', 'water:1:2'];
@@ -7068,11 +7095,17 @@ async function scenarioGarden(browser) {
     await c1.close();
   }
 
-  /* 7. 11-15: 3D 살림 시트엔 밭 단추 없이 '텃밭은 마당에 있어.' 한 줄 · 2D 폴백 (마당 장면 없음) 은 열린 칸 단추 그대로 */
+  /* 7. 11-15: 3D 살림 시트엔 밭 단추가 없다 · 2D 폴백 (마당 장면 없음) 은 '텃밭' 소제목 + 열린 칸 단추 그대로.
+     12-01 (UI 피로 P0-11): 3D 는 '텃밭' 소제목째 빼고, 씨앗이 있는데 열린 칸에 심은 게 없을 때만 '씨앗은 마당 밭에 심어.' 한 줄 (예전 '텃밭은 마당에 있어.').
+     머리 줄은 조개 · 씨앗만 (들어온 날은 윗줄 D+N) · 조개 버는 곳 한 줄은 늘 (2D 엔 바닷가 없음) · '쉬어도 잃는 건 없어.' 는 들어온 날 2일까지만 */
   var c2 = await ctxOf({ rec: REC(USER()) }), p2 = await tab(c2, '&scene=2d'), p3 = await tab(c2);
-  function noteOf(pg) { return pg.evaluate(function () { document.getElementById('btn-bag').click(); var t = [].map.call(document.querySelectorAll('#bag-body .set-note'), function (x) { return x.textContent; }).filter(function (x) { return /밭/.test(x); })[0] || ''; var n = document.querySelectorAll('#bag-body .bag-plot').length; document.getElementById('bag-close').click(); return { mode: APP.sceneMode, t: t, n: n }; }); }
+  function noteOf(pg) { return pg.evaluate(function () { document.getElementById('btn-bag').click(); var b = document.getElementById('bag-body'), t = [].map.call(b.querySelectorAll('.set-note'), function (x) { return x.textContent; }).filter(function (x) { return /밭/.test(x); })[0] || ''; var n = b.querySelectorAll('.bag-plot').length, h3 = [].map.call(b.querySelectorAll('h3'), function (x) { return x.textContent; }).join(), earn = (document.getElementById('bag-earn') || {}).textContent || '', top = (b.querySelector('.bag-line') || {}).textContent || ''; document.getElementById('bag-close').click(); return { mode: APP.sceneMode, t: t, n: n, h3: h3, earn: earn, top: top, days: APP.state.user.days.length, seeds: APP.state.user.seeds }; }); }
   var n2 = await noteOf(p2), n3 = await noteOf(p3);
-  ok(n2.mode === '2d' && n2.n === 3 && n2.t === '' && n3.mode === '3d' && n3.n === 0 && n3.t === '텃밭은 마당에 있어.', '2D 시트: 밭 단추 ' + n2.n + '개 · 3D 시트: 단추 ' + n3.n + '개 · «' + n3.t + '»');
+  console.log('   살림 시트 (2D · 3D):', JSON.stringify([n2, n3]));
+  ok(n2.mode === '2d' && n2.n === 3 && n2.t === '' && /텃밭/.test(n2.h3) && n3.mode === '3d' && n3.n === 0 && n3.seeds > 0 && n3.t === '씨앗은 마당 밭에 심어.' && !/텃밭/.test(n3.h3), '2D 시트: «텃밭» 소제목 · 밭 단추 ' + n2.n + '개 · 3D 시트: 소제목 없이 단추 ' + n3.n + '개 · 씨앗 ' + n3.seeds + ' · 빈 밭 «' + n3.t + '»');
+  ok(n3.days === 1 && !/들어온 날/.test(n3.top) && !/들어온 날/.test(n2.top) && n3.earn === '조개는 바닷가 · 달리기 · 선물에서. 쉬어도 잃는 건 없어.' && n2.earn === '조개는 달리기 · 선물에서. 쉬어도 잃는 건 없어.', '살림 머리: «' + n3.top + '» (들어온 날 없음) · 버는 곳 «' + n3.earn + '» (2D «' + n2.earn + '»)');
+  var n4 = await p3.evaluate(function () { var u = APP.state.user; u.days = ['2026-11-01', '2026-11-02', u.days[u.days.length - 1]]; u.garden[1] = { color: 'red', water: 0, watered: u.days[2] }; APP.save(); document.getElementById('btn-bag').click(); var r = { earn: (document.getElementById('bag-earn') || {}).textContent || '', plant: !!document.getElementById('bag-plant') }; document.getElementById('bag-close').click(); return r; });
+  ok(n4.earn === '조개는 바닷가 · 달리기 · 선물에서.' && !n4.plant, '들어온 날 3일부터는 «' + n4.earn + '» 만 · 밭에 심은 게 있으면 밭 한 줄 없음');
   await c2.close();
 
   /* 8. 모르는 꽃 색 (손댄 기록 · 나중 빌드): 살림이 열리고 · 꽃으로 보이고 · 물 · 거두기가 되고 · 저장된 색은 그대로 · 객체가 아닌 칸만 빈 칸 */
@@ -7385,7 +7418,7 @@ async function scenarioGarden(browser) {
   ok(a3 && a1y && a0y && y2.seeds === 2 && y2.dyes.red === 1 && JSON.stringify(y2.g) === '[null,2,0,0,null,null]' && JSON.stringify(y2.scene) === '[null,2,0,0]' && y2.q.plant === 1 && y2.q.water === 1 && y2.q.harvest === 1,
     '마당에서 톡: 넷째 칸 심기 · 둘째 칸 물 (꽃) · 첫째 칸 거두기 → 빨강 염료 1 · 주간 할 일 심기 ' + y2.q.plant + ' · 물 ' + y2.q.water + ' · 거두기 ' + y2.q.harvest + ' · 밭 ' + JSON.stringify(y2.g));
   var bagY = await pY.evaluate(function () { document.getElementById('btn-bag').click(); var o = { plots: document.querySelectorAll('#bag-body .bag-plot').length, note: [].map.call(document.querySelectorAll('#bag-body .set-note'), function (x) { return x.textContent; }).join(' | ') }; document.getElementById('bag-close').click(); return o; });
-  ok(bagY.plots === 0 && /텃밭은 마당에 있어\./.test(bagY.note) && /빨강 1/.test(bagY.note), '살림 시트: 밭 단추 없음 · «텃밭은 마당에 있어.» · 염료 수는 그대로 (' + bagY.note.slice(-40) + ')');
+  ok(bagY.plots === 0 && !/밭/.test(bagY.note) && /빨강 1/.test(bagY.note), '살림 시트: 밭 단추 없음 · 심은 칸이 있으면 밭 한 줄도 없음 (12-01 P0-11) · 염료 수는 그대로 (' + bagY.note.slice(-40) + ')');
   /* 현관 톡 → 다락 */
   await pY.waitForFunction(function () { return !APP.goResting && !document.querySelector('dialog[open]'); }, null, { timeout: WAIT });
   var hd = await pY.evaluate(function () { var q = document.getElementById('btn-yard-door').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; });
@@ -8186,7 +8219,7 @@ async function scenarioU7(browser) {
     return { txt: e.textContent, aria: e.getAttribute('aria-label'), hidden: e.hidden, w: r.width, l: r.left, r: r.right, vis: r.width > 0 && r.height > 0 && r.right <= innerWidth && r.left >= 0, cut: n.scrollWidth > n.clientWidth, nameR: nr.right, pipsL: pr.left, pipsR: pr.right, pipsW: pr.width, tagR: tg.right, tagW: tg.width, n: APP.dayCount, fs: parseFloat(getComputedStyle(e).fontSize), doc: document.title }; }); }
   var d0 = await dayNow();
   console.log('   day:', JSON.stringify(d0));
-  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (가방의 '들어온 날 N일' 과 같은 수)");
+  ok(d0.txt === 'D+3' && d0.aria === '들어온 지 3일째' && !d0.hidden && d0.n === 3, "상태 줄 'D+3' · aria '들어온 지 3일째' (오늘 선물 줄의 '들어온 날 N일째' 와 같은 수)");
   ok(d0.vis && !d0.cut && d0.pipsW >= 55 && d0.tagW > 0 && d0.l >= d0.tagR - 0.5 && d0.fs >= 12, '360 px: 이름 (안 잘림) · 데모 · 등불 칸 · D+N 이 다 보이고 안 겹친다 (글자 ' + d0.fs + 'px)');
   ok(d0.doc === '뚜루 · 뽈뽈 문어', "탭 제목 '<이름> · 뽈뽈 문어' (" + d0.doc + ')');
   /* 설정 구역 접기 (11-21): 선물 상자 · 내 모습만 펼쳐서 열린다 · 제목 줄 (summary) 을 누르면 펼쳐진다 · 닫았다 다시 열어도 그대로 (쪽이 사는 동안) · 꺾쇠는 그림 (글자 없음) */
