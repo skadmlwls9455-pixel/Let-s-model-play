@@ -104,15 +104,58 @@
 
   var BODY = [[-25, 19], [-33, 42], [-32, 69], [-21, 85], [0, 88], [21, 85], [32, 69], [33, 42], [25, 19], [0, 15]];
 
-  function body(c, opt) {
-    opt = opt || {};
-    var s = '', p = c.p, k = c.gender === 'm' ? 1.05 : 1;
-    var pts = BODY.map(function (q) { return [q[0] * k, q[1]]; });
-    if (!opt.noFeet) s += ellipse(-14, 88, 11.5, 7, p.fill, p.line, SW) + ellipse(14, 88, 11.5, 7, p.fill, p.line, SW);
-    s += shape(curve(pts, true), p.fill, p.line, SW);
-    s += ellipse(0, 61, 14, 13, p.patch, p.line, FW * 0.8);
+  /* 동물마다 다른 몸: hip 엉덩이 너비 · arm 팔 굵기 · belly 배 무늬 [rx, ry, cy] · 발과 손끝 · 몸 무늬 */
+  var BUILD = {
+    rat:     { hip: 0.88, arm: 10, belly: [11, 10, 63], feet: 'pink' },
+    ox:      { hip: 1.16, arm: 14.5, belly: [15, 12, 62], feet: 'hoof', spot: true },
+    tiger:   { hip: 1.08, arm: 14, belly: [14, 14, 60], feet: 'toes', stripes: true },
+    rabbit:  { hip: 0.96, arm: 10, belly: [12, 12, 62], feet: 'long', tuft: true },
+    dragon:  { hip: 1.05, arm: 12, belly: [14, 17, 57], feet: 'toes', bands: true },
+    horse:   { hip: 0.9, arm: 11, belly: [11, 13, 60], feet: 'hoof' },
+    sheep:   { hip: 1, arm: 11, feet: 'hoof' },
+    monkey:  { hip: 0.9, arm: 9.5, belly: [16, 16, 59], feet: 'pink', hands: true },
+    rooster: { hip: 1, arm: 12, belly: [14, 13, 61] },
+    dog:     { hip: 1, arm: 12.5, belly: [15, 20, 54], feet: 'toes' },
+    pig:     { hip: 1.24, arm: 13.5, belly: [13, 9, 66], feet: 'hoof' }
+  };
+  function build(c) { return BUILD[c.animal] || { hip: 1, arm: 12, belly: [14, 13, 61] }; }
+
+  function feet(c, bd, fill) {
+    var p = c.p, k = bd.hip, s = '', f = bd.feet;
+    [-1, 1].forEach(function (q) {
+      var x = q * 14 * k;
+      if (f === 'hoof') s += ellipse(x, 88, 10.5, 7, p.line, p.line, SW);                        /* 발굽: 짙게 */
+      else if (f === 'long') s += ellipse(q * 17, 89, 15, 6.5, fill, p.line, SW);                  /* 토끼: 긴 발 */
+      else if (f === 'pink') s += ellipse(x, 88, 10, 6.5, p.patch, p.line, SW);                    /* 쥐 · 원숭이: 맨발 */
+      else {
+        s += ellipse(x, 88, 12, 7.5, fill, p.line, SW);
+        if (f === 'toes') s += line('M' + (x - 4) + ' 87v5M' + (x + 4) + ' 87v5', p.feat, FW * 0.7);   /* 발가락 */
+      }
+    });
     return s;
   }
+
+  function body(c, opt) {
+    opt = opt || {};
+    var s = '', p = c.p, bd = build(c), k = c.gender === 'm' ? 1.05 : 1, h = bd.hip;
+    var pts = BODY.map(function (q) { return [q[0] * k * (q[1] >= 40 ? h : 1), q[1]]; });
+    if (!opt.noFeet) s += feet(c, bd, p.fill);
+    s += shape(curve(pts, true), p.fill, p.line, SW);
+    var b = bd.belly;
+    s += ellipse(0, b[2], b[0], b[1], p.patch, p.line, FW * 0.8);
+    var e = 31 * h * k;   /* 옆구리 */
+    if (bd.stripes) [48, 60, 72].forEach(function (y, i) {       /* 호랑이: 옆구리 줄무늬 */
+      var x0 = e - (i === 2 ? 3 : 0);
+      s += D.fillOnly('M' + r(x0) + ' ' + (y - 3.5) + 'L' + r(x0 - 12) + ' ' + y + 'L' + r(x0) + ' ' + (y + 3.5) + 'Z', p.feat) +
+        D.fillOnly('M' + r(-x0) + ' ' + (y - 3.5) + 'L' + r(-x0 + 12) + ' ' + y + 'L' + r(-x0) + ' ' + (y + 3.5) + 'Z', p.feat);
+    });
+    if (bd.spot) s += D.fillOnly(curve([[-e + 5, 40], [-e + 16, 36], [-e + 20, 46], [-e + 12, 54], [-e + 4, 50]], true), p.patch) +   /* 소: 얼룩 */
+      D.fillOnly(curve([[e - 14, 70], [e - 5, 66], [e - 3, 76], [e - 11, 80]], true), p.patch);
+    if (bd.bands) s += line('M-10 50Q0 53 10 50M-12 57Q0 60 12 57M-11 64Q0 67 11 64', p.featPatch, FW * 0.6);   /* 용: 배 비늘 줄 */
+    if (bd.tuft) s += line('M-9 29q4.5 6 9 0q4.5 6 9 0', p.feat, FW * 0.75);                                        /* 토끼: 가슴 털 */
+    return s;
+  }
+  function r(v) { return Math.round(v * 10) / 10; }
 
   /* 자세: 천간마다 하나 */
   var POSES = [
@@ -132,7 +175,14 @@
     var pose = c.pose, p = c.p;
     var paths = which === 'L' ? [pose.L] : which === 'R' ? [pose.R] : [pose.L, pose.R];
     if (c.animal === 'rooster') return paths.map(function (d) { return wing(d, p); }).join('');
-    return paths.map(function (d) { return capsule(d, 12, p.fill, p.line, SW); }).join('');
+    var bd = build(c);
+    return paths.map(function (d) {
+      var n = d.match(/-?\d+(\.\d+)?/g).map(Number), ex = n[n.length - 2], ey = n[n.length - 1], tip = '';
+      if (bd.feet === 'hoof') tip = circle(ex, ey, bd.arm / 2 - 0.4, p.line);                              /* 발굽 손끝 */
+      else if (bd.hands) tip = circle(ex, ey, bd.arm / 2 + 1, p.patch, p.line, FW);                        /* 원숭이: 맨손 */
+      else if (bd.feet === 'toes') tip = line('M' + (ex - 2.5) + ' ' + (ey - 2) + 'v4M' + (ex + 2.5) + ' ' + (ey - 2) + 'v4', p.feat, FW * 0.55);   /* 발톱 자국 */
+      return capsule(d, bd.arm, p.fill, p.line, SW) + tip;
+    }).join('');
   }
 
   /* 닭은 팔 대신 날개: 같은 자세 선을 따라 어깨는 좁고 가운데가 넓은 깃 모양, 끝은 깃털 세 갈래 */
@@ -443,7 +493,7 @@
   /* 양의 털 몸 */
   function woolBody(c) {
     var p = c.p;
-    return ellipse(-14, 88, 11, 7, p.patch, p.line, SW) + ellipse(14, 88, 11, 7, p.patch, p.line, SW) +
+    return ellipse(-14, 88, 10.5, 7, p.line, p.line, SW) + ellipse(14, 88, 10.5, 7, p.line, p.line, SW) +
       shape(D.scallop(0, 54, 30, 30, 10, 4, -Math.PI / 2), p.fill, p.line, SW) + ellipse(0, 61, 13, 12, p.patch, p.line, FW * 0.8);
   }
 
