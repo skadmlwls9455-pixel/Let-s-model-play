@@ -405,7 +405,8 @@
     },
     pig: function (c) {
       var p = c.p;
-      var ear = function (k) { return shape('M' + (k * 25) + ' -53L' + (k * 50) + ' -77L' + (k * 52) + ' -44Z', p.fill, p.line, SW) + shape('M' + (k * 32) + ' -54L' + (k * 47) + ' -67L' + (k * 47) + ' -51Z', p.patch); };
+      /* 귀 밑동을 머리 안쪽까지 내려 그려서 (머리에 가려진다) 머리와 귀 사이가 뜨지 않게 */
+      var ear = function (k) { return shape('M' + (k * 18) + ' -42L' + (k * 50) + ' -77L' + (k * 54) + ' -32Z', p.fill, p.line, SW) + shape('M' + (k * 32) + ' -54L' + (k * 47) + ' -67L' + (k * 47) + ' -51Z', p.patch); };
       return {
         back: ear(-1) + ear(1),
         head: shape(head(0, -14, 54, 45), p.fill, p.line, SW),
