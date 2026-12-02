@@ -131,7 +131,25 @@
   function arms(c, which) {
     var pose = c.pose, p = c.p;
     var paths = which === 'L' ? [pose.L] : which === 'R' ? [pose.R] : [pose.L, pose.R];
+    if (c.animal === 'rooster') return paths.map(function (d) { return wing(d, p); }).join('');
     return paths.map(function (d) { return capsule(d, 12, p.fill, p.line, SW); }).join('');
+  }
+
+  /* 닭은 팔 대신 날개: 같은 자세 선을 따라 어깨는 좁고 가운데가 넓은 깃 모양, 끝은 깃털 세 갈래 */
+  function wing(d, p) {
+    var n = d.match(/-?\d+(\.\d+)?/g).map(Number);
+    function at(t) {
+      var u = 1 - t, a = u * u * u, b = 3 * u * u * t, cc = 3 * u * t * t, e = t * t * t;
+      return [a * n[0] + b * n[2] + cc * n[4] + e * n[6], a * n[1] + b * n[3] + cc * n[5] + e * n[7]];
+    }
+    function nrm(t) {
+      var q0 = at(Math.max(0, t - 0.05)), q1 = at(Math.min(1, t + 0.05)), dx = q1[0] - q0[0], dy = q1[1] - q0[1], l = Math.sqrt(dx * dx + dy * dy) || 1;
+      return [-dy / l, dx / l, dx / l, dy / l];
+    }
+    function off(t, w, along) { var q = at(t), v = nrm(t); return [q[0] + v[0] * w + v[2] * (along || 0), q[1] + v[1] * w + v[3] * (along || 0)]; }
+    var pts = [off(0, 6), off(0.35, 11), off(0.75, 11), off(1, 8, 3), off(1, 5, -4), off(1, 2, 7), off(1, -2, -3), off(1, -6, 4),
+      off(0.75, -9), off(0.35, -8), off(0, -6)];
+    return shape(curve(pts, true, 0.7), p.fill, p.line, SW);
   }
 
   /* ─────────────── 성별 소품 ─────────────── */
