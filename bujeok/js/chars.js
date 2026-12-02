@@ -400,13 +400,15 @@
       var p = c.p, comb = c.el === 'fire' && c.mode !== 'line' ? p.line : c.ink;
       var cx = c.hasHat ? -15 : 0;
       return {
-        back: shape('M16 66C20 42 38 22 56 16C49 29 42 46 33 70Z', p.fill, p.line, FW) +
-          shape('M22 72C34 52 54 42 72 42C61 51 52 62 39 78Z', p.fill, p.line, FW),
+        back: '',
         head: shape(head(0, -16, 48, 44), p.fill, p.line, SW),
         front: shape('M2 7C8 8 10 19 4 22C-1 20 -3 11 2 7Z', comb, p.line, FW * 0.7) + shape('M-9 -4Q0 -8 9 -4L1 9Z', p.patch, p.line, FW * 0.8),
         comb: D.g(shape('M-17 -53C-24 -62 -17 -73 -9 -66C-10 -81 7 -82 7 -67C14 -76 25 -67 19 -55C10 -58 -8 -58 -17 -53Z', comb, p.line, FW), 'translate(' + cx + ' 0)'),
         eyes: [19, -20], mouth: null, hat: [17, -57, 14, 0.85], bow: [-36, -44, -25], blush: [31, 0],
-        tail: '', top: [0, -62], chickenFeet: true
+        /* 꽁지: 몸 뒤에 (맨 먼저 그린다), 작게 */
+        tail: D.g(shape('M16 66C20 42 38 22 56 16C49 29 42 46 33 70Z', p.fill, p.line, FW / 0.68) +
+          shape('M22 72C34 52 54 42 72 42C61 51 52 62 39 78Z', p.fill, p.line, FW / 0.68), 'translate(22 70) scale(0.68) translate(-22 -70)'),
+        top: [0, -62], chickenFeet: true
       };
     },
     dog: function (c) {
