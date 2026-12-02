@@ -48,10 +48,12 @@
     var col = onPatch ? c.p.featPatch : c.p.feat, s = '', fem = c.gender === 'f', e = c.expr;
     var hiCol = onPatch ? c.p.patch : c.p.hi;
     function dot(x, y) {
+      if (c.cute) return ellipse(x, y, 6.6, 7.2, col) + circle(x + 2.2, y - 2.6, 2, hiCol);
       return ellipse(x, y, 4.6, 5.6, col) + (fem ? circle(x + 1.6, y - 2, 1.5, hiCol) : '');
     }
-    function content(x, y) { return line('M' + (x - 6) + ' ' + (y - 1) + 'Q' + x + ' ' + (y + 5.5) + ' ' + (x + 6) + ' ' + (y - 1), col, FW); }
-    function happy(x, y) { return line('M' + (x - 6) + ' ' + (y + 2.5) + 'Q' + x + ' ' + (y - 5) + ' ' + (x + 6) + ' ' + (y + 2.5), col, FW); }
+    var Q = c.cute ? 1.3 : 1;
+    function content(x, y) { return line('M' + (x - 6 * Q) + ' ' + (y - 1) + 'Q' + x + ' ' + (y + 5.5 * Q) + ' ' + (x + 6 * Q) + ' ' + (y - 1), col, FW * (c.cute ? 1.15 : 1)); }
+    function happy(x, y) { return line('M' + (x - 6 * Q) + ' ' + (y + 2.5) + 'Q' + x + ' ' + (y - 5 * Q) + ' ' + (x + 6 * Q) + ' ' + (y + 2.5), col, FW * (c.cute ? 1.15 : 1)); }
     function big(x, y) {
       return circle(x, y, 9.5, c.p.eyeWhite, col, FW * 0.85) + circle(x + (x < 0 ? 1 : -1), y + 1, 5, col) +
         (fem ? circle(x + 2, y - 1.2, 1.4, c.p.eyeWhite) : '');
@@ -63,6 +65,7 @@
     else if (e === 'proud') s += content(L, ey) + content(R, ey);
     else s += dot(L, ey) + dot(R, ey);
 
+    if (c.cute) return s;   /* 귀엽게: 속눈썹 · 눈썹 없이 */
     if (fem) {   /* 속눈썹 두 가닥 */
       [-1, 1].forEach(function (k) {
         var x = k * ex + k * (e === 'big' ? 8.5 : 5), y = ey - (e === 'big' ? 5 : 3);
@@ -81,7 +84,7 @@
 
   function mouth(c, y, onPatch, w) {
     var col = onPatch ? c.p.featPatch : c.p.feat, e = c.expr, bg = onPatch ? c.p.patch : c.p.fill;
-    w = w || 1;
+    w = (w || 1) * (c.cute ? 0.72 : 1);
     if (e === 'grin' || e === 'bright') {
       return shape('M' + (-7 * w) + ' ' + y + 'Q0 ' + (y + 13) + ' ' + (7 * w) + ' ' + y + 'Z', col, col, FW * 0.6) +
         D.fillOnly('M' + (-3.6 * w) + ' ' + (y + 6.8) + 'Q0 ' + (y + 3.4) + ' ' + (3.6 * w) + ' ' + (y + 6.8) + 'Q0 ' + (y + 9.6) + ' ' + (-3.6 * w) + ' ' + (y + 6.8) + 'Z', bg);
@@ -93,10 +96,11 @@
 
   /* 볼터치 (여): 색 모드는 동그란 볼, 선 모드는 짧은 빗금 두 개 */
   function blush(c, x, y) {
-    if (c.gender !== 'f') return '';
+    if (c.gender !== 'f' && !c.cute) return '';
     if (!c.p.blush) {
       return [-1, 1].map(function (k) { return line('M' + (k * x - 4) + ' ' + (y + 2.5) + 'l4 -5M' + (k * x + 1) + ' ' + (y + 2.5) + 'l4 -5', c.p.line, FW * 0.6); }).join('');
     }
+    if (c.cute) return ellipse(-x, y, 8, 4.8, c.p.blush) + ellipse(x, y, 8, 4.8, c.p.blush);
     return ellipse(-x, y, 6.2, 3.8, c.p.blush) + ellipse(x, y, 6.2, 3.8, c.p.blush);
   }
 
@@ -523,7 +527,7 @@
       index: info.index, stem: info.stem, branch: info.branch, el: info.el, animal: info.animal,
       gender: gender === 'm' ? 'm' : 'f', mode: mode, ink: ink, paper: paper,
       p: palette(info.el, mode, ink, paper), expr: EXPR[info.stem], pose: POSES[info.stem],
-      hasHat: !!HAT_BY_STEM[info.stem]
+      hasHat: !!HAT_BY_STEM[info.stem], cute: !!opts.cute
     };
     var A = ANIMALS[c.animal](c);
     var snake = c.animal === 'snake';
@@ -547,8 +551,9 @@
     out.push(A.head);
     out.push(A.front || '');
     if (A.comb) out.push(A.comb);
-    out.push(blush(c, A.blush[0], A.blush[1]));
-    out.push(eyes(c, A.eyes[0], A.eyes[1], A.eyes[2]));
+    var EX = A.eyes[0] * (c.cute ? 1.16 : 1), EY = A.eyes[1] + (c.cute ? 4 : 0);
+    out.push(c.cute ? blush(c, EX + 9, EY + 12) : blush(c, A.blush[0], A.blush[1]));
+    out.push(eyes(c, EX, EY, A.eyes[2]));
     if (A.mouth) out.push(mouth(c, A.mouth[0], A.mouth[1], A.mouth[2]));
     if (A.tongue) out.push(A.tongue);
     out.push(cowlick(c, A.top[0] - 3, A.top[1] + 5));
