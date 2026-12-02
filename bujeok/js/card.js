@@ -160,7 +160,7 @@
   }
 
   /* 연도 옆 줄무늬 · 아래 장식 · 집중선 */
-  function extras(st, lay, ink, charPos, yfit) {
+  function extras(st, lay, ink, charPos, yfit, rayProf) {
     var s = '', sw = 6;
     function L(d, w) { return D.line(d, ink, w || sw); }
     if (st.headerLines !== false) {
@@ -188,6 +188,12 @@
       var cx = charPos.x, cy = charPos.y - 22 * charPos.s, rIn = 112 * charPos.s, n = 7;
       for (var i = 0; i < n; i++) {
         var a = Math.PI * (1.2 + 0.6 * i / (n - 1)), rr = rIn + (i % 2 ? 10 : 0), len = i % 2 ? 18 : 28;
+        /* 손그림 캐릭터: 그림 윤곽 바로 바깥에서 시작한다 (귀 · 뿔을 긋지 않게). 멀어진 만큼은 짧게 (글자 · 옆 장식을 긋지 않게) */
+        var edge = rayProf ? +rayProf[st.charFlip ? n - 1 - i : i] || 0 : 0;
+        if (edge > 0) {
+          rr = Math.max(rr, (edge + 9 + (i % 2 ? 6 : 0)) * charPos.s);
+          if (rr > 128 * charPos.s) len = Math.max(10, len - (rr - 128 * charPos.s));
+        }
         s += L('M' + r1(cx + Math.cos(a) * rr) + ' ' + r1(cy + Math.sin(a) * rr) + 'L' + r1(cx + Math.cos(a) * (rr + len)) + ' ' + r1(cy + Math.sin(a) * (rr + len)), 5.5);
       }
     }
@@ -291,11 +297,11 @@
 
     var art = [];
     art.push(frame(st, ink, paper));
-    art.push(extras(st, lay, ink, cp, yfit));
+    art.push(extras(st, lay, ink, cp, yfit, env.customChar || env.charPending ? env.charRays : null));
 
     /* 캐릭터 */
     var flip = st.charFlip ? -1 : 1, ctr = 'translate(' + r1(cp.x) + ' ' + r1(cp.y) + ')' + (cp.r ? ' rotate(' + r1(cp.r) + ')' : '');
-    if (!env.customChar) {
+    if (!env.customChar && !env.charPending) {
       art.push('<g' + elAttr(env, 'char') + ' transform="' + ctr + ' scale(' + r1(cp.s * flip * 1000) / 1000 + ' ' + r1(cp.s * 1000) / 1000 + ')">' +
         '<rect x="-105" y="-128" width="210" height="236" fill="none" pointer-events="all"/>' +
         BJ.chars.render(st.ilju, st.gender, { ink: ink, paper: paper, mode: st.charMode, ground: st.ground !== false }) + '</g>');
@@ -311,7 +317,7 @@
     if (env.customChar) {
       out.push(artOpen + art.join('') + '</g>');
       art = [];
-      var bw = 236 * cp.s, bh = 250 * cp.s;
+      var fit = num(env.charFit, 1) || 1, bw = 236 * cp.s * fit, bh = 250 * cp.s * fit;
       out.push('<g data-el="char" class="custom-char" pointer-events="none" transform="' + ctr + ' scale(' + flip + ' 1)">' +
         image(env.customChar, -bw / 2, -bh * 0.56, bw, bh, env.customCharMode, ids) + '</g>');
     }

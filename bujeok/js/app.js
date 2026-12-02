@@ -221,14 +221,50 @@
 
   function customChar() { return ui.customChars['char:' + S.ilju + ':' + S.gender] || null; }
 
+  /* ── 손그림 캐릭터 (img/chars · 일주마다 한 장, 여 · 남 같이 쓴다) ──
+     내가 올린 그림이 없으면 이것을 쓴다. 그림이 없는 일주나 파일을 읽지 못한 때(파일로 그냥 연 경우 등)는 도형 캐릭터로.
+     화면에는 작은 그림을, 내보낼 때는 큰 그림(x/)을 쓴다. 내보내는 그림에 그대로 실리도록 data URL 로 읽어 둔다. */
+  var ART = BJ.charArt || { have: [] };
+  var art = { screen: {}, full: {}, wait: {}, fail: {} };
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function artHas(i) { return (ART.have || []).indexOf(i) >= 0 && !art.fail[i]; }
+  function artThumb(i) { return (ART.thumb || 'img/chars/t/') + pad2(i) + (ART.ext || '.webp'); }
+  function artLoad(i, kind) {
+    var key = kind + ':' + i;
+    if (art.wait[key]) return art.wait[key];
+    var dir = kind === 'full' ? (ART.full || ART.dir) : ART.dir;
+    art.wait[key] = fetch(dir + pad2(i) + (ART.ext || '.webp'))
+      .then(function (r) { if (!r.ok) throw new Error('art ' + r.status); return r.blob(); })
+      .then(function (b) { return F.blobToDataURL(new Blob([b], { type: ART.type || 'image/webp' })); })   /* 서버가 종류를 잘못 알려 줘도 그림으로 */
+      .then(function (u) { if (!IMG_RE.test(u)) throw new Error('art type'); art[kind][i] = u; })
+      .catch(function () { if (kind === 'screen') art.fail[i] = true; })   /* 큰 그림만 못 읽었으면 화면용으로 내보낸다 */
+      .then(function () {
+        if (art.fail[i]) { try { buildGrid(); } catch (e) {} }
+        if (kind === 'screen' && S.ilju === i) requestRender();
+      });
+    return art.wait[key];
+  }
+  /* 지금 일주의 손그림: { dataURL, mode } · 아직 읽는 중이면 { pending } · 없으면 null */
+  function artChar(full) {
+    var i = S.ilju;
+    if (!artHas(i)) return null;
+    var u = (full && art.full[i]) || art.screen[i];
+    if (u) return { dataURL: u, mode: S.charMode === 'line' ? 'ink' : 'normal' };
+    artLoad(i, 'screen');
+    return { pending: true };
+  }
+
   function env(uidTag, extra) {
-    var rf = F.resolve(S.font), cc = customChar();
+    var rf = F.resolve(S.font), cc = customChar(), ac = cc ? null : artChar(extra && extra.artFull);
     return Object.assign({
       uid: uidTag,
       yearText: yearText(),
       measure: function (txt, size) { return F.measure(txt, rf.family, rf.weight, size); },
-      customChar: cc ? cc.dataURL : null,
-      customCharMode: cc ? cc.mode : null,
+      customChar: cc ? cc.dataURL : (ac && ac.dataURL) || null,
+      customCharMode: cc ? cc.mode : ac ? ac.mode || null : null,
+      charPending: !!(ac && ac.pending),                       /* 손그림을 읽는 동안에는 도형 캐릭터를 잠깐 보여 주지 않는다 */
+      charFit: ac ? ART.fit || 0.9 : 1,                        /* 손그림은 여백 없이 잘라 둔 그림이라 상자보다 조금 작게 */
+      charRays: ac && ART.rays ? ART.rays[S.ilju % 12] || null : null,   /* 빛살이 머리 · 귀를 긋지 않게: 윤곽까지의 거리 */
       backImage: S.back.image || null
     }, extra || {});
   }
@@ -542,7 +578,8 @@
     for (var i = 0; i < 60; i++) {
       var info = G.ilju(i), mine = ui.customChars['char:' + i + ':' + S.gender];
       h += '<button class="ij' + (i === S.ilju ? ' on' : '') + (mine ? ' mine' : '') + '" data-i="' + i + '" role="option" aria-selected="' + (i === S.ilju) + '" title="' + info.ko + '일주 · ' + info.title + '">' +
-        (mine ? '<img alt="" src="' + mine.dataURL + '">' : BJ.chars.svg(i, S.gender, { mode: S.charMode, ink: S.ink, paper: S.paper })) +
+        (mine ? '<img alt="" src="' + mine.dataURL + '">' : artHas(i) ? '<img alt="" loading="lazy" src="' + artThumb(i) + '">' :
+          BJ.chars.svg(i, S.gender, { mode: S.charMode, ink: S.ink, paper: S.paper })) +
         '<span>' + info.ko + '</span></button>';
     }
     $('#iljuGrid').innerHTML = h;
@@ -1180,10 +1217,13 @@
     var u = usedChars(side);
     /* 빈 뒷면 틀(그림판용)에는 글자가 없다 — 글꼴을 받지 않는다 */
     var fonts = opts.blankBack ? Promise.resolve({ css: '', failed: false }) : F.embedCSS(S.font, u.main, u.hanja);
-    return fonts.then(function (fc) {
+    /* 앞면은 손그림 캐릭터를 다 읽은 다음에 (읽는 중에 내보내면 캐릭터가 빠진다) */
+    var ready = side === 'front' && !customChar() && artHas(S.ilju) ? Promise.all([artLoad(S.ilju, 'screen'), artLoad(S.ilju, 'full')]) : Promise.resolve();
+    return Promise.all([fonts, ready]).then(function (both) {
+      var fc = both[0];
       var rs = renderState();
       if (opts.blankBack) rs = Object.assign({}, rs, { back: Object.assign({}, rs.back, { caption: '' }), seal: Object.assign({}, rs.seal, { where: 'none' }) });
-      var e = env(side === 'front' ? 'xf' : 'xb', { fontCSS: fc.css, backImage: opts.blankBack ? null : S.back.image });
+      var e = env(side === 'front' ? 'xf' : 'xb', { fontCSS: fc.css, backImage: opts.blankBack ? null : S.back.image, artFull: true });
       return { svg: side === 'front' ? C.front(rs, e) : C.back(rs, e), failed: !!fc.failed };
     });
   }
@@ -1253,7 +1293,8 @@
   }
   function archiveRow(r, d) {
     var info = G.ilju(d.ilju), when = new Date(d.at || Date.now()), key = esc(r.key);
-    return '<li class="' + (r.key === S.id ? 'cur' : '') + '"><div class="thumb">' + BJ.chars.svg(d.ilju, d.gender, { mode: d.mode, ink: d.ink, paper: d.paper }) + '</div>' +
+    var pic = artHas(d.ilju) ? '<img alt="" loading="lazy" src="' + artThumb(d.ilju) + '">' : BJ.chars.svg(d.ilju, d.gender, { mode: d.mode, ink: d.ink, paper: d.paper });
+    return '<li class="' + (r.key === S.id ? 'cur' : '') + '"><div class="thumb" style="background:' + d.paper + '">' + pic + '</div>' +
       '<div class="meta"><b title="' + esc(d.name || '이름 없음') + '">' + esc(d.name || '이름 없음') + '</b><span>' + info.ko + '일주 ' + (d.gender === 'm' ? '남' : '여') + ' · ' + esc(d.text) + '</span>' +
       '<span class="dim">' + when.toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (d.worry ? ' · 고민 있음' : '') + (d.img ? ' · 뒷면 그림' : '') + '</span></div>' +
       '<div class="acts"><button class="btn small" data-open="' + key + '" type="button">열기</button><button class="btn small ghost" data-dup="' + key + '" type="button">복제</button><button class="btn small ghost danger" data-del="' + key + '" type="button">지우기</button></div></li>';

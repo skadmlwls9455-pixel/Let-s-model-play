@@ -591,13 +591,12 @@
       (opts.filter ? '<g filter="url(#' + opts.filter + ')">' : '<g>') + render(index, gender, opts) + '</g></svg>';
   }
 
-  /* 이미지 프롬프트에 넣을 캐릭터 설명 */
+  /* 이미지 프롬프트에 넣을 캐릭터 설명 (손그림 캐릭터 기준 — 소품 · 성별 표시 없이 동물과 색만) */
   function describe(index, gender) {
-    var info = G.ilju(index), m = gender === 'm';
+    var info = G.ilju(index);
     return {
-      ko: info.ko + '일주 ' + (m ? '남' : '여') + ' — ' + info.title + ' 캐릭터 (' + info.item.ko + '). ' +
-        (m ? '짧은 눈썹, 목에 두른 수건' : '속눈썹, 리본, 볼터치'),
-      en: 'a cute chibi ' + info.colorEn + ' ' + info.animalEn + ' character (' + (m ? 'boy, short eyebrows, a neckerchief' : 'girl, eyelashes, a ribbon bow, rosy cheeks') + '), ' + info.item.en
+      ko: info.ko + '일주 — ' + info.title + ' 캐릭터. 머리가 크고 동글동글한 2등신, 얼굴과 배는 흰색, 볼에 주황 빗금',
+      en: 'a cute round two-heads-tall ' + info.colorEn + ' ' + info.animalEn + ' mascot (white face and belly, small dot eyes, orange cheek marks), drawn with pen lines and rough crayon colour'
     };
   }
 
