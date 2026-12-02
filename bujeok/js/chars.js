@@ -44,11 +44,19 @@
 
   var EXPR = ['bright', 'soft', 'grin', 'gentle', 'proud', 'soft', 'big', 'wink', 'grin', 'calm'];
 
+  var EYE = {
+    rat: [5.2, 5.6, 0], ox: [7, 6.2, 14], tiger: [6.8, 6, -16], rabbit: [5.6, 8.2, 0], dragon: [5, 5.4, 0, true], snake: [3.6, 7.4, -8],
+    horse: [5.4, 8, 8], sheep: [7.2, 4.6, 6], monkey: [6, 6, 0], rooster: [4.2, 4.6, 0, true], dog: [7.2, 7.4, 12], pig: [4.8, 5, 0]
+  };
   function eyes(c, ex, ey, onPatch) {
     var col = onPatch ? c.p.featPatch : c.p.feat, s = '', fem = c.gender === 'f', e = c.expr;
     var hiCol = onPatch ? c.p.patch : c.p.hi;
     function dot(x, y) {
-      if (c.cute) return ellipse(x, y, 6.6, 7.2, col) + circle(x + 2.2, y - 2.6, 2, hiCol);
+      if (c.cute) {   /* 동물마다 눈 모양: [가로, 세로, 기울기(바깥쪽이 내려가면 +), 흰 테] */
+        var E = EYE[c.animal] || [6.6, 7.2, 0], k = x < 0 ? -1 : 1;
+        return (E[3] ? ellipse(x, y, E[0] + 3, E[1] + 3, c.p.eyeWhite, col, FW * 0.7, k * E[2]) : '') +
+          ellipse(x, y, E[0], E[1], col, null, null, k * E[2]) + circle(x + Math.min(2.2, E[0] * 0.35), y - Math.min(2.6, E[1] * 0.38), Math.min(2, E[0] * 0.3), hiCol);
+      }
       return ellipse(x, y, 4.6, 5.6, col) + (fem ? circle(x + 1.6, y - 2, 1.5, hiCol) : '');
     }
     var Q = c.cute ? 1.3 : 1;
