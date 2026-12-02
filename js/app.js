@@ -7371,39 +7371,66 @@ var APP = (function () {
     combs: [['#efe3c8', 6, -1, 1, 3], ['#9fc7e8', 8, -1, 1, 3], ['#9fe0c4', 10, -1, 1, 3]]
   };
   function npcShade(hex, k) { var n = parseInt(hex.slice(1), 16), r = Math.round((n >> 16) * k), g = Math.round(((n >> 8) & 255) * k), b = Math.round((n & 255) * k); return 'rgb(' + r + ',' + g + ',' + b + ')'; }
-  /* 12-01 (주인: "애들이 생김새 다 똑같고 … 두족류를 섞어서" — 몸 틀은 V 의 vilOctGeo · docs/VILLAGE.md): 초상도 몸 틀마다 따로 그린다 (16×16, 얼굴은 뜬 눈뿐 · 기분 표정 없음).
-     글자: b 몸 색 · s 그늘 (0.78) · k 짙은 줄 (0.55) · d 눈동자 · w 흰자 · c 껍데기 크림 · o 호박색 눈 · g 금빛 눈 · p 분홍 띠. hat = 그 사람의 머리를 그 몸 위 자리에 (색 'k' = 몸의 짙은 색).
-     몸 틀이 없거나 모르는 머리면 예전 문어 그림 (NPC_ART) 과 NPC_HAT 로 그린다 */
-  var NPC_BODY = {
-    cuttle: { art: ['................', '....bbbbbbbb....', '..sbbkkbbkkbbs..', '.sbbbbbbbbbbbbs.', '.sbkkbbkkbbkkbs.', 'sbbbbbbbbbbbbbbs', 'sodbbbbbbbbbbdos', 'sbbbbbbbbbbbbbbs', '.sbbbbbbbbbbbbs.', '..ssbbbbbbbbss..', '.....bbbbbb.....', '.....b.bb.b.....', '....s..ss..s....', '................', '................'],
-      hat: [['#2a3f6a', 5, -1, 6, 1], ['#2a3f6a', 4, 0, 8, 1], ['#1f2f50', 4, 1, 8, 1]] },
-    lobster: { art: ['k..............k', '.k............k.', '..k..d....d..k..', '...k.s....s.k...', 'bb..sbbbbbbs..bb', 'b.b.bbbbbbbb.b.b', 'bbb.bkbbbbkb.bbb', 'sbbbbbbbbbbbbbbs', '....sbbbbbbs....', '....bkbbbbkb....', '....sbbbbbbs....', '...s.s.ss.s.s...', '..s..s....s..s..', '................', '................'],
-      hat: [['#7a5a20', 11, 4, 5, 1], ['#e8b04a', 11, 3, 4, 1], ['#e88a9a', 15, 3, 1, 1]] },
-    nautilus: { art: ['................', '.....cccccc.....', '...cckcckcckc...', '..ccckcckcckcc..', '..cbbkbbkbbkbc..', '.cbbbbbbbbbbbbc.', '.cbbbbbbbbbbbbc.', '.cbbbbbbbbbbbbc.', '..bwdbbbbbbdwb..', '..ssssssssssss..', '..s.s.s.ss.s.s..', '..s.s.s.ss.s.s..', '................', '................', '................'],
-      hat: [['#f7f2e6', 4, 1, 8, 1], ['#efe3c8', 4, 0, 8, 1], ['#efe3c8', 5, -1, 6, 1], ['#fbf8f0', 6, -1, 2, 1], ['k', 4, 2, 8, 1]] },
-    squid: { art: ['......bbbb......', '...ssbbbbbbss...', '.ssssbbbbbbssss.', '...ssbbbbbbss...', '.....bbbbbb.....', '.....bbbbbb.....', '.....bbbbbb.....', '....bbbbbbbb....', '...bwdbbbbdwb...', '...bwwbbbbwwb...', '....bbbbbbbb....', '....s.ssss.s....', '...s..s..s..s...', '...b........b...', '..bb........bb..'],
-      hat: [['#b04a3c', 5, -1, 6, 1], ['#b04a3c', 5, 0, 6, 1], ['#6a2c2c', 4, 1, 8, 1]] },
-    crab: { art: ['................', '....d......d....', '....s......s....', '..sbbbbbbbbbbs..', '.bbbbbbbbbbbbbb.', 'bbbbbbbbbbbbbbbb', 'bkbkbbbbbbbbkbkb', '.bbbbbbbbbbbbbb.', 'bbs.ssbbbbss.sbb', 'b.b..s....s..b.b', 's.s.s......s.s.s', '................', '................', '................', '................'],
-      hat: [['#7a6a4a', 4, 5, 8, 1], ['#efe3c8', 5, 6, 6, 3], ['#c5bda8', 7, 7, 2, 1]] },
-    dumbo: { art: ['................', '.ss..........ss.', '.sss.bbbbbb.sss.', '..ssbbbbbbbbss..', '...bbbbkbbbbb...', '..bbkbbbbbbkbb..', '..bdbbbbbbbbdb..', '..bbbbbbbbbbbb..', '.bbbbbkbbbbbbbb.', '.sbbbbbbbbbbbbs.', 'sbsbsbsbsbsbsbsb', '................', '................', '................', '................'],
-      hat: [] },
-    octopus: { art: ['.....bbbbbb.....', '....bbbbbbbb....', '....bbbbbbbb....', '....bbbbbbbb....', '...bbbbbbbbbb...', '..bgddbbbbgddb..', '..bbbbbbbbbbbb..', '.bbbbbbbbbbbbbb.', 'bb.bb.bbbb.bb.bb', 'b..b..b..b..b..b', 'bb.b..b..b..b.bb', '...bb.b..b.bb...', '................', '................', '................'],
-      hat: [['#dcb878', 3, 2, 10, 1], ['#9a7a48', 4, 2, 1, 1], ['#9a7a48', 6, 2, 1, 1], ['#9a7a48', 8, 2, 1, 1], ['#9a7a48', 10, 2, 1, 1], ['#9a7a48', 12, 2, 1, 1], ['#c9a45e', 1, 2, 2, 2]] },
-    hermit: { art: ['......cc........', '.....cccc.......', '....pppppp......', '...cccccccc.....', '..cccppppccc....', '..cccccccccccc..', '...cccccccccc...', '....d.....d.....', '....s.....s.....', '..bbsbbbbbsbb...', '.bbbbbbbbbbbbbb.', 'bb.b.b..b.b.bbbb', 'b..b.b..b.b..bb.', '................', '................'],
-      hat: [['#efe3c8', 5, -1, 1, 3], ['#9fc7e8', 7, -1, 1, 3], ['#9fe0c4', 9, -1, 1, 3]] }
+  /* 12-01 (주인: "애들이 생김새 다 똑같고 … 두족류를 섞어서" — 몸 틀은 V 의 vilOctGeo · docs/VILLAGE.md): 초상도 몸 틀마다 따로 그린다.
+     12-01 둘째 (주인: "너무 심각하게 못생긴 거 같은데다가 약간 형태가 어떤 느낌인지 감이 안 오는데 조금 더 동글동글하고 친숙한 느낌으로"):
+     24×24 로 다시 그렸다 — 1px 외곽선 (몸 색의 짙은 색) · 왼쪽 위에서 오는 빛 · 큰 눈과 흰 반짝임 · 종마다 알아보는 꼴 한둘을 크게 (docs/NPC_BIBLE.md 6절 표).
+     얼굴은 뜬 눈뿐 (입 · 눈썹 · 볼 없음 — 기분 표정 없음). 몸 색은 명단 색에서 나온다: npcPal 의 글자 b 몸 · l 밝은 쪽 · h 반짝 · s 그늘 · t 짙은 그늘 · k 외곽선.
+     그 밖의 글자는 NPC_FIX (d 눈동자 · w 흰 반짝 · o 호박 · g 금 · c x y 크림 껍데기 · p q 분홍 · 큰 글자와 숫자는 머리 색 — 장면 V 의 머리 색과 맞춤).
+     몸 틀의 pal 은 그 몸에만 더한 색이다 (갑오징어 지느러미 · 앵무조개 껍데기 · 연필 쇠붙이). 블라인드로 "무슨 동물이야?" 를 세 번 물어 고쳤다 (wip/round7/reports/N-r5.md 넷째).
+     hat = 그 몸의 머리 (그 사람의 머리가 몸의 머리와 같을 때만 그린다). 몸 틀이 없으면 예전 16×16 문어 (NPC_ART · NPC_HAT) */
+  var NPC_FIX = {
+    '1': '#efe3c8', '2': '#9fc7e8', '3': '#9fe0c4', '4': '#b9ad92', '5': '#6f9cc0', '6': '#6fb898', d: '#2a2620', w: '#fbf6ea', o: '#e8a93a',
+    g: '#d8b040', c: '#efe3c8', x: '#d2c19e', y: '#9a8566', p: '#e88a9a', q: '#c0647a', N: '#2a3f6a', M: '#1f2f50', n: '#4a6294',
+    R: '#b04a3c', T: '#6a2c2c', r: '#cf6a5a', S: '#e39a8c', Y: '#e8b04a', Z: '#7a5a20', E: '#e88a9a', V: '#e6c79a', F: '#f7f2e6',
+    G: '#efe3c8', H: '#fbf8f0', I: '#d8ccb4', O: '#c9a152', D: '#9e7838', J: '#dcb878'
   };
-  var NPC_BODY_HAT = { cuttle: 'beret', lobster: 'pencil', nautilus: 'toque', squid: 'cap', crab: 'apron', dumbo: 'none', octopus: 'rope', hermit: 'combs' };   /* 몸 틀마다 그려 둔 머리 (그 사람의 머리) — 다른 머리면 예전 NPC_HAT */
-  function npcFace(cv, who) {   /* 그림 16×16 px, 그림 px 하나 = 기기 px 정수 (또렷하게) */
-    var dpr = window.devicePixelRatio || 1, k = Math.max(1, Math.round(3.5 * dpr)), c = cv.getContext('2d'), x, y, ch;   /* 11-21 UI 둘째: 초상 56px 쯤 (그림 px = 기기 px 정수) */
-    cv.width = cv.height = 16 * k; cv.style.width = cv.style.height = (16 * k / dpr) + 'px';
-    c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
-    var bd = who.body && NPC_BODY[who.body], art = bd ? bd.art : NPC_ART, hat = bd && who.hat === NPC_BODY_HAT[who.body] ? bd.hat : NPC_HAT[who.hat] || [];
-    var COL = { b: who.color, s: npcShade(who.color, 0.78), k: npcShade(who.color, 0.55), d: '#2a2620', w: '#f3ead6', c: '#efe3c8', o: '#e8a93a', g: '#d8b040', p: '#e88a9a' };
-    for (y = 0; y < art.length; y++) for (x = 0; x < 16; x++) {
-      ch = art[y].charAt(x); if (ch === '.') continue;
-      c.fillStyle = COL[ch] || '#2a2620'; c.fillRect(x * k, (y + 1) * k, k, k);
+  function npcPal(hex, extra) {   /* 몸 색 → 글자 여섯 (밝게 · 반짝 · 그늘 · 짙은 그늘 · 외곽선) + 고정 글자 */
+    var n = parseInt(hex.slice(1), 16), C = [n >> 16, (n >> 8) & 255, n & 255], P = {}, i;
+    function hx(a) { return '#' + a.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+    function mix(a, b, t) { return a.map(function (v, j) { return Math.round(v + (b[j] - v) * t); }); }
+    function mul(a, k) { return a.map(function (v) { return Math.round(v * k); }); }
+    for (i in NPC_FIX) P[i] = NPC_FIX[i];
+    for (i in extra || {}) if ('blhstk'.indexOf(i) < 0) P[i] = extra[i];
+    P.b = hx(C); P.l = hx(mix(C, [255, 238, 196], 0.3)); P.h = hx(mix(C, [255, 249, 230], 0.62));   /* 밝은 쪽은 따뜻하게 */
+    P.s = hx(mix(mul(C, 0.84), [72, 58, 112], 0.14)); P.t = hx(mix(mul(C, 0.68), [58, 42, 96], 0.22)); P.k = hx(mix(mul(C, 0.42), [46, 32, 50], 0.42));   /* 그늘은 조금 보랏빛 */
+    return P;
+  }
+  var NPC_BODY = {
+    cuttle: { art: ['', '', '', '', '', '.......kkkkkkkkkk', '.....kkllllbbbbbbkk', '....klhhlllbbbbbbbbk', '..kkslhllllbbbbbbbstkk', '.kaasllllbbbbbbbbbsteek', 'kaasllbbbbbbbbbbbbbsteek', 'kaaslbbbbbbbbbbbbbbsteek', '.keslbbddbbbbbbddbbstsk', 'kaasbbdwddbbbbdwddbsteek', 'kaasbbddddbbbbddddbsteek', '.kesbbbddbbbbbbddbbstsk', '..kaasbbbbbbbbbbbbseek', '...kklbbbbbbbbbbbbbsk', '....klbbbbbbbbbbbbbsk', '....klbbkbbbsbbbkbbsk', '.....kkk.kbskbsk.kkk', '..........kk.kk'],
+      hat: ['', '............kk', '..........kknnkkk', '.........knnnNNNNkk', '........knnNNNNNNNNk', '........kNNNNNNNNNNk', '.........kkMMMMMMMMk', '...........kkkkkkkk'],
+      pal: {'a':'#a9d6cc','e':'#82b6ae'} },
+    lobster: { art: ['t', '.tt....dd......dd', '...t..dwdd....dwdd', '....t.dddd....dddd', '....t..dd......dd', '.....kkbbkkkkkkbbkk', '.....klllbbbbbbbbsk', '.....klhhlbbbbbbbbsk', '....kllhlbbbbbbbbbsk', '....klllbbbbbbbbbbsk', '....kllbbbbbbbbbbbsk', '.kk..kkbbbbbbbbbbkk..kk', 'klbkkbbkbbbbbbbskbbkkbbk', 'klbbsbskbbbbbbsskbbsbbsk', 'kbbbbbskbssssssskbbbbbsk', 'kbbbbbsklbbbbbbskbbbbbsk', '.kbbbsk.klbbbbsk.kbbbsk', '..kkkk..kssssssk..kkkk', '........kbbbbbsk', '.......klbbbbbbsk', '......klbkbbbbkbsk', '.......kk.kkkk.kk'],
+      hat: ['.....................kk', '....................kEEk', '....................kEEk', '...................kuUk', '...................kYZk', '...................kYZk', '...................YZk', '....................k'],
+      pal: {'U':'#a9a59d','u':'#d4d0c8'} },
+    nautilus: { art: ['', '', '........kkkkkkkk', '.....kkBBBBBBBBBBkk', '...kkccBBBBBBBBBBAAk', '..kBBBbbBBBBBBBBssAAk', '.kbbbBBbBBBBBBBBsAAAk', '.kbBBBBBBBttttttBBAAk', '.kBBBBBBttBBBBBBttAsk', '.kbbbBBtBBBssBBBAAtsk', '.kbBBBBtBBBssBAAAAtCk', '.kBBBBBtBBtAAAAACCtCk', '.kbbBBBBBBAAAAAACCCtkkk', '.kbBBBbbbbbbbbbbbbAACCk', '.kBBBbbddbbbbbbddbbACCk', '..kBBbdwddbbbbdwddbACk', '...kkbddddbbbbddddbkk', '....kbbddbbbbbbddbbk', '...kkbbbbbbbbbbbbbbkk', '..kxxcccxxccccxxcccxxk', '..kxxccxxxcccxxxccxxxk', '...kkcxxkkccxxkkcxxkk', '.....kkk..kkkk..kkk'],
+      hat: ['.........kk..kk', '.......kkHHkkHIkk', '......kHHHHHHHIIIk', '......kHHHHHHHIIIk', '.......kFFFFFFFFk', '........kkkkkkkk'],
+      pal: {'A':'#cbb095','B':'#ddcab4','C':'#ab927e'} },
+    squid: { art: ['', '', '..........kkkk', '.........kllbsk', '........kllhbbsk', '.......klhhlbbbsk', '.....kkllhlbbbbbskk', '....klslhbbbbbbbstbk', '...kllsllbbbbbbbstbbk', '..kllbslbbbbbbbbstbbbk', '.klbbbslbbbbbbbbstbbbsk', '.kbbbsslbbbbbbbbstssssk', '..kkslbbbbbbbbbbbbstkk', '....klbddbbbbbbddbsk', '....kldwddbbbbdwddbk', '....klddddbbbbddddbk', '....klbddbbbbbbddbsk', '...kklbbbbbbbbbbbbskk', '..kbsklbbbbbbbbbbskbsk', '.kbsk.kbsbbsbbsbsk.kbsk', 'kccsk..kkbbsbbskk..kscck', 'kcxk....kbskkbsk....kcxk', '.kk......kk..kk......kk'],
+      hat: ['...........kk', '.........kkcxkk', '........krrRRRRk', '........krRRRRTk', '........kTTTTTTk'] },
+    crab: { art: ['', '.......dd......dd', '......dwdd....dwdd', '......dddd....dddd', '.......dd......dd', '.kk...kbbk....kbbk...kk', 'kllk...kbsk..kbsk...kbsk', 'klltkk.kbskkkkbsk.kktbsk', 'klbtlbklhhllbbbbskbbtbsk', 'kllsbbtllllbbbbbstbbsbsk', 'klbbbbtlbbbbbbbbstbbbssk', '.kbbbstbbbbbbbbbstbbssk', '..kbstbbbbbbbbbbbstbsk', '..kbbbbbbbbbbbbbbbsssk', '.kkbbbbbbbbbbbbbbbssskk', 'klbtbbbbbbbbbbbbbbsstbsk', 'kbbtsssssssssssssssstbsk', 'kbskkkkkkkkkkkkkkkkkkbsk', 'kbskkbbk........kbstkbsk', '....kbsk........kbsk.kk', '....kbsk........kbsk', '.....kk'],
+      hat: ['', '', '', '', '', '', '', '', '', '', '', '', '', '', '.kk..kk', 'kSSqqSSkSSSSSSSSSSSSk', 'kSSSSSSk.kccccccccxxk', 'kSSqqSSk.kSSkcccccxxk', '.kk..kk..kqqkcccccxxk', '.........kccccccccxxk', '..........kkkkkkkkkk'] },
+    dumbo: { art: ['', '', '.........kkkkkk', '.kk....kkllllbbkk....kk', 'kllk..kllhhllbbbsk..kbbk', 'klllk.klhhlllbbbsk.kbbbk', 'klllbkklllllbbbbskkbbbsk', '.kllbbkllllbbbbbskbbbsk', '.klbbbkllbbbbbbbskbbssk', '..kbbklbbbbbbbbbbskssk', '...kklbbbbbbbbbbbbskk', '....klbddbbbbbbddbsk', '....kldwddbbbbdwddbk', '....klddddbbbbddddbk', '...klbbddbbbbbbddbbsk', '...klbbbbbbbbbbbbbbsk', '...klbbbbbbbbbbbbbssk', '...klbbbbbbbbbbbbbssk', '..klbbbbbbbbbbbbbbbssk', '..klbbsbbbbssbbbbsbssk', '..kbbsksbbskksbbsksssk', '..klbk.kbbk..kbbk.kbsk', '...kk...kk....kk...kk'],
+      hat: [] },
+    octopus: { art: ['', '.........kkkkkk', '.......kklllbbbkk', '......kllhhlbbbbsk', '.....klhhlllbbbbbsk', '.....kllllllbbbbbsk', '....kllllbbbbbbbbbsk', '....klllbbbbbbbbbbsk', '....klbbbbbbbbbbbbsk', '....kbbbbbbbsssssssk', '....kbbbbbbbbbbbbbsk', '....kbbddbbbbbbddbsk', '....kbdwddbbbbdwddbk', '....kbddddbbbbddddbk', '....kbbddbbbbbbddbsk', '.kk..kbbbbbbbbbbbbk..kk', 'kbbk.kbbbbbbbbbbbsk.kbsk', 'kbbk.kbbbbbbbbbbbsk.kbsk', 'kbbbkbbbbbbbbbbbbbskbssk', 'kbbbbbbbbbsbbsbbbbbbbssk', '.kkkkbbbbskbskbbbsskkkk', '...kbbbbsk.kk.kbbbssk', '....kkkkk......kkkkk'],
+      hat: ['', '', '', '', '', '.kkk', 'kJJOk', 'kJOOkOODOODOODOODOODk', 'kODDkODOODOODOODOODOk', '.kDO', '.kOD', '..kk'] },
+    hermit: { art: ['', '', '', '', '', '.....kkkk', '....kpppqk', '...kcccccxk..dd.....dd', '..kwcppppxk.dwdd...dwdd', '.kcpppcccxk.dddd...dddd', 'kcppcccccxk..dd.....dd', 'kpcccccpppk.kbbk...kbbk', 'kcccppppxxk.kbsk...kbsk', 'kcpppccxtttklbbbkkkbbsk', 'kppcccxttttllllbbbbbbsk', 'kpcccxxtttttbbbbbbbbssk', 'kccccxtllsbbsbbbbbbslbsk', '.kccxxtlbsbssbbbbbssbssk', '..kxxxtbbbbssbbbbsssskk', '...kxxtbbssskkkbstbsk', '....kkkkkkkk..kbskbsk', '...............kk.kk'],
+      hat: ['......kk', '.....k25k', '.kk..k25k..kk', 'k14k.k25k.k36k', 'k14k.k25k.k36k', '.k14k....k36k', '..kk......kk'] }
+  };
+  var NPC_BODY_HAT = { cuttle: 'beret', lobster: 'pencil', nautilus: 'toque', squid: 'cap', crab: 'apron', dumbo: 'none', octopus: 'rope', hermit: 'combs' };   /* 몸 틀마다 그려 둔 머리 (그 사람의 머리) */
+  function npcFace(cv, who) {   /* 그림 24×24 px (몸 틀이 없으면 예전 16×16), 그림 px 하나 = 기기 px 정수 (또렷하게) · 56px 쯤 */
+    var dpr = window.devicePixelRatio || 1, c = cv.getContext('2d'), bd = who.body && NPC_BODY[who.body], x, y, ch, k, L;
+    if (!bd) {
+      var COL = { b: who.color, s: npcShade(who.color, 0.78), k: npcShade(who.color, 0.55), d: '#2a2620' };
+      k = Math.max(1, Math.round(3.5 * dpr)); cv.width = cv.height = 16 * k; cv.style.width = cv.style.height = (16 * k / dpr) + 'px';
+      c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
+      for (y = 0; y < NPC_ART.length; y++) for (x = 0; x < 16; x++) { ch = NPC_ART[y].charAt(x); if (ch === '.') continue; c.fillStyle = COL[ch] || '#2a2620'; c.fillRect(x * k, (y + 1) * k, k, k); }
+      (NPC_HAT[who.hat] || []).forEach(function (r) { c.fillStyle = r[0]; c.fillRect(r[1] * k, (r[2] + 1) * k, r[3] * k, r[4] * k); });
+      return;
     }
-    hat.forEach(function (r) { c.fillStyle = r[0] === 'k' ? COL.k : r[0]; c.fillRect(r[1] * k, (r[2] + 1) * k, r[3] * k, r[4] * k); });
+    var P = npcPal(who.color, bd.pal); L = [bd.art]; if (who.hat === NPC_BODY_HAT[who.body]) L.push(bd.hat);
+    k = Math.max(1, Math.round(56 * dpr / 24)); cv.width = cv.height = 24 * k; cv.style.width = cv.style.height = (24 * k / dpr) + 'px';
+    c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
+    L.forEach(function (rows) { for (y = 0; y < rows.length; y++) for (x = 0; x < rows[y].length; x++) { ch = rows[y].charAt(x); if (ch === '.' || !P[ch]) continue; c.fillStyle = P[ch]; c.fillRect(x * k, y * k, k, k); } });
   }
   function npcPlace(box) {   /* 장면 아래 가장자리 안쪽 8px · 모달 안이면 그 창 바로 위 (자리가 없으면 화면 위쪽). 기기 px 에 맞춘다 */
     var dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, sc = $('scene'), r = sc ? sc.getBoundingClientRect() : { left: 0, right: vw, bottom: vh };

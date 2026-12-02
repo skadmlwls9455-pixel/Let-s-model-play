@@ -244,30 +244,37 @@ function box(p) {
     });
     ok(again.first.length === 0 && again.later.indexOf('focus') >= 0, '화면이 되돌아가는 중이었으면 0.45 s 뒤 다시 보고 민다: ' + JSON.stringify(again));
 
-    /* 11-28: 새 머리 넷이 대사창 초상에 그려진다 (그림 px 하나를 읽어 색을 본다) */
+    /* 12-01 둘째 (주인: 동글동글 · 친숙하게): 초상은 24×24 — 그림 px 마다 색을 모아, 꼴 여덟이 다 다르고 · 몸 색 · 눈 (눈동자 + 흰 반짝) · 그 사람의 머리 색이 그려졌는지 본다 */
     var hats = await p.evaluate(function () {
       [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
-      function px(id, x, y) {
+      function hex(d) { return '#' + [d[0], d[1], d[2]].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+      function grid(id) {
         APP.npcSay(id, 'talk');
-        var cv = document.getElementById('npc-face'), k = cv.width / 16, d = cv.getContext('2d').getImageData(Math.floor(x * k + k / 2), Math.floor((y + 1) * k + k / 2), 1, 1).data;
+        var cv = document.getElementById('npc-face'), k = cv.width / 24, g = cv.getContext('2d'), px = [], y, x, d;
+        for (y = 0; y < 24; y++) for (x = 0; x < 24; x++) { d = g.getImageData(Math.floor(x * k + k / 2), Math.floor(y * k + k / 2), 1, 1).data; px.push(d[3] ? hex(d) : ''); }
+        var out = { px: px, w: cv.width, css: parseFloat(cv.style.width) };
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        return '#' + [d[0], d[1], d[2]].map(function (v) { return (v < 16 ? '0' : '') + v.toString(16); }).join('');
+        return out;
       }
-      function mask(id) {   /* 그림의 꼴 (빈칸 · 찬칸) 만 — 몸 틀이 다른지 */
-        APP.npcSay(id, 'talk');
-        var cv = document.getElementById('npc-face'), k = cv.width / 16, g = cv.getContext('2d'), m = '';
-        for (var y = 0; y < 16; y++) for (var x = 0; x < 16; x++) m += g.getImageData(Math.floor(x * k + k / 2), Math.floor(y * k + k / 2), 1, 1).data[3] > 0 ? '1' : '0';
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        return m;
-      }
-      var ids = ['clothes', 'goods', 'cafe', 'sleep-1', 'sleep-2', 'sleep-3', 'sleep-4', 'stylist'], masks = ids.map(mask);
-      return { pencil: px('goods', 12, 3), eraser: px('goods', 15, 3), toque: px('cafe', 9, -1), rope: px('sleep-4', 1, 2), combs: px('stylist', 7, -1), beret: px('clothes', 6, 0),
-        shapes: masks.filter(function (m, i) { return masks.indexOf(m) === i; }).length,
+      var ids = ['clothes', 'goods', 'cafe', 'sleep-1', 'sleep-2', 'sleep-3', 'sleep-4', 'stylist'], G = {};
+      ids.forEach(function (id) { G[id] = grid(id); });
+      function has(id, col) { return G[id].px.filter(function (c) { return c === col; }).length; }
+      var masks = ids.map(function (id) { return G[id].px.map(function (c) { return c ? 1 : 0; }).join(''); });
+      return { shapes: masks.filter(function (m, i) { return masks.indexOf(m) === i; }).length,
+        size: ids.filter(function (id) { return G[id].w % 24 === 0 && G[id].css >= 44 && G[id].css <= 64; }).length,
+        body: ids.filter(function (id) { return has(id, window.NPC.roster[id].color) >= 20; }),
+        eyes: ids.filter(function (id) { return has(id, '#2a2620') >= 2 && has(id, '#fbf6ea') >= 1; }),
+        hat: { beret: has('clothes', '#2a3f6a'), pencil: has('goods', '#e8b04a'), eraser: has('goods', '#e88a9a'), toque: has('cafe', '#f7f2e6') + has('cafe', '#fbf8f0'), cap: has('sleep-1', '#b04a3c'),
+          apron: has('sleep-2', '#e39a8c'), none: ['#2a3f6a', '#e8b04a', '#f7f2e6', '#b04a3c', '#e39a8c', '#c9a152', '#9fc7e8'].reduce(function (n, c) { return n + has('sleep-3', c); }, 0),
+          rope: has('sleep-4', '#c9a152'), combs: Math.min(has('stylist', '#9fc7e8'), has('stylist', '#9fe0c4')) },
         aria: ['btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-npc-stylist', 'btn-npc-sleep-1'].map(function (id) { var b = document.getElementById(id); return b ? b.getAttribute('aria-label') : null; }), box: document.getElementById('npc-box').getAttribute('aria-label') };
     });
     ok(hats.shapes === 8, '초상 여덟의 꼴이 다 다르다 (몸 틀마다 — 갑오징어 · 랍스터 · 앵무조개 · 오징어 · 게 · 덤보문어 · 문어 · 소라게): ' + hats.shapes);
+    ok(hats.size === 8, '초상은 24×24 · 그림 px 하나 = 기기 px 정수 · 44~64 CSS px: ' + hats.size);
+    ok(hats.body.length === 8 && hats.eyes.length === 8, '여덟 모두 명단의 몸 색으로 · 눈동자와 흰 반짝이 있는 눈: ' + JSON.stringify([hats.body, hats.eyes]));
     ok(hats.aria.filter(Boolean).every(function (a) { return !/문어/.test(a); }) && hats.aria[0] === '시침' && hats.box === '마을 이웃의 말', '단추 · 대사창 이름에 마을 사람을 문어라 부르지 않는다: ' + JSON.stringify([hats.aria, hats.box]));
-    ok(hats.pencil === '#e8b04a' && hats.eraser === '#e88a9a' && hats.toque === '#efe3c8' && hats.rope === '#c9a45e' && hats.combs === '#9fc7e8' && hats.beret === '#2a3f6a', '초상의 머리: 연필 · 구름 모자 · 밧줄 매듭 · 빗 · 베레: ' + JSON.stringify(hats));
+    var H8 = hats.hat;
+    ok(H8.beret > 0 && H8.pencil > 0 && H8.eraser > 0 && H8.toque > 0 && H8.cap > 0 && H8.apron > 0 && H8.rope > 0 && H8.combs > 0 && H8.none === 0, '초상의 머리 일곱 (베레 · 연필과 지우개 · 구름 모자 · 캡 · 앞치마 끈 · 밧줄 · 빗) 이 그려지고 몽돌은 맨머리: ' + JSON.stringify(H8));
 
     /* 12-01 (주인): 말하는 문어가 보이면 머리 위 말풍선 ('이름 · 대본' 그대로) · 안 보이거나 카드에 가리면 대사창 */
     var bub = await p.evaluate(function () {

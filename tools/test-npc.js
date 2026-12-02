@@ -163,6 +163,24 @@ var BODIES8 = 'cuttle,lobster,nautilus,squid,crab,dumbo,octopus,hermit';
 ok(EIGHT.map(function (id) { return NPC.roster[id].body; }).join() === BODIES8, '몸 틀 여덟 (시침 갑오징어 · 모아 랍스터 · 느루 앵무조개 · 토리 오징어 · 소금 게 · 몽돌 덤보문어 · 뱃고동 문어 · 소라 소라게)');
 ok(EIGHT.every(function (id) { var r = NPC.roster[id]; return /^[가-힣]+$/.test(r.kind) && r.look && r.look.length > 10; }), '종 이름 · 겉모습 글');
 try { var VIL = require('../js/village.js'); if (VIL && VIL.BODY) ok(EIGHT.every(function (id) { return VIL.BODY[id] === NPC.roster[id].body; }), '몸 틀이 장면 (VILLAGE.BODY) 과 같다'); } catch (e) { /* 장면 표가 아직 없다 */ }
+/* 12-01 둘째 (주인: 동글동글 · 친숙하게): 대사창 초상 (js/app.js NPC_BODY) — 몸 틀 여덟 · 24×24 · 아는 글자만 · 외곽선 · 눈동자 · 흰 반짝 · 몸 글자는 명단 색에서만 · 몽돌은 맨머리 */
+(function () {
+  var app = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+  var m = app.match(/var NPC_FIX = (\{[\s\S]*?\});/), b = app.match(/var NPC_BODY = (\{[\s\S]*?\n  \});/);
+  ok(!!m && !!b, '초상 표 (NPC_FIX · NPC_BODY) 를 찾는다');
+  if (!m || !b) return;
+  var FIX = Function('return ' + m[1])(), BODY = Function('return ' + b[1])();
+  ok(Object.keys(BODY).join() === BODIES8, '초상 몸 틀 여덟 (명단 차례)');
+  Object.keys(BODY).forEach(function (k) {
+    var bd = BODY[k], letters = 'blhstk' + Object.keys(FIX).join('') + Object.keys(bd.pal || {}).join(''), art = bd.art.join('');
+    var rows = bd.art.concat(bd.hat || []);
+    ok(bd.art.length <= 24 && (bd.hat || []).length <= 24 && rows.every(function (r) { return r.length <= 24 && r.split('').every(function (c) { return c === '.' || letters.indexOf(c) >= 0; }); }), k + ' 초상 24×24 · 아는 글자만');
+    ok(/k/.test(art) && /d/.test(art) && /w/.test(art), k + ' 초상에 외곽선 · 눈동자 · 흰 반짝');
+    ok(Object.keys(bd.pal || {}).every(function (c) { return 'blhstk'.indexOf(c) < 0 && !/^#(000000|ffffff)$/i.test(bd.pal[c]); }), k + ' 몸 글자는 명단 색에서만 · 순수 검정 · 흰색 없음');
+  });
+  ok((BODY.dumbo.hat || []).join('').replace(/\./g, '') === '', '몽돌 (덤보문어) 초상은 맨머리');
+  ok(Object.keys(FIX).every(function (c) { return !/^#(000000|ffffff)$/i.test(FIX[c]); }), '초상 고정 색에 순수 검정 · 흰색 없음');
+})();
 /* 몸을 말하는 줄은 그 종에 맞게 — 먹물 · 빨판은 문어 · 오징어 · 갑오징어 줄에만, 집게는 집게 있는 셋 (랍스터 · 게 · 소라게) 에만 */
 EIGHT.forEach(function (id) {
   var b = NPC.roster[id].body, all = []; NPC.keys(id).forEach(function (k) { NPC.variants(id, k).forEach(function (v) { all.push(v.join(' / ')); }); });
