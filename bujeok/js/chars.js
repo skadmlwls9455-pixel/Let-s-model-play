@@ -484,7 +484,7 @@
     pig: function (c) {
       var p = c.p;
       /* 귀 밑동을 머리 안쪽까지 내려 그려서 (머리에 가려진다) 머리와 귀 사이가 뜨지 않게 */
-      var ear = function (k) { return shape('M' + (k * 22) + ' -48L' + (k * 37) + ' -64C' + (k * 43) + ' -75 ' + (k * 54) + ' -75 ' + (k * 53) + ' -61L' + (k * 54) + ' -38Z', p.fill, p.line, SW) + shape('M' + (k * 32) + ' -53L' + (k * 40) + ' -61C' + (k * 43) + ' -66 ' + (k * 48) + ' -66 ' + (k * 47.5) + ' -59L' + (k * 47.5) + ' -50Z', p.patch); };
+      var ear = function (k) { return shape('M' + (k * 22) + ' -48L' + (k * 37) + ' -64C' + (k * 43) + ' -75 ' + (k * 54) + ' -75 ' + (k * 52) + ' -61L' + (k * 45) + ' -28Z', p.fill, p.line, SW) + shape('M' + (k * 32) + ' -53L' + (k * 40) + ' -61C' + (k * 43) + ' -66 ' + (k * 48) + ' -66 ' + (k * 47) + ' -59L' + (k * 45) + ' -50Z', p.patch); };
       return {
         back: ear(-1) + ear(1),
         head: shape(head(0, -14, 54, 45), p.fill, p.line, SW),
