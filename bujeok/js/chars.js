@@ -124,7 +124,7 @@
     var p = c.p, k = bd.hip, s = '', f = bd.feet;
     [-1, 1].forEach(function (q) {
       var x = q * 14 * k;
-      if (f === 'hoof') s += ellipse(x, 88, 10.5, 7, p.line, p.line, SW);                        /* 발굽: 짙게 */
+      if (f === 'hoof') s += hoofFoot(x, fill, p);                                                /* 발굽: 네모난 발끝을 칠한다 */
       else if (f === 'long') s += ellipse(q * 17, 89, 15, 6.5, fill, p.line, SW);                  /* 토끼: 긴 발 */
       else if (f === 'pink') s += ellipse(x, 88, 10, 6.5, p.patch, p.line, SW);                    /* 쥐 · 원숭이: 맨발 */
       else {
@@ -133,6 +133,12 @@
       }
     });
     return s;
+  }
+
+  /* 발굽 달린 발: 네모난 다리 끝, 아래쪽만 짙게 칠한 굽 */
+  function hoofFoot(x, fill, p) {
+    return shape('M' + (x - 9) + ' 78V91Q' + (x - 9) + ' 94 ' + (x - 6) + ' 94H' + (x + 6) + 'Q' + (x + 9) + ' 94 ' + (x + 9) + ' 91V78Z', fill, p.line, SW) +
+      D.fillOnly('M' + (x - 8.5) + ' 87H' + (x + 8.5) + 'V91Q' + (x + 8.5) + ' 93.5 ' + (x + 6) + ' 93.5H' + (x - 6) + 'Q' + (x - 8.5) + ' 93.5 ' + (x - 8.5) + ' 91Z', p.line);
   }
 
   function body(c, opt) {
@@ -177,10 +183,12 @@
     if (c.animal === 'rooster') return paths.map(function (d) { return wing(d, p); }).join('');
     var bd = build(c);
     return paths.map(function (d) {
-      var n = d.match(/-?\d+(\.\d+)?/g).map(Number), ex = n[n.length - 2], ey = n[n.length - 1], tip = '';
-      if (bd.feet === 'hoof') tip = circle(ex, ey, bd.arm / 2 - 0.4, p.line);                              /* 발굽 손끝 */
-      else if (bd.hands) tip = circle(ex, ey, bd.arm / 2 + 1, p.patch, p.line, FW);                        /* 원숭이: 맨손 */
-      else if (bd.feet === 'toes') tip = line('M' + (ex - 2.5) + ' ' + (ey - 2) + 'v4M' + (ex + 2.5) + ' ' + (ey - 2) + 'v4', p.feat, FW * 0.55);   /* 발톱 자국 */
+      var n = d.match(/-?\d+(\.\d+)?/g).map(Number), ex = n[6], ey = n[7], tip = '';
+      var ang = Math.atan2(ey - n[5], ex - n[4]) * 180 / Math.PI, w = bd.arm, at = 'translate(' + ex + ' ' + ey + ') rotate(' + r(ang) + ')';
+      if (bd.feet === 'hoof') tip = D.g(shape('M-3 ' + (-w / 2) + 'H4.5Q6 ' + (-w / 2) + ' 6 ' + (-w / 2 + 1.5) + 'V' + (w / 2 - 1.5) + 'Q6 ' + (w / 2) + ' 4.5 ' + (w / 2) + 'H-3Z', p.line, p.line, SW * 0.6), at);   /* 발굽: 팔 끝을 네모나게 칠한다 */
+      else if (bd.hands) tip = circle(ex, ey, w / 2 + 1.5, p.patch, p.line, FW);                                                  /* 원숭이: 맨손 */
+      else if (bd.feet === 'toes' && c.animal === 'dragon') tip = D.g(D.fillOnly('M3 -5L10 -4L4 -1.5ZM4 -1.5L11 0L4 1.5ZM4 1.5L10 4L3 5Z', p.line), at);   /* 용: 발톱 */
+      else if (bd.feet === 'toes') tip = circle(ex, ey, w / 2 + 2.2, p.fill, p.line, SW) + D.g(line('M2 -3h4M2 3h4', p.feat, FW * 0.6), at);   /* 호랑이 · 개: 둥근 앞발 */
       return capsule(d, bd.arm, p.fill, p.line, SW) + tip;
     }).join('');
   }
@@ -493,7 +501,7 @@
   /* 양의 털 몸 */
   function woolBody(c) {
     var p = c.p;
-    return ellipse(-14, 88, 10.5, 7, p.line, p.line, SW) + ellipse(14, 88, 10.5, 7, p.line, p.line, SW) +
+    return hoofFoot(-14, p.patch, p) + hoofFoot(14, p.patch, p) +
       shape(D.scallop(0, 54, 30, 30, 10, 4, -Math.PI / 2), p.fill, p.line, SW) + ellipse(0, 61, 13, 12, p.patch, p.line, FW * 0.8);
   }
 
