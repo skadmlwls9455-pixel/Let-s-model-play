@@ -15,6 +15,8 @@
  *   8 산책 중 놀이방에서 혼자 먹기: 요리를 들고 가서 앉아 먹는 것이 끊기지 않는다 (검토 11-24)
  *   9 출발 의식 중 마당에 나갔다 바로 돌아오기: 그 뒤 산책은 다락에서 끝까지 · 9b (장면만, 때를 맞춰): 문간을 지나는 문어 위에 서지 않는다 (멀리 있으면 예전 자리)
  *   10 모델 산책 재생 (APP.importEvents) 을 마당에 있는 동안: 돌아온 시각에 저장 (한 번 · by mcp) · 미룸 · 다락에서 귀가 장면 · 두 번 적히지 않음
+ *   11 (12-09 점검 C2) 카페에서 귀가 요약을 받고 바로 마을로: 구석 쪽지는 요약이 사라진 뒤 ('돌아왔어' 둘이 같이 뜨지 않음)
+ *   12 (12-09 점검 C2) 다락에서 귀가 의식을 보다 놀이방으로: 쪽지가 떠 있는데 요약이 오면 쪽지는 요약 동안 걷혔다가 다시
  *   위키 요청은 대역 (smoke 의 routeWiki 처럼) — 두뇌가 느린 망에 묶이지 않게
  */
 'use strict';
@@ -56,6 +58,17 @@ async function invite(p) {   /* 큰 단추로 새 산책을 시작 → 출발 �
   }
   return false;
 }
+function bothSpy(p) {   /* 12-09 (점검 C2): 0.05 초마다 — '돌아왔어' 알림과 구석 쪽지가 같이 떠 있는 때를 센다 */
+  return p.evaluate(function () {
+    var B = window.__both = { both: 0, toast: 0, note: 0, at: [] };
+    setInterval(function () {
+      var t = document.getElementById('toast'), n = document.getElementById('back-note'), ts = t.classList.contains('show') && /돌아왔어/.test(t.textContent), ns = !!n && !n.hidden;
+      if (ts) B.toast++; if (ns) B.note++;
+      if (ts && ns) { B.both++; if (B.at.length < 3) B.at.push(t.textContent.trim().slice(0, 30)); }
+    }, 50);
+  });
+}
+function noteUp() { var n = document.getElementById('back-note'); return !!n && !n.hidden && !!document.getElementById('back-note-txt').textContent; }
 function cerSpy(p) { return p.evaluate(function () { window.__cers = []; window.__rets = window.__rets || []; if (!window.AUDIO || window.__spyOn) return; window.__spyOn = 1; var on0 = AUDIO.on; AUDIO.on = function (n, d) { if (n === 'ceremony' && d) window.__cers.push({ kind: d.kind, skip: !!d.skip }); if (n === 'row' && d && d.ev && d.ev.type === 'return') window.__rets.push({ later: !!d.later }); return on0.apply(this, arguments); }; }); }   /* 소리 훅을 엿본다: 의식 (kind · skip) 과 귀가 행 (later = 귀가 소리를 미룬 장면으로 넘김) */
 async function main() {
   var browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
@@ -326,6 +339,36 @@ async function main() {
   ok(e10.n === n10 + 1 && e10.mem === n10 + 1 && e10.done === n10 + 1, '기록은 하나 그대로 (두 번 적히지 않음 · ' + JSON.stringify(e10) + ')');
   ok(bag10.errors.length === 0, '페이지 오류 없음' + (bag10.errors.length ? ': ' + bag10.errors.join(' | ') : ''));
   await ctx10.close();
+
+  console.log('== 11. 카페에서 귀가 요약을 받고 바로 마을로 — 쪽지는 요약이 사라진 뒤 (12-09 점검 C2)');
+  var bag11 = { errors: [] }, ctx11 = await context(browser), c11 = await page(ctx11, bag11, '뚜루');
+  ok(await invite(c11), '산책 출발');
+  ok((await c11.evaluate(function () { return APP.goRoom('yard'); })).ok, '출발 의식 동안 마당으로');
+  await goVillage(c11);
+  await c11.evaluate(function () { return APP.goInside('cafe'); });
+  ok(await until(c11, function () { return APP.scene.inRoom() === 'cafe'; }, 40000), '카페 방에 들어갔다');
+  await bothSpy(c11);
+  ok(await until(c11, function () { return APP.homeWaiting === true; }, 150000) && await until(c11, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /돌아왔어/.test(t.textContent); }, 5000), '카페에서 돌아옴: 귀가 요약 한 장 (위 알림)');
+  await c11.evaluate(function () { return APP.goOutside(); });
+  ok(await until(c11, noteUp, 15000), '마을로 나오면 구석 쪽지');
+  var s11 = await c11.evaluate(function () { return window.__both; });
+  ok(s11.both === 0 && s11.toast > 0, '요약이 떠 있는 동안 쪽지는 기다린다 — \'돌아왔어\' 둘이 같이 뜨지 않음 (' + JSON.stringify(s11) + ')');
+  ok(bag11.errors.length === 0, '페이지 오류 없음' + (bag11.errors.length ? ': ' + bag11.errors.join(' | ') : ''));
+  await ctx11.close();
+
+  console.log('== 12. 다락에서 귀가 의식을 보다 놀이방으로 — 쪽지가 떠 있는데 요약이 오면 (12-09 점검 C2)');
+  var bag12 = { errors: [] }, ctx12 = await context(browser), c12 = await page(ctx12, bag12, '뚜루');
+  ok(await invite(c12), '산책 출발');
+  ok(await until(c12, function () { return APP.ceremony === 'return'; }, 150000), '다락에 그대로 — 귀가 의식 (걸어 들어옴)');
+  await bothSpy(c12);
+  ok((await c12.evaluate(function () { return APP.goRoom('play'); })).ok, '귀가 의식 동안 놀이방으로');
+  ok(await until(c12, noteUp, 60000), '문어가 다락 문으로 들어오자 구석 쪽지 (미루지 않은 귀가)');
+  ok(await until(c12, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /돌아왔어/.test(t.textContent); }, 60000), '포스터를 건 뒤 귀가 요약 한 장');
+  ok(await until(c12, function () { var n = document.getElementById('back-note'); return !document.getElementById('toast').classList.contains('show') && !n.hidden && !!document.getElementById('back-note-txt').textContent; }, 15000), '요약이 사라지면 쪽지가 다시');
+  var s12 = await c12.evaluate(function () { return window.__both; });
+  ok(s12.both === 0 && s12.toast > 0 && s12.note > 0, '쪽지는 요약 동안 걷힌다 — \'돌아왔어\' 둘이 같이 뜨지 않음 (' + JSON.stringify(s12) + ')');
+  ok(bag12.errors.length === 0, '페이지 오류 없음' + (bag12.errors.length ? ': ' + bag12.errors.join(' | ') : ''));
+  await ctx12.close();
 
   await browser.close();
   console.log('\n산책 중 자유: 통과 ' + passes + ' · 실패 ' + failures);

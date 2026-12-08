@@ -4305,11 +4305,19 @@ var APP = (function () {
   /* 구석 쪽지: 놀이방에 있는 동안 문어가 산책에서 돌아오면 (sceneFor 'return'). 이름 + 조사 (WORLD.strings.backNote) · 보러 가기 = 문으로 다락에.
      놀이방을 벗어나면(어느 길로든) 걷는다. 글은 보인 뒤에 넣는다 (role=status 가 읽어 준다) */
   var noteTimer = 0;
+  /* 12-09 (점검 C2): 귀가 요약 한 장 (위 알림 — walkNotice) 과 이 쪽지는 같이 뜨지 않는다 — 둘 다 '<이름>가 돌아왔어' 로 시작한다.
+     요약이 떠 있으면 쪽지는 요약이 사라진 뒤에 (카페에서 요약을 받고 바로 마을로 나오면 0.4 초 뒤 쪽지가 같이 떠서 3 초 동안 '돌아왔어' 가 둘 · 처음 0.3 초는 겹쳤다가 알림이 밑으로 튀었다).
+     쪽지가 떠 있는데 요약이 오면 (미루지 않은 귀가 — 문어가 다락 문으로 들어온 때 놀이방 · 마당이었다) 쪽지를 걷었다가 요약 뒤에 다시. 쪽지에 포커스가 있으면 걷지 않는다 */
+  var noteLater = false;
+  function walkUp() { var t = $('toast'); return !!(ANN.walk && t && t.classList.contains('show')); }
+  function noteYield() { var n = $('back-note'); if (n && !n.hidden && !n.contains(document.activeElement)) { hideBackNote(); noteLater = true; } }
+  function noteAgain() { if (!noteLater) return; noteLater = false; var w = sceneView(); if ((w === 'play' || w === 'yard') && !roomJob) noteBack(); }
   function noteBack() {
     if (!inPlay() || foreignTrip) return;   /* 11-24 (둘째 검토): 다른 탭이 기록을 바꾼 뒤 빨리 감는 옛 산책 (tripAway) 은 쪽지를 띄우지 않는다 — returnScene 의 세 자리와 homeWait 의 0.25 초 틱 모두 */
     var n = $('back-note'), t = $('back-note-txt'); if (!n || !t) return;
     var nm = S.octopus.name || '', txt = typeof STR.backNote === 'function' ? STR.backNote(nm) : (nm || '문어') + ' 돌아왔어.';
     if (!n.hidden && t.textContent === txt) return;
+    if (walkUp()) { noteLater = true; return; }   /* 12-09 (점검 C2): 요약이 사라지면 (annGone → noteAgain) */
     clearTimeout(noteTimer); t.textContent = ''; n.hidden = false; noteTopPlace(); toastRefit();
     noteTimer = setTimeout(function () {   /* 이름은 따로 (긴 이름은 css 가 줄임표로 — 쪽지가 두 줄을 넘지 않게). 읽어 주는 글은 온전한 문장 그대로 */
       if (n.hidden) return;
@@ -5726,11 +5734,11 @@ var APP = (function () {
      차례: answer 3 = 누가 골랐나 꼬리 (.lby) 가 든 줄 (미용실 결과 · 식탁) > state 2 = 상태가 바뀐 것 (귀가 · 새 포스터 · 방 · 선물 · 옷장 · 몸 색) > story 1 = 그 밖 (출발 · 집 · 물음 · 대답 …).
      열린 창 (모달) 이 있으면 띄우지 않는다 — 줄은 점 + 창을 닫을 때 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴), 귀가 요약은 창을 닫을 때로 미룬다 (#say-live 는 모달이 열린 동안 inert).
      플레이어가 방금 누른 것의 대답 (복사 · 저장 · '조개가 모자라' · '오늘은 이미 물어봤어' — toast() 를 바로 부른 것) 은 이 문을 지나지 않는다: 지금처럼 바로, 열린 창 안에 */
-  var ANN = { on: false, at: -1e9, until: -1e9, rank: 0, gap: 4000, held: null, ht: 0, miss: null, home: false, n: 0 };
+  var ANN = { on: false, at: -1e9, until: -1e9, rank: 0, gap: 4000, held: null, ht: 0, miss: null, home: false, n: 0, walk: false };   /* walk = 지금 떠 있는 것이 귀가 요약 한 장 (12-09 점검 C2 — 쪽지와 같이 뜨지 않게) */
   var ANN_RANK = { answer: 3, state: 2, story: 1 };
   var ANN_STATE = ['귀가', '방', '선물', '옷장', '몸 색'];
   var WALK_TALE = ['기웃', '기억', '포스터', '마무리', '…', '요약'];   /* P0-3 (나) 검은 목록: 산책 이야기 줄. 미용실 · 식탁 · 선물 · 방 줄은 여기 없다 — 그 꼬리 ('데모 규칙') 가 화면에 나오는 길이다 */
-  function annMark(on) { if (ANN) ANN.on = !!on; }
+  function annMark(on) { if (ANN) { ANN.on = !!on; if (!on) ANN.walk = false; } }
   function rowLab(row) { var l = row && row.querySelector('.ltool'); return l ? l.textContent : ''; }
   function rowKind(row) { return row.querySelector('.lby') ? 'answer' : ANN_STATE.indexOf(rowLab(row)) >= 0 ? 'state' : 'story'; }
   function rowSay(row) {   /* 낭독기 한 줄 (노드): 남의 글 표시 (data-raw — 모델이 쓴 말 · 위키 제목) 는 그대로 옮긴다. 12-01: 평문으로 펴면 모델 말의 이모지가 표시 없이 #say-live 에 들어갔다 (스모크 U) */
@@ -5787,9 +5795,10 @@ var APP = (function () {
     if (!wait && !again && now < ANN.until && r <= ANN.rank) wait = true;   /* 한 번에 하나 · 사이 4 s (긴 알림은 떠 있는 동안 내내) — 높은 것만 밀어낸다 */
     if (wait) { if (!isRow) annHold(kind, node); else annSay(line); return false; }
     ANN.at = now; ANN.rank = r; ANN.n++;
+    var walk = !isRow && !!(node && node.trip); if (walk) noteYield();   /* 12-09 (점검 C2): 귀가 요약 한 장이 뜨면 떠 있던 '돌아왔어' 쪽지는 요약 뒤로 (자리를 재기 전에 걷는다 — 아니면 알림이 쪽지 밑에 놓였다가 0.25 초 뒤 위로 튄다) */
     if (isRow) rowShow(node); else toast(node.msg, node.raw, node.top);
     ANN.until = now + Math.max(ANN.gap, toastMs(t));
-    annMark(true);
+    annMark(true); ANN.walk = walk;
     return true;
   }
   function annHold(kind, node) {
@@ -5804,10 +5813,10 @@ var APP = (function () {
     if (row ? !document.body.contains(h0.node) : !!(h0.node.trip && !S.trips.some(function (x) { return x.id === h0.node.trip; }))) return;   /* 그새 지워진 줄 · 바뀐 기록 (전체 초기화 · 불러오기) 의 요약은 버린다 */
     announce(h0.kind, h0.node, true);
   }
-  function annGone() { annMark(false); if (ANN && ANN.held) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 350); } }   /* 알림이 사라질 때 (스스로 뜬 것 표시도 같이 내린다) */
+  function annGone() { annMark(false); if (ANN && ANN.held) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 350); } noteAgain(); }   /* 알림이 사라질 때 (스스로 뜬 것 표시도 같이 내린다) */
   function annHide(t) {   /* 창이 열릴 때 떠 있던 스스로 뜬 알림은 걷는다 (창 안의 알림은 플레이어가 누른 것의 대답만 — 달리기 창은 빼고) */
     if (!ANN || !ANN.on || !t.classList.contains('show') || !annBlocks()) return false;
-    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); annMark(false); return true;
+    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); annMark(false); setTimeout(noteAgain, 0); return true;
   }
   function annClosed() {   /* 창이 닫힌 뒤: 붙잡아 둔 것 (귀가 요약 · 대답 줄) 은 문으로 — 그 글이 낭독기에 읽힌다 · 없으면 그 사이 못 읽힌 것 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴) */
     if (annBlocks()) return;
@@ -6794,11 +6803,15 @@ var APP = (function () {
     var tip = $('tip'); if (!full && tip && tip.classList.contains('show')) els.push(tip);   /* '데모' · 등불 설명 말풍선 (떠 있을 때만) */
     if (host) [].push.apply(els, host.querySelectorAll('.rn-top, .ct-band'));   /* 창의 위 띠: 달리기 점수 띠 · 콘테스트 간판 띠 */
     var band = els.slice();   /* 12-02 (점검 C1): 위 띠만 — 아래 칸이 막혔을 때 돌아갈 자리 */
-    ['npc-box', 'back-note'].forEach(function (id) { var e = $(id); if (e && (!full || host.contains(e))) els.push(e); });
+    ['npc-box', 'npc-tag', 'back-note'].forEach(function (id) { var e = $(id); if (e && (!full || host.contains(e))) els.push(e); });   /* 12-09 (점검 N2): 말상자 위의 이름표 ('이름 · 대본' — 상자 밖 26px) 도. 말상자는 위 알림을 피하지 않는다 (npcPlace · npcBubble) — 피하는 쪽은 이쪽 하나 */
     if (!full) [].push.apply(els, document.querySelectorAll('#scene [data-npc-avoid], #ct-world .ct-wplac'));
+    /* 12-09 (점검 N2): 말하는 마을 문어의 몸 둘레도 (npcPlace 의 '머리 둘레' 와 같은 칸, 머리 위 끝까지) — 말풍선 밑으로 비킨 알림이 말하는 문어를 가리지 않게 */
+    var spk = null;
+    if (!full && npcNow && npcNow.ln) { var me = npcWhere(npcNow.ln.id); if (me) spk = { left: me.sx - 40, right: me.sx + 40, top: Math.min(me.hy, me.sy - 50), bottom: me.sy + 40 }; }
     var h = Math.max(0, hh || 0);
     var slot = function (list) {   /* 가장 위 틈: 겹치는 것이 있으면 그 밑으로 내려 다시 본다 (위 띠도 같은 식 — 쌓인 2D 배치처럼 위 띠가 화면 위에 없으면 화면 맨 위에) */
       var rs = list.map(shown).filter(Boolean), y = 8 + topSafe(), moved = true, guard = 0;
+      if (list === els && spk && spk.right > left - 4 && spk.left < right + 4) rs.push(spk);
       while (moved && guard++ < 32) {
         moved = false;
         rs.forEach(function (r) { if (r.bottom + 8 > y && r.top - 8 < y + h) { y = r.bottom + 8; moved = true; } });
@@ -7467,10 +7480,12 @@ var APP = (function () {
         var k = e.getBoundingClientRect(); if (!k.height || !(k.right > left && k.left < left + w && k.bottom > top - 28 && k.top < top + hh)) return;
         if (k.top - hh - 8 >= floor) top = k.top - hh - 8;
       });
-      var t = $('toast'), tr = t && t.classList.contains('show') && t.parentNode === document.body ? t.getBoundingClientRect() : null;   /* 떠 있는 알림과 겹치면 그 위로 */
+      /* 떠 있는 알림과 겹치면 그 위로 — 아래 알림만. 12-09 (점검 N2): 위 알림 (.top — 문어 이야기) 은 말상자를 피해 제가 비킨다 (topClear).
+         말상자도 위 알림을 피하면 둘이 서로 밀었다 (0.25 s 마다 말풍선 ↔ 대사창 · 알림 위 ↔ 아래). 피하는 쪽은 위 알림 하나 */
+      var t = $('toast'), tr = t && t.classList.contains('show') && !t.classList.contains('top') && t.parentNode === document.body ? t.getBoundingClientRect() : null;
       if (tr && tr.height && tr.top < top + hh && tr.bottom > top) top = Math.max(floor, tr.top - hh - 16);
       /* 11-21 밤: 장면 안 카드 (꼬리표 · 영수증 — data-npc-avoid 를 단 것) 를 가리지 않는다. 아래 자리가 겹치면 장면 위쪽으로, 거기도 겹치면 아래 그대로 */
-      var cards = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid]'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });
+      var cards = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid], #ct-world .ct-wplac'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });   /* 12-09 (점검 N3): 심사 팻말 (점수판 — 심사 문어 머리 위) 도 */
       /* 11-24 (다섯째 바퀴): 말하는 문어 자리 (머리 둘레) 도 피한다 — 말상자가 그 문어를 가리지 않게 */
       if (npcNow) { var me = npcWhere(npcNow.ln.id); if (me) cards.push({ left: me.sx - 40, right: me.sx + 40, top: me.sy - 50, bottom: me.sy + 40 }); }
       /* 11-24 (넷째 점검): 공연장에선 단상 위 (1 · 2 · 3 등 자리의 머리 둘레) 도 피한다 — 결과 때 내 캐릭터를 덮지 않게 */
@@ -7524,8 +7539,10 @@ var APP = (function () {
     if (left < sL + 4 || top - 26 < floor - 28 || top + bh > vh - 4) return no();   /* floor 는 상태 줄 칸 아래 + 대사창 이름표 자리 (32) — 말풍선은 이름표 (26) 가 상태 줄 칸 4px 아래까지 */
     var rects = [].filter.call(document.querySelectorAll('#scene [data-npc-avoid]'), function (c) { return !c.hidden && c.offsetWidth > 0; }).map(function (c) { return c.getBoundingClientRect(); });
     var covered = rects.some(function (c) { return me.sx > c.left && me.sx < c.right && me.sy > c.top && me.sy < c.bottom; });   /* 문어가 카드에 가려 있다 */
+    /* 12-09 (점검 N3): 공연장 심사 팻말 (점수판 · .ct-wplac) 은 심사 문어 머리 위에 선다 — 말풍선이 그 자리에 뜨면 팻말을 가렸다. 팻말에 닿으면 대사창으로 (대사창도 팻말을 피한다) */
+    [].forEach.call(document.querySelectorAll('#ct-world .ct-wplac'), function (c) { if (!c.hidden && c.offsetWidth > 0) rects.push(c.getBoundingClientRect()); });
     ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]') && !(id === 'btn-go' && !goRect())) rects.push(e.getBoundingClientRect()); });   /* [7-U] 숨은 큰 단추는 비키지 않는다 */
-    var t = $('toast'); if (t && t.classList.contains('show') && t.parentNode === document.body) rects.push(t.getBoundingClientRect());
+    var t = $('toast'); if (t && t.classList.contains('show') && !t.classList.contains('top') && t.parentNode === document.body) rects.push(t.getBoundingClientRect());   /* 아래 알림만 — 위 알림은 말풍선을 피해 제가 비킨다 (12-09 점검 N2, npcPlace 와 같은 규칙) */
     var hitAny = rects.some(function (c) { return c.width && c.right > left && c.left < left + bw && c.bottom > top - 28 && c.top < top + bh + 10; });
     if (covered || hitAny) return no();
     box.style.setProperty('--tail-x', Math.round(Math.min(Math.max(me.hx - left, 14), bw - 14)) + 'px');

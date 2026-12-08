@@ -303,6 +303,64 @@ function box(p) {
       Object.keys(keep).forEach(function (k2) { if (keep[k2] === undefined) delete S[k2]; else S[k2] = keep[k2]; });
       return out;
     });
+    /* 12-09 (점검 N2): 말풍선이 위 알림 (문어 이야기 — .top) 자리 근처에 떠 있을 때 위 알림이 뜨면 둘이 서로 밀지 않는다.
+       예전: 위 알림은 말상자를 피해 내려가고 (topClear) · 말풍선은 위 알림을 피해 대사창으로 물러서고 · 그러면 위 알림이 도로 올라가고 … 0.25 s 마다 되풀이.
+       이제 위 알림만 비킨다 — 말풍선은 그대로, 위 알림은 한 번 자리를 잡은 뒤 가만히, 둘이 겹치지 않음 */
+    var pq = await open(browser, '?intro=0', { save: SAVE });   /* 새 쪽에서 (알림 · 말 · 장면 대역이 뒤 검사에 남지 않게) */
+    var push = await pq.evaluate(async function () {
+      [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+      var S = APP.scene, keep = { where: S.npcWhere, project: S.project, focus: S.roomFocus, home: S.roomHome }, sc = document.getElementById('scene').getBoundingClientRect();
+      var pt = { x: 180, y: 290 }, head = { x: 180, y: 250 }, box = document.getElementById('npc-box'), t = document.getElementById('toast');
+      S.npcWhere = function (id) { return id === 'clothes' ? { x: 0, y: 0, z: 0 } : null; };
+      S.project = function (x, y) { var q = y > 1 ? head : pt; return { x: q.x - sc.left, y: q.y - sc.top }; };
+      S.roomFocus = function () { return false; }; S.roomHome = function () { return true; };
+      var wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); }, R = function (e) { var r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
+      var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); };
+      /* 말풍선이 설 수 있는 가장 높은 자리 (상태 줄 칸 바로 밑) — 위 알림 자리와 겹치는 곳. 머리를 4px 씩 올려 본다 */
+      for (var hy = 300; hy >= 120; hy -= 4) { head.y = hy; pt.y = hy + 40; APP.npcSay('clothes', 'talk'); var okB = box.classList.contains('bubble'); esc(); if (!okB) { head.y = hy + 4; pt.y = hy + 44; break; } }
+      APP.npcSay('clothes', 'talk'); await wait(120);
+      var out = { headY: head.y, bubble0: box.classList.contains('bubble'), box0: R(box), flips: 0, toastMoves: 0, overlap: 0, overSpeaker: 0, samples: 0 };
+      APP.toast('뚜루가 돌아왔어 · 등불 +1 · 포스터 1 · 처음 가 본 방 2', null, true); await wait(300);   /* 위 알림이 처음 자리를 잡는 박자 (topWatch 0.25 s) */
+      var lastB = box.classList.contains('bubble'), lastT = Math.round(t.getBoundingClientRect().top);
+      for (var i = 0; i < 36; i++) {   /* 1.8 s — 알림 2.5 s 안 */
+        await wait(50);
+        if (!t.classList.contains('show')) break;
+        var bb = box.classList.contains('bubble'), tt = Math.round(t.getBoundingClientRect().top), br = R(box), tr = R(t);
+        if (bb !== lastB) out.flips++; if (Math.abs(tt - lastT) > 1) out.toastMoves++;
+        if (tr.r > br.l && tr.l < br.r && tr.b > br.t - 26 && tr.t < br.b) out.overlap++;   /* 26 = 이름표 */
+        if (tr.r > head.x - 40 && tr.l < head.x + 40 && tr.b > head.y && tr.t < pt.y + 40) out.overSpeaker++;   /* 말하는 문어 몸 (머리 위 끝 ~ 발 밑) */
+        lastB = bb; lastT = tt; out.samples++;
+      }
+      out.bubble1 = box.classList.contains('bubble'); out.toastTop = lastT; out.box1 = R(box);
+      esc();
+      Object.keys(keep).forEach(function (k2) { if (keep[k2] === undefined) delete S[k2]; else S[k2] = keep[k2]; });
+      for (var j = 0; j < 80 && t.classList.contains('show'); j++) await wait(50);   /* 알림이 제 박자로 사라질 때까지 (뒤 검사에 남지 않게) */
+      await wait(450);
+      return out;
+    });
+    ok(push.bubble0 && push.bubble1 && push.flips === 0 && push.toastMoves === 0 && push.overlap === 0 && push.overSpeaker === 0 && push.samples >= 20,
+      '12-09 (점검 N2): 말풍선과 위 알림 (두 줄 귀가 요약) 이 서로 밀지 않는다 (말풍선 그대로 · 위 알림은 말상자 · 말하는 문어를 비킨 자리에 가만히): ' + JSON.stringify(push));
+    /* 12-09 (점검 N3): 공연장 심사 — 심사 문어 머리 위의 팻말 (점수판 · #ct-world .ct-wplac) 을 말풍선 · 대사창이 가리지 않는다 */
+    var plac = await pq.evaluate(function () {
+      [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+      var S = APP.scene, keep = { where: S.npcWhere, project: S.project, focus: S.roomFocus, home: S.roomHome }, scEl = document.getElementById('scene'), sc = scEl.getBoundingClientRect();
+      var pt = { x: 180, y: 420 }, head = { x: 180, y: 380 }, box = document.getElementById('npc-box');
+      S.npcWhere = function (id) { return id === 'clothes' ? { x: 0, y: 0, z: 0 } : null; };
+      S.project = function (x, y) { var q = y > 1 ? head : pt; return { x: q.x - sc.left, y: q.y - sc.top }; };
+      S.roomFocus = function () { return false; }; S.roomHome = function () { return true; };
+      var made = !document.getElementById('ct-world'), w = document.getElementById('ct-world') || scEl.appendChild(Object.assign(document.createElement('div'), { id: 'ct-world', className: 'ct-world' }));
+      var pl = document.createElement('div'); pl.className = 'ct-wplac'; pl.style.cssText = 'transform:translate(' + (150 - sc.left) + 'px,' + (300 - sc.top) + 'px);width:60px;height:60px'; w.appendChild(pl);
+      APP.npcSay('clothes', 'talk');
+      var b = box.getBoundingClientRect(), k = pl.getBoundingClientRect();
+      var out = { bubble: box.classList.contains('bubble'), shown: !box.hidden, over: b.right > k.left && b.left < k.right && b.bottom > k.top && b.top - 26 < k.bottom, box: [Math.round(b.left), Math.round(b.top), Math.round(b.right), Math.round(b.bottom)], plac: [Math.round(k.left), Math.round(k.top), Math.round(k.right), Math.round(k.bottom)] };
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      pl.remove(); if (made) w.remove();
+      Object.keys(keep).forEach(function (k2) { if (keep[k2] === undefined) delete S[k2]; else S[k2] = keep[k2]; });
+      return out;
+    });
+    ok(plac.shown && !plac.over, '12-09 (점검 N3): 심사 팻말 (점수판) 을 말상자가 가리지 않는다 — 말풍선 자리가 팻말이면 대사창으로: ' + JSON.stringify(plac));
+    ok(pq.errs.length === 0, '12-09 (점검 N2 · N3) 쪽 오류 없음: ' + pq.errs.join(' | '));
+    await pq.context().close();
     ok(bub.reduce === true, '줄인 움직임에선 말풍선이 튀지 않는다');
     ok(bub.vis.bubble && bub.vis.tag === '시침 · 대본' && bub.vis.live === 'polite' && bub.vis.above && bub.vis.around && bub.vis.face === 'none' && bub.vis.inView, '보이는 문어는 머리 위 말풍선 (이름표 · 읽기 그대로): ' + JSON.stringify(bub.vis));
     ok(bub.off === false, '문어가 화면 밖이면 대사창');
