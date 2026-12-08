@@ -17,6 +17,7 @@
  *   10 모델 산책 재생 (APP.importEvents) 을 마당에 있는 동안: 돌아온 시각에 저장 (한 번 · by mcp) · 미룸 · 다락에서 귀가 장면 · 두 번 적히지 않음
  *   11 (12-09 점검 C2) 카페에서 귀가 요약을 받고 바로 마을로: 구석 쪽지는 요약이 사라진 뒤 ('돌아왔어' 둘이 같이 뜨지 않음)
  *   12 (12-09 점검 C2) 다락에서 귀가 의식을 보다 놀이방으로: 쪽지가 떠 있는데 요약이 오면 쪽지는 요약 동안 걷혔다가 다시
+ *   13 (12-09 점검 C2 검토) 12 처럼 쪽지가 걷힌 채 요약이 떠 있을 때 설정 창을 열면: 쪽지는 창 밑에 뜨지 않고 창을 닫을 때 다시
  *   위키 요청은 대역 (smoke 의 routeWiki 처럼) — 두뇌가 느린 망에 묶이지 않게
  */
 'use strict';
@@ -369,6 +370,20 @@ async function main() {
   ok(s12.both === 0 && s12.toast > 0 && s12.note > 0, '쪽지는 요약 동안 걷힌다 — \'돌아왔어\' 둘이 같이 뜨지 않음 (' + JSON.stringify(s12) + ')');
   ok(bag12.errors.length === 0, '페이지 오류 없음' + (bag12.errors.length ? ': ' + bag12.errors.join(' | ') : ''));
   await ctx12.close();
+
+  console.log('== 13. 요약이 떠 있는 동안 창을 열면 — 쪽지는 창이 닫힐 때 (12-09 점검 C2 검토)');
+  var bag13 = { errors: [] }, ctx13 = await context(browser), c13 = await page(ctx13, bag13, '뚜루');
+  ok(await invite(c13), '산책 출발');
+  ok(await until(c13, function () { return APP.ceremony === 'return'; }, 150000), '다락에 그대로 — 귀가 의식');
+  ok((await c13.evaluate(function () { return APP.goRoom('play'); })).ok, '귀가 의식 동안 놀이방으로');
+  ok(await until(c13, noteUp, 60000), '구석 쪽지');
+  ok(await until(c13, function () { var t = document.getElementById('toast'); return t.classList.contains('show') && /돌아왔어/.test(t.textContent) && document.getElementById('back-note').hidden; }, 60000), '귀가 요약 한 장 — 쪽지는 걷힘');
+  var d13 = await c13.evaluate(function () { document.getElementById('btn-settings').click(); return new Promise(function (res) { setTimeout(function () { res({ open: !!document.getElementById('settings-sheet').open, toast: document.getElementById('toast').classList.contains('show'), note: !document.getElementById('back-note').hidden }); }, 600); }); });
+  ok(d13.open && !d13.toast && !d13.note, '설정 창을 열면 요약은 걷히고 쪽지는 창 밑에 뜨지 않는다 — 낭독기가 못 읽는다 (' + JSON.stringify(d13) + ')');
+  await c13.keyboard.press('Escape');
+  ok(await until(c13, function () { var n = document.getElementById('back-note'); return !document.getElementById('settings-sheet').open && !n.hidden && !!document.getElementById('back-note-txt').textContent; }, 5000), '창을 닫으면 쪽지가 다시');
+  ok(bag13.errors.length === 0, '페이지 오류 없음' + (bag13.errors.length ? ': ' + bag13.errors.join(' | ') : ''));
+  await ctx13.close();
 
   await browser.close();
   console.log('\n산책 중 자유: 통과 ' + passes + ' · 실패 ' + failures);

@@ -4169,6 +4169,7 @@ var APP = (function () {
       if (roomJob === job) roomJob = null;
       r = r || { ok: false };
       syncRoomUI();
+      noteAgain();   /* 12-09 (점검 C2 검토): 문을 지나는 사이 요약이 사라졌으면 쪽지는 지금 (놀이방 · 마당일 때만) */
       if (r.ok) {   /* 들어온 문의 맞은편 단추로 포커스 (누른 단추는 숨어서 포커스가 body 로 떨어진다) — 그사이 다른 곳(설정 등)으로 옮겼으면 두고 */
         var cur = document.activeElement, b = $(to === 'attic' && fromRoom === 'yard' ? 'btn-yard' : ROOM_BACK[to]);   /* 11-15: 마당에서 돌아오면 마당 문 단추로 */
         if (b && !b.hidden && (keep || !cur || cur === document.body) && (!cur || cur === document.body || isRoomButton(cur))) focusRoomBtn(b, !!kbd);
@@ -4307,11 +4308,17 @@ var APP = (function () {
   var noteTimer = 0;
   /* 12-09 (점검 C2): 귀가 요약 한 장 (위 알림 — walkNotice) 과 이 쪽지는 같이 뜨지 않는다 — 둘 다 '<이름>가 돌아왔어' 로 시작한다.
      요약이 떠 있으면 쪽지는 요약이 사라진 뒤에 (카페에서 요약을 받고 바로 마을로 나오면 0.4 초 뒤 쪽지가 같이 떠서 3 초 동안 '돌아왔어' 가 둘 · 처음 0.3 초는 겹쳤다가 알림이 밑으로 튀었다).
-     쪽지가 떠 있는데 요약이 오면 (미루지 않은 귀가 — 문어가 다락 문으로 들어온 때 놀이방 · 마당이었다) 쪽지를 걷었다가 요약 뒤에 다시. 쪽지에 포커스가 있으면 걷지 않는다 */
+     쪽지가 떠 있는데 요약이 오면 (미루지 않은 귀가 — 문어가 다락 문으로 들어온 때 놀이방 · 마당이었다) 쪽지를 걷었다가 요약 뒤에 다시. 쪽지에 포커스가 있으면 걷지 않는다.
+     요약이 사라지는 0.15 초 (#toast 나가는 전환) 도 떠 있는 것으로 본다. 창이 열려 있으면 닫을 때 (annClosed), 방을 옮기는 중이면 옮긴 뒤 (goRoom) 에 다시 본다 — 창 밑의 쪽지는 낭독기가 못 읽는다.
+     쪽지를 걷으면 (놀이방 · 마당을 떠남 · 다른 탭의 기록) 다시 띄울 것도 잊는다 (hideBackNote) */
   var noteLater = false;
-  function walkUp() { var t = $('toast'); return !!(ANN.walk && t && t.classList.contains('show')); }
+  function walkFade() { return 160 * speed(); }
+  function walkUp() { var t = $('toast'); return !!(ANN.walk && t && t.classList.contains('show')) || performance.now() - ANN.walkOff < walkFade(); }
   function noteYield() { var n = $('back-note'); if (n && !n.hidden && !n.contains(document.activeElement)) { hideBackNote(); noteLater = true; } }
-  function noteAgain() { if (!noteLater) return; noteLater = false; var w = sceneView(); if ((w === 'play' || w === 'yard') && !roomJob) noteBack(); }
+  function noteAgain() {
+    if (!noteLater || annBlocks() || roomJob) return;
+    noteLater = false; var w = sceneView(); if (w === 'play' || w === 'yard') noteBack();
+  }
   function noteBack() {
     if (!inPlay() || foreignTrip) return;   /* 11-24 (둘째 검토): 다른 탭이 기록을 바꾼 뒤 빨리 감는 옛 산책 (tripAway) 은 쪽지를 띄우지 않는다 — returnScene 의 세 자리와 homeWait 의 0.25 초 틱 모두 */
     var n = $('back-note'), t = $('back-note-txt'); if (!n || !t) return;
@@ -4329,7 +4336,7 @@ var APP = (function () {
     }, 60);
   }
   function hideBackNote() {
-    clearTimeout(noteTimer);
+    clearTimeout(noteTimer); noteLater = false;   /* 12-09 (점검 C2 검토): 걷으면 요약 뒤에 다시 띄울 것도 잊는다 (다락에 다녀온 뒤 끝난 귀가의 쪽지가 다시 뜨지 않게) */
     var n = $('back-note'), t = $('back-note-txt');
     if (n && !n.hidden) { if (n.contains(document.activeElement)) { var d = $('btn-play-door'); if (d && !d.hidden) d.focus({ preventScroll: true }); } n.hidden = true; }
     if (t) t.textContent = '';
@@ -5734,11 +5741,11 @@ var APP = (function () {
      차례: answer 3 = 누가 골랐나 꼬리 (.lby) 가 든 줄 (미용실 결과 · 식탁) > state 2 = 상태가 바뀐 것 (귀가 · 새 포스터 · 방 · 선물 · 옷장 · 몸 색) > story 1 = 그 밖 (출발 · 집 · 물음 · 대답 …).
      열린 창 (모달) 이 있으면 띄우지 않는다 — 줄은 점 + 창을 닫을 때 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴), 귀가 요약은 창을 닫을 때로 미룬다 (#say-live 는 모달이 열린 동안 inert).
      플레이어가 방금 누른 것의 대답 (복사 · 저장 · '조개가 모자라' · '오늘은 이미 물어봤어' — toast() 를 바로 부른 것) 은 이 문을 지나지 않는다: 지금처럼 바로, 열린 창 안에 */
-  var ANN = { on: false, at: -1e9, until: -1e9, rank: 0, gap: 4000, held: null, ht: 0, miss: null, home: false, n: 0, walk: false };   /* walk = 지금 떠 있는 것이 귀가 요약 한 장 (12-09 점검 C2 — 쪽지와 같이 뜨지 않게) */
+  var ANN = { on: false, at: -1e9, until: -1e9, rank: 0, gap: 4000, held: null, ht: 0, miss: null, home: false, n: 0, walk: false, walkOff: -1e9 };   /* walk = 지금 떠 있는 것이 귀가 요약 한 장 · walkOff = 그것이 걷힌 때 (12-09 점검 C2 — 쪽지와 같이 뜨지 않게) */
   var ANN_RANK = { answer: 3, state: 2, story: 1 };
   var ANN_STATE = ['귀가', '방', '선물', '옷장', '몸 색'];
   var WALK_TALE = ['기웃', '기억', '포스터', '마무리', '…', '요약'];   /* P0-3 (나) 검은 목록: 산책 이야기 줄. 미용실 · 식탁 · 선물 · 방 줄은 여기 없다 — 그 꼬리 ('데모 규칙') 가 화면에 나오는 길이다 */
-  function annMark(on) { if (ANN) { ANN.on = !!on; if (!on) ANN.walk = false; } }
+  function annMark(on) { if (ANN) { ANN.on = !!on; if (!on && ANN.walk) { ANN.walk = false; ANN.walkOff = performance.now(); } } }
   function rowLab(row) { var l = row && row.querySelector('.ltool'); return l ? l.textContent : ''; }
   function rowKind(row) { return row.querySelector('.lby') ? 'answer' : ANN_STATE.indexOf(rowLab(row)) >= 0 ? 'state' : 'story'; }
   function rowSay(row) {   /* 낭독기 한 줄 (노드): 남의 글 표시 (data-raw — 모델이 쓴 말 · 위키 제목) 는 그대로 옮긴다. 12-01: 평문으로 펴면 모델 말의 이모지가 표시 없이 #say-live 에 들어갔다 (스모크 U) */
@@ -5813,17 +5820,17 @@ var APP = (function () {
     if (row ? !document.body.contains(h0.node) : !!(h0.node.trip && !S.trips.some(function (x) { return x.id === h0.node.trip; }))) return;   /* 그새 지워진 줄 · 바뀐 기록 (전체 초기화 · 불러오기) 의 요약은 버린다 */
     announce(h0.kind, h0.node, true);
   }
-  function annGone() { annMark(false); if (ANN && ANN.held) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 350); } noteAgain(); }   /* 알림이 사라질 때 (스스로 뜬 것 표시도 같이 내린다) */
+  function annGone() { annMark(false); if (ANN && ANN.held) { clearTimeout(ANN.ht); ANN.ht = setTimeout(annFlush, 350); } setTimeout(noteAgain, walkFade() + 20); }   /* 알림이 사라질 때 (스스로 뜬 것 표시도 같이 내린다) */
   function annHide(t) {   /* 창이 열릴 때 떠 있던 스스로 뜬 알림은 걷는다 (창 안의 알림은 플레이어가 누른 것의 대답만 — 달리기 창은 빼고) */
     if (!ANN || !ANN.on || !t.classList.contains('show') || !annBlocks()) return false;
-    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); annMark(false); setTimeout(noteAgain, 0); return true;
+    clearTimeout(toastTimer); t.classList.remove('show'); toastRow = false; toastTopOff(t); annMark(false); return true;
   }
   function annClosed() {   /* 창이 닫힌 뒤: 붙잡아 둔 것 (귀가 요약 · 대답 줄) 은 문으로 — 그 글이 낭독기에 읽힌다 · 없으면 그 사이 못 읽힌 것 낭독기 한 줄 ('뚜루가 돌아왔어.' 꼴) */
     if (annBlocks()) return;
     var line = ANN.home ? homeLine() : ANN.miss;
     ANN.home = false; ANN.miss = null;
-    if (ANN.held) { annFlush(); return; }
-    if (line) liveSet(line);
+    if (ANN.held) annFlush(); else if (line) liveSet(line);
+    noteAgain();   /* 12-09 (점검 C2 검토): 창이 열린 동안 미룬 '돌아왔어' 쪽지 (붙잡아 둔 귀가 요약이 방금 떴으면 noteBack 이 또 미룬다) */
   }
   /* 알림 길이: 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s (선물 대답 40자가 2.5 s 에 사라지고 정직 꼬리가 맨 끝이던 것). 낭독기 전용 글 (sr-only) 은 세지 않는다 */
   function toastMs(t) {
@@ -6803,7 +6810,8 @@ var APP = (function () {
     var tip = $('tip'); if (!full && tip && tip.classList.contains('show')) els.push(tip);   /* '데모' · 등불 설명 말풍선 (떠 있을 때만) */
     if (host) [].push.apply(els, host.querySelectorAll('.rn-top, .ct-band'));   /* 창의 위 띠: 달리기 점수 띠 · 콘테스트 간판 띠 */
     var band = els.slice();   /* 12-02 (점검 C1): 위 띠만 — 아래 칸이 막혔을 때 돌아갈 자리 */
-    ['npc-box', 'npc-tag', 'back-note'].forEach(function (id) { var e = $(id); if (e && (!full || host.contains(e))) els.push(e); });   /* 12-09 (점검 N2): 말상자 위의 이름표 ('이름 · 대본' — 상자 밖 26px) 도. 말상자는 위 알림을 피하지 않는다 (npcPlace · npcBubble) — 피하는 쪽은 이쪽 하나 */
+    var talk = ['npc-box', 'npc-tag', 'back-note'].map(function (id) { return $(id); }).filter(function (e) { return e && (!full || host.contains(e)); });
+    [].push.apply(els, talk);   /* 12-09 (점검 N2): 말상자 위의 이름표 ('이름 · 대본' — 상자 밖 26px) 도. 말상자는 위 알림을 피하지 않는다 (npcPlace · npcBubble) — 피하는 쪽은 이쪽 하나 */
     if (!full) [].push.apply(els, document.querySelectorAll('#scene [data-npc-avoid], #ct-world .ct-wplac'));
     /* 12-09 (점검 N2): 말하는 마을 문어의 몸 둘레도 (npcPlace 의 '머리 둘레' 와 같은 칸, 머리 위 끝까지) — 말풍선 밑으로 비킨 알림이 말하는 문어를 가리지 않게 */
     var spk = null;
@@ -6823,7 +6831,7 @@ var APP = (function () {
        그 자리가 아래 조작 (보이는 #stick · #btn-go) 에 닿으면 위 띠 바로 밑으로 돌아간다 (카드 머리 줄을 2.5 초 덮는다 — 알림은 누름을 받지 않는다) */
     if (!full) {
       var low = ['stick', 'btn-go'].map(function (id) { return shown($(id)); }).filter(Boolean);
-      if (y > vh * 0.6 || low.some(function (r) { return y + h + 8 > r.top; })) y = slot(band);   /* 화면 아래쪽 (60 % 밑) 도 — 큰 단추가 카드 동안 숨어 있어도 (U card-up) 알림은 위에 */
+      if (y > vh * 0.6 || low.some(function (r) { return y + h + 8 > r.top; })) y = slot(band.concat(talk));   /* 12-09 (점검 N2 검토): 위 띠 + 말상자 · 이름표 · 쪽지 — 위로 비킨 말상자를 덮지 않게 (말하는 문어 몸 둘레는 빼서 다시 아래로 떨어지지 않게) */   /* 화면 아래쪽 (60 % 밑) 도 — 큰 단추가 카드 동안 숨어 있어도 (U card-up) 알림은 위에 */
     }
     return Math.max(8, Math.min(y, vh - h - 8));
   }
