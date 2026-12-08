@@ -5346,7 +5346,7 @@ async function scenarioBringBack(browser) {
   /* 모션 줄이기: 날아가지 않아도 토스트 · 등불 칸 · 방 줄은 보인다 */
   var R = await run('reduce');
   var toastR = R.tl.some(function (x) { return x.k === 'tick' && /돌아왔어 · .*포스터 1/.test(x.toast); }), pipR = R.tl.some(function (x) { return x.k === 'tick' && x.pip; });   /* 12-01: 토스트 = 귀가 요약 한 장 */
-  ok(R.fly === 0 && toastR && pipR && R.roomRow.length === 1, "모션 줄이기 + 데려오기: 앨범으로 날지 않지만 토스트 · 등불 칸 · '방' 줄은 보인다 (fly " + R.fly + ')');
+  ok(R.fly === 0 && toastR && pipR && R.roomRow.length === 1, "모션 줄이기 + 데려오기: 앨범으로 날지 않지만 토스트 · 등불 칸 · '방' 줄은 보인다 (fly " + R.fly + ' · 요약 ' + toastR + ' · 등불 ' + pipR + ' · 방 줄 ' + R.roomRow.length + ' · 기록 ' + R.tl.length + ')');   /* 12-09: CI 에서 한 번 빨강 (로컬 통과) — 어느 것이 빠졌는지 보이게 */
   ok(R.dbl && R.dbl.second >= 0 && R.dbl.second < 900 && R.dbl.n === R.dbl.n0 && !R.dbl.away && R.ntrips === 1, '모션 줄이기 + 두 번 톡: 둘째 톡(버튼이 돌아온 바로 그때)은 새 산책이 되지 않는다 ' + JSON.stringify(R.dbl));
   ok(!R.bag.length, '[K 모션 줄이기] 페이지 에러 0' + (R.bag.length ? ': ' + R.bag.join(' | ') : ''));
   await R.ctx.close();

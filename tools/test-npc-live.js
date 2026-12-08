@@ -321,8 +321,8 @@ function box(p) {
       APP.npcSay('clothes', 'talk'); await wait(120);
       var out = { headY: head.y, bubble0: box.classList.contains('bubble'), box0: R(box), flips: 0, toastMoves: 0, overlap: 0, overSpeaker: 0, samples: 0 };
       APP.toast('뚜루가 돌아왔어 · 등불 +1 · 포스터 1 · 처음 가 본 방 2', null, true); await wait(300);   /* 위 알림이 처음 자리를 잡는 박자 (topWatch 0.25 s) */
-      var lastB = box.classList.contains('bubble'), lastT = Math.round(t.getBoundingClientRect().top);
-      for (var i = 0; i < 36; i++) {   /* 1.8 s — 알림 2.5 s 안 */
+      var lastB = box.classList.contains('bubble'), lastT = Math.round(t.getBoundingClientRect().top), t0 = performance.now();
+      for (var i = 0; i < 36; i++) {   /* 1.8 s — 알림 4.5 s 안. 느린 러너 (CI 소프트웨어 GL) 에선 50 ms 기다림이 1 s 가까이 늘어 알림이 먼저 사라진다 — 그때는 사라질 때까지 본다 */
         await wait(50);
         if (!t.classList.contains('show')) break;
         var bb = box.classList.contains('bubble'), tt = Math.round(t.getBoundingClientRect().top), br = R(box), tr = R(t);
@@ -331,14 +331,14 @@ function box(p) {
         if (tr.r > head.x - 40 && tr.l < head.x + 40 && tr.b > head.y && tr.t < pt.y + 40) out.overSpeaker++;   /* 말하는 문어 몸 (머리 위 끝 ~ 발 밑) */
         lastB = bb; lastT = tt; out.samples++;
       }
-      out.bubble1 = box.classList.contains('bubble'); out.toastTop = lastT; out.box1 = R(box);
+      out.bubble1 = box.classList.contains('bubble'); out.toastTop = lastT; out.box1 = R(box); out.span = Math.round(performance.now() - t0);
       esc();
       Object.keys(keep).forEach(function (k2) { if (keep[k2] === undefined) delete S[k2]; else S[k2] = keep[k2]; });
       for (var j = 0; j < 80 && t.classList.contains('show'); j++) await wait(50);   /* 알림이 제 박자로 사라질 때까지 (뒤 검사에 남지 않게) */
       await wait(450);
       return out;
     });
-    ok(push.bubble0 && push.bubble1 && push.flips === 0 && push.toastMoves === 0 && push.overlap === 0 && push.overSpeaker === 0 && push.samples >= 20,
+    ok(push.bubble0 && push.bubble1 && push.flips === 0 && push.toastMoves === 0 && push.overlap === 0 && push.overSpeaker === 0 && push.samples >= 3 && push.span >= 1500,   /* 12-09 CI: 느린 러너는 표본 4~5 개 (4 s 넘게) — 본 시간으로 */
       '12-09 (점검 N2): 말풍선과 위 알림 (두 줄 귀가 요약) 이 서로 밀지 않는다 (말풍선 그대로 · 위 알림은 말상자 · 말하는 문어를 비킨 자리에 가만히): ' + JSON.stringify(push));
     /* 12-09 (점검 N3): 공연장 심사 — 심사 문어 머리 위의 팻말 (점수판 · #ct-world .ct-wplac) 을 말풍선 · 대사창이 가리지 않는다 */
     var plac = await pq.evaluate(function () {
