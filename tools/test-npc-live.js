@@ -329,6 +329,25 @@ function box(p) {
     ok(gate.first && gate.second && gate.nextVisit, '입어 보기 줄은 들름마다 첫 번만 · 다시 들르면 다시: ' + JSON.stringify(gate));
     ok(gate.hello1 && gate.hello2, 'cafe.hello 는 그날 처음 한 번만 (다시 들어도)');
     ok(gate.talk1 && gate.talk2, '누른 문어의 한마디는 몇 번이고');
+    /* 12-09 (점검 N5): 그날 한 번은 새로고침해도 한 번 — 저장 칸 story.daySaid (덧붙이기만 · 다른 story 칸은 그대로) */
+    var saidSaved = await p.evaluate(function () { return JSON.parse(localStorage.getItem('ppolppol_v2')).user.story; });
+    ok(saidSaved.daySaid && saidSaved.daySaid.day === '2026-11-21' && saidSaved.daySaid.said['cafe cafe.hello'] === 1 && saidSaved.notices.help === '2026-11-01' && saidSaved.future[0] === 1,
+      '12-09 (점검 N5): 그날 한 번 줄은 저장에 (story.daySaid) · 쪽지 · 모르는 칸은 그대로: ' + JSON.stringify(saidSaved.daySaid));
+    /* 새로고침 = 같은 저장으로 새 쪽 (이 쪽 p 는 뒤 검사가 쓰니 그대로 둔다) */
+    var reSave = JSON.parse(JSON.stringify(SAVE)); reSave.user.story = saidSaved;
+    var pr = await open(browser, '?intro=0', { save: reSave });
+    var helloAfter = await pr.evaluate(function () {
+      [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
+      var esc = function () { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); };
+      APP.npcSay('cafe', 'cafe.hello'); var sameDay = APP.npc === null; esc();
+      APP.npcSay('cafe', 'cafe.serve', { item: '딸기 케이크' }); var other = !!APP.npc; esc();
+      window.__ppolTest.today = '2026-11-22'; APP.npcSay('cafe', 'cafe.hello'); var nextDay = !!APP.npc; esc();
+      var kept = JSON.parse(localStorage.getItem('ppolppol_v2')).user.story.daySaid;
+      return { sameDay: sameDay, other: other, nextDay: nextDay, kept: kept };
+    });
+    ok(helloAfter.sameDay && helloAfter.other && helloAfter.nextDay && helloAfter.kept.day === '2026-11-22',
+      '12-09 (점검 N5): 새로고침한 뒤에도 cafe.hello 는 그날 다시 안 나옴 (다른 줄은 그대로) · 다음 날엔 다시: ' + JSON.stringify(helloAfter));
+    await pr.context().close();
 
     /* 11-24: 집에 사는 문어 — 낮엔 처음 만남 인사 (이름표 '토리 · 대본'), 같은 날 다시 누르면 낮 말 · 저장에 만난 날 · 밤엔 '자고 있어.' 한 줄 (대사창 아님) */
     await p.evaluate(function () { window.__ppolLook = Object.assign(window.__ppolLook || {}, { hour: 12 }); });

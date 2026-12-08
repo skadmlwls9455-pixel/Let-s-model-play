@@ -7574,9 +7574,19 @@ var APP = (function () {
   }
   /* 계약 C7: APP.npcSay(id, key, vars) → Promise<boolean> (줄을 끝까지 봤으면 true · 접혔거나 보일 수 없으면 false). 갈래는 차례로 돈다 (같은 줄이 연달아 안 나오게 — 난수 없음) */
   var npcGateSt = { visit: {}, day: '', daySaid: {} };   /* 12-01 P0-6: 직원 말 줄이기 (NPC.gate) — 방에 들고 나면 visit 을 비운다 */
+  /* 12-09 (점검 N5): '그날 한 번' 줄 (cafe.hello) 은 저장 칸 S.user.story.daySaid = { day, said } 에도 둔다 — 새로고침해도 그날은 한 번.
+     덧붙이기만: 옛 저장엔 칸이 없다 = 오늘 아직 안 함. 날이 바뀌면 NPC.gate 가 비우고, 여기서 새 날로 다시 적는다. 들름마다 한 번 (visit) 은 저장하지 않는다 */
+  function npcGatePass(id, key) {
+    var day = todayKey(), sv = storyState(), sd = sv.daySaid;
+    if (npcGateSt.day !== day && sd && sd.day === day && sd.said && typeof sd.said === 'object') { npcGateSt.day = day; npcGateSt.daySaid = Object.assign({}, sd.said); }
+    var before = npcGateSt.day + '|' + Object.keys(npcGateSt.daySaid || {}).join(',');
+    if (!NPCR.gate(npcGateSt, id, key, day)) return false;
+    if (npcGateSt.day + '|' + Object.keys(npcGateSt.daySaid || {}).join(',') !== before) { sv.daySaid = { day: npcGateSt.day, said: Object.assign({}, npcGateSt.daySaid) }; save(); }
+    return true;
+  }
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
-    if (typeof NPCR.gate === 'function' && !NPCR.gate(npcGateSt, id, key, todayKey())) return Promise.resolve(false);
+    if (typeof NPCR.gate === 'function' && !npcGatePass(id, key)) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */

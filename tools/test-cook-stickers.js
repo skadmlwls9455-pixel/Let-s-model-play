@@ -158,7 +158,9 @@ check(ACTS.indexOf('quiet') < 0 && C.RULES.every(function (r) { return r.on !== 
   Object.keys(SEQS).forEach(function (id) {
     var seen = {}, bad = 0, min = 99, same = true;
     for (var n = 0; n < 200; n++) [400, 5000].forEach(function (step) {
-      function one() { var M = fresh(), t = 0; M.mount(null, { now: function () { return (t += step); } }); M.begin({ runId: id + n }); return SEQS[id].map(function (q) { return M.cue(q[0], Object.assign({}, q[1])); }); }
+      /* 12-09: 순간마다 판 id 를 같이 보낸다 — 'pick' 은 새 판을 열고 (startActs), 판 id 가 없으면 엔진이 오늘 날짜로 판 id 를 만든다.
+         그러면 이 검사가 날짜를 탄다 (11-01 ~ 02-28 120일 중 10일 꼬치 4종 — 12-09 · 12-10 · 12-24 …). 판 id 를 주면 120일 모두 같은 결과 */
+      function one() { var M = fresh(), t = 0; M.mount(null, { now: function () { return (t += step); } }); M.begin({ runId: id + n }); return SEQS[id].map(function (q) { return M.cue(q[0], Object.assign({ runId: id + n }, q[1])); }); }
       var a = one(), b = one(); if (JSON.stringify(a) !== JSON.stringify(b)) same = false;
       var got = a.filter(Boolean); min = Math.min(min, got.length);
       got.forEach(function (x) { seen[x] = true; if (FEEL.indexOf(x) >= 0) bad++; });
