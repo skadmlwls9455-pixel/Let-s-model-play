@@ -8771,10 +8771,16 @@ var SCENE3D = (function () {
     }
     listen(canvas, 'touchmove', function (e) { if (e.cancelable && (e.touches.length >= 2 || GEST.hold || GEST.mode === 'pan' || octPress() || pullAtTop(e))) e.preventDefault(); }, { passive: false });
     listen(canvas, 'contextmenu', function (e) { e.preventDefault(); });   /* 안드로이드 꾹 누르기 · 마우스 오른쪽 끌기 */
-    listen(document, 'keydown', function (e) {   /* 11-15 돌려 보기 키보드: Q = 왼쪽으로 · E = 오른쪽으로 15° (이징). 창이 열렸거나 글자 칸 · 수정키 조합 · 자동 반복이면 그대로 둔다 */
-      var k = e.code || ''; if ((k !== 'KeyQ' && k !== 'KeyE') || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !ready || st.hidden || yawHeld() || !container.isConnected || !container.offsetParent) return;
+    listen(document, 'keydown', function (e) {   /* 11-15 돌려 보기 키보드: Q = 왼쪽으로 · E = 오른쪽으로 15° (이징). 12-10: + − 줌 한 칸 · 0 가운데로 (핀치를 못 하는 사람 길 — INTERIOR_MODE §3.5 의 [🔍] [⌖] 와 같은 값). 창이 열렸거나 글자 칸 · 수정키 조합 · 자동 반복이면 그대로 둔다 */
+      var k = e.code || ''; if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || !ready || st.hidden || !container.isConnected || !container.offsetParent) return;
       if (document.querySelector('dialog[open]')) return;
       var ae = document.activeElement; if (ae && (/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName) || ae.isContentEditable)) return;
+      if (k === 'Equal' || k === 'NumpadAdd' || k === 'Minus' || k === 'NumpadSubtract' || k === 'Digit0' || k === 'Numpad0') {
+        if (k === 'Digit0' || k === 'Numpad0') { if (panOn() && !panLocked()) panTo(0, 0, 0.3, 'tween'); }
+        else { zoomFinish(); setZoom(ZOOM_STEPS[clamp(zoomStepOf(st.zoomF) + (k === 'Equal' || k === 'NumpadAdd' ? 1 : -1), 0, ZOOM_STEPS.length - 1)]); }
+        e.preventDefault(); return;
+      }
+      if ((k !== 'KeyQ' && k !== 'KeyE') || yawHeld()) return;
       var base = YAWX.kt != null ? YAWX.kt : yawDrag; YAWX.v = 0; YAWX.kt = Math.round((base + (k === 'KeyE' ? 15 : -15) * DEG) / (15 * DEG)) * 15 * DEG;
     });
     canvas.style.setProperty('-webkit-touch-callout', 'none'); canvas.style.setProperty('-webkit-user-select', 'none'); canvas.style.userSelect = 'none';   /* iOS 꾹 누르기 말풍선 없음 */

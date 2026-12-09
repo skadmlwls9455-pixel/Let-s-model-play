@@ -1210,7 +1210,7 @@ var WORLD = (function () {
   /* ---------- 기념품 (§5.7, 16종) ---------- */
   var souvenirs = {
     feather:       { name: '깃털',     emoji: '🪶', asset: 'souvenir.feather' },
-    shell:         { name: '조개',     emoji: '🐚', asset: 'souvenir.shell' },
+    shell:         { name: '조개껍데기', emoji: '🐚', asset: 'souvenir.shell' },   /* 12-10: 돈 '조개' 와 이름이 겹치지 않게 (기념품은 조개껍데기 — OWNER_DECISIONS 11-07 · PLAYER_PROGRESSION §3.1) */
     pebble:        { name: '조약돌',   emoji: '🪨', asset: 'souvenir.pebble' },
     button:        { name: '단추',     emoji: '🔘', asset: 'souvenir.button' },
     leaf:          { name: '나뭇잎',   emoji: '🍂', asset: 'souvenir.leaf' },
