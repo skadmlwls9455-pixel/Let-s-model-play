@@ -5695,19 +5695,18 @@ async function scenarioWeek(browser) {
   var s1 = await pb.evaluate(function () {
     document.dispatchEvent(new Event('visibilitychange'));   /* 탭으로 돌아옴: 앱이 새 날을 알아채는 그 길 (1분 틱과 같은 checkDay) */
     var u = JSON.parse(localStorage.getItem('ppolppol_v2')).user, b = document.getElementById('btn-bag');
-    return { shells: u.shells, seeds: u.seeds, key: u.week.key, prev: u.week.prev || null, dot: b.classList.contains('has-gift'), chip: b.textContent.trim(),
-      giftDay: u.giftDay || null, giftShells: u.giftTell && u.giftTell.day === u.giftDay ? u.giftTell.shells : 0 };
+    return { shells: u.shells, seeds: u.seeds, key: u.week.key, prev: u.week.prev || null, dot: b.classList.contains('has-gift'), chip: b.textContent.trim() };
   });
   console.log('   열어 둔 탭, 월요일:', JSON.stringify(s1));
-  /* 11-19 리드: 앱의 1분 틱 (dailyGift) 이 setDay 와 이 읽기 사이에 들 수 있다 (느린 CI 러너에서 탭이 막 1분을 넘겼을 때 — 5b21a1d) — 그러면 그날
-     선물 (조개 3 · 씨앗 1) 이 이미 들어와 있다. 그 몫만 빼고 보면 지난주 선물은 그대로 새 날을 알아챈 그 자리에서 +12 · +2 여야 한다 */
-  var dg1 = s1.giftDay === MON ? s1.giftShells : 0, ds1 = s1.giftDay === MON ? 1 : 0;
-  ok(s1.key === MON && s1.shells === 32 + dg1 && s1.seeds === 3 + ds1 && s1.prev && s1.prev.shells === 12 && !s1.dot && s1.chip === '조개 ' + (32 + dg1), '열어 둔 탭: 새 날을 알아챈 그 자리에서 조개 20 → 32 · 씨앗 1 → 3 이 새 주와 함께 저장되고 꼬리표가 «조개 ' + (32 + dg1) + '» · 점 없음으로 다시 그려진다' + (dg1 ? ' (1분 틱의 그날 선물 ' + dg1 + ' 이 먼저 들어옴)' : ''));
+  /* 12-10 (주인 '다 들어가도록'): 예전엔 이 자리에서 주간 선물만 든 찰나의 32 를 기대했다. 그날 선물 (조개 3 · 씨앗 1) 은 1분 틱 · 탭으로 돌아온 신호 · 부팅 2.5 초 타이머
+     어느 길로 먼저 들어오느냐에 따라 있어도 없어도 해서 32 · 35 로 갈렸다 (느린 러너에서 35 인데 giftTell 은 이미 알림으로 지워진 때 — run 48172306521 · 스모크 Q).
+     이제 checkDay 가 새 날을 알아챈 그 자리에서 그날 선물까지 같은 저장에 넣으므로 (js/app.js), 열어 둔 탭은 그날 처음 연 탭과 같은 수 (20 + 12 + 3 = 35 · 씨앗 1 + 2 + 1 = 4) 에 바로 선다 — 중간값이 아니라 끝 상태를 본다 */
+  ok(s1.key === MON && s1.shells === 35 && s1.seeds === 4 && s1.prev && s1.prev.shells === 12 && s1.prev.seeds === 2 && !s1.dot && s1.chip === '조개 35', '열어 둔 탭: 새 날을 알아챈 그 자리에서 조개 20 → 35 (지난주 선물 12 + 그날 선물 3) · 씨앗 1 → 4 가 새 주와 함께 저장되고 꼬리표가 «조개 35» · 점 없음으로 다시 그려진다');
   var told2 = await toldWait(pb);
   await pb.evaluate(function () { document.dispatchEvent(new Event('visibilitychange')); });
   var g2 = await bagOf(pb), s2 = await snap(pb), d2i = s2.toasts.map(function (t) { return /^오늘 선물: 조개 3 · 씨앗 1/.test(t); }).indexOf(true);
   /* 11-12: 34f77ad(66c8110)부터 탭으로 돌아온 순간 그날 선물(조개 3 · 씨앗 1)도 들어온다 — 그 알림이 먼저, 지난주 알림이 그 뒤 (예전 기대 '조개 32' 는 그날 선물이 없던 때의 것) */
-  ok(told2 && s2.told.length === 1 && s2.told[0].t === TOLD && toldOf(s2) && s2.shells === 35 && s2.seeds === 4 && d2i >= 0 && d2i < s2.toasts.indexOf(TOLD) && g2.prev === LINE, '열어 둔 탭: 알림 한 번 «' + TOLD + '» (그날 선물 알림 뒤) · 다시 불러도 조개 35 (32 + 그날 선물 3) 그대로 · 살림에 한 줄');
+  ok(told2 && s2.told.length === 1 && s2.told[0].t === TOLD && toldOf(s2) && s2.shells === 35 && s2.seeds === 4 && d2i >= 0 && d2i < s2.toasts.indexOf(TOLD) && g2.prev === LINE, '열어 둔 탭: 알림 한 번 «' + TOLD + '» (그날 선물 알림 뒤) · 다시 불러도 조개 35 (20 + 지난주 12 + 그날 3) 그대로 · 살림에 한 줄');
 
   /* 3. 넣지 않는 경우 (같은 탭에서 기록을 바꿔 가며 — 살림을 여는 톡이 주를 넘긴다): 이미 받은 주 · 네 가지만 한 주 · 주가 없는 기록 · 같은 주 */
   async function roll(user, day) { user = Object.assign({ giftDay: day || MON }, user); await setUser(pb, day || MON, user);   /* 그날 선물은 이미 받은 날로 (66c8110 의 1분 틱이 검사 도중 조개 3 을 끼워 넣지 않게) */ var g = await bagOf(pb), s = await snap(pb); await pb.waitForTimeout(900); s.late = (await snap(pb)).told.length; s.bag = g; return s; }
@@ -5836,7 +5835,7 @@ async function scenarioWeek(browser) {
   await c9.close();
 
   /* 10. 열어 둔 탭이 다음 날을 맞는다 (66c8110: 탭으로 돌아온 순간 · F3/C3): 그날 선물이 들어가고 들어온 날 기록 (user.days · '들어온 날 N일째') 이 하루 오른다 — 할 일 목록은 그대로 (11-12: '사흘 들어오기' 는 뺐다 — 주인 W4 (b)).
-     이 탭은 돌아온 그 순간만 보이고 곧 다시 가려진다 — 1분 틱(보이는 탭에서만)이 대신 주지 못하게 해서 '돌아온 순간' 의 길만 본다. 알림 줄은 보이게 된 뒤에 */
+     이 탭은 돌아온 그 순간만 보이고 곧 다시 가려진다 — 1분 틱(보이는 탭에서만)이 대신 주지 못하게 해서 '돌아온 순간' 의 길만 본다. 그 순간 탭은 보이므로 알림 줄도 그때 한 번 (12-10: 선물과 같은 저장 · 같은 자리) — 가려진 동안 안 띄우는 것은 11번이 본다 */
   var THU = '2026-11-19';
   var c10 = await ctxOf({ rec: REC(USER({ seeds: 0, days: [MON], giftDay: MON, week: Q7(['ask', 'look', 'run', 'plant', 'harvest', 'water', 'kitchen']) })), day: MON });
   await c10.addInitScript({ content: "window.__hide = false; Object.defineProperty(document, 'hidden', { get: function () { return !!window.__hide; }, configurable: true });" });
@@ -5849,8 +5848,8 @@ async function scenarioWeek(browser) {
   await pd.evaluate(function () { window.__hide = false; });
   var seen10 = await dayWait(pd), u10 = await disk(pd), r10b = await rowsOf(pd), t10a = await dayToasts(pd);
   console.log('   열어 둔 탭, 다음 날:', JSON.stringify({ rows: [r10a[3], r10b[3]], shells: u10.shells, days: u10.days, hidden: hid10.length, shown: t10a }));
-  ok(gave10 && u10.giftDay === TUE && u10.days.join() === [MON, TUE].join() && u10.shells === 23 && u10.seeds === 1 && r10a[3] === '씨앗 심기|0/1' && r10b.join() === r10a.join() && !/사흘/.test(r10b.join()) && !hid10.length && seen10 && t10a.length === 1 && t10a[0].t === '오늘 선물: 조개 3 · 씨앗 1 (들어온 날 2일째)',
-    '열어 둔 탭이 다음 날로 (날짜 훅 + 탭으로 돌아옴): 그날 선물 조개 3 · 씨앗 1 · 들어온 날 ' + u10.days.length + ' · 알림 «' + (t10a[0] && t10a[0].t) + '» 은 보일 때 한 번 · 할 일 목록은 그대로 (들어온 날로 오르는 일 없음)');
+  ok(gave10 && u10.giftDay === TUE && u10.days.join() === [MON, TUE].join() && u10.shells === 23 && u10.seeds === 1 && r10a[3] === '씨앗 심기|0/1' && r10b.join() === r10a.join() && !/사흘/.test(r10b.join()) && hid10.length === 1 && seen10 && t10a.length === 1 && t10a[0].t === '오늘 선물: 조개 3 · 씨앗 1 (들어온 날 2일째)',
+    '열어 둔 탭이 다음 날로 (날짜 훅 + 탭으로 돌아옴): 그날 선물 조개 3 · 씨앗 1 · 들어온 날 ' + u10.days.length + ' · 알림 «' + (t10a[0] && t10a[0].t) + '» 은 돌아온 그 순간 한 번 (다시 보여도 한 번) · 할 일 목록은 그대로 (들어온 날로 오르는 일 없음)');
   /* 그날 선물 알림은 떠 있는 다른 알림을 밀어내지 않는다 (F19): 다른 알림(씨앗 없음)이 뜬 채 그날 선물이 들어오면, 그 알림이 걷힌 뒤에 */
   var other = await pd.evaluate(function (d) { sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; APP.state.user.seeds = 0;
     document.getElementById('btn-bag').click(); document.getElementById('btn-plot0').click();   /* 11-15: 밭 단추는 마당에 (시트엔 없다) */ document.getElementById('bag-close').click(); var t = document.getElementById('toast').textContent; APP.dailyGift(); return t; }, WED);   /* 날짜 넘김 · 다른 알림 · 그날 선물을 한 번에 (1분 틱이 끼어들 틈 없이) */
