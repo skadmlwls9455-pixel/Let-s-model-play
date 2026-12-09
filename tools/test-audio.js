@@ -894,8 +894,7 @@ async function scenarioNew(browser, base) {
   ok((await playedSince(page, t7)).indexOf('lantern_prop_fade') >= 0, '등불 소품 나타남 → lantern_prop_fade');
   var t8 = (await st(page)).time;
   await page.evaluate(function () { AUDIO.on('toast'); });
-  await page.waitForTimeout(400);
-  ok((await playedSince(page, t8)).some(function (id) { return /^toast_/.test(id); }), '저장 실패 알림 → toast_*');
+  ok(await waitState(page, function (t0) { return AUDIO.state().played.some(function (p) { return p.t >= t0 - 0.02 && /^toast_/.test(p.id); }); }, t8, 6000), '저장 실패 알림 → toast_* (처음 받는 파일이라 조금 걸릴 수 있다)');
 
   /* 12-c. 설정 › 화면 [크게 보기] · [가운데로]: 1× → 1.41× → 2× → 1× · 가운데로는 밀린 화면을 되돌린다 */
   await ensureSettings(page);
