@@ -881,20 +881,20 @@ async function scenarioNew(browser, base) {
   ok(await page.evaluate(function () { return document.getElementById('set-voice').checked && AUDIO.state().voice === true; }), '다시 켜면 칸 · state 둘 다 켬');
   await closeSheet(page, 'settings-sheet');
 
-  /* 12-b. 그동안 조용했던 소리 넷 (audio/manifest.json 의 그룹 그대로) */
+  /* 12-b. 그동안 조용했던 소리 넷 (audio/manifest.json 의 그룹 그대로). 처음 받는 파일은 러너에서 몇 초 걸릴 수 있어 6 초까지 기다린다 */
+  function waitPlay(t0, re, ms) { return waitState(page, function (a) { return AUDIO.state().played.some(function (p) { return p.t >= a[0] - 0.02 && new RegExp(a[1]).test(p.id); }); }, [t0, re], ms || 6000); }
   var t6 = (await st(page)).time;
-  await page.evaluate(function () { AUDIO.on('step', { who: 'player' }); AUDIO.on('window_tap'); });
-  await page.waitForTimeout(600);
-  var p6 = await playedSince(page, t6);
-  ok(p6.some(function (id) { return /^step_/.test(id); }), '발소리 step_* 가 난다 (' + p6.join(',') + ')');
-  ok(p6.some(function (id) { return /^window_tap_/.test(id); }), '창문 톡 window_tap_* 가 난다');
+  await page.evaluate(function () { AUDIO.on('step', { who: 'player' }); });
+  ok(await waitPlay(t6, '^step_'), '발소리 step_* 가 난다');
+  var t6b = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('window_tap'); });
+  ok(await waitPlay(t6b, '^window_tap_'), '창문 톡 window_tap_* 가 난다');
   var t7 = (await st(page)).time;
   await page.evaluate(function () { AUDIO.on('lantern_prop'); });
-  await page.waitForTimeout(500);
-  ok((await playedSince(page, t7)).indexOf('lantern_prop_fade') >= 0, '등불 소품 나타남 → lantern_prop_fade');
+  ok(await waitPlay(t7, '^lantern_prop_fade$'), '등불 소품 나타남 → lantern_prop_fade');
   var t8 = (await st(page)).time;
   await page.evaluate(function () { AUDIO.on('toast'); });
-  ok(await waitState(page, function (t0) { return AUDIO.state().played.some(function (p) { return p.t >= t0 - 0.02 && /^toast_/.test(p.id); }); }, t8, 6000), '저장 실패 알림 → toast_* (처음 받는 파일이라 조금 걸릴 수 있다)');
+  ok(await waitPlay(t8, '^toast_'), '저장 실패 알림 → toast_*');
 
   /* 12-c. 설정 › 화면 [크게 보기] · [가운데로]: 1× → 1.41× → 2× → 1× · 가운데로는 밀린 화면을 되돌린다 */
   await ensureSettings(page);
