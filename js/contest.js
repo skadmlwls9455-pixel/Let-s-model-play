@@ -9,7 +9,7 @@
  *
  * 저장 모양 (localStorage ppolppol_v2 의 S.user 안 — 새 칸 하나, 모르는 값은 그대로 둔다):
  *   user.contest = { v: 1, weeks: { '<월요일 키>': { theme: id, days: { '<날짜 키>': {
- *     v: 1, at, theme, total, parts: [{ what, points, max }], rank: 1..4, shells, paid: boolean,
+ *     v: 1, at, theme, total, parts: [{ what, points, max }], counts: { theme, color, match }, rank: 1..4, shells, paid: boolean,
  *     look: [{ cat, id }], rivals: [{ k, color, total, parts, look: [{ cat, id }] }] } } } } }
  */
 (function (root) {
@@ -99,12 +99,13 @@
   function tagsOf(p) { return p && Array.isArray(p.tags) ? p.tags : []; }
   function score(worn, theme, seed) {
     var list = (Array.isArray(worn) ? worn : []).filter(function (p) { return isObj(p) && p.id != null; });
-    var th = 0, col = 0, dye = 0, cnt = {}, best = null, bestN = 0;
+    var th = 0, col = 0, dye = 0, cnt = {}, best = null, bestN = 0, nTheme = 0, nColor = 0;
     list.forEach(function (p) {
       var tg = tagsOf(p), n = 0;
       theme.tags.forEach(function (t) { if (tg.indexOf(t) >= 0) n++; });
+      nTheme += n;   /* 12-11: 점수는 칸마다 상한이 있지만, 센 수는 상한 없이 센 그대로 (심사가 말하는 수) */
       th += Math.min(PTS.pieceMax, n * PTS.tag);
-      if (tg.indexOf(theme.color) >= 0 || p.dye === theme.color) col += PTS.color;
+      if (tg.indexOf(theme.color) >= 0 || p.dye === theme.color) { col += PTS.color; nColor++; }
       if (p.dye === theme.color) dye = PTS.dye;
       STYLES.forEach(function (s) { if (tg.indexOf(s) >= 0) cnt[s] = (cnt[s] || 0) + 1; });
     });
@@ -120,7 +121,7 @@
       { what: 'dye', points: dye, max: PTS.dye }
     ];
     var total = parts.reduce(function (a, p) { return a + p.points; }, 0);
-    return { total: Math.max(0, Math.min(100, total)), parts: parts, tie: rng(hashSeed('contest-tie', seed))() };
+    return { total: Math.max(0, Math.min(100, total)), parts: parts, counts: { theme: nTheme, color: nColor, match: bestN }, tie: rng(hashSeed('contest-tie', seed))() };   /* counts = 심사가 세는 수 (맞은 주제 꼬리표 · 주제 색인 것 · 같은 결로 모인 것 — 상한 없음) */
   }
   function part(res, what) { var ps = (res && res.parts) || []; for (var i = 0; i < ps.length; i++) if (ps[i] && ps[i].what === what) return ps[i]; return { what: what, points: 0, max: 1 }; }
   function stars(points, max) { return Math.max(1, Math.min(3, 1 + Math.round(2 * points / Math.max(1, max)))); }
@@ -181,7 +182,7 @@
     var rv = rivals(w.key, o.catalog, w.theme, o.salt);
     var rank = 1 + rv.filter(function (r) { return r.total > mine.total; }).length;   /* 동점은 내가 앞 */
     var e = {
-      v: 1, at: typeof o.at === 'number' ? o.at : 0, theme: w.theme.id, total: mine.total, parts: mine.parts, rank: rank, shells: SHELLS[rank - 1], paid: false,
+      v: 1, at: typeof o.at === 'number' ? o.at : 0, theme: w.theme.id, total: mine.total, parts: mine.parts, counts: mine.counts, rank: rank, shells: SHELLS[rank - 1], paid: false,
       look: slim(list), rivals: rv.map(function (r) { return { k: r.k, color: r.color, total: r.total, parts: r.parts, look: slim(r.look) }; })
     };
     var W = u.contest.weeks[w.key]; if (!isObj(W)) W = u.contest.weeks[w.key] = { theme: w.theme.id, days: {} };

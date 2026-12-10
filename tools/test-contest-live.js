@@ -374,6 +374,7 @@ async function main() {
   check(['rival0', 'rival1', 'rival2'].every(function (id) { return r.pod.indexOf(id) >= 0; }) && r.me >= 1, '단상: 경쟁자 셋과 내가 등수 자리에');
   check(r.said.indexOf('clothes:contest.judge') >= 0 && r.said.indexOf('goods:contest.judge') >= 0 && r.said.indexOf('cafe:contest.judge') >= 0 && r.said.indexOf('clothes:contest.result') >= 0, '심사 대본: 셋이 한 번씩 센 수 · 결과 한 번 (' + r.said.join(' ') + ')');
   check(await page.evaluate(function () { return window.__npcSaid.filter(function (x) { return x[1] === 'contest.judge'; }).every(function (x) { return typeof x[2].n === 'number' && x[2].n >= 0; }); }), '센 수는 숫자');
+  check(await page.evaluate(function () { var e = CONTEST.today(APP.state.user, window.__ppolTest.today); if (!e || !e.counts) return false; var keys = ['theme', 'color', 'match']; return window.__npcSaid.filter(function (x) { return x[1] === 'contest.judge'; }).every(function (x, i) { return x[2].n === e.counts[keys[i]]; }); }), '12-11: 심사가 말한 수 = 기록에 적힌 수 (주제 · 색 · 어울림)');
   await shot(page, '10-live-result');
   await page.click('#ct-w-close');
   await page.evaluate(function () { APP.contestStageTap(); });
@@ -456,9 +457,13 @@ async function main() {
   check((await wcard(page)).kind === 'entry', '공연장 안에서 무대 톡 → 참가 카드');
   await page.waitForTimeout(700); await page.click('#ct-w-go');
   await page.waitForFunction(function () { return !APP.contestLive; }, null, { timeout: 30000 });
+  await page.waitForTimeout(900);   /* 12-11: 쇼가 끝나면 대기 자리로 내려오는 걸음 (대역 250 ms) 이 끝난 뒤에 잰다 */
   r = await page.evaluate(function () { return { focus: window.__sc.filter(function (c) { return c[0] === 'focus'; }).length, plac: document.querySelectorAll('#ct-world .ct-wplac').length, vis: Array.prototype.filter.call(document.querySelectorAll('#ct-world .ct-wplac'), function (p) { return p.style.visibility !== 'hidden'; }).length }; });
   check(r.focus >= 2 && r.plac === 3 && r.vis === 3, '공연장 쇼: 팻말 · 단상 때 화면을 맞춤 · 팻말 셋이 보임');
   check(await page.evaluate(function () { var c = document.getElementById('ct-wcard'); return !!c && c.classList.contains('top') && c.style.bottom === 'auto'; }), '공연장 안의 결과 카드는 장면 위쪽 (아래의 밖으로 · 단상 위 캐릭터를 안 덮게)');
+  /* 12-11 (마지막 점검: '쇼 뒤 무대 · 게시판 단추가 나갈 때까지 숨음'): 결과 카드를 닫지 않아도 내 캐릭터는 단상에서 대기 자리로 내려오고 화면도 그쪽으로 돌아온다 */
+  r = await page.evaluate(function () { var sc = window.__sc, me = sc.filter(function (c) { return c[0] === 'me'; }); return { me: me[me.length - 1] || null, n: me.length, home: sc.filter(function (c) { return c[0] === 'home'; }).length, focusLast: sc.filter(function (c) { return c[0] === 'focus'; }).slice(-1)[0] || null }; });
+  check(r.me && r.me[1] === 1 && r.me[2] === 1 && r.me[3] === 0 && (r.home >= 1 || (r.focusLast && r.focusLast[1] === 1 && r.focusLast[2] === 1)), '쇼가 끝나면 결과 카드를 닫지 않아도 대기 자리로 내려오고 화면도 돌아온다 (공연장 단추가 다시 보이게) ' + JSON.stringify(r));
   await page.evaluate(function () { window.__sc.length = 0; });
   await page.click('#ct-w-close');
   r = await page.evaluate(function () { return null; });
@@ -482,8 +487,10 @@ async function main() {
   await page.waitForFunction(function () { return !!document.getElementById('ct-w-go'); }, null, { timeout: 8000 });
   await page.waitForTimeout(700); await page.click('#ct-w-go');
   await page.waitForFunction(function () { return !APP.contestLive; }, null, { timeout: 30000 });
-  r = await page.evaluate(function () { var sc = window.__sc; return { nwalk: sc.filter(function (c) { return c[0] === 'nwalk'; }), hops: sc.filter(function (c) { return c[0] === 'place' && /^rival/.test(c[1]) && c[2] != null && c[3] === 0; }).length }; });
+  await page.waitForTimeout(900);
+  r = await page.evaluate(function () { var sc = window.__sc, me = sc.filter(function (c) { return c[0] === 'me'; }); return { nwalk: sc.filter(function (c) { return c[0] === 'nwalk'; }), hops: sc.filter(function (c) { return c[0] === 'place' && /^rival/.test(c[1]) && c[2] != null && c[3] === 0; }).length, rivNull: sc.filter(function (c) { return c[0] === 'place' && /^rival/.test(c[1]) && c[2] == null; }).length, me: me[me.length - 1] || null, home: sc.filter(function (c) { return c[0] === 'home'; }).length }; });
   check(r.nwalk.length === 3 && r.nwalk.every(function (c) { return c[2] === 4 && c[3]; }) && r.hops === 0, 'npcWalk 가 있으면 경쟁자 셋이 길 네 점을 걸음으로 (방향은 안 넘김 · 점 옮기기 없음) ' + JSON.stringify(r));
+  check(r.rivNull === 0 && r.home >= 1 && r.me && r.me[1] === 1 && r.me[2] === 1, '경쟁 문어는 쉬는 줄로 돌아가지 않고 무대 끝에서 기다린다 · 결과 카드를 닫지 않아도 내 캐릭터는 대기 자리로 (화면도 돌아옴) ' + JSON.stringify(r));
   await page.evaluate(function () { window.__sc.length = 0; }); await page.click('#ct-w-close');
   check(await page.evaluate(function () { return window.__sc.some(function (c) { return c[0] === 'home'; }) && !window.__sc.some(function (c) { return c[0] === 'focus'; }); }), '닫으면 roomHome (있을 때)');
   check(page._errs.length === 0, '오류 없음');

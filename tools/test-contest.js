@@ -128,6 +128,17 @@ section('3 채점', function () {
   var cs = C.cards(full, th);
   check(cs.length === 3 && cs.every(function (c) { return c.stars >= 1 && c.stars <= 3 && !!C.art('tag', c.icon); }), '심사 카드 셋 · 별 1~3 · 그림 있음');
   check(C.cards(empty, th).every(function (c) { return c.stars === 1; }) && cs.every(function (c) { return c.stars === 3; }), '별은 가장 낮아도 하나');
+  /* 12-11: 심사가 말하는 수는 점수 칸의 상한과 상관없이 센 그대로 (맞은 주제 꼬리표 · 주제 색인 것 · 같은 결로 모인 수) */
+  var fourColor = ['a', 'b', 'c', 'd'].map(function (k, i) { return { cat: k, id: i, tags: [th.color] }; });
+  var fc = C.score(fourColor, th, 1), fp = fc.parts.filter(function (p) { return p.what === 'color'; })[0];
+  check(fc.counts.color === 4 && fp.points === C.PTS.colorMax, '주제 색 넷: 점수 칸은 상한 ' + fp.points + ' 에서 멈추고 · 센 수는 ' + fc.counts.color);
+  var eightTheme = ['a', 'b', 'c', 'd'].map(function (k, i) { return { cat: k, id: i, tags: th.tags.slice(0, 2) }; });
+  var et = C.score(eightTheme, th, 1), tp = et.parts.filter(function (p) { return p.what === 'theme'; })[0];
+  check(et.counts.theme === 8 && tp.points === C.PTS.themeMax, '주제 꼬리표 여덟: 점수 칸은 상한 ' + tp.points + ' · 센 수는 ' + et.counts.theme);
+  var fiveSame = ['a', 'b', 'c', 'd', 'e'].map(function (k, i) { return { cat: k, id: i, tags: ['cute'] }; });
+  var fs2 = C.score(fiveSame, th, 1), mp = fs2.parts.filter(function (p) { return p.what === 'match'; })[0];
+  check(fs2.counts.match === 5 && mp.points === C.PTS.match3, '같은 결 다섯: 점수 칸은 12 · 센 수는 ' + fs2.counts.match);
+  check(empty.counts.theme === 0 && empty.counts.color === 0 && empty.counts.match === 0, '아무것도 안 맞으면 센 수 셋 다 0');
 });
 
 section('4 경쟁자', function () {
@@ -153,6 +164,7 @@ section('5 나가기', function () {
   check(best && best.rank === 1 && best.shells === 12 && best.replay === false, '꼭 맞는 차림 = 1등 · 조개 12');
   check(u.shells === 4 && u.keep === 'x', '규칙은 조개를 직접 안 건드림');
   check(best.entry.paid === false && best.entry.theme === w.theme.id && best.entry.rivals.length === 3 && best.entry.look.length === 4, '기록: 주제 · 차림 · 경쟁자 · 아직 안 줌');
+  check(JSON.stringify(best.entry.counts) === JSON.stringify(C.score(lookFor(w.theme, 4), w.theme, 0).counts) && best.entry.counts.theme >= 4 && best.entry.counts.color >= 1, '12-11: 기록에 심사가 센 수 (counts) 도 적힌다 ' + JSON.stringify(best.entry.counts));
   var again = C.enter(u, SAT, [], { catalog: cat, salt: 9, at: 2000 });
   check(again.replay === true && again.rank === 1 && again.shells === 12 && again.entry === best.entry && again.entry.at === 1000, '같은 날 다시 = 적힌 그대로 (다른 차림으로도 다시 안 뽑음)');
   check(C.today(u, SAT) === best.entry && C.today(u, SUN) === null && C.today({}, SAT) === null, 'today');
