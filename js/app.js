@@ -7854,6 +7854,7 @@ var APP = (function () {
   var CT = window.CONTEST || null, ctRun = null, ctMine = [], ctTell = null, ctOpenTold = null, ctOpenedAt = -1e9;
   var CT_STEPS = [['walk', 1, 650], ['walk', 2, 650], ['walk', 3, 650], ['walk', 4, 900], ['judge', 1, 1200], ['judge', 2, 1200], ['judge', 3, 1400], ['count', 0, 2300], ['podium', 0, 2400]];   /* [단계, 몇 번째, ms] — 모두 약 12초 */
   var CT_JUDGES = ['clothes', 'goods', 'cafe'];
+  var CT_RIVAL_END = [[-0.95, -0.15], [0, 0], [0.95, -0.15]];   /* 12-11: 경쟁 문어가 길 끝에서 비켜 서는 자리 (길 끝에 더하는 x · z) — 셋이 겹치지 않고, 단상 가까이에서 기다린다 (예전엔 쉬는 줄로 돌아가느라 무대를 가로질러 걸었다) */
   function ctApi() { var A = window.APP; return CT && sceneMode === '3d' && A && typeof A.wardrobe === 'function' ? A : null; }
   function ctCats() {   /* 꼬리표가 달린 입는 칸만 */
     var A = ctApi(), w = null; try { w = A && A.wardrobe(); } catch (e) { console.warn('[contest] wardrobe', e); }
@@ -8198,8 +8199,10 @@ var APP = (function () {
       host.appendChild(el); ctAnchor(el, j[0], (st.y || 0) + 1.1 + (i === 1 ? 0.45 : 0), j[1]);   /* 가운데 팻말은 높이 들어 셋이 안 겹치게 */
     });
   }
-  function ctJudgeN(e, i) {   /* 심사 문어가 센 수 (사실만): 맞은 주제 꼬리표 · 주제 색인 것 · 같은 느낌으로 모인 것 */
-    var ps = {}; (e.parts || []).forEach(function (p) { if (p) ps[p.what] = p; });
+  function ctJudgeN(e, i) {   /* 심사 문어가 센 수 (사실만): 맞은 주제 꼬리표 · 주제 색인 것 · 같은 느낌으로 모인 수 */
+    var c = isObj(e) && isObj(e.counts) ? e.counts : null;
+    if (c) return i === 0 ? (c.theme | 0) : i === 1 ? (c.color | 0) : (c.match | 0);   /* 12-11: 적힌 수 그대로 (점수 칸의 상한과 상관없이 — 주제 색 넷을 입으면 3 이 아니라 4) */
+    var ps = {}; (e.parts || []).forEach(function (p) { if (p) ps[p.what] = p; });   /* 옛 기록 (수 없이 적힌 것): 점수에서 되추린다 */
     if (i === 0) return ps.theme ? Math.round(ps.theme.points / CT.PTS.tag) : 0;
     if (i === 1) return ps.color ? Math.round(ps.color.points / CT.PTS.color) : 0;
     return ps.match ? (ps.match.points >= CT.PTS.match3 ? 3 : ps.match.points >= CT.PTS.match2 ? 2 : 0) : 0;
@@ -8252,10 +8255,11 @@ var APP = (function () {
     ctSayAs(CT_JUDGES[0], 'contest.start');
     (function run() {
       var seq = Promise.resolve().then(function () { return ctWaitMs(700); });
+      var endOf = function (k) { var p = st.path[st.path.length - 1] || [0, 0], o = CT_RIVAL_END[k] || [0, 0]; return [p[0] + o[0], p[1] + o[1]]; };   /* 길 끝에서 비켜 설 자리 */
       [0, 1, 2].forEach(function (k) {   /* 경쟁자 셋이 차례로 길을 지난다 */
-        if (typeof scene.npcWalk === 'function') seq = seq.then(function () { if (!live()) return; ctLiveSet(L, 'walk', k + 1); return ctWithin(ctSceneCall('npcWalk', 'rival' + k, st.path), 8000); });   /* V: 걸음으로 길을 지난다 (셋째 값은 방향 — 안 넘기면 걸어온 쪽) */
+        if (typeof scene.npcWalk === 'function') { var pts = st.path.slice(0, -1).concat([endOf(k)]); seq = seq.then(function () { if (!live()) return; ctLiveSet(L, 'walk', k + 1); return ctWithin(ctSceneCall('npcWalk', 'rival' + k, pts), 8000); }); }   /* V: 걸음으로 길을 지난다 (셋째 값은 방향 — 안 넘기면 걸어온 쪽) · 12-11: 마지막 점은 비켜 설 자리 */
         else st.path.forEach(function (pt, pi) { seq = seq.then(function () { if (!live()) return; ctLiveSet(L, 'walk', k + 1); var nx = st.path[pi + 1] || st.path[pi - 1] || pt; ctSceneCall('npcPlace', 'rival' + k, pt[0], pt[1], Math.atan2(nx[0] - pt[0], nx[1] - pt[1])); return ctWaitMs(260); }); });
-        seq = seq.then(function () { if (!live()) return; ctSceneCall('npcPlace', 'rival' + k, null); return ctWaitMs(120); });
+        seq = seq.then(function () { if (!live()) return; var e2 = endOf(k); if (typeof scene.npcWalk !== 'function') ctSceneCall('npcPlace', 'rival' + k, e2[0], e2[1], Math.PI); return ctWaitMs(120); });   /* 12-11: 쉬는 줄로 돌려보내지 않는다 — 지나온 무대 끝에서 비켜 선 채 다음 차례를 기다린다 (무대를 가로질러 되돌아 걷던 것) */
       });
       seq = seq.then(function () { if (!live()) return; ctLiveSet(L, 'walk', 4); return ctWalk(st.path, 7000); })   /* 내 차례: 걷고 · 돌고 · 선다 */
         .then(function () { if (!live()) return; ctLiveSet(L, 'pose', 0); return ctPose('twirl'); })
@@ -8271,9 +8275,22 @@ var APP = (function () {
     if (!L || ctL !== L) return;
     L.skip = true; L.done = true; ctL = null;
     var st = ctStageInfo(), host = ctHost(); if (host) { delete host.dataset.stage; delete host.dataset.n; }
-    if (st) { [0, 1, 2].forEach(function (k) { ctSceneCall('npcPlace', 'rival' + k, null); }); ctPodiumPlace(st, L.entry, true); }
+    if (st) ctPodiumPlace(st, L.entry, true);   /* 경쟁자는 무대 끝에서 단상으로 (쉬는 줄로 돌아가지 않는다) */
     ctResultCard(L.entry); ctSceneKey = null; ctTold();
+    ctStepDown();   /* 결과 카드가 떠 있어도 공연장의 단추가 보이게: 단상에서 대기 자리로 내려온다 */
     var l = $('ct-w-line'); if (l) { try { l.focus({ preventScroll: true }); } catch (e) { l.focus(); } }
+  }
+  function ctStepDown() {   /* 12-11: 쇼가 끝나면 내 캐릭터가 단상에서 대기 자리로 내려오고 화면도 그쪽으로 돌아온다.
+       화면이 단상에 머물면 공연장의 무대 · 결과판 · 밖으로 단추가 다 화면 밖이라 결과 카드를 닫을 때까지 숨는다 (마지막 점검: '쇼 뒤 무대 · 게시판 단추가 나갈 때까지 숨음') */
+    if (!ctInHall()) return;
+    var st = ctStageInfo(); if (!st || !Array.isArray(st.wait)) return;
+    var there = function () {
+      if (!ctInHall() || ctL) return;   /* 그새 다시 무대를 눌렀으면 그 쪽이 이긴다 */
+      if (typeof scene.playerPlace === 'function') ctSceneCall('playerPlace', st.wait[0], st.wait[1], 0);
+      if (typeof scene.roomHome === 'function') ctSceneCall('roomHome'); else ctFocus(st.wait[0], st.wait[1], 1.0);
+    };
+    if (typeof scene.playerWalkPath !== 'function') { there(); return; }
+    ctWalk([st.wait], 3500).then(there, there);
   }
   function ctLiveInit() {
     var hs = $('btn-hall-stage'); if (hs) hs.addEventListener('click', function () { ctStageTap(); });
