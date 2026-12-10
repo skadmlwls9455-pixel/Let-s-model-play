@@ -1095,13 +1095,14 @@ var SCENE3D = (function () {
     /* 11-15 계단 눈에 띄게 (주인 11-14 "계단이 어두울 때는 잘 안 보이는데 눈에 띄게 만들 방법 강구해줘"): 저녁·밤에만 ① 디딤판 앞 모서리의 옅은 띠 (빛을 받는 종이색 + 아주 흐린 발광 쌍둥이)
        ② 계단 자기 기둥 위 작은 초롱 (발광 유리 + 글로우 원판 — 진짜 점광은 늘리지 않는다: 방마다 점광 수가 같아야 방을 옮길 때 새 셰이더가 안 생긴다). 재질은 전부 있는 것과 같은 종류라 새 프로그램 0.
        낮·새벽엔 둘 다 숨긴다 (낮 모습 그대로). 벽이 아니라 계단 기둥에 달려 있어 어느 쪽으로 돌려 봐도 계단과 같이 보인다. edges = [x, y, z, w, h, d] 띠 상자들 · lanAt = 초롱 바닥 자리 */
-    function stairCue(parent, edges, lanAt, lowMax) {   /* 11-15 합침 (검증 V1 S2): lowMax 가 있으면 그 높이 아래 띠는 따로 (edgeLow) — 돌려 볼 때 계단이 아래 두 칸만 남게 잘려도 그 두 칸의 띠는 보인다 */
+    function stairCue(parent, edges, lanAt, lowMax, armZ) {   /* 11-15 합침 (검증 V1 S2): lowMax 가 있으면 그 높이 아래 띠는 따로 (edgeLow) — 돌려 볼 때 계단이 아래 두 칸만 남게 잘려도 그 두 칸의 띠는 보인다 */
       var lowE = lowMax == null ? [] : edges.filter(function (e) { return e[1] <= lowMax; }), highE = lowMax == null ? edges : edges.filter(function (e) { return e[1] > lowMax; });
       function edgeMesh(list) { if (!list.length) return null; var g = keep(mergeParts(list.map(function (e) { return { g: box(e[3], e[4], e[5]), m: M(e[0], e[1], e[2]), c: PAL.paper[1] }; }))); var m = new T.Mesh(g, lambert); m.castShadow = false; m.receiveShadow = true; parent.add(m); m.userData.em = emTwin(m, g); return m; }
       var edge = edgeMesh(highE), edgeLow = edgeMesh(lowE), edgeEm = edge.userData.em;
       var lan = new T.Group(); lan.position.set(lanAt[0], lanAt[1], lanAt[2]); parent.add(lan);
       var fp = [{ g: box(0.15, 0.025, 0.15), m: M(0, 0.012, 0), c: PAL.wood[1] }, { g: box(0.17, 0.03, 0.17), m: M(0, 0.235, 0), c: PAL.wood[1] }, { g: box(0.05, 0.06, 0.05), m: M(0, 0.28, 0), c: PAL.wood[1] }];
       [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(function (q) { fp.push({ g: box(0.018, 0.21, 0.018), m: M(q[0] * 0.065, 0.125, q[1] * 0.065), c: PAL.wood[1] }); });
+      if (armZ > 0) fp.push({ g: box(0.045, 0.022, armZ), m: M(0, -0.006, armZ / 2 + 0.06), c: PAL.wood[1] });   /* 초롱을 계단 기둥에 다시는 짧은 팔 (12-11: 초롱을 기둥면에서 방 쪽으로 0.16 m 비켜 세우면서 — 기둥 톱에 그냥 얹으면 허공에 뜬다) */
       var frame = new T.Mesh(keep(mergeParts(fp)), lambert); frame.castShadow = false; lan.add(frame);
       var gGeo = keep(mergeParts([{ g: box(0.115, 0.2, 0.115), m: M(0, 0.125, 0), c: PAL.amber[4] }, { g: box(0.04, 0.08, 0.04), m: M(0, 0.12, 0), c: PAL.amber[5] }]));
       var glass = new T.Mesh(gGeo, basicV); glass.castShadow = false; lan.add(glass);
@@ -1316,7 +1317,9 @@ var SCENE3D = (function () {
       /* 11-15 계단 표시: 디딤판마다 앞(+x, 오르기 시작하는 쪽) 모서리 위에 옅은 띠 (디딤판보다 4 mm 크게 — 면이 겹쳐 깜빡이지 않게) · 발치 기둥(x1, z0 — 방 쪽) 꼭대기에 초롱 */
       var ed = [];
       for (k = 0; k < n; k++) ed.push([STAIR.x1 - run * k + 0.027 - 0.025, rise * (k + 1) - 0.03, zc, 0.054, 0.056, zw - 0.092]);
-      ATTIC_CUE = stairCue(atticG, ed, [STAIR.x1, 0.86, STAIR.z0 + 0.04], KNEE + 0.12);   /* 아래 두 칸 띠는 계단 자르기 (lowMax KNEE + 0.12) 와 같이 남는다 */
+      ATTIC_CUE = stairCue(atticG, ed, [STAIR.x1, 0.86, STAIR.z0 - 0.12], KNEE + 0.12, 0.20);   /* 아래 두 칸 띠는 계단 자르기 (lowMax KNEE + 0.12) 와 같이 남는다.
+         12-11 (주인 12-09: "밤 다락 계단: 45° 에서 기둥 초롱이 기둥 뒤로 간다"): 예전 자리는 난간 · 옆판과 같은 z 판 (z0 + 0.04) 이라, 그 판을 비스듬히 보는 각 (180° ~ 225°) 에서 난간 · 기둥이 초롱 앞을 가로질렀다 — 225° 는 12 자리 전부 가림, 180° 는 1 자리.
+         방 쪽으로 0.16 m 띄우고 짧은 팔 (0.20 m) 로 기둥에 다시니 여덟 각 모두 초롱 앞이 트인다 (tools/test-stair-cue.js S2). 계단이 아래 두 칸만 남게 잘리는 각 (270° · 315°) 에선 예전처럼 같이 숨는다 */
     })();
     /* 창: 턱·틀·살 */
     parts.push({ g: box(0.5, 0.08, WIN.z1 - WIN.z0 + 0.5), m: M(-R + 0.22, WIN.y0, (WIN.z0 + WIN.z1) / 2), c: W[2] });                                 /* 창턱 */
@@ -10044,6 +10047,12 @@ var SCENE3D = (function () {
       /* [7-U] */
       vista: function () { return { on: VST.on, shown: post.uniforms.uVista.value === 1, w: VST.w, h: VST.h, key: VST.key, frame: VST.frame, paints: VST.paints, off: post.uniforms.uVistaOff.value.x - VST.M }; },
       setCovered: setCovered, covered: function () { return !!st.covered; }, clock: function () { return { time: time, frames: frameNo, draws: drawN }; },
+      probe: function (x, y, z) {   /* 검사용 (tools/test-stair-cue.js): 그 자리에서 카메라 쪽으로 광선을 쏘아 앞을 막는 것을 차례로 돌려준다 — 이름 · 거리 · 자리. 보이지 않는 것 (자른 벽 · 차폐 · colorWrite 끔) 은 뺀다 */
+        var g = groupOf(PLACE.vis), p = new T.Vector3(+x || 0, +y || 0, +z || 0); if (g) p.add(g.position);
+        var d = new T.Vector3().subVectors(p, camera.position).normalize(), hits = new T.Raycaster(camera.position, d).intersectObjects(scene.children, true);
+        return { p: p.toArray(), hits: hits.filter(function (h) { var up = h.object, shown = true; for (; up; up = up.parent) if (!up.visible) shown = false; return shown && !(h.object.material && h.object.material.colorWrite === false); }).slice(0, 5).map(function (h) { return { d: +h.distance.toFixed(3), name: h.object.name || (h.object.parent && h.object.parent.name) || '' }; }) };
+      },
+      stairCue: function () { return ATTIC_CUE && ATTIC_CUE.lan ? { pos: ATTIC_CUE.lan.position.toArray(), k: ATTIC_CUE.k, on: ATTIC_CUE.lan.visible && ATTIC_CUE.lan.layers.mask !== 0 } : null; },   /* 다락 계단 표시 (초롱 · 디딤판 띠) — 초롱 자리 · 밤 정도 · 지금 그려지나 (계단 자르기로 층이 비면 false, 검사용) */
 
       spotRect: function (id) { var s = spotInfo(id); if (!s || s.mode !== 'over') return s; var r = container.getBoundingClientRect(); s.client = { x: r.left + s.x, y: r.top + s.y, w: s.w, h: s.h }; return s; },
       doorAnchors: JSON.parse(JSON.stringify(DOOR_ANCHORS)),
