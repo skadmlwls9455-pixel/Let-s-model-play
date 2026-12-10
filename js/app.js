@@ -6095,7 +6095,7 @@ var APP = (function () {
      칩 그림은 16×16 을 여기서 캔버스에 찍는다 (그림 파일 · 목록을 늘리지 않는다): 집 · 마을 문 · 파도 */
   var TRAVEL_PAL = { o: '#341c27', r: '#b04a3c', R: '#7a2c2c', w: '#efe3c8', b: '#6fa8c8', d: '#8a5a3c', g: '#7aa04c', p: '#8a5a3c', t: '#a8a29a', f: '#fbf6ea', B: '#3a6f9a', s: '#c8ac7c' };
   var TRAVEL_ART = { home: ['................', '.......oo.......', '......orro......', '.....orrrro.....', '....orrrrrro....', '...orrrrrrrro...', '..orrrrrrrrrro..', '.oRRRRRRRRRRRRo.', '..owwwwwwwwwwo..', '..owbbwwwdddwo..', '..owbbwwwdddwo..', '..owwwwwwdddwo..', '..owwwwwwdddwo..', '..oooooooooooo..', '.gggggggggggggg.', '................'], village: ['................', '................', '....oo..........', '...orro...oo....', '..orrrro.obbo...', '.oRRRRRRobbbbo..', '..owwwwooBBBBBo.', '..owbbwo.owwwwo.', '..owbbwo.owbwwo.', '..owwwwo.owwwdo.', '..owddwo.owwwdo.', '..owddwo.owwwdo.', '..ooooooooooooo.', '.tttttttttttttt.', '.gggggggggggggg.', '................'], beach: ['................', '................', '......oooo......', '....oofffoo.....', '...offbbbbfo....', '..ofbbbbfbbfo...', '..ofbbfoofbbo...', '..ofbfo.ofbbfo..', '...oo...ofbbbfo.', '........ofbbbbo.', 'oo.....offbbbbfo', 'bfoo.oofbbbbbbbb', 'bbffofbbbbbbbbbb', 'BBBBBBBBBBBBBBBB', 'ssssssssssssssss', '................'] };
-  var TRAVEL_SIGN = ['home', 'village', 'beach'], travelBound = false, travelOpener = null, travelKbd = false, travelPicked = false, travelJob = null;
+  var TRAVEL_SIGN = ['home', 'village', 'beach'], travelBound = false, travelOpener = null, travelKbd = false, travelPicked = false, travelJob = null, travelTap = null;   /* travelTap = 손가락이 마지막으로 떨어진 자리 (터치 보정이 click 의 자리를 옮겨 놓아 따로 기억한다) */
   function goPlace(place, kbd) {   /* 'home' | 'village' | 'beach' → Promise<boolean>: 마당 (바깥) 에 있을 때만 · 화면을 잠깐 덮고 그곳의 표지판 곁에 선다 */
     if (!scene || sceneMode !== '3d' || typeof scene.goPlace !== 'function' || TRAVEL_SIGN.indexOf(place) < 0 || roomNow() !== 'yard' || roomJob || travelJob || furnMode) return Promise.resolve(false);
     hideTip();
@@ -6130,16 +6130,32 @@ var APP = (function () {
     if (!travelBound) {
       travelBound = true;
       d.addEventListener('click', function (e) {
-        var b = e.target && e.target.closest ? e.target.closest('button[data-place]') : null;
-        if (!b) {   /* 칩 밖 톡 = 닫기 (표지판 자리의 톡은 두 번 누른 둘째 톡이라 닫지 않는다) */
-          if (!(e.target === d || (e.target && e.target.classList && e.target.classList.contains('dp-row')))) return;
-          var op = travelOpener, r = op && !op.hidden ? op.getBoundingClientRect() : null;
-          if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+        /* 12-11 (트랙 C, 6차 점검의 '칩 사이 틈을 손가락으로 톡 하면 옆 칩이 열린다'): 크롬 터치 보정은 칩 사이 16 px 틈에 떨어진 톡을
+           가까운 칩으로 옮겨 붙인다 — click 의 e.target 뿐 아니라 clientX · clientY 까지 그 칩 안으로 옮긴다 (pointerup 은 손가락 자리 그대로:
+           틈 180 px → click 189 px). 그래서 칩은 click 의 자리가 아니라 방금 떨어진 손가락 자리로 고른다.
+           키보드 · 화면 낭독기 (detail 0) 는 손가락 자리가 없으니 e.target 그대로 */
+        var k = kbdClick(e), pt = (!k && travelTap && performance.now() - travelTap.t < 1500) ? travelTap : null;
+        travelTap = null;
+        var b = pt ? null : (e.target && e.target.closest ? e.target.closest('button[data-place]') : null);
+        if (pt) {
+          var chips = d.querySelectorAll('button[data-place]');
+          for (var i = 0; i < chips.length; i++) {
+            var q = chips[i]; if (q.hidden) continue;
+            var qr = q.getBoundingClientRect();
+            if (pt.x >= qr.left && pt.x <= qr.right && pt.y >= qr.top && pt.y <= qr.bottom) { b = q; break; }
+          }
+        }
+        if (!b) {   /* 칩 밖 톡 (틈 포함) = 닫기 (표지판 자리의 톡은 두 번 누른 둘째 톡이라 닫지 않는다) */
+          var op = travelOpener, orc = op && !op.hidden ? op.getBoundingClientRect() : null, px = pt ? pt.x : e.clientX, py = pt ? pt.y : e.clientY;
+          if (orc && px >= orc.left && px <= orc.right && py >= orc.top && py <= orc.bottom) return;
           travelKbd = false; d.close(); return;
         }
-        var k = kbdClick(e); travelKbd = k; travelPicked = true; d.close();
+        travelKbd = k; travelPicked = true; d.close();
         goPlace(b.getAttribute('data-place'), k);
       });
+      /* 손가락이 떨어진 자리 (터치 보정 뒤에도 그대로) — click 보다 먼저 온다 */
+      d.addEventListener('pointerup', function (e) { travelTap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+      d.addEventListener('pointercancel', function () { travelTap = null; }, true);
       d.addEventListener('cancel', function () { travelKbd = true; });
       d.addEventListener('close', function () {
         var op = travelOpener; window.removeEventListener('resize', travelFit);
