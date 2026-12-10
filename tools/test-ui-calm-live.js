@@ -8,7 +8,9 @@
  *       ④ 부엌 창을 연 채 산책 → 창 안 산책 알림 0 · 닫을 때 낭독기 한 줄 · 다락에서 귀가 장면 뒤 귀가 요약 한 장
  *       ⑤ 미용실에서 물은 뒤 #toast 글에 '데모 규칙' 한 번 (미용실 결과 줄의 정직 꼬리가 화면에 나오는 길은 새 줄 알림 하나뿐)
  *       ⑥ 윗줄 아이콘 넷 · 주말 콘테스트 포스터의 누르는 곳 44 이상 (::before 포함) — 320 · 360 · 412 폭
- *       ⑦ 알림 길이 — 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s */
+ *       ⑦ 알림 길이 — 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s
+ *       ⑧ 글자 바닥 (12-11 트랙 C): 픽셀 글꼴을 끈 상태에서 보이는 글자는 어느 화면 · 쪽에서도 16 px 밑으로 안 간다
+ *          (HUD · 설정 · 기록 · 앨범 · 옷장 · 가게 둘 · 콘테스트 · 카페 · credits.html · cook.html — 11-23 점검의 11~15 px 자리) */
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -208,9 +210,81 @@ async function hits(browser) {
   await ctx.close();
 }
 
+/* ⑧ 글자 바닥: 보이는 글자가 16 px 밑이면 모은다 (화면 낭독기 전용 · svg · 그림 속 글은 뺀다 — app.js FF 와 같은 범위) */
+const SMALL_TEXT = `(() => {
+  const out = [];
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('.sr-only, [data-ff-skip]') || el.namespaceURI !== 'http://www.w3.org/1999/xhtml') continue;
+    let txt = '';
+    for (let c = el.firstChild; c; c = c.nextSibling) if (c.nodeType === 3 && /\\S/.test(c.nodeValue)) txt += c.nodeValue;
+    txt = txt.trim(); if (!txt) continue;
+    const r = el.getBoundingClientRect(); if (r.width < 1 || r.height < 1) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || +cs.opacity < 0.05) continue;
+    const fs = parseFloat(cs.fontSize);
+    if (fs < 15.99) out.push(Math.round(fs * 100) / 100 + 'px ' + el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (typeof el.className === 'string' && el.className.trim() ? '.' + el.className.trim().split(/\\s+/)[0] : '') + ' "' + txt.slice(0, 18) + '"');
+  }
+  return out;
+})()`;
+async function fonts(browser) {
+  console.log('== ⑧ 글자 바닥 (픽셀 글꼴 끔 · 360×740 · 배율 2)');
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  const seed = JSON.stringify(rec()).replace('"pixelFont":true', '"pixelFont":false');
+  const page = await ctx.newPage();
+  page.on('pageerror', e => { fail++; console.log('  PAGEERROR ' + e.message); });
+  await page.addInitScript({ content: "window.__ppolAwakeMs = 0; if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(seed) + "); } window.__ppolTest = Object.assign(window.__ppolTest || {}, { today: '" + DAY + "', forceKind: 'out' }); window.__ppolLook = { hour: 13, weather: 'clear' }; " });
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0');
+  await page.waitForSelector('#btn-go:not(.away)', { timeout: 30000 });
+  await page.waitForFunction(() => window.APP && !APP.goResting, null, { timeout: 30000 });
+  await page.waitForTimeout(900);
+  ok(await page.evaluate(() => document.documentElement.getAttribute('data-font')) !== 'pixel', '픽셀 글꼴 끈 상태 (data-font 가 pixel 이 아니다)');
+  const floor = () => page.evaluate(() => { const f = APP.fontFloor || {}; return { on: f.on, raised: f.raised }; });
+  const seen = [];
+  async function look(name) {
+    await page.waitForTimeout(450);
+    const small = await page.evaluate(SMALL_TEXT);
+    if (small.length) seen.push(name + ': ' + small.slice(0, 6).join(' | ') + (small.length > 6 ? ' …' : ''));
+    return small.length;
+  }
+  const screens = [
+    ['HUD', null],
+    ['설정', () => page.evaluate(() => APP.openSettings())],
+    ['기록', () => page.evaluate(() => APP.openLog())],
+    ['앨범', () => page.evaluate(() => APP.openAlbum())],
+    ['옷장', () => page.evaluate(() => APP.openLook())],
+    ['가게 (옷)', () => page.evaluate(() => APP.openShop('clothes'))],
+    ['가게 (잡화)', () => page.evaluate(() => APP.openShop('goods'))],
+    ['콘테스트', () => page.evaluate(() => APP.openContest())],
+    ['카페', () => page.evaluate(() => APP.openCafe())]
+  ];
+  for (const [name, open] of screens) {
+    if (open) await open();
+    const n = await look(name);
+    const f = await floor();
+    ok(n === 0, name + ': 16 px 밑 글자 ' + n + ' (글자 바닥 ' + (f.on ? '켜짐 · ' + f.raised + '곳 올림' : '꺼짐') + ')');
+    await page.evaluate(() => { for (const d of document.querySelectorAll('dialog[open]')) { try { d.close(); } catch (e) {} } });
+  }
+  await ctx.close();
+  /* 앱 밖 쪽 둘: credits.html (돌아가기 · 만든 것들) · cook.html — 글자 바닥 (app.js FF) 이 없는 쪽이라 css 가 스스로 16 px 이어야 한다 */
+  for (const [tag, file, wait] of [['credits.html', 'credits.html', 1200], ['cook.html', 'cook.html', 2500]]) {
+    const c2 = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR' });
+    const p2 = await c2.newPage();
+    p2.on('pageerror', e => { fail++; console.log('  PAGEERROR ' + tag + ': ' + e.message); });
+    await p2.addInitScript({ content: "try { localStorage.setItem('ppolppol_v2', " + JSON.stringify(seed) + "); } catch (e) {}" });
+    await p2.goto('file://' + ROOT + '/' + file);
+    await p2.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve())).catch(() => {});
+    await p2.waitForTimeout(wait);
+    const small = await p2.evaluate(SMALL_TEXT);
+    if (small.length) seen.push(tag + ': ' + small.slice(0, 6).join(' | '));
+    ok(small.length === 0, tag + ': 16 px 밑 글자 ' + small.length + (small.length ? ' — ' + small[0] : ''));
+    await c2.close();
+  }
+  if (seen.length) console.log('  16 px 밑: ' + seen.join(' ／ '));
+}
+
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
-  for (const [k, run] of [['z', zones], ['w', walkCount], ['k', kitchenWalk], ['s', salon], ['h', hits]]) {   /* ONLY=zwksh 로 골라 돌린다 */
+  for (const [k, run] of [['z', zones], ['w', walkCount], ['k', kitchenWalk], ['s', salon], ['h', hits], ['f', fonts]]) {   /* ONLY=zwkshf 로 골라 돌린다 */
     if (process.env.ONLY && process.env.ONLY.indexOf(k) < 0) continue;
     try { await run(browser); } catch (e) { fail++; console.log('  ERROR ' + String(e && e.message || e).split('\n')[0]); }
   }
