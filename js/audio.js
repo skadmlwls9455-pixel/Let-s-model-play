@@ -50,21 +50,21 @@ var AUDIO = (function () {
     door_creak_close: { dur: 0.28, rate: [120, 90, 32], knee: 0.5, lean: 1.2, lpf: 2800, rel: -15 }     /* 닫기: 짧게 느려지며 (아직 앱이 부르지 않는다) */
   };
   var CREAK_RES = [[440, 7, 0.35], [587.33, 9, 1], [880, 8, 0.6]];   /* 공명 A4 · D5 · A5 = F 펜타토닉 안 (Hz, Q, 크기) */
-  var pref = { on: false, music: 0.8, sfx: 0.8 };
+  var pref = { on: false, music: 0.8, sfx: 0.8, voice: true };   /* voice = 말풍선 목소리(음절)만 따로 끄기 (설정 › 소리 › '말풍선 목소리') — 효과음은 그대로 */
   var vol = { bgm: 0.8, amb: 0.8, sfx_event: 0.8, sfx_ui: 0.8, voice: 0.8 };
   function num(x) { return typeof x === 'number' && isFinite(x); }
   function c01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   function loadPref() {
     try {
       var o = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (o && typeof o === 'object') { pref.on = o.on === true; if (num(o.music)) pref.music = c01(o.music); if (num(o.sfx)) pref.sfx = c01(o.sfx); }
+      if (o && typeof o === 'object') { pref.on = o.on === true; if (num(o.music)) pref.music = c01(o.music); if (num(o.sfx)) pref.sfx = c01(o.sfx); pref.voice = o.voice !== false; }   /* 없던 저장은 켜짐 (예전과 같은 소리) */
     } catch (e) { /* 저장소 없음: 기본값 (꺼짐) */ }
   }
   /* pageOn: init({ on: true }) (cook.html ?sound=1) 이 이 페이지에서만 켠 것 — 저장된 설정(본 게임과 같이 쓰는 'ppolppol_audio')의 on 은 그대로 둔다.
      링크 하나로 게임 전체의 소리가 켜져 저장되면 안 된다 (소리는 꺼진 채 시작, 켜는 건 설정 › 소리 › 켜기 뿐) */
   var pageOn = false;
   function savePref() { try { localStorage.setItem(KEY, JSON.stringify(pageOn ? { on: false, music: pref.music, sfx: pref.sfx } : pref)); } catch (e) { /* noop */ } }
-  function syncVol() { vol.bgm = vol.amb = pref.music; vol.sfx_event = vol.sfx_ui = vol.voice = pref.sfx; }
+  function syncVol() { vol.bgm = vol.amb = pref.music; vol.sfx_event = vol.sfx_ui = pref.sfx; vol.voice = pref.voice === false ? 0 : pref.sfx; }   /* 목소리를 끄면 음절만 0 (효과음 슬라이더 값은 그대로 기억) */
   var warned = false;
   function warn(msg, e) { if (warned) return; warned = true; try { console.warn('[audio] ' + msg + ' — 소리 없이 계속해', (e && (e.message || e.name)) || ''); } catch (x) { /* noop */ } }
   function noop() {}
@@ -100,6 +100,7 @@ var AUDIO = (function () {
   var pend = null, rest = null, started = false, starting = false, inited = false, armed = false, btn = null, noteEl = null, toldFile = false;   /* btn · noteEl = 지금 설정 시트의 '켜기' 체크 칸 · 안내 줄 (시트를 열 때마다 새로 그린다) */
   var band = bandOf(null), wx = 'rain', season = seasonOf(), lantern = 0;
   var played = [], lastAt = {}, lastPick = {}, shots = [], live = [], evQ = [], evEnd = 0, evP = Promise.resolve(0), pauseUntil = 0;
+  var voiceBtn = null;   /* 설정 › 소리 › '말풍선 목소리' 체크 칸 (시트를 열 때마다 새로 그린다) */
   var duckInfo = { db: 0, until: 0, lastDb: 0, lastAt: -1 };
   var returnAt = -99, moodAt = -99, lastSpeak = -99, lastSnore = -99, petN = 0, petT = -99;
   var tickTimer = null, lullTimer = null, pauseTimer = null;
@@ -728,6 +729,7 @@ var AUDIO = (function () {
   var PEEK_GAIN = { read: 0.45, builtin: 0.7 };   /* 읽음(-4 dB 설정)이 다른 결과음보다 6~8 dB 컸다 → 약 -7 dB / 책장 메모 약 -3 dB */
   var KIND_MOOD = { shout: '폴짝', happy: '우쭐', calm: '덤덤', whisper: '덤덤', sleep: '졸림', sleepy: '졸림' };
   function speak(text, mood, gain) {
+    if (pref.voice === false) return;   /* 설정 › 소리 › '말풍선 목소리' 끔 — 음절을 아예 걸지 않는다 (파일도 안 받는다) */
     var set = VSET[mood] || VSET['보통'], notes = set[0], gap = set[1] / 1000;
     var syl = (text.match(/[\uAC00-\uD7A3]/g) || []).length;
     var seq = [], off = 0, k = 0;
@@ -1216,6 +1218,12 @@ var AUDIO = (function () {
         case 'lantern': onLantern(d); break;
         case 'busy': onBusy(d); break;
         case 'door': onDoor(d); break;
+        /* 12-10: 그동안 조용했던 소리 넷을 이었다 (audio/manifest.json 의 map.interaction.walk_step · window_tap · events.lantern_prop · toast).
+           간격 · 겹침은 play 가 manifest 의 min_gap_ms 로 막는다 (발소리 60 ms · 창문 90 ms · 소품 300 ms · 알림 500 ms) */
+        case 'step': if (active() && !gs.skipping) play('step', { gain: 0.5 }); break;   /* 내 캐릭터 한 걸음 (app.js playerStep) */
+        case 'window_tap': if (active()) play('window_tap'); break;   /* 창문 톡 — 문어가 창가로 걸어갈 때 */
+        case 'lantern_prop': if (active()) play('lantern_prop_fade', { always: true }); break;   /* 귀가 연출에서 새 등불 소품이 200 ms 뒤 나타날 때 */
+        case 'toast': if (active()) play('toast'); break;   /* 저장이 안 됐을 때 한 번 (조용한 경고) */
         case 'cook': onCook(d); break;   /* 부엌 (js/cook.js) — 진짜 녹음 층 foley/ */
         case 'room_sheet': case 'settings_sheet': roomSheet(d.frag); break;   /* 소리 칸은 이제 설정 시트에 있다 (방 보기는 11-07 에 없앴다 — 옛 이름도 받는다) */
         default: break;
@@ -1359,6 +1367,7 @@ var AUDIO = (function () {
   function isLit() { return pref.on && (!!reason || starting || !armed); }
   function paint() {
     if (btn) btn.checked = isLit();
+    if (voiceBtn) voiceBtn.checked = pref.voice !== false;
     if (noteEl) { var t = noteText(); noteEl.textContent = t; noteEl.hidden = !t; }
   }
   /* '켜기' 체크 칸을 바꿨다 (톡 · Space · 글자 톡). 체크 표시는 브라우저가 이미 뒤집었지만 늘 paint() 로 실제 상태에 맞춘다 */
@@ -1378,6 +1387,23 @@ var AUDIO = (function () {
     var row = el('label', { class: 'set', id: 'set-sound-row' });
     row.appendChild(el('span', { id: 'set-sound-lbl' }, '켜기')); row.appendChild(inp);
     return row;
+  }
+  /* 말풍선 목소리만 끄는 줄 (12-10): 문어 말풍선의 음절 소리(voice 버스)만 0 이 된다 — 음악 · 효과음 슬라이더 값은 그대로 기억한다.
+     소리 칸의 다른 줄과 같은 모양 (label.set + checkbox) · 보이는 글자 '말풍선 목소리' · 화면 낭독기 이름도 같은 글자 */
+  function voiceRow() {
+    var inp = el('input', { type: 'checkbox', id: 'set-voice' });
+    inp.checked = pref.voice !== false;
+    inp.addEventListener('change', guard(function () { setVoice(inp.checked); }));
+    voiceBtn = inp;
+    var row = el('label', { class: 'set', id: 'set-voice-row' });
+    row.appendChild(el('span', { id: 'set-voice-lbl' }, '말풍선 목소리')); row.appendChild(inp);
+    return row;
+  }
+  function setVoice(on) {
+    pref.voice = on !== false;
+    syncVol(); savePref();
+    voiceBtn && (voiceBtn.checked = pref.voice);
+    try { applyLevels(0.05); } catch (e) { /* 아직 안 켜졌으면 그뿐 */ }
   }
   function el(tag, attrs, text) {
     var x = document.createElement(tag);
@@ -1403,6 +1429,7 @@ var AUDIO = (function () {
     frag.appendChild(toggleRow());
     frag.appendChild(slider('음악', 'music', 'set-music'));
     frag.appendChild(slider('효과음', 'sfx', 'set-sfx'));
+    frag.appendChild(voiceRow());
     noteEl = frag.appendChild(el('p', { class: 'help snd-note', id: 'rs-sound-note' }));
     paint();
   }
@@ -1498,7 +1525,7 @@ var AUDIO = (function () {
       resting: !!rest, skipping: gs.skipping, paused: now() < pauseUntil,
       duck: nd.duckBgm ? Math.round(nd.duckBgm.gain.value * 1000) / 1000 : 1, lastDuck: { db: duckInfo.lastDb, at: duckInfo.lastAt },
       master: nd.master ? Math.round(nd.master.gain.value * 1000) / 1000 : 0, time: Math.round(now() * 1000) / 1000,
-      played: played.slice(), requests: requests, music: pref.music, sfx: pref.sfx,
+      played: played.slice(), requests: requests, music: pref.music, sfx: pref.sfx, voice: pref.voice !== false,
       cached: Object.keys(cache).length, cacheMB: Math.round(cacheBytes / 1048576),
       cook: { ready: !!FM, loop: slots.cook && !slots.cook.dead ? slots.cook.id : null, loading: loading.cook || null, band: CK.band, bed: CK.bed,
         duck: nd.ckB ? Math.round(nd.ckB.gain.value * 1000) / 1000 : 1, ambDuck: nd.ckA ? Math.round(nd.ckA.gain.value * 1000) / 1000 : 1,
@@ -1509,7 +1536,8 @@ var AUDIO = (function () {
     init: init, on: on,
     setEnabled: function (b) { setEnabled(b, false); },
     enabled: function () { return pref.on; },
-    setVolume: setVolume, state: state
+    setVolume: setVolume, state: state,
+    setVoice: function (b) { setVoice(b); }   /* 말풍선 목소리 끄기 (설정 시트 · 시험) */
   };
   /* app.js 가 init 을 안 불러도 설정·탭 대기는 동작하게 (init 은 여러 번 불러도 된다 — 뒤의 것이 게임 값 읽는 함수만 바꾼다) */
   window.addEventListener('load', function () { if (!inited) init({}); });

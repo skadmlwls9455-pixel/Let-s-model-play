@@ -843,12 +843,96 @@ async function scenarioHonest(browser, base) {
   await s.ctx.close();
 }
 
+/* 12-10: 남은 소리 넷 · 말풍선 목소리 끄기 · [크게 보기] — 한 페이지에서 본다 */
+async function scenarioNew(browser, base) {
+  console.log('\n== 12. 12-10 남은 소리 넷 · 말풍선 목소리 끄기 · [크게 보기]');
+  var s = await newPage(browser, { hour: 14, weather: 'clear' }, base);
+  var page = s.page;
+  await page.goto(base + '/index.html');
+  await nameIt(page);
+  await clickSound(page);
+  await waitState(page, function () { return AUDIO.state().started && AUDIO.state().ctx === 'running'; }, null, 15000);
+
+  /* 12-a. 말풍선 목소리 줄: 소리 칸의 다른 줄과 같은 모양 · 기본 켬 · 끄면 voice 만 0 (효과음 크기는 그대로) · 저장 */
+  await ensureSettings(page);
+  var v0 = await page.evaluate(function () {
+    var c = document.getElementById('set-voice'); if (!c) return null;
+    var row = c.closest('label'), sfx = document.getElementById('set-sfx'), sr = sfx && sfx.closest('label');
+    var rc = row.getBoundingClientRect(), rs = sr ? sr.getBoundingClientRect() : null;
+    return { id: c.id, type: c.type, checked: c.checked, text: (row.textContent || '').trim(), cls: row.className,
+      afterSfx: !!rs && !!(sr.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING),
+      h: rc.height, focusable: c.tabIndex >= 0 && !c.disabled, state: AUDIO.state() };
+  });
+  ok(!!v0 && v0.type === 'checkbox' && v0.checked === true && v0.text === '말풍선 목소리', '[말풍선 목소리] 칸이 있고 기본 켬 (' + (v0 && v0.text) + ')');
+  ok(!!v0 && v0.afterSfx && v0.h >= 44 && v0.focusable !== false, '소리 칸의 효과음 줄 아래 · 누르는 줄 44px 이상 · 포커스 가능');
+  ok(!!v0 && v0.state.voice === true, '기본은 목소리 켬 (state.voice)');
+  await page.click('#set-voice');
+  await page.waitForTimeout(300);
+  var v1 = await page.evaluate(function () { return { checked: document.getElementById('set-voice').checked, ls: JSON.parse(localStorage.getItem('ppolppol_audio')), state: AUDIO.state() }; });
+  ok(v1.checked === false && v1.state.voice === false && v1.ls.voice === false, '끄면 칸 · state.voice · 저장 셋 다 false');
+  ok(Math.abs(v1.state.sfx - 0.8) < 0.001, '목소리를 꺼도 효과음 크기는 그대로 (' + v1.state.sfx + ')');
+  var tb = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('bubble', { text: '오늘은 바다에 다녀왔어', kind: 'calm' }); });
+  await page.waitForTimeout(800);
+  var bub = await playedSince(page, tb);
+  ok(!bub.some(function (id) { return /^voice_/.test(id); }), '목소리 끔 → 말풍선에 음절 소리 (voice_*) 없음 (' + bub.join(',') + ')');
+  await page.click('#set-voice');
+  await page.waitForTimeout(250);
+  ok(await page.evaluate(function () { return document.getElementById('set-voice').checked && AUDIO.state().voice === true; }), '다시 켜면 칸 · state 둘 다 켬');
+  await closeSheet(page, 'settings-sheet');
+
+  /* 12-b. 그동안 조용했던 소리 넷 (audio/manifest.json 의 그룹 그대로). 처음 받는 파일은 러너에서 몇 초 걸릴 수 있어 6 초까지 기다린다 */
+  function waitPlay(t0, re, ms) { return waitState(page, function (a) { return AUDIO.state().played.some(function (p) { return p.t >= a[0] - 0.02 && new RegExp(a[1]).test(p.id); }); }, [t0, re], ms || 6000); }
+  var t6 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('step', { who: 'player' }); });
+  ok(await waitPlay(t6, '^step_'), '발소리 step_* 가 난다');
+  var t6b = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('window_tap'); });
+  ok(await waitPlay(t6b, '^window_tap_'), '창문 톡 window_tap_* 가 난다');
+  var t7 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('lantern_prop'); });
+  ok(await waitPlay(t7, '^lantern_prop_fade$'), '등불 소품 나타남 → lantern_prop_fade');
+  var t8 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('toast'); });
+  ok(await waitPlay(t8, '^toast_'), '저장 실패 알림 → toast_*');
+
+  /* 12-c. 설정 › 화면 [크게 보기] · [가운데로]: 1× → 1.41× → 2× → 1× · 가운데로는 밀린 화면을 되돌린다 */
+  await ensureSettings(page);
+  var zr = await page.evaluate(function () {
+    var z = document.getElementById('set-zoom'), c = document.getElementById('set-center');
+    if (!z || !c) return null;
+    var a = z.getBoundingClientRect(), b = c.getBoundingClientRect();
+    return { z: z.textContent.trim(), c: c.textContent.trim(), zh: a.height, ch: b.height, mode: APP.sceneMode };
+  });
+  ok(!!zr && zr.mode === '3d' && zr.z === '크게 보기' && zr.c === '가운데로' && zr.zh >= 44 && zr.ch >= 44, '3D 설정 › 화면에 [크게 보기] [가운데로] (누르는 곳 44px 이상)');
+  var cyc = await page.evaluate(function () { return { a: APP.scene.pan().zoom }; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.b = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.c = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.d = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  ok(Math.abs(cyc.a - 1) < 0.02 && Math.abs(cyc.b - 1.41) < 0.03 && Math.abs(cyc.c - 2) < 0.03 && Math.abs(cyc.d - 1) < 0.03, '[크게 보기] 1× → 1.41× → 2× → 1× (' + JSON.stringify(cyc) + ')');
+  var rapid = await page.evaluate(function () {
+    function f() { return APP.scene.pan().zoom; }
+    var a = f(); document.getElementById('set-zoom').click(); document.getElementById('set-zoom').click(); document.getElementById('set-zoom').click(); return { a: a, end: f() };
+  });
+  await page.waitForTimeout(400);
+  var rapidEnd = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  ok(Math.abs(rapid.a - 1) < 0.02 && Math.abs(rapidEnd - 1) < 0.03, '빠르게 세 번 눌러도 차례가 이어진다 (1× 에서 1.41→2→1 · ' + JSON.stringify({ start: rapid.a, end: rapidEnd }) + ')');
+  await page.evaluate(function () { var p = APP.scene.pan(); APP.scene.zoomTo(Math.round(p.n / p.zoom * 1.41)); });
+  await page.waitForTimeout(300);
+  ok(await waitState(page, function () { return Math.abs(APP.scene.pan().x) + Math.abs(APP.scene.pan().y) >= 0; }, null, 3000), '줌을 바꿔도 화면이 선다');
+  await page.evaluate(function () { document.getElementById('set-center').click(); });
+  ok(await waitState(page, function () { var p = APP.scene.pan(); return Math.abs(p.x) < 0.01 && Math.abs(p.y) < 0.01; }, null, 4000), '[가운데로] 화면이 가운데로 돌아온다');
+  reportErrors(s.bag, '12-10');
+  await s.ctx.close();
+}
+
 (async function main() {
   var srv = await serve(), base = 'http://127.0.0.1:' + srv.address().port;
   console.log('test-audio: ' + base + ' · shots → ' + SHOTS);
   var browser = await chromium.launch();
   try {
     if (process.env.AUDIO_ONLY === '11') { await scenarioHonest(browser, base); throw 'only'; }   /* 이 묶음만 (갈래 검사용) */
+    if (process.env.AUDIO_ONLY === '12') { await scenarioNew(browser, base); throw 'only'; }   /* 12-10 묶음만 */
     await scenarioHttp(browser, base);
     await scenarioStay(browser, base);
     await scenarioNight(browser, base);
@@ -856,6 +940,7 @@ async function scenarioHonest(browser, base) {
     await scenarioRules(browser, base);
     await scenarioAwake(browser, base);
     await scenarioHonest(browser, base);
+    await scenarioNew(browser, base);
     await scenarioFile(browser);
   } catch (e) {
     if (e !== 'only') { fails++; console.error('\nCRASH: ' + (e && e.stack || e)); }

@@ -222,7 +222,7 @@ var APP = (function () {
   function parseState(raw) { if (!raw) return null; try { var o = JSON.parse(raw); return (o && typeof o === 'object') ? o : null; } catch (e) { return null; } }
   function seenOf(o) { return (o && o.settings && typeof o.settings.lastSeen === 'number') ? o.settings.lastSeen : 0; }
   function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
-  function quietWarn(text) { var w = $('save-warn'); if (!w) return; if (w.textContent === text && !w.hidden) return; w.textContent = text; w.hidden = false; warnFit(); }
+  function quietWarn(text) { var w = $('save-warn'); if (!w) return; if (w.textContent === text && !w.hidden) return; w.textContent = text; w.hidden = false; warnFit(); if (window.AUDIO) AUDIO.on('toast'); }   /* 12-10: 저장이 안 됐을 때만 알림 소리 한 번 (toast 그룹 · 500 ms 간격) */
 
   /* ───────────────────────── state ───────────────────────── */
   /* 스냅 팔레트 (룩 패스 3, settings.palette): 즉흥 램프 또는 js/palettes.js 의 검증 팔레트. 기본값은 SCENE3D.PAL_DEFAULT (docs/LOOK_LOG.md 3행) */
@@ -576,6 +576,7 @@ var APP = (function () {
         tap: tapOct,   /* 글자만 (예전 '…zZ' · '?' 는 기호로 읽혀 뺐다 — 주인 11-07). 깨어 있으면 그날 마지막 차례 한 줄 (11-08) */
         windowTap: function () {
           if (oct.busy || salonActive || octAtTable()) return;   /* 미용실 연출 중엔 창문으로 걷지 않는다 · 11-18 식탁에 앉아 있어도 */
+          if (window.AUDIO) AUDIO.on('window_tap');   /* 12-10: 창문 톡 (audio/manifest.json interaction.window_tap) — 자는 중에도 톡은 났다 */
           if (oct.state === 'sleep') { bubble(SLEEP_SAY, 1500, 'sleep'); return; }   /* 자는 중엔 깨우지 않는다 (쓰다듬기·탭과 같은 말 · 말풍선만) */
           walkTo('window').then(function () { if (!oct.busy) { octState('idle'); var w = weatherFor(S.room.lantern), hr = new Date().getHours(); say(w === 'clear' ? (hr >= 19 || hr < 6 ? '별이 보여' : '맑네') : w === 'snow' ? '눈이 와' : '비가 와', 'idle', 2000);   /* 11-15 (주인 C6 b): 평소 얼굴 (예전 calm) */ } });
         },
@@ -1933,6 +1934,7 @@ var APP = (function () {
       return wait(200);                                /* follow-through: 소품은 칸 뒤 200ms */
     }).then(function () {
       renderScene('items');
+      if (lit && window.AUDIO) AUDIO.on('lantern_prop');   /* 12-10: 새 등불 소품이 나타나는 순간 (audio/manifest.json events.lantern_prop) — 칸 200 ms 뒤 */
       if (lit && ITEM_LINE[lv]) appendLogRow(ensureTodaySection(), logRow('방', ITEM_LINE[lv], 'c-amber', true, null));   /* 집 목소리 (문어 초상 없음) */
     });
     return revealing.ceremony;
@@ -3533,6 +3535,22 @@ var APP = (function () {
     off.addEventListener('click', function () { giftOffer(null); });
     frag.appendChild(h('div', { class: 'btn-row' }, [go, off]));
   }
+  /* [크게 보기] (12-10): 1× → 1.41× → 2× → 1×. 셈은 js/zoom-step.js (전역 ZOOMSTEP), 장면은 zoomTo(N) 을 받는다.
+     빠르게 연달아 눌러도 차례가 이어진다 — 이징이 끝나기 전엔 pan().zoom 이 아직 앞 칸이라 지난 목표 (zoomGoal) 에서 센다.
+     돌려준 = 새 배율 (못 바꿨으면 0) */
+  var zoomGoal = 0;
+  function zoomCycle() {
+    if (sceneMode !== '3d' || !scene || typeof scene.zoomTo !== 'function' || typeof scene.pan !== 'function') return 0;
+    if (!window.ZOOMSTEP) return 0;
+    var pan = scene.pan(), cur = pan && pan.zoom;
+    var from = (zoomGoal && Math.abs(zoomGoal - cur) > 0.03) ? zoomGoal : cur;
+    var f = ZOOMSTEP.next(from);
+    var n = ZOOMSTEP.targetN(pan, f);
+    if (!n) return 0;
+    zoomGoal = f;
+    scene.zoomTo(n);
+    return f;
+  }
   function renderSettings() {
     var body = $('set-body'); if (!body) return;
     setSecRead(body);   /* 11-21: 접힌 · 펼친 구역을 그대로 (다시 그리기 전에 읽는다 — toggle 은 늦게 온다) */
@@ -3557,6 +3575,15 @@ var APP = (function () {
     var cb = h('input', { type: 'checkbox', id: 'set-thumbs' }); cb.checked = S.settings.thumbs !== false;
     cb.addEventListener('change', function () { S.settings.thumbs = cb.checked; save(); renderWall(); renderAlbum(); });
     frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '포스터 썸네일' }), cb]));
+    /* 12-10: [크게 보기] · [가운데로] — 핀치 · 두 손가락 밀기를 못 하는 사람을 위한 길 (WCAG 2.5.1 · INTERIOR_MODE §3.5).
+       설정 시트는 장면 위에 걸치므로 누르는 즉시 뒤 장면이 바뀌는 것이 보인다. 3D 장면일 때만 (2D 는 줌이 없다) */
+    if (sceneMode === '3d' && scene && typeof scene.zoomTo === 'function' && typeof scene.pan === 'function') {
+      var zBtn = h('button', { type: 'button', class: 'btn sm pressable', id: 'set-zoom', text: '크게 보기' });
+      zBtn.addEventListener('click', function () { zoomCycle(); });
+      var cBtn = h('button', { type: 'button', class: 'btn sm pressable', id: 'set-center', text: '가운데로' });
+      cBtn.addEventListener('click', function () { if (scene && typeof scene.recenter === 'function') scene.recenter(); });
+      frag.appendChild(h('div', { class: 'set set-screen', role: 'group', 'aria-label': '장면 화면' }, [h('span', { text: '장면' }), zBtn, cBtn]));
+    }
     claudeSection(frag);   /* 내 Claude 와 연결 (원격 뽈뽈 방) */
     frag.appendChild(h('h3', { text: '기록' }));
     frag.appendChild(h('p', { class: 'set-stats', id: 'set-stats', text: statsLine() }));
@@ -8268,6 +8295,7 @@ var APP = (function () {
     importEvents: importEvents, exportJSON: exportJSON, importJSON: importJSON,
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
+    zoomCycle: zoomCycle,   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },
     get room() { return roomNow(); }, openMachine: openMachine,   /* 8물결: 놀이방에 있는가 · 오락기 (테스트·도구) */
