@@ -2581,6 +2581,10 @@ var APP = (function () {
     if (!soon) { var last = null; S.trips.forEach(function (t) { if (t.status === 'done' && (!last || (t.endedAt || 0) > (last.endedAt || 0))) last = t; }); if (last && Date.now() - Math.max(last.endedAt || 0, backAt) < 120000) return false; }   /* 11-24 (검토): 미룬 귀가 장면이 끝난 때 (backAt) 부터도 2분 — 방금 본 행이 바로 앨범으로 넘어가지 않게 */
     setDayGreeting(); renderLog(); renderAlbum(); renderShelf();
     renderBagChip();   /* 11-11 (검증 W1): 주가 바뀐 날이면 여기서 새 주로 (열어 둔 탭 — 안 받은 지난주 선물 넣기 · 꼬리표 점 다시) */
+    /* 12-10 (주인 '다 들어가도록'): 새 날을 알아챈 그 자리에서 그날 선물까지 같은 저장에 넣는다 — 열어 둔 탭도 그날 처음 연 탭이 서는 수 (지난주 선물 12 · 2 + 그날 선물 3 · 1 = 조개 35 · 씨앗 4) 로
+       바로 서고, 꼬리표가 32 로 한 번 그려졌다가 35 로 뛰는 찰나가 없다. dailyGift 는 그날 한 번만 주므로 여기서 불러도 두 번 들어가지 않고 (그 안의 checkDay(true) 는 위에서 logDay 가 오늘로 바뀌어 그대로 돌아온다),
+       가려진 탭은 예전처럼 주지 않는다 (보이게 된 뒤 1분 틱 · 탭으로 돌아온 신호가 준다) */
+    if (!document.hidden) dailyGift();
     return true;
   }
   /* 인사 초상 (이름을 지은 직후의 자기소개 — 깨어 있다): 평소 얼굴 (11-15 주인 C6 b: 예전 웃는 얼굴 — 코드가 쓴 인사에 기쁨 얼굴을 붙이지 않는다. 반쯤 감은 calm 은 화난 '-_-^' 로 읽힌다) */
