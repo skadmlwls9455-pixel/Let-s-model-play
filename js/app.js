@@ -222,7 +222,7 @@ var APP = (function () {
   function parseState(raw) { if (!raw) return null; try { var o = JSON.parse(raw); return (o && typeof o === 'object') ? o : null; } catch (e) { return null; } }
   function seenOf(o) { return (o && o.settings && typeof o.settings.lastSeen === 'number') ? o.settings.lastSeen : 0; }
   function isQuota(e) { return !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014); }
-  function quietWarn(text) { var w = $('save-warn'); if (!w) return; if (w.textContent === text && !w.hidden) return; w.textContent = text; w.hidden = false; warnFit(); }
+  function quietWarn(text) { var w = $('save-warn'); if (!w) return; if (w.textContent === text && !w.hidden) return; w.textContent = text; w.hidden = false; warnFit(); if (window.AUDIO) AUDIO.on('toast'); }   /* 12-10: 저장이 안 됐을 때만 알림 소리 한 번 (toast 그룹 · 500 ms 간격) */
 
   /* ───────────────────────── state ───────────────────────── */
   /* 스냅 팔레트 (룩 패스 3, settings.palette): 즉흥 램프 또는 js/palettes.js 의 검증 팔레트. 기본값은 SCENE3D.PAL_DEFAULT (docs/LOOK_LOG.md 3행) */
@@ -501,11 +501,9 @@ var APP = (function () {
   /* 날씨: 등불 아크(6 가는 비, 7 맑음) → 8칸 뒤에는 날짜 시드 (1~2월엔 눈) */
   /* 테스트 훅 (tools/look-shots.js): window.__ppolLook = { hour, lantern, weather, octState, anchor, palette, key, fill } — 있을 때만 시각·날씨·등불·초기 자세·팔레트·키/필 비율을 고정 */
   function lookHook() { var h = window.__ppolLook; return (h && typeof h === 'object') ? h : null; }
-  function lookNow() { /* 저장된 룩 + 훅의 key/fill (훅 값은 저장하지 않고 장면에만) */
-    var o = loadLook(), hk = lookHook();
-    if (hk) { if (typeof hk.key === 'number') o.key = hk.key; if (typeof hk.fill === 'number') o.fill = hk.fill; }
-    return o;
-  }
+  /* 12-11 (트랙 C 정리): 여기 있던 `lookNow` (저장된 룩 + 훅의 key/fill) 는 11-14 부터 모습 시트 쪽의 같은 이름 함수가 이겨 닿지 않았다 → 지웠다
+     (동작 그대로: 장면 옵션 · 데브 슬라이더도 그 이름으로는 시트 짝이 불린다). 저장된 룩 · __ppolLook.key/fill 을 장면에 넣을 일이 생기면
+     sceneOpts 의 look 에 readLook() · lookHook() 을 직접 넘긴다 (지금은 장면이 LIGHTS.day 기본값으로 시작한다 · loadLook 은 DEV 에서만 값을 낸다) */
   function weatherFor(lv) {
     var hk = lookHook(); if (hk && hk.weather) return hk.weather;
     if (lv < 6) return 'rain';
@@ -576,6 +574,7 @@ var APP = (function () {
         tap: tapOct,   /* 글자만 (예전 '…zZ' · '?' 는 기호로 읽혀 뺐다 — 주인 11-07). 깨어 있으면 그날 마지막 차례 한 줄 (11-08) */
         windowTap: function () {
           if (oct.busy || salonActive || octAtTable()) return;   /* 미용실 연출 중엔 창문으로 걷지 않는다 · 11-18 식탁에 앉아 있어도 */
+          if (window.AUDIO) AUDIO.on('window_tap');   /* 12-10: 창문 톡 (audio/manifest.json interaction.window_tap) — 자는 중에도 톡은 났다 */
           if (oct.state === 'sleep') { bubble(SLEEP_SAY, 1500, 'sleep'); return; }   /* 자는 중엔 깨우지 않는다 (쓰다듬기·탭과 같은 말 · 말풍선만) */
           walkTo('window').then(function () { if (!oct.busy) { octState('idle'); var w = weatherFor(S.room.lantern), hr = new Date().getHours(); say(w === 'clear' ? (hr >= 19 || hr < 6 ? '별이 보여' : '맑네') : w === 'snow' ? '눈이 와' : '비가 와', 'idle', 2000);   /* 11-15 (주인 C6 b): 평소 얼굴 (예전 calm) */ } });
         },
@@ -1933,6 +1932,7 @@ var APP = (function () {
       return wait(200);                                /* follow-through: 소품은 칸 뒤 200ms */
     }).then(function () {
       renderScene('items');
+      if (lit && window.AUDIO) AUDIO.on('lantern_prop');   /* 12-10: 새 등불 소품이 나타나는 순간 (audio/manifest.json events.lantern_prop) — 칸 200 ms 뒤 */
       if (lit && ITEM_LINE[lv]) appendLogRow(ensureTodaySection(), logRow('방', ITEM_LINE[lv], 'c-amber', true, null));   /* 집 목소리 (문어 초상 없음) */
     });
     return revealing.ceremony;
@@ -2581,6 +2581,10 @@ var APP = (function () {
     if (!soon) { var last = null; S.trips.forEach(function (t) { if (t.status === 'done' && (!last || (t.endedAt || 0) > (last.endedAt || 0))) last = t; }); if (last && Date.now() - Math.max(last.endedAt || 0, backAt) < 120000) return false; }   /* 11-24 (검토): 미룬 귀가 장면이 끝난 때 (backAt) 부터도 2분 — 방금 본 행이 바로 앨범으로 넘어가지 않게 */
     setDayGreeting(); renderLog(); renderAlbum(); renderShelf();
     renderBagChip();   /* 11-11 (검증 W1): 주가 바뀐 날이면 여기서 새 주로 (열어 둔 탭 — 안 받은 지난주 선물 넣기 · 꼬리표 점 다시) */
+    /* 12-10 (주인 '다 들어가도록'): 새 날을 알아챈 그 자리에서 그날 선물까지 같은 저장에 넣는다 — 열어 둔 탭도 그날 처음 연 탭이 서는 수 (지난주 선물 12 · 2 + 그날 선물 3 · 1 = 조개 35 · 씨앗 4) 로
+       바로 서고, 꼬리표가 32 로 한 번 그려졌다가 35 로 뛰는 찰나가 없다. dailyGift 는 그날 한 번만 주므로 여기서 불러도 두 번 들어가지 않고 (그 안의 checkDay(true) 는 위에서 logDay 가 오늘로 바뀌어 그대로 돌아온다),
+       가려진 탭은 예전처럼 주지 않는다 (보이게 된 뒤 1분 틱 · 탭으로 돌아온 신호가 준다) */
+    if (!document.hidden) dailyGift();
     return true;
   }
   /* 인사 초상 (이름을 지은 직후의 자기소개 — 깨어 있다): 평소 얼굴 (11-15 주인 C6 b: 예전 웃는 얼굴 — 코드가 쓴 인사에 기쁨 얼굴을 붙이지 않는다. 반쯤 감은 calm 은 화난 '-_-^' 로 읽힌다) */
@@ -3529,6 +3533,22 @@ var APP = (function () {
     off.addEventListener('click', function () { giftOffer(null); });
     frag.appendChild(h('div', { class: 'btn-row' }, [go, off]));
   }
+  /* [크게 보기] (12-10): 1× → 1.41× → 2× → 1×. 셈은 js/zoom-step.js (전역 ZOOMSTEP), 장면은 zoomTo(N) 을 받는다.
+     빠르게 연달아 눌러도 차례가 이어진다 — 이징이 끝나기 전엔 pan().zoom 이 아직 앞 칸이라 지난 목표 (zoomGoal) 에서 센다.
+     돌려준 = 새 배율 (못 바꿨으면 0) */
+  var zoomGoal = 0;
+  function zoomCycle() {
+    if (sceneMode !== '3d' || !scene || typeof scene.zoomTo !== 'function' || typeof scene.pan !== 'function') return 0;
+    if (!window.ZOOMSTEP) return 0;
+    var pan = scene.pan(), cur = pan && pan.zoom;
+    var from = (zoomGoal && Math.abs(zoomGoal - cur) > 0.03) ? zoomGoal : cur;
+    var f = ZOOMSTEP.next(from);
+    var n = ZOOMSTEP.targetN(pan, f);
+    if (!n) return 0;
+    zoomGoal = f;
+    scene.zoomTo(n);
+    return f;
+  }
   function renderSettings() {
     var body = $('set-body'); if (!body) return;
     setSecRead(body);   /* 11-21: 접힌 · 펼친 구역을 그대로 (다시 그리기 전에 읽는다 — toggle 은 늦게 온다) */
@@ -3553,6 +3573,15 @@ var APP = (function () {
     var cb = h('input', { type: 'checkbox', id: 'set-thumbs' }); cb.checked = S.settings.thumbs !== false;
     cb.addEventListener('change', function () { S.settings.thumbs = cb.checked; save(); renderWall(); renderAlbum(); });
     frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '포스터 썸네일' }), cb]));
+    /* 12-10: [크게 보기] · [가운데로] — 핀치 · 두 손가락 밀기를 못 하는 사람을 위한 길 (WCAG 2.5.1 · INTERIOR_MODE §3.5).
+       설정 시트는 장면 위에 걸치므로 누르는 즉시 뒤 장면이 바뀌는 것이 보인다. 3D 장면일 때만 (2D 는 줌이 없다) */
+    if (sceneMode === '3d' && scene && typeof scene.zoomTo === 'function' && typeof scene.pan === 'function') {
+      var zBtn = h('button', { type: 'button', class: 'btn sm pressable', id: 'set-zoom', text: '크게 보기' });
+      zBtn.addEventListener('click', function () { zoomCycle(); });
+      var cBtn = h('button', { type: 'button', class: 'btn sm pressable', id: 'set-center', text: '가운데로' });
+      cBtn.addEventListener('click', function () { if (scene && typeof scene.recenter === 'function') scene.recenter(); });
+      frag.appendChild(h('div', { class: 'set set-screen', role: 'group', 'aria-label': '장면 화면' }, [h('span', { text: '장면' }), zBtn, cBtn]));
+    }
     claudeSection(frag);   /* 내 Claude 와 연결 (원격 뽈뽈 방) */
     frag.appendChild(h('h3', { text: '기록' }));
     frag.appendChild(h('p', { class: 'set-stats', id: 'set-stats', text: statsLine() }));
@@ -6095,7 +6124,7 @@ var APP = (function () {
      칩 그림은 16×16 을 여기서 캔버스에 찍는다 (그림 파일 · 목록을 늘리지 않는다): 집 · 마을 문 · 파도 */
   var TRAVEL_PAL = { o: '#341c27', r: '#b04a3c', R: '#7a2c2c', w: '#efe3c8', b: '#6fa8c8', d: '#8a5a3c', g: '#7aa04c', p: '#8a5a3c', t: '#a8a29a', f: '#fbf6ea', B: '#3a6f9a', s: '#c8ac7c' };
   var TRAVEL_ART = { home: ['................', '.......oo.......', '......orro......', '.....orrrro.....', '....orrrrrro....', '...orrrrrrrro...', '..orrrrrrrrrro..', '.oRRRRRRRRRRRRo.', '..owwwwwwwwwwo..', '..owbbwwwdddwo..', '..owbbwwwdddwo..', '..owwwwwwdddwo..', '..owwwwwwdddwo..', '..oooooooooooo..', '.gggggggggggggg.', '................'], village: ['................', '................', '....oo..........', '...orro...oo....', '..orrrro.obbo...', '.oRRRRRRobbbbo..', '..owwwwooBBBBBo.', '..owbbwo.owwwwo.', '..owbbwo.owbwwo.', '..owwwwo.owwwdo.', '..owddwo.owwwdo.', '..owddwo.owwwdo.', '..ooooooooooooo.', '.tttttttttttttt.', '.gggggggggggggg.', '................'], beach: ['................', '................', '......oooo......', '....oofffoo.....', '...offbbbbfo....', '..ofbbbbfbbfo...', '..ofbbfoofbbo...', '..ofbfo.ofbbfo..', '...oo...ofbbbfo.', '........ofbbbbo.', 'oo.....offbbbbfo', 'bfoo.oofbbbbbbbb', 'bbffofbbbbbbbbbb', 'BBBBBBBBBBBBBBBB', 'ssssssssssssssss', '................'] };
-  var TRAVEL_SIGN = ['home', 'village', 'beach'], travelBound = false, travelOpener = null, travelKbd = false, travelPicked = false, travelJob = null;
+  var TRAVEL_SIGN = ['home', 'village', 'beach'], travelBound = false, travelOpener = null, travelKbd = false, travelPicked = false, travelJob = null, travelTap = null;   /* travelTap = 손가락이 마지막으로 떨어진 자리 (터치 보정이 click 의 자리를 옮겨 놓아 따로 기억한다) */
   function goPlace(place, kbd) {   /* 'home' | 'village' | 'beach' → Promise<boolean>: 마당 (바깥) 에 있을 때만 · 화면을 잠깐 덮고 그곳의 표지판 곁에 선다 */
     if (!scene || sceneMode !== '3d' || typeof scene.goPlace !== 'function' || TRAVEL_SIGN.indexOf(place) < 0 || roomNow() !== 'yard' || roomJob || travelJob || furnMode) return Promise.resolve(false);
     hideTip();
@@ -6130,16 +6159,32 @@ var APP = (function () {
     if (!travelBound) {
       travelBound = true;
       d.addEventListener('click', function (e) {
-        var b = e.target && e.target.closest ? e.target.closest('button[data-place]') : null;
-        if (!b) {   /* 칩 밖 톡 = 닫기 (표지판 자리의 톡은 두 번 누른 둘째 톡이라 닫지 않는다) */
-          if (!(e.target === d || (e.target && e.target.classList && e.target.classList.contains('dp-row')))) return;
-          var op = travelOpener, r = op && !op.hidden ? op.getBoundingClientRect() : null;
-          if (r && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return;
+        /* 12-11 (트랙 C, 6차 점검의 '칩 사이 틈을 손가락으로 톡 하면 옆 칩이 열린다'): 크롬 터치 보정은 칩 사이 16 px 틈에 떨어진 톡을
+           가까운 칩으로 옮겨 붙인다 — click 의 e.target 뿐 아니라 clientX · clientY 까지 그 칩 안으로 옮긴다 (pointerup 은 손가락 자리 그대로:
+           틈 180 px → click 189 px). 그래서 칩은 click 의 자리가 아니라 방금 떨어진 손가락 자리로 고른다.
+           키보드 · 화면 낭독기 (detail 0) 는 손가락 자리가 없으니 e.target 그대로 */
+        var k = kbdClick(e), pt = (!k && travelTap && performance.now() - travelTap.t < 1500) ? travelTap : null;
+        travelTap = null;
+        var b = pt ? null : (e.target && e.target.closest ? e.target.closest('button[data-place]') : null);
+        if (pt) {
+          var chips = d.querySelectorAll('button[data-place]');
+          for (var i = 0; i < chips.length; i++) {
+            var q = chips[i]; if (q.hidden) continue;
+            var qr = q.getBoundingClientRect();
+            if (pt.x >= qr.left && pt.x <= qr.right && pt.y >= qr.top && pt.y <= qr.bottom) { b = q; break; }
+          }
+        }
+        if (!b) {   /* 칩 밖 톡 (틈 포함) = 닫기 (표지판 자리의 톡은 두 번 누른 둘째 톡이라 닫지 않는다) */
+          var op = travelOpener, orc = op && !op.hidden ? op.getBoundingClientRect() : null, px = pt ? pt.x : e.clientX, py = pt ? pt.y : e.clientY;
+          if (orc && px >= orc.left && px <= orc.right && py >= orc.top && py <= orc.bottom) return;
           travelKbd = false; d.close(); return;
         }
-        var k = kbdClick(e); travelKbd = k; travelPicked = true; d.close();
+        travelKbd = k; travelPicked = true; d.close();
         goPlace(b.getAttribute('data-place'), k);
       });
+      /* 손가락이 떨어진 자리 (터치 보정 뒤에도 그대로) — click 보다 먼저 온다 */
+      d.addEventListener('pointerup', function (e) { travelTap = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+      d.addEventListener('pointercancel', function () { travelTap = null; }, true);
       d.addEventListener('cancel', function () { travelKbd = true; });
       d.addEventListener('close', function () {
         var op = travelOpener; window.removeEventListener('resize', travelFit);
@@ -8264,6 +8309,7 @@ var APP = (function () {
     importEvents: importEvents, exportJSON: exportJSON, importJSON: importJSON,
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
+    zoomCycle: zoomCycle,   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },
     get room() { return roomNow(); }, openMachine: openMachine,   /* 8물결: 놀이방에 있는가 · 오락기 (테스트·도구) */

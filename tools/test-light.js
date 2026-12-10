@@ -479,7 +479,21 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
     await page.keyboard.press('Escape'); await page.waitForTimeout(300);
     var esc = await page.evaluate(function () { return [document.getElementById('travel-pick').open, document.activeElement && document.activeElement.id, APP.scene.area()]; });
     ok(esc[0] === false && esc[1] === 'btn-sign-1' && esc[2] === 'village', 'L10 Esc 는 창을 닫고 표지판 단추로 돌아온다 (아무 데도 안 간다) ' + JSON.stringify(esc));
+    /* 12-11 (트랙 C): 6차 점검의 '칩 사이 틈을 손가락으로 톡 하면 옆 칩이 열린다'. 크롬 터치 보정은 틈에 떨어진 톡을 옆 칩으로 옮겨 붙이고
+       click 의 clientX·clientY 까지 그 칩 안으로 옮긴다 → 앱은 pointerup 의 손가락 자리로 칩을 고른다. 틈 톡은 아무 곳도 열지 않는다 */
     await page.waitForTimeout(700); await page.touchscreen.tap(sg[1], sg[2]); await page.waitForTimeout(400);
+    var gap = await page.evaluate(function () {
+      var d = document.getElementById('travel-pick'), cs = Array.prototype.filter.call(d.querySelectorAll('button[data-place]'), function (b) { return !b.hidden; }).map(function (b) { var r = b.getBoundingClientRect(); return { p: b.getAttribute('data-place'), l: r.left, t: r.top, r: r.right, b: r.bottom }; });
+      if (d.open !== true || cs.length < 2) return null;
+      return { x: (cs[0].r + cs[1].l) / 2, y: (cs[0].t + cs[0].b) / 2, w: +(cs[1].l - cs[0].r).toFixed(1), at: cs.map(function (c) { return c.p; }) };
+    });
+    if (gap) { await page.touchscreen.tap(gap.x, gap.y); await page.waitForTimeout(800); }
+    var gt = await page.evaluate(function () { return { open: document.getElementById('travel-pick').open, area: APP.scene.area() }; });
+    ok(gap && gap.w >= 8 && gt.open === false && gt.area === 'village',
+      'L10 칩 사이 틈 (' + (gap ? gap.w + ' px · ' + gap.at.join(' · ') : '없음') + ') 을 손가락으로 톡 해도 옆 칩이 열리지 않는다 (창만 닫히고 마을 그대로) ' + JSON.stringify(gt));
+    await page.waitForTimeout(700); await page.touchscreen.tap(sg[1], sg[2]); await page.waitForTimeout(400);
+    var recap = await page.evaluate(function () { return document.getElementById('travel-pick').open; });
+    ok(recap === true, 'L10 틈 톡으로 닫힌 뒤 다시 열린다');
     await page.click('#travel-pick button[data-place="beach"]'); await page.waitForTimeout(900);
     var went = await page.evaluate(function () { var sc = APP.scene, a = sc.player().at, q = sc.screenOf(a[0], 0.6, a[2]), raw = localStorage.getItem('ppolppol_v2'); return { open: document.getElementById('travel-pick').open, area: sc.area(), s: +((a[0] + a[2]) * Math.SQRT1_2).toFixed(2), x: Math.round(q.x), fade: sc.wideMap().jump, save: !!raw && JSON.parse(raw).octopus.name === '뚜루', go: getComputedStyle(document.getElementById('btn-go')).visibility }; });
     ok(went.open === false && went.area === 'beach' && Math.abs(went.s - 51.5) < 0.01 && Math.abs(went.x - 180) < 40 && went.fade === false && went.save && went.go === 'visible', 'L10 칩 (바닷가) 을 고르면 창이 닫히고 바닷가 표지판 곁에 선다 · 큰 단추가 돌아온다 · 저장은 그대로 ' + JSON.stringify(went));
