@@ -501,11 +501,9 @@ var APP = (function () {
   /* 날씨: 등불 아크(6 가는 비, 7 맑음) → 8칸 뒤에는 날짜 시드 (1~2월엔 눈) */
   /* 테스트 훅 (tools/look-shots.js): window.__ppolLook = { hour, lantern, weather, octState, anchor, palette, key, fill } — 있을 때만 시각·날씨·등불·초기 자세·팔레트·키/필 비율을 고정 */
   function lookHook() { var h = window.__ppolLook; return (h && typeof h === 'object') ? h : null; }
-  function lookNow() { /* 저장된 룩 + 훅의 key/fill (훅 값은 저장하지 않고 장면에만) */
-    var o = loadLook(), hk = lookHook();
-    if (hk) { if (typeof hk.key === 'number') o.key = hk.key; if (typeof hk.fill === 'number') o.fill = hk.fill; }
-    return o;
-  }
+  /* 12-11 (트랙 C 정리): 여기 있던 `lookNow` (저장된 룩 + 훅의 key/fill) 는 11-14 부터 모습 시트 쪽의 같은 이름 함수가 이겨 닿지 않았다 → 지웠다
+     (동작 그대로: 장면 옵션 · 데브 슬라이더도 그 이름으로는 시트 짝이 불린다). 저장된 룩 · __ppolLook.key/fill 을 장면에 넣고 싶어지면
+     sceneOpts 의 look 에 readLook() · lookHook() 을 직접 넘긴다 (지금은 장면이 LIGHTS.day 기본값으로 시작한다 · loadLook 은 DEV 에서만 값을 낸다) */
   function weatherFor(lv) {
     var hk = lookHook(); if (hk && hk.weather) return hk.weather;
     if (lv < 6) return 'rain';
