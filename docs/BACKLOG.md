@@ -52,7 +52,7 @@
 
 | ★ | 약속 | 출처 | 크기 | 코드 근거 없음 확인 | 선행 조건 |
 |---|---|---|---|---|---|
-| ★★★ | 안내 요정 '윤슬' 비춤 엔진 `js/guide.js`(GUIDE.register/ready, 처음 누를 때 가로채기, `ppolppol_ui.tips`, 켬/끔) + `css/guide.css` + 설정 › 안내 두 줄 + 안내 id 표 (box·pet·go·pin·door·settings·album …) | OWNER_DECISIONS 질문 2 '윤슬' · TUTORIAL §3.6·§5 · 카드 14 | L | `grep 'GUIDE\.|윤슬|guide|tut=1|tutorial' js/*.js index.html` → dialogue-stub 매치만. `js/guide.js`·`guide.html` 없음. `ppolppol_ui` 키(app.js:256) 에 tips 칸 없음 | 대사창(DLG) 과 함께 쓰이지만 독립 가능 |
+| ★★★ (12-11 v0 PR: `feat/guide-yunseul` — 처음 누를 때 · 설정 › 안내 · 둘러보기 · 한 번 묻기. 남은 것은 HANDOFF 0-F) | 안내 요정 '윤슬' 비춤 엔진 `js/guide.js`(GUIDE.register/ready, 처음 누를 때 가로채기, `ppolppol_ui.tips`, 켬/끔) + `css/guide.css` + 설정 › 안내 두 줄 + 안내 id 표 (box·pet·go·pin·door·settings·album …) | OWNER_DECISIONS 질문 2 '윤슬' · TUTORIAL §3.6·§5 · 카드 14 | L | `grep 'GUIDE\.|윤슬|guide|tut=1|tutorial' js/*.js index.html` → dialogue-stub 매치만. `js/guide.js`·`guide.html` 없음. `ppolppol_ui` 키(app.js:256) 에 tips 칸 없음 | 대사창(DLG) 과 함께 쓰이지만 독립 가능 |
 | ★★ | 첫날 흐름 `js/tutorial.js` (눈 맞춤 → 먼저 놀기 → 윤슬·이름 카드(모달 아님) → 첫인사 → 쓰다듬기 → 첫 산책 → **첫 핀 내가 꽂기**(`pinPending`, `S.tut.firstPin`) → 잠), `?tut=1`, `[안내 건너뛰기]`, `[아무 이름이나]` 시드 | ROADMAP 1단계 · TUTORIAL §3.0~3.5 · §5.8 · 카드 15 | L | `grep 'TUT\.|S\.tut|tut-early|pinPending|firstPin|아무 이름' js/ index.html` → 0건. 이름은 아직 모달 `#name-dialog`(app.js openNameDialog) | GUIDE. 첫인사 '환영해' 꼬리는 윤슬 소개 줄로 옮길 것 (TUTORIAL §3.2) |
 | ★ | 이미 놀던 사람에게 업데이트 뒤 한 번만 묻기 ('단추마다 처음 누를 때 알려 줄까?', `?who=returning`) | OWNER_DECISIONS 질문 5 (답 없음 → 추천 (가)) | S | `grep 'returning|알려 줄까' js/app.js` → 0건 | 튜토리얼 |
 

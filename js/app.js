@@ -3584,6 +3584,7 @@ var APP = (function () {
       cBtn.addEventListener('click', function () { if (scene && typeof scene.recenter === 'function') scene.recenter(); });
       frag.appendChild(h('div', { class: 'set set-screen', role: 'group', 'aria-label': '장면 화면' }, [h('span', { text: '장면' }), zBtn, cBtn]));
     }
+    if (window.GUIDE && GUIDE.active()) GUIDE.settingsRows(frag, { busy: busy });   /* 12-11 설정 › 안내 두 줄 (js/guide.js 가 붙인다): [처음 안내 다시 보기] · 버튼 안내 켬/끔 */
     claudeSection(frag);   /* 내 Claude 와 연결 (원격 뽈뽈 방) */
     frag.appendChild(h('h3', { text: '기록' }));
     frag.appendChild(h('p', { class: 'set-stats', id: 'set-stats', text: statsLine() }));
@@ -3599,6 +3600,7 @@ var APP = (function () {
     frag.appendChild(h('div', { class: 'set-data' }, [h('button', { type: 'button', class: 'btn sm', id: 'set-export', text: '내보내기', onclick: exportJSON }), h('label', { class: 'btn sm file-btn' }, ['불러오기', file]), resetBtn]));
     frag.appendChild(h('h3', { text: '누가 고르나', id: 'set-who-h' }));
     frag.appendChild(h('p', { class: 'set-who', id: 'set-who', text: WHO_LINE }));
+    if (window.GUIDE && GUIDE.active()) frag.appendChild(h('p', { class: 'set-who', id: 'set-who-guide', text: GUIDE.TEXT.who }));   /* TUTORIAL §5.1: 안내 NPC 줄은 하나 */
     /* 팔레트(즉흥·Apollo·Endesga·Resurrect)는 장면 색 실험용 — 플레이어에겐 뜻이 없다 (주인 11-07: '무슨 버튼인지 모르겠어'). 개발 모드에서만 */
     if (DEV) {
       frag.appendChild(h('h3', { text: '팔레트' }));
@@ -4881,7 +4883,24 @@ var APP = (function () {
   function hintStart() { if (!hintPoll && uiPref().hintsArm && hintLeft().length) hintPoll = setInterval(hintTick, 700); }
   function hintQuiet() {
     var t = $('toast'), inAttic = sceneMode === '3d' ? (typeof scene.view !== 'function' || scene.view() === 'attic') && !(typeof scene.room === 'function' && scene.room()) : true;
-    return !!S.octopus.name && !document.hidden && !document.querySelector('dialog[open]') && !(t && t.classList.contains('show')) && !revealing && !cer.kind && !introUp() && !furnMode && !inPlay() && inAttic && !tipFor;
+    return !!S.octopus.name && !document.hidden && !document.querySelector('dialog[open]') && !(t && t.classList.contains('show')) && !revealing && !cer.kind && !introUp() && !furnMode && !inPlay() && inAttic && !tipFor && !(window.GUIDE && GUIDE.up());
+  }
+  /* 12-11 윤슬 안내 (js/guide.js · docs/TUTORIAL.md §3.6 · §5): 로직은 그 파일에, 여기는 연결만. 본 표시 · 켬/끔은 ppolppol_ui (기록 S 에 안 씀).
+     calm = 출발 · 귀가 연출이 아니다 (그때 첫 누름은 바로 동작). quiet = 한 번 묻기 카드를 띄워도 되는 때 (창 · 알림 · 연출 · 손 힌트 · 사진 모드 없음) */
+  function guideInit() {
+    if (!window.GUIDE || typeof GUIDE.init !== 'function') return;
+    GUIDE.init({
+      getUi: uiPref,
+      setUi: function (o) { try { store.set(UI_KEY, JSON.stringify(o)); } catch (e) { /* noop */ } },
+      name: function () { return S.octopus.name || ''; },
+      josa: giftJosa,
+      toast: function (m) { toast(m); },
+      calm: function () { return !cer.kind && !revealing; },
+      quiet: function () { var t = $('toast'); return !!S.octopus.name && !document.hidden && !document.querySelector('dialog[open]') && !(t && t.classList.contains('show')) && !revealing && !cer.kind && !introUp() && !furnMode && !photoOn && !hintRun && !tipFor; },
+      reduced: reduced,
+      today: todayKey,
+      closeSettings: function () { var d = $('settings-sheet'); if (d && d.open) d.close(); }
+    });
   }
   function hintBtn(id) { var b = $(id); if (!b || b.hidden) return null; var r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(b).visibility !== 'hidden' ? r : null; }
   function hintTick() {
@@ -5605,6 +5624,7 @@ var APP = (function () {
     /* 초상은 장면이 두 프레임 그린 뒤부터 (3D 는 2번째 프레임에 idle 을 미리 찍어 셰이더를 데운다) */
     requestAnimationFrame(function () { requestAnimationFrame(function () { PORT.ready = true; flushPortraits(); document.documentElement.classList.add('booted'); }); });   /* 11-15: 장면이 두 프레임 그렸다 → 로딩 문어 (index.html #boot) 를 걷는다 */
     /* 입장 레이어 (js/intro.js): 하늘에서 내려오는 카메라 + 장면 위 타이틀. 타이틀을 누르면 걷히고 바로 게임 — 첫 실행의 이름 짓기는 그다음 */
+    guideInit();   /* 12-11 윤슬 안내 (js/guide.js): 단추마다 처음 누를 때 한 번 */
     var afterIntro = function () { if (!S.octopus.name && !$('name-dialog').open) openNameDialog(); };
     if (window.INTRO && INTRO.start(scene, { mode: sceneMode, reduced: reduced(), host: $('scene') })) INTRO.onDone(afterIntro); else afterIntro();
     loadManifest().then(function (ok) { if (ok) { scene.refresh(); renderSouvenirs(); } });
@@ -5620,7 +5640,7 @@ var APP = (function () {
      첫 날을 세기 전(이름 짓기 전 · 첫 선물 전)엔 아무것도 안 보인다. 읽기만 한다 (S.user 를 여기서 만들지 않는다) */
   /* 11-21 설정 구역 접기 (주인: 선물 상자 · 내 모습만 펼쳐 두고 나머지는 접어 줘): 구역마다 details.set-sec — 제목 (h3 · 내 모습은 초상이 든 .set-parts-h) 이 summary.
      제목 차례 · id · 안쪽 칸은 그대로다 (지은 조각을 제목마다 묶기만 한다). 펼침 상태는 쪽이 사는 동안 기억 (시트는 열 때마다 새로 그린다). 맨 아래 '만든 것들' 링크는 구역 밖 */
-  var SET_SEC = { '문어 선물 상자': 'gift', '내 모습': 'look', '소리': 'sound', '화면': 'screen', '내 Claude 와 연결': 'claude', '기록': 'data', '누가 고르나': 'who', '팔레트': 'pal' };
+  var SET_SEC = { '문어 선물 상자': 'gift', '내 모습': 'look', '소리': 'sound', '화면': 'screen', '안내': 'guide', '내 Claude 와 연결': 'claude', '기록': 'data', '누가 고르나': 'who', '팔레트': 'pal' };
   var setSecOpen = { gift: true, look: true };
   function setSecRead(body) { Array.prototype.forEach.call(body.querySelectorAll('details.set-sec'), function (d) { setSecOpen[d.getAttribute('data-sec')] = d.open; }); }
   function setSecFold(frag) {
@@ -8346,7 +8366,7 @@ var APP = (function () {
     var t = $('toast'), now = Date.now();
     var bb = $('oct-bubble');
     if ((t && t.classList.contains('show')) || (bb && !bb.hidden)) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
-    return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !photoOn && !!S.octopus.name && !busy;   /* 12-11 사진 모드 중엔 배지 · 대화가 안 뜬다 */
+    return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !photoOn && !(window.GUIDE && GUIDE.up()) && !!S.octopus.name && !busy;   /* 12-11 사진 모드 · 윤슬 쪽지 중엔 배지 · 대화가 안 뜬다 */
   }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
   function badgeTick() {

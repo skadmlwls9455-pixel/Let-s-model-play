@@ -8948,6 +8948,127 @@ async function scenarioPhoto(browser) {
   await ctx.close();
 }
 
+/* [12-G] 윤슬 안내 v0 (12-11, js/guide.js · docs/TUTORIAL.md §3.6 · §5): ?guide=1 로만 켠다 (자동 테스트에선 꺼져 있다 — 다른 시나리오의 첫 누름이 막히지 않게).
+   첫 누름은 동작 없이 비춤 + 쪽지 · 포커스는 그 단추 · 탭은 셋 안에서 · 밝은 단추를 다시 누르면 진짜로 눌린다 · 어두운 곳은 쪽지만 닫는다 · Esc · 동작 줄이기면 움직임 0 ·
+   [안내 그만 볼래] · 설정 › 안내 (켤 때 본 표시 지움) · 둘러보기 (눌러도 동작 안 함 · 본 표시 안 남김) · 이름 있는 기록은 한 번 묻기 · [괜찮아] 뒤에도 새 기능은 처음 한 번 */
+async function scenarioGuide(browser) {
+  console.log('\n== GD. 윤슬 안내 v0');
+  var BORN = 1762600000000, bag = []; bag.ignored = [];
+  var rec = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 1, invites: 2, days: ['2026-11-20'], affinity: {}, visits: {}, state: 'idle' },
+    room: { lantern: 1, souvenirs: [], posterOrder: [] }, notes: {}, curiosityNotes: [], salon: { asks: [] }, user: { shells: 10, seeds: 1, days: ['2026-11-21'], giftDay: '2026-11-21' },
+    trips: [], settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, flipped: false, pixelFont: true, albumSeen: 0 } };
+  var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var page = await ctx.newPage(); watchErrors(page, bag);
+  await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); localStorage.setItem('ppolppol_ui', '{\"guide\":\"on\"}'); }" +
+    " window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (t) new MutationObserver(function () { var s = (t.textContent || '').replace(/\\s+/g, ' ').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, subtree: true, characterData: true }); });" });
+  await routeWiki(page, 'ok');
+  var URL1 = 'file://' + ROOT + '/index.html?dev=0&intro=0&guide=1';
+  await page.goto(URL1);
+  await page.waitForFunction(function () { return window.APP && APP.scene && APP.sceneMode === '3d'; }, null, { timeout: 60000 });
+  await page.waitForSelector('#btn-go:not(.away)', { timeout: 60000 });
+  var ui = function () { return page.evaluate(function () { return JSON.parse(localStorage.getItem('ppolppol_ui') || '{}'); }); };
+  var st = function () { return page.evaluate(function () { var l = document.getElementById('guide-layer'), c = document.getElementById('gd-card'); return { up: !!l, now: GUIDE.now(), text: c ? c.textContent : '', focus: document.activeElement && document.activeElement.id, sheet: !!document.querySelector('#settings-sheet[open]') }; }); };
+  ok(await page.evaluate(function () { return GUIDE.active(); }), '?guide=1: 안내가 켜진다');
+
+  await page.click('#btn-settings'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+  var a = await st();
+  var a2 = await page.evaluate(function () { var b = document.getElementById('btn-settings'), k = document.getElementById('gd-ok'); return { desc: b.getAttribute('aria-describedby') || '', okH: k ? k.getBoundingClientRect().height : 0, sr: (document.querySelector('#gd-text .sr-only') || {}).textContent }; });
+  console.log('   첫 누름: ' + JSON.stringify(a) + ' ' + JSON.stringify(a2));
+  ok(a.up && a.now && a.now.id === 'settings' && !a.sheet, '설정 첫 누름: 동작 없이 비춤 + 쪽지 (시트는 안 열림)');
+  ok(/여기서 바꿔/.test(a.text) && a2.sr === '안내: ' && a.focus === 'btn-settings' && /gd-text/.test(a2.desc), '쪽지 글 · 머리말 "안내:" · 포커스는 밝힌 단추 · aria-describedby 로 쪽지를 잇는다');
+  ok(a2.okH >= 44, '[알겠어] 44px 이상 (' + Math.round(a2.okH) + ')');
+  var ring = [];
+  for (var i = 0; i < 3; i++) { await page.keyboard.press('Tab'); ring.push(await page.evaluate(function () { return document.activeElement && document.activeElement.id; })); }
+  ok(ring.join() === 'gd-ok,gd-stop,btn-settings', '탭 키는 셋 안에서만 돈다 (' + ring.join(' → ') + ')');
+  await page.click('#btn-settings'); await page.waitForTimeout(400);
+  var b = await st(), u1 = await ui();
+  ok(!b.up && b.sheet && u1.tips && u1.tips.settings, '밝은 단추를 다시 누르면 진짜로 눌린다 (시트 열림) · 본 표시');
+  await page.click('#set-close'); await page.waitForTimeout(500);
+  await page.click('#btn-settings'); await page.waitForTimeout(400);
+  var c = await st();
+  ok(!c.up && c.sheet, '단추마다 딱 한 번: 두 번째부터는 바로 열린다');
+  await page.click('#set-close'); await page.waitForTimeout(500);
+
+  await page.click('#btn-go'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+  var d = await st();
+  ok(d.up && d.now && d.now.id === 'go' && /뚜루를 산책에 부르는 단추야/.test(d.text) && /뚜루가 정해/.test(d.text), '큰 단추 첫 누름: go 쪽지 (이름 + 조사)');
+  await page.mouse.click(30, 200); await page.waitForTimeout(300);
+  var e = await st(), away = await page.evaluate(function () { return document.getElementById('btn-go').classList.contains('away'); }), u2 = await ui();
+  ok(!e.up && !away && u2.tips && u2.tips.go, '어두운 곳을 누르면 쪽지만 닫힌다 (산책은 안 나감) · 본 표시');
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  var phVis = await page.evaluate(function () { var b = document.getElementById('btn-photo'); return !!b && !b.hidden && b.getBoundingClientRect().width > 0; });
+  if (phVis) {
+    await page.click('#btn-photo'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+    var f = await page.evaluate(function () { var l = document.getElementById('guide-layer'); return { up: !!l, still: !!l && l.classList.contains('gd-still'), anim: l && l.getAnimations ? l.getAnimations({ subtree: true }).length : -1, on: document.documentElement.classList.contains('photo-on') }; });
+    ok(f.up && f.still && f.anim === 0 && !f.on, '동작 줄이기: 비춤 · 쪽지 · 얼굴 움직임 0개 (' + f.anim + ') · 사진 모드는 안 들어감');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+    var g = await st();
+    ok(!g.up && g.focus === 'btn-photo' && (await ui()).tips.photo, 'Esc 로 닫힌다 · 포커스는 그 단추에 그대로');
+  } else ok(true, '(사진기 단추가 안 보이는 화면 — 동작 줄이기 칸은 건너뜀)');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  var fuVis = await page.evaluate(function () { var b = document.getElementById('btn-furn'); return !!b && !b.hidden && b.getBoundingClientRect().width > 0 && getComputedStyle(b).visibility !== 'hidden' && getComputedStyle(b).display !== 'none'; });
+  if (fuVis) {
+    await page.click('#btn-furn'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+    var h1 = await st();
+    ok(h1.up && h1.now && h1.now.id === 'decor', '가구 단추 첫 누름: decor 쪽지');
+    await page.click('#gd-stop'); await page.waitForTimeout(400);
+    var h2 = await st(), u3 = await ui(), toasts = await page.evaluate(function () { return window.__toasts.slice(); });
+    ok(!h2.up && u3.guide === 'off' && u3.guideNew === false && toasts.some(function (t) { return t === '안내는 설정에서 다시 켤 수 있어.'; }), '[안내 그만 볼래]: 끔 · 토스트 한 줄 · 확인 창 없음');
+  } else {
+    await page.evaluate(function () { var o = JSON.parse(localStorage.getItem('ppolppol_ui') || '{}'); o.guide = 'off'; o.guideNew = false; localStorage.setItem('ppolppol_ui', JSON.stringify(o)); });
+    ok(true, '(가구 단추가 안 보이는 화면 — 그만 볼래 칸은 건너뜀)');
+  }
+
+  await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]', { timeout: 5000 });
+  await page.click('details.set-sec[data-sec="guide"] > summary'); await page.waitForTimeout(200);
+  var s1 = await page.evaluate(function () { var c = document.getElementById('set-guide'), t = document.getElementById('set-guide-tour'), w = document.getElementById('set-who-guide'); return { has: !!c && !!t, checked: c && c.checked, who: w ? w.textContent : '' }; });
+  ok(s1.has && s1.checked === false && /윤슬은 게임이 정해 둔 말을 해/.test(s1.who), '설정 › 안내: 두 줄 (끔 상태) · 누가 고르나에 윤슬 한 줄');
+  await page.click('#set-guide'); await page.waitForTimeout(200);
+  var u4 = await ui();
+  ok(u4.guide === 'on' && u4.tips && Object.keys(u4.tips).length === 0, '버튼 안내 켬: 본 표시를 지운다');
+  var save0 = await page.evaluate(function () { var s = JSON.parse(localStorage.getItem('ppolppol_v2')); return JSON.stringify([s.trips, s.octopus.name, s.room.lantern, s.octopus.trips]); });
+  await page.click('#set-guide-tour'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+  var t1 = await st();
+  ok(t1.up && t1.now && t1.now.kind === 'tour' && !t1.sheet && /둘러보는 중/.test(t1.text), '[처음 안내 다시 보기]: 설정이 닫히고 둘러보기 (' + (t1.now && t1.now.id) + ')');
+  var sel = await page.evaluate(function () { var n = GUIDE.now(); return n ? GUIDE.noteById(n.id).sel : null; });
+  if (sel) await page.click(sel);
+  await page.waitForTimeout(300);
+  var t2 = await st(), ph = await page.evaluate(function () { return document.documentElement.classList.contains('photo-on') || !!document.querySelector('dialog[open]') || document.getElementById('btn-go').classList.contains('away'); });
+  ok(!ph && (!t2.up || (t2.now && t2.now.kind === 'tour' && t2.now.id !== t1.now.id)), '둘러보기: 밝힌 단추를 눌러도 동작하지 않고 다음으로 (' + (t2.now && t2.now.id) + ')');
+  if (t2.up) { await page.click('#gd-quit'); await page.waitForTimeout(300); }
+  var t3 = await st(), u5 = await ui(), save1 = await page.evaluate(function () { var s = JSON.parse(localStorage.getItem('ppolppol_v2')); return JSON.stringify([s.trips, s.octopus.name, s.room.lantern, s.octopus.trips]); });
+  ok(!t3.up && save1 === save0 && Object.keys(u5.tips || {}).length === 0, '[그만]: 원래 화면 · 저장 그대로 · 본 표시 안 남김');
+
+  await page.evaluate(function () { localStorage.setItem('ppolppol_ui', '{}'); });
+  await page.reload();
+  await page.waitForFunction(function () { return window.APP && window.GUIDE && GUIDE.active(); }, null, { timeout: 60000 });
+  var asked = await page.waitForSelector('#gd-yes', { timeout: 25000 }).then(function () { return true; }).catch(function () { return false; });
+  var k = await page.evaluate(function () { var c = document.getElementById('gd-card'); return { role: c && c.getAttribute('role'), text: c ? c.textContent : '', focus: document.activeElement && document.activeElement.id, ui: JSON.parse(localStorage.getItem('ppolppol_ui') || '{}') }; });
+  ok(asked && k.role === 'alertdialog' && /한 줄씩 알려 줄까/.test(k.text) && k.focus === 'gd-yes' && k.ui.guide === 'ask', '이름 있는 기록: 조용한 때 한 번 묻는다 (' + JSON.stringify(k.ui) + ')');
+  if (asked) await page.click('#gd-no');
+  await page.waitForTimeout(300);
+  var u6 = await ui();
+  ok(u6.guide === 'off' && u6.guideNew === true, '[괜찮아]: 끔 · 새 기능만 남김');
+  await page.click('#btn-settings'); await page.waitForTimeout(400);
+  var m = await st();
+  ok(!m.up && m.sheet, '[괜찮아] 뒤: 예전 단추는 바로 동작');
+  await page.click('#set-close'); await page.waitForTimeout(500);
+  if (phVis) {
+    await page.click('#btn-photo'); await page.waitForSelector('#guide-layer', { timeout: 5000 }).catch(function () {});
+    var n2 = await st();
+    ok(n2.up && n2.now && n2.now.id === 'photo', '새 기능 (사진) 은 [괜찮아] 뒤에도 처음 한 번');
+    await page.click('#gd-ok'); await page.waitForTimeout(300);
+  }
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0');
+  await page.waitForFunction(function () { return window.APP && window.GUIDE; }, null, { timeout: 60000 });
+  ok(!(await page.evaluate(function () { return GUIDE.active(); })), '자동 테스트 (webdriver) 에선 ?guide=1 없이 꺼져 있다');
+  reportErrors(bag, 'GD');
+  await ctx.close();
+}
+
 /* [12-B] 배지 v0 (12-11): 옛 기록에서 한꺼번에 찾기 → 토스트 한 줄 · 살림 시트 배지 칸 (받은 것만) · 조개 받기 (한 번) · 문어 기록 자세히 · 새 배지 · 새로고침 */
 async function scenarioBadges(browser) {
   console.log('\n== BDG. 배지 v0');
@@ -9056,6 +9177,7 @@ async function scenarioBadges(browser) {
 
       ['BDG', function () { return scenarioBadges(browser); }],
       ['PH', function () { return scenarioPhoto(browser); }],   /* PH = 12-11 사진 모드 v0 (테두리 · 비율 · 셔터 · 사진첩 · 되돌리기) */
+      ['GD', function () { return scenarioGuide(browser); }],   /* GD = 12-11 윤슬 안내 v0 (첫 누름 비춤 · 탭 · Esc · 그만 볼래 · 설정 › 안내 · 둘러보기 · 한 번 묻기) */
       ['TLK', function () { return scenarioTalk(browser); }],   /* TLK = 12-11 돌아와서 대화 v0 (칩 · 사실 대답 · S.talk · 그만) */   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
       ['CAM', function () { return scenarioTurn(browser); }]];   /* CAM = 11-15 돌려 보기 (두 손가락 360° · 벽 자르기) — SMOKE_ONLY=CAM */
     for (var sc of all) {   /* 한 시나리오가 터져도 (부하 큰 기계의 시간 초과 등) 뒤 시나리오는 돈다 — 터진 것은 실패 하나로 센다 */
