@@ -33,6 +33,13 @@
 - **일부러 안 한 것**: 모델 · 사람이 고른 차례엔 안 연다 — 코드가 지은 말을 그 문어 입에 넣지 않으려고. 모델이 직접 대답하려면 MCP 결정 지점 `chat` 이 필요하다 (나중). 배지 '오!' 는 대화 중엔 띄우지 않는다. 대사창 (`DLG.ask`) 이 아직 가짜라 칩은 큰 단추 위 줄로 했다.
 - 시험: 새 `tools/test-talk.js` (54 · npm test · CI fast) · 스모크 `TLK`. 글꼴 검사 · npm test 통과. 로컬 브라우저가 없어 스모크는 CI 가 본다.
 
+## 0-G. 12-11 — 계절 상자 v0 (설계 `docs/SEASON_BOX.md` · OWNER_DECISIONS 11-07 꾸미기 물결)
+- 갈래: `feat/season-box` (바탕 `feat/guide-yunseul`). 머지 안 함 — PR 로만.
+- 새 `js/season-box.js` (전역 SEASON_BOX, DOM 없음): 철마다 가구 셋 · 하루 하나 공짜 · 차례대로 (뽑기 · 중복 · 한정 없음) · 들어온 세트는 안 사라짐. v0 세트: 겨울 2026 (눈사람 인형 · 장작 바구니 · 눈꽃 깔개) · 가을 2026 (호박 걸상 · 도토리 쿠션 · 낙엽 깔개).
+- 화면은 `app.js` [12-S]: 살림 시트 배지 칸 위 '계절 상자' 칸 · [오늘 하나 꺼내기] · 가진 가구마다 다락에 두기 체크. 알림 점 없음.
+- `scene3d.js`: 계절 가구도 FURN 에 들어간다 (`seasonFurn`) — 충돌 · 고르기 · 길찾기 목록을 FURN 에서 만들도록 바꿈 (`furnSolid` · `furnPickOrder`). 빈 칸 찾기는 0.25 m 칸. 처음 놓은 자리는 layout 다섯째 값 `'auto'` (배지 '여기 어때?' 가 안 셈).
+- 시험: `tools/test-season-box.js` (npm test · CI) · 스모크 SB. 로컬 브라우저 확인은 못 함.
+
 ## 0-F. 12-11 — 윤슬 안내 v0 (설계 `docs/TUTORIAL.md` §3.6 · §5.1~5.5 · §5.7~5.9, BACKLOG ★★★)
 - 갈래: `feat/guide-yunseul` (바탕 `feat/photo-mode`). 머지 안 함 — PR 로만.
 - 새 `js/guide.js` (전역 GUIDE) + `css/guide.css`. 규칙 하나: 등록한 단추를 처음 누르면 동작 없이 그 단추만 밝히고 윤슬 쪽지 → 밝은 단추를 다시 누르면 진짜로 눌린다. 어두운 곳 · [알겠어] · Esc 는 쪽지만 닫는다. 단추마다 한 번.

@@ -100,6 +100,8 @@ section('2 사실에서 세기', function () {
   check(ids(B.evaluate(S, ext({ runs: 29 }))).indexOf('runner_30') < 0, '달리기 29판 = 아직');
   check(ids(B.evaluate(S, ext({ runs: 30 }))).indexOf('runner_30') >= 0, '달리기 30판');
   check(ids(B.evaluate(S, ext({ lookChanged: true }))).indexOf('my_look') >= 0, '내 모습');
+  S.room.layout = { sb_snowman: [0.5, 0.9, 0, 1, 'auto'] };
+  check(ids(B.evaluate(S, ext())).indexOf('place_first') < 0, '계절 상자가 처음 놓아 준 자리만 → 아직 (사람이 옮긴 게 아니다)');
   S.room.layout = { sofa: [0, 0, 0, 1] };
   check(ids(B.evaluate(S, ext())).indexOf('place_first') >= 0, '가구 하나 옮김 → 여기 어때?');
   var L = {}; for (var i = 0; i < 12; i++) L['f' + i] = [0, 0, 0, 1]; S.room.layout = L;

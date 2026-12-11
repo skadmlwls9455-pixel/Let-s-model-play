@@ -445,6 +445,7 @@ var APP = (function () {
       if (!isObj(s.salon) || !Array.isArray(s.salon.asks)) s.salon = { asks: [] };
     }
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
+    if (window.SEASON_BOX) SEASON_BOX.normalize(s);   /* 12-11 계절 상자: S.user.seasonBox (추가만 하는 줄 · 모르는 가구 id 는 그대로 — js/season-box.js) */
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
     return s;
@@ -630,6 +631,7 @@ var APP = (function () {
       catch (e) { console.warn('[app] scene3d init 실패 → 2D 폴백', e); scene = null; box3.hidden = true; }
       try { if (scene && typeof scene.setOctWear === 'function' && isObj(S.settings.octWear)) scene.setOctWear(S.settings.octWear); } catch (e) { console.warn('[app] setOctWear', e); }   /* 문어가 쓰기로 한 것 */
       try { if (scene && typeof scene.setLayout === 'function' && isObj(S.room.layout)) scene.setLayout(S.room.layout); } catch (e) { console.warn('[app] setLayout', e); }   /* 저장된 가구 자리 */
+      try { if (scene) sbSync(); } catch (e) { console.warn('[app] seasonFurn', e); }   /* 12-11 계절 상자에서 꺼내 다락에 둔 가구 */
     }
     if (!scene) { document.documentElement.removeAttribute('data-layout'); scene = SCENE2D.init(host, opts); sceneMode = '2d'; }   /* 2D 는 쌓는 배치 크기로 재야 한다 → 그리기 전에 뗀다 */
     host.classList.toggle('mode-3d', sceneMode === '3d');
@@ -4115,10 +4117,17 @@ var APP = (function () {
      방에 놓인 그 가구와 같은 색 · 모양 — 주황 소파 (앞에서) · 양초를 얹은 나무 상자 · 바닥에 깔린 장밋빛 담요 (방에서 보이는 비스듬한 모양).
      글자는 없고 이름은 aria-label 로만 (화면 낭독기). 글자 하나 = 색 하나, '.' = 빈칸 */
   var FURN_ICON = {
-    pal: { '#': '#2b1d22', l: '#de9e41', o: '#be772b', s: '#884b2b', d: '#4d2b32', w: '#7a4841', k: '#4d2b32', h: '#ad7757', b: '#c09473', c: '#ebede9', C: '#c7cfcc', f: '#de9e41', F: '#f6e6a5', r: '#9a5058', R: '#b86a6f', S: '#6e3a42', p: '#f0d9b5' },
+    pal: { '#': '#2b1d22', l: '#de9e41', o: '#be772b', s: '#884b2b', d: '#4d2b32', w: '#7a4841', k: '#4d2b32', h: '#ad7757', b: '#c09473', c: '#ebede9', C: '#c7cfcc', f: '#de9e41', F: '#f6e6a5', r: '#9a5058', R: '#b86a6f', S: '#6e3a42', p: '#f0d9b5', g: '#4d6b3a', B: '#73bed3', L: '#f08a45', P: '#e8702a', Q: '#c2551e', Y: '#de9e41' },
     sofa: ['.................', '...###########...', '..#lllllllllll#..', '..#ooooooooooo#..', '###ooooooooooo###', '#l#sssssssssss#l#', '#o#lllllslllll#o#', '#o#ooooosooooo#o#', '#o#ooooosooooo#o#', '#s#sssssssssss#s#', '#sssssssssssssss#', '#################', '.dd...........dd.'],
     crate: ['........f........', '.......fFf.......', '.......#c##......', '......#cCC#......', '......#cCC#......', '......#cCC#......', '#################', '#hhhhhhhbhhhhhhh#', '#wwwwwwwbwwwwwww#', '#bbbbbbbbbbbbbbb#', '#wwwwwwwbwwwwwww#', '#kkkkkkkbkkkkkkk#', '#################'],
-    blanket: ['.................', '......##.........', '....##RR##.......', '..##RRRprr##.....', '##RRRprrrrrr##...', 'SS##rrrrrrrrrr##.', '..SS##rrrrrrRRrr#', '....SS##rrRRrr##S', '......SS##rr##SS.', '........SS##SS...', '..........SS.....', '.................', '.................']
+    blanket: ['.................', '......##.........', '....##RR##.......', '..##RRRprr##.....', '##RRRprrrrrr##...', 'SS##rrrrrrrrrr##.', '..SS##rrrrrrRRrr#', '....SS##rrRRrr##S', '......SS##rr##SS.', '........SS##SS...', '..........SS.....', '.................', '.................'],
+    /* 12-11 계절 상자 가구 (js/season-box.js): 같은 17×13 · 방에 놓인 모양 그대로 — 눈사람 인형 · 장작 바구니 · 눈꽃 깔개 · 호박 걸상 · 도토리 쿠션 · 낙엽 깔개 */
+    sb_snowman: ['......#####......', '.....#ckckc#.....', '.....#ccfcc#.....', '....#RRRRRRR#....', '....#ccckccc#....', '....#ccckccc#....', '...#ccccccccc#...', '...#Cccccccccc#..', '...#CCcccccCC#...', '...#CCCCCCCCC#...', '....#########....', '.................', '.................'],
+    sb_logs: ['.................', '....###...###....', '...#ppp#.#ppp#...', '...#php#.#php#...', '...#ppp###ppp#...', '....###ppp###....', '..#############..', '..#ooooooooooo#..', '..#sosososososs#.', '..#sssssssssss#..', '..#sosososososs#.', '..#############..', '.................'],
+    sb_snowrug: ['.................', '.................', '......#####......', '....##BBBBB##....', '..##BBBcBcBBB##..', '##BBBBBBcBBBBBB##', '#BcBcccccccccBcB#', '##BBBBBBcBBBBBB##', '..##BBBcBcBBB##..', '....##BBBBB##....', '......#####......', '.................', '.................'],
+    sb_pumpkin: ['.................', '.......#g#.......', '......##g##......', '....##LLLLL##....', '...#PQPQQQPQP#...', '..#PPQPQQQPQPP#..', '..#PPQPQQQPQPP#..', '..#PPQPQQQPQPP#..', '..#PPQPQQQPQPP#..', '...#PPQPQPQPP#...', '....#########....', '.................', '.................'],
+    sb_acorn: ['.................', '.................', '........#........', '.....#######.....', '....#sSsSsSs#....', '...#sSsSsSsSs#...', '...###########...', '....#lllllll#....', '....#bbbbbbl#....', '....#bbbbbbl#....', '.....#bbbbb#.....', '......#####......', '.................'],
+    sb_leafrug: ['.................', '.................', '......#####......', '....##ooooo##....', '..##ooYoooRoo##..', '##ooYYYoooRRRoo##', '#ooooYoooRRRooooo', '##ooooooooRoooo##', '..##oooYYoooo##..', '....##ooYoo##....', '......#####......', '.................', '.................']
   };
   function furnIcon(id) {   /* → <svg> (색마다 path 하나, 줄마다 같은 색이 이어진 칸을 한 조각으로) | null (그림 없는 가구) */
     var g = FURN_ICON[id]; if (!g || id === 'pal') return null;
@@ -5623,6 +5632,7 @@ var APP = (function () {
     frag.appendChild(h('h3', { text: '염료' }));
     var have = DYES.filter(function (d) { return (u.dyes[d[0]] | 0) > 0; });
     frag.appendChild(h('p', { class: 'set-note', text: (have.length ? have.map(function (d) { return d[1] + ' ' + (u.dyes[d[0]] | 0); }).join(' · ') + '. ' : '아직 없어. 꽃을 길러 거두면 생겨. ') + '물들이기는 위층 재봉틀에서 해.' }));
+    sbSection(frag);   /* 12-11 계절 상자 (아래 [12-S]) */
     badgeSection(frag);   /* 12-11 배지 v0 (아래 [12-B]) */
     body.textContent = ''; body.appendChild(frag); renderBagChip();
   }
@@ -8382,6 +8392,59 @@ var APP = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ctInit); else ctInit();
 
 
+
+  /* [12-S] 계절 상자 v0 (12-11 — js/season-box.js · docs/SEASON_BOX.md · 주인 11-08 '가구 세트가 계절마다 들어오고 안 사라짐, 하루 하나 공짜 선물, 타이머·중복·한정 없음')
+     · 살림 시트 '계절 상자' 칸: [상자 열기] (그날 하나 — 차례대로, 난수 없음) · 꺼낸 가구마다 '다락에 두기' 체크 칸 (끄면 상자로 — 잃지 않는다).
+     · 꺼내면 3D 장면이면 바로 다락의 빈 칸에 둔다 (자리는 S.room.layout — 옮기기 · 돌리기 · 크기는 가구 단추에서 다른 가구와 같게). 빈 칸이 없으면 상자에 둔다.
+     · 알림 점 · 남은 날 · '오늘만' 없음. 2D 장면에선 꺼내기만 되고 다락에 두기는 3D 에서. */
+  var SB = window.SEASON_BOX || null;
+  function sbCat() { var o = {}; if (SB) SB.ids().forEach(function (id) { o[id] = SB.item(id); }); return o; }
+  function sbCan3d() { return !!(scene && typeof scene.seasonFurn === 'function' && sceneMode === '3d'); }
+  function sbSync() {   /* 저장 → 장면. 처음 자리 잡은 가구는 그 자리를 적고, 빈 칸이 없던 가구는 상자로 되돌린다 → { placed, full } */
+    if (!SB || !sbCan3d()) return { placed: {}, full: [] };
+    var r = scene.seasonFurn(SB.sceneList(S), isObj(S.room.layout) ? S.room.layout : {}, sbCat()) || { placed: {}, full: [] }, dirty = false;
+    Object.keys(r.placed || {}).forEach(function (id) { if (!isObj(S.room.layout)) S.room.layout = {}; S.room.layout[id] = r.placed[id]; dirty = true; });
+    (r.full || []).forEach(function (id) { SB.setOut(S, id, false); dirty = true; });
+    if (dirty) save();
+    return r;
+  }
+  function sbOpen() {
+    if (!SB || trial || !S.octopus.name) return null;
+    var it = SB.open(S, todayKey()); if (!it) return null;
+    var how = 'box';
+    if (sbCan3d()) { SB.setOut(S, it.id, true); var r = sbSync(); how = (r.full || []).indexOf(it.id) >= 0 ? 'full' : 'out'; }
+    save(); toast(SB.tookLine(it.name, how, giftJosa));
+    var bs = $('bag-sheet'); if (bs && bs.open) { renderBag(); var f = $('sb-' + it.id) || $('bag-sb-st'); if (f && f.focus) f.focus(); }
+    return { id: it.id, how: how };
+  }
+  function sbPlace(id, on) {   /* 체크 칸: 다락에 두기 / 상자에 넣기 → 지금 다락에 있나 */
+    if (!SB || !sbCan3d() || !SB.has(S, id)) return false;
+    SB.setOut(S, id, !!on); var r = sbSync(); save();
+    if (on && (r.full || []).indexOf(id) >= 0) toast(SB.TEXT.noSpot);
+    return SB.isOut(S, id);
+  }
+  function sbSection(frag) {
+    if (!SB || !S.octopus.name) return;
+    var T = SB.TEXT, dk = todayKey(), st = SB.status(S, dk), v = SB.view(S), can = sbCan3d();
+    frag.appendChild(h('h3', { id: 'bag-sb-h', text: T.head }));
+    if (!v.length) frag.appendChild(h('p', { class: 'set-note', id: 'bag-sb-intro', text: T.intro }));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-sb-st', tabindex: '-1', text: st === 'ready' ? T.ready : st === 'took' ? T.took : T.all }));
+    if (st === 'ready' && !trial) {
+      var ob = h('button', { type: 'button', class: 'btn wide pressable', id: 'sb-open', text: T.open });
+      ob.addEventListener('click', function () { sbOpen(); });
+      frag.appendChild(ob);
+    }
+    if (!v.length) return;
+    var grp = h('div', { class: 'sb-list', role: 'group', 'aria-labelledby': 'bag-sb-h' });
+    v.forEach(function (x) {
+      var cb = h('input', { type: 'checkbox', id: 'sb-' + x.id, 'aria-describedby': can ? 'bag-sb-how' : 'bag-sb-2d' }); cb.checked = !!x.out; cb.disabled = !can;
+      cb.addEventListener('change', function () { var on = sbPlace(x.id, cb.checked); cb.checked = on; });
+      grp.appendChild(h('label', { class: 'set sb-row' }, [h('span', { text: x.name + ' · ' + x.seasonName }), cb]));
+    });
+    frag.appendChild(grp);
+    frag.appendChild(can ? h('p', { class: 'set-note', id: 'bag-sb-how', text: T.how }) : h('p', { class: 'set-note', id: 'bag-sb-2d', text: T.only3d }));
+  }
+
   /* [12-B] 배지 v0 (12-11 — js/badges.js · docs/ACHIEVEMENTS.md §9.1 · 점검 J8: 사실만 세는 장부 + 살림 시트 아래 배지 칸)
      · 세기: 1 초마다 (탭이 보일 때) 사실에서 다시 센다 — 이름 짓기 · 산책 · 달리기 · 내 모습 · 가구 옮기기 어디서 생겨도 같은 길. 새 배지는 got 에 적고 저장.
      · 알리기: 화면이 조용할 때 (열린 창 · 놀이방 · 입장 · 가구 모드 없음) 토스트 한 줄. 문어도 조용하면 (깨어 있고 쉬는 중 · 산책 · 식탁 · 미용실 아님) 데모 규칙일 때만 '오!' 말풍선 —
@@ -8741,6 +8804,7 @@ var APP = (function () {
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, dayDiag: function () { return { giftWait: giftWait, logDay: logDay, today: todayKey(), busy: !!busy, tell: !!weekTellT, toast: ($('toast') || {}).className || '' }; },   /* 12-11: 스모크 Q 가 그날 선물 알림이 늦을 때 무엇이 막았는지 적는다 (읽기만) */ get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
     zoomCycle: zoomCycle,
+    sbOpen: sbOpen, sbPlace: sbPlace, sbSync: sbSync,   /* 12-11 계절 상자 — 시험 · 도구 */
     badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; }, talkTick: talkTick, talkPick: talkPick, talkEnd: talkEnd, talkNow: function () { return talkOn ? { trip: talkOn.trip.id, round: talkOn.round, wait: talkOn.wait } : null; }, photoOpen: photoOpen, photoClose: photoClose, photoShoot: photoShoot, photoAct: photoAct, photoNow: function () { return { on: photoOn, ratio: photoRatio, n: photoList.length, just: !!photoJustOne, mem: !!(photoStore && photoStore.mem) }; }, photoRefresh: photoRefresh,   /* 12-11 돌아와서 대화 v0 — 시험 · 도구 */   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },

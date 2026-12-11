@@ -1664,6 +1664,8 @@ var SCENE3D = (function () {
     })();
     var FURN = { sofa: { m: sofaM, w: 0.42, d: 0.68, h: 0.66, name: '소파', rot: 0, sc: 1 }, crate: { get m() { return props.crate; }, w: 0.52, d: 0.44, h: 1.2, name: '상자', rot: 0, sc: 1 }, blanket: { get m() { return props.blanket; }, w: 0.70, d: 0.50, h: 0.15, flat: true, name: '담요', rot: 0, sc: 1 } };   /* h = 위 끝 높이 (상자는 양초 불꽃까지) — 고른 가구의 화면 상자 (단추 줄 자리) */
     Object.keys(FURN).forEach(function (id) { var f = FURN[id]; Object.defineProperty(f, 'hw', { get: function () { var a = f.rot * DEG; return (Math.abs(Math.cos(a)) * f.w + Math.abs(Math.sin(a)) * f.d) * f.sc; } }); Object.defineProperty(f, 'hd', { get: function () { var a = f.rot * DEG; return (Math.abs(Math.sin(a)) * f.w + Math.abs(Math.cos(a)) * f.d) * f.sc; } }); });   /* 발자국 반폭 = 돌린 네모를 감싸는 상자 (rot 은 도 · 자유 각도) × 크기 배율 */   /* 상자 · 담요는 아래에서 만들어진다 → 읽을 때 찾는다 */
+    function furnSolid() { return Object.keys(FURN).filter(function (id) { return !FURN[id].flat; }); }   /* 12-11 계절 상자: 가구가 늘어난다 — 소파 · 상자만 적던 목록을 FURN 에서 읽는다 (단단한 것) */
+    function furnPickOrder() { return furnSolid().concat(Object.keys(FURN).filter(function (id) { return FURN[id].flat; })); }   /* 톡 · 고르기 차례: 단단한 것 먼저, 깔개 (담요 · 계절 깔개) 는 맨 나중 */
     var FU = { spotK: null, selK: null }, _fray = new T.Raycaster(), _fndc = new T.Vector2(), _fpl = new T.Plane(new T.Vector3(0, 1, 0), 0), _fpt = new T.Vector3();
     function furnRay(cx, cy) { var r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return false; _fndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); _fray.setFromCamera(_fndc, camera); return true; }
     function furnFloor(cx, cy) {   /* 클라이언트 px → 다락 바닥(0.2 m 위 평면) 좌표 */
@@ -1680,18 +1682,18 @@ var SCENE3D = (function () {
     }
     function furnRayDist(cx, cy) {   /* 톡 광선이 가구 몸 (메시) 에 닿는 거리 · 바닥 발자국만 걸리면 Infinity */
       if (!furnRay(cx, cy)) return Infinity;
-      var ms = []; ['sofa', 'crate', 'blanket'].forEach(function (id) { var m = FURN[id].m; if (m.visible) ms.push(m); }); if (props.crate.visible && candleG.visible) ms.push(candleG);
+      var ms = []; furnPickOrder().forEach(function (id) { var m = FURN[id].m; if (m.visible) ms.push(m); }); if (props.crate.visible && candleG.visible) ms.push(candleG);
       var hs = _fray.intersectObjects(ms, true); return hs.length ? hs[0].distance : Infinity;
     }
     function furnAt(cx, cy) {   /* 11-15: 가구 몸(메시)을 먼저 — 키 큰 소파 등받이 · 상자 위 양초를 눌러도 그 가구. 없으면 바닥 발자국 (+0.1) — 담요는 맨 나중 (깔개라 다른 가구 밑에 있을 수 있다) */
       if (!furnRay(cx, cy)) return null;
       var ms = [], ids = [];
-      ['sofa', 'crate', 'blanket'].forEach(function (id) { var m = FURN[id].m; if (m.visible) { ms.push(m); ids.push(id); } });
+      furnPickOrder().forEach(function (id) { var m = FURN[id].m; if (m.visible) { ms.push(m); ids.push(id); } });
       if (props.crate.visible && candleG.visible) { ms.push(candleG); ids.push('crate'); }
       var hs = _fray.intersectObjects(ms, true);
       for (var i = 0; i < hs.length; i++) { var o = hs[i].object; while (o && ms.indexOf(o) < 0) o = o.parent; if (o) return ids[ms.indexOf(o)]; }
       var p = furnFloor(cx, cy), hit = null; if (!p) return null;
-      ['sofa', 'crate', 'blanket'].forEach(function (id) { var f = FURN[id]; if (!hit && f.m.visible && Math.abs(p.x - f.m.position.x) <= f.hw + 0.1 && Math.abs(p.z - f.m.position.z) <= f.hd + 0.1) hit = id; });
+      furnPickOrder().forEach(function (id) { var f = FURN[id]; if (!hit && f.m.visible && Math.abs(p.x - f.m.position.x) <= f.hw + 0.1 && Math.abs(p.z - f.m.position.z) <= f.hd + 0.1) hit = id; });
       return hit;
     }
     function furnLim(f) { return [-R + 0.16 + f.hw, RF - 0.1 - f.hw, -R + 0.16 + f.hd, RF - 0.1 - f.hd]; }
@@ -1701,7 +1703,7 @@ var SCENE3D = (function () {
     var OCT_PAD = 0.42, BED_DZ = 0.1;   /* 11-15: 문어 몸 반폭 (머리 r 0.42 — 다리는 그 안) · 담요 가운데에서 잠자리까지 (−z) */
     function furnBoxes(skip, pad) {   /* 단단한 가구 (소파 · 상자) 발자국 [x0, x1, z0, z1] + pad — 문어 자리 · 문어 길이 피한다 */
       var out = [];
-      ['sofa', 'crate'].forEach(function (id) { var f = FURN[id]; if (id === skip || !f.m.visible) return; var x = f.m.position.x, z = f.m.position.z; out.push([x - f.hw - pad, x + f.hw + pad, z - f.hd - pad, z + f.hd + pad]); });
+      furnSolid().forEach(function (id) { var f = FURN[id]; if (id === skip || !f.m.visible) return; var x = f.m.position.x, z = f.m.position.z; out.push([x - f.hw - pad, x + f.hw + pad, z - f.hd - pad, z + f.hd + pad]); });
       return out;
     }
     function inBox(x, z, b) { return x > b[0] && x < b[1] && z > b[2] && z < b[3]; }
@@ -1712,6 +1714,7 @@ var SCENE3D = (function () {
       if (x < l[0] - 1e-6 || x > l[1] + 1e-6 || z < l[2] - 1e-6 || z > l[3] + 1e-6) return false;
       for (i = 0; i < FURN_KEEP.length; i++) { o = FURN_KEEP[i]; if (x + f.hw > o[0] && x - f.hw < o[1] && z + f.hd > o[2] && z - f.hd < o[3]) return false; }
       /* 11-11: 미용실 코너는 위층으로 이사했다 — 다락의 SAL_KEEP 금지 구역은 더 쓰지 않는다 (가구 배치는 다락에만 있고, 위층 살림은 못 옮긴다) */
+      if (f.flat && id !== 'blanket') return true;   /* 12-11 계절 깔개: 담요처럼 어디든 (밟고 · 가구 밑에 깔 수 있다 — 잠자리는 없다) */
       if (f.flat) {   /* 담요는 깔개라 어디든 (가구 밑 · 발밑) — 11-15: 단 잠자리(문어가 눕는 자리)가 소파 · 상자 밑으로 들어가면 안 된다 */
         var bs = bedSpot(x, z), bb = furnBoxes(null, OCT_PAD);
         for (i = 0; i < bb.length; i++) if (inBox(bs[0], bs[1], bb[i])) return false;
@@ -1962,7 +1965,7 @@ var SCENE3D = (function () {
         if (salG.visible && salE.visible) add(SALC.tx - 0.3, SALC.tx + 0.3, SALC.tz - 0.3, SALC.tz + 0.3, 0.45);   /* '바꾸기' 중 대야 */
         lim = [-m - ox, m - ox, -m - oz, m - oz]; key = 'loft';
       } else if (octG.parent === atticG && PLACE.cur === 'attic') {
-        ['sofa', 'crate'].forEach(function (id) { var f = FURN[id]; if (!f.m.visible) return; var x = f.m.position.x, z = f.m.position.z; add(x - f.hw, x + f.hw, z - f.hd, z + f.hd, (id === 'sofa' ? 0.82 : f.h) * f.sc); });   /* 키: 소파 등받이 쿠션 0.82 · 상자 더미는 양초 불꽃까지 1.2 */
+        furnSolid().forEach(function (id) { var f = FURN[id]; if (!f.m.visible) return; var x = f.m.position.x, z = f.m.position.z; add(x - f.hw, x + f.hw, z - f.hd, z + f.hd, (id === 'sofa' ? 0.82 : f.h) * f.sc); });   /* 키: 소파 등받이 쿠션 0.82 · 상자 더미는 양초 불꽃까지 1.2 */
         NAV_STATIC.forEach(function (b) { add(b[0], b[1], b[2], b[3], b[4], b[5]); });   /* 옮기지 못하는 바닥 것 · 계단 (문어 자리와 같은 목록) */
         lim = [-R + 0.35, RF - 0.35, -R + 0.35, RF - 0.35]; key = 'attic';
       } else return null;
@@ -2206,6 +2209,82 @@ var SCENE3D = (function () {
       for (gx = Math.ceil(l[0] / GRID) * GRID; gx <= l[1] + 1e-6; gx += GRID) for (gz = Math.ceil(l[2] / GRID) * GRID; gz <= l[3] + 1e-6; gz += GRID) tryAt(gx, gz);
       if (!best) return false;
       f.m.position.x = best[0]; f.m.position.z = best[1]; furnApply(id); return true;
+    }
+    /* ── 12-11 계절 상자 가구 (js/season-box.js · docs/SEASON_BOX.md) ──
+       앱이 seasonFurn([{ id, out }], layout) 으로 가진 가구를 알려 준다 → 처음 보는 id 면 메시를 짓고 FURN 에 더한다 (옮기기 · 돌리기 · 크기 · 저장은 다른 가구와 같은 길).
+       out = 다락에 둔다 (보임) · 아니면 상자 안 (숨김 — 자리값은 그대로). 저장된 자리가 없는 가구를 처음 둘 땐 빈 칸을 찾아 둔다 → 그 자리를 돌려준다 (앱이 S.room.layout 에 적는다 — 다섯째 값 'auto' = 사람이 옮긴 자리가 아니다: 배지 '여기 어때?' 가 세지 않는다. 가구 모드에서 옮겨 저장하면 네 값으로 덮인다).
+       빈 칸이 없으면 두지 않고 { full: [id] } 로 알린다. 모르는 id (나중 빌드의 가구) 는 건너뛴다. 가구 모드 중엔 아무것도 안 바꾼다 */
+    var SB_MESH = {
+      sb_snowman: function () { var W1 = '#ebede9', W2 = '#c7cfcc', K = '#2b1d22', O = '#de9e41', S = '#b86a6f', L = [];
+        L.push({ g: box(0.36, 0.3, 0.36), m: M(0, 0.15, 0), c: W2 }, { g: box(0.32, 0.04, 0.32), m: M(0, 0.31, 0), c: W1 }, { g: box(0.28, 0.24, 0.28), m: M(0, 0.44, 0), c: W1 }, { g: box(0.22, 0.2, 0.22), m: M(0, 0.66, 0), c: W1 });
+        L.push({ g: box(0.32, 0.06, 0.32), m: M(0, 0.555, 0), c: S }, { g: box(0.08, 0.16, 0.04), m: M(0.08, 0.47, 0.15), c: S });   /* 목도리 · 늘어진 끝 */
+        [-0.05, 0.05].forEach(function (x) { L.push({ g: box(0.035, 0.035, 0.02), m: M(x, 0.69, 0.112), c: K }); });
+        L.push({ g: box(0.035, 0.035, 0.09), m: M(0, 0.64, 0.15), c: O }, { g: box(0.035, 0.035, 0.02), m: M(0, 0.45, 0.142), c: K }, { g: box(0.035, 0.035, 0.02), m: M(0, 0.38, 0.142), c: K });
+        return L; },
+      sb_logs: function () { var D = '#884b2b', B = '#be772b', H = '#ad7757', E = '#f0d9b5', L = [];
+        L.push({ g: box(0.5, 0.26, 0.34), m: M(0, 0.13, 0), c: D }, { g: box(0.54, 0.04, 0.38), m: M(0, 0.27, 0), c: B }, { g: box(0.52, 0.04, 0.36), m: M(0, 0.12, 0), c: B });
+        [[-0.12, 0.33, 0.06], [0.0, 0.33, -0.06], [0.12, 0.33, 0.06], [-0.05, 0.42, 0]].forEach(function (q) {
+          L.push({ g: new T.CylinderGeometry(0.055, 0.055, 0.46, 6), m: M(q[0] * 0.2, q[1], q[2] + q[0], 0, 0, Math.PI / 2), c: H });
+          [-1, 1].forEach(function (sd) { L.push({ g: new T.CylinderGeometry(0.04, 0.04, 0.01, 6), m: M(q[0] * 0.2 + sd * 0.231, q[1], q[2] + q[0], 0, 0, Math.PI / 2), c: E }); });
+        });
+        return L; },
+      sb_snowrug: function () { var B = '#73bed3', P = '#ebede9', E = '#4f8fba', L = [];
+        L.push({ g: box(1.0, 0.02, 0.8), m: M(0, 0.01, 0), c: E }, { g: box(0.92, 0.022, 0.72), m: M(0, 0.011, 0), c: B });
+        [0, Math.PI / 2, Math.PI / 4, -Math.PI / 4].forEach(function (a) { L.push({ g: box(0.5, 0.024, 0.05), m: M(0, 0.012, 0, 0, a), c: P }); });
+        [[0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].forEach(function (q) { L.push({ g: box(0.09, 0.024, 0.09), m: M(q[0], 0.012, q[1], 0, Math.PI / 4), c: P }); });
+        return L; },
+      sb_pumpkin: function () { var O = '#e8702a', D = '#c2551e', L2 = '#f08a45', G = '#4d6b3a', L = [];
+        L.push({ g: box(0.44, 0.32, 0.44), m: M(0, 0.18, 0), c: D }, { g: box(0.48, 0.28, 0.14), m: M(0, 0.18, 0), c: O }, { g: box(0.14, 0.28, 0.48), m: M(0, 0.18, 0), c: O });
+        L.push({ g: box(0.36, 0.04, 0.36), m: M(0, 0.355, 0), c: L2 }, { g: box(0.06, 0.08, 0.06), m: M(0, 0.41, 0), c: G });
+        return L; },
+      sb_acorn: function () { var T1 = '#de9e41', T2 = '#be772b', C1 = '#884b2b', C2 = '#4d2b32', L = [];
+        L.push({ g: box(0.3, 0.18, 0.3), m: M(0, 0.1, 0), c: T2 }, { g: box(0.34, 0.06, 0.34), m: M(0, 0.17, 0), c: T1 });
+        L.push({ g: box(0.38, 0.08, 0.38), m: M(0, 0.24, 0), c: C1 }, { g: box(0.3, 0.03, 0.3), m: M(0, 0.295, 0), c: C2 }, { g: box(0.05, 0.05, 0.05), m: M(0, 0.33, 0), c: C2 });
+        return L; },
+      sb_leafrug: function () { var B = '#be772b', E = '#884b2b', Y = '#de9e41', R = '#9a5058', L = [];
+        L.push({ g: box(1.0, 0.02, 0.8), m: M(0, 0.01, 0), c: E }, { g: box(0.92, 0.022, 0.72), m: M(0, 0.011, 0), c: B });
+        [[-0.26, -0.18, 0.5, Y], [0.2, -0.2, -0.4, R], [0.0, 0.05, 1.1, Y], [-0.2, 0.2, -0.9, R], [0.28, 0.18, 0.3, Y]].forEach(function (q) {
+          L.push({ g: box(0.16, 0.024, 0.1), m: M(q[0], 0.012, q[1], 0, q[2]), c: q[3] }, { g: box(0.14, 0.026, 0.015), m: M(q[0], 0.013, q[1], 0, q[2]), c: E });
+        });
+        return L; }
+    };
+    var SB_DIM = {};   /* id → { w, d, h, flat, name } (앱이 넘긴 카탈로그 값 — js/season-box.js 가 한 곳) */
+    function sbMake(id, it) {
+      var mk = SB_MESH[id]; if (!mk || FURN[id]) return !!FURN[id];
+      var m = new T.Mesh(keep(mergeParts(mk())), lambert); m.castShadow = !it.flat; m.receiveShadow = true; m.visible = false; m.position.set(0, 0, 0); atticG.add(m); propCount++;
+      FURN[id] = { m: m, w: +it.w || 0.25, d: +it.d || 0.25, h: +it.h || 0.4, flat: !!it.flat, name: String(it.name || id), rot: 0, sc: 1, season: true };
+      var f = FURN[id];
+      Object.defineProperty(f, 'hw', { get: function () { var a = f.rot * DEG; return (Math.abs(Math.cos(a)) * f.w + Math.abs(Math.sin(a)) * f.d) * f.sc; } });
+      Object.defineProperty(f, 'hd', { get: function () { var a = f.rot * DEG; return (Math.abs(Math.sin(a)) * f.w + Math.abs(Math.cos(a)) * f.d) * f.sc; } });
+      return true;
+    }
+    function sbFree(id) {   /* 처음 둘 빈 칸: 방 가운데 앞쪽부터 0.25 m 칸으로 둘러보며 — 놓을 수 있고 (furnOk) · 옮기지 못하는 바닥 것과 안 겹치고 · 깔개는 다른 깔개와 안 겹친다 */
+      var f = FURN[id], l = furnLim(f), st0 = staticBoxes(0.05), c = [0.5, 0.9], best = null, bd = Infinity;
+      for (var x = Math.ceil(l[0] * 4) / 4; x <= l[1] + 1e-6; x += 0.25) for (var z = Math.ceil(l[2] * 4) / 4; z <= l[3] + 1e-6; z += 0.25) {
+        var d = Math.hypot(x - c[0], z - c[1]); if (d >= bd || !furnOk(id, x, z)) continue;
+        var hit = st0.some(function (b) { return x + f.hw > b[0] && x - f.hw < b[1] && z + f.hd > b[2] && z - f.hd < b[3]; });
+        if (!hit && f.flat) hit = Object.keys(FURN).some(function (k) { var o = FURN[k]; return k !== id && o.flat && o.m.visible && Math.abs(x - o.m.position.x) < f.hw + o.hw && Math.abs(z - o.m.position.z) < f.hd + o.hd; });
+        if (!hit && !f.flat) hit = boxHitsCircle(x, z, f.hw, f.hd, PL.pos.x, PL.pos.z, 0.3) && PL.place === 'attic';   /* 내 캐릭터 발밑엔 두지 않는다 */
+        if (!hit) { best = [x, z]; bd = d; }
+      }
+      return best;
+    }
+    function seasonFurn(list, layout, items) {   /* → { placed: { id: [x, z, rot, sc] } (처음 자리 잡은 것), full: [id] (빈 칸이 없어 못 둔 것) } */
+      var res = { placed: {}, full: [] }; if (FM.on || !Array.isArray(list)) return res;
+      var cat = items || {}, lay = layout && typeof layout === 'object' ? layout : {}, changed = false;
+      list.forEach(function (e) {
+        if (!e || typeof e.id !== 'string' || !SB_MESH[e.id]) return;
+        if (!FURN[e.id]) { if (!sbMake(e.id, cat[e.id] || {})) return; var v = lay[e.id]; if (Array.isArray(v) && isFinite(+v[0]) && isFinite(+v[1])) { var o = {}; o[e.id] = v; setLayout(o); FURN[e.id].laid = true; } }
+        var f = FURN[e.id], want = !!e.out;
+        if (want === f.m.visible) return;
+        if (want && !f.laid) { var p = sbFree(e.id); if (!p) { res.full.push(e.id); return; } f.rot = 0; f.sc = 1; furnPose(e.id); f.m.position.set(p[0], 0, p[1]); f.laid = true; res.placed[e.id] = [+p[0].toFixed(3), +p[1].toFixed(3), 0, 1, 'auto']; }
+        else if (want && !furnOk(e.id, f.m.position.x, f.m.position.z)) {   /* 상자에 넣어 둔 사이 그 자리에 다른 가구가 왔으면 빈 칸으로 */
+          var q = sbFree(e.id); if (!q) { res.full.push(e.id); return; } f.m.position.set(q[0], 0, q[1]); res.placed[e.id] = [+q[0].toFixed(3), +q[1].toFixed(3), f.rot, f.sc, 'auto'];
+        }
+        f.m.visible = want; changed = true;
+      });
+      if (changed) { octSpots(); rebuildDecals(); lampDirty = true; dither.still = 0; navWarm(); }
+      return res;
     }
     function layoutNow() { var out = {}; Object.keys(FURN).forEach(function (id) { var f = FURN[id]; out[id] = [+f.m.position.x.toFixed(3), +f.m.position.z.toFixed(3), f.rot, f.sc]; }); return out; }
     function sofaAx() { var a = FURN.sofa.rot * DEG; return [Math.cos(a), -Math.sin(a)]; }   /* 소파가 보는 쪽 (앉는 쪽) 단위 벡터 [x, z] */
@@ -3342,6 +3421,7 @@ var SCENE3D = (function () {
         var cid = FM.drag && FM.drag.id;   /* 끄는 중인 가구는 길을 막지 않는다 */
         if (cid !== 'sofa') bx(FURN.sofa.m.position.x, FURN.sofa.m.position.z, FURN.sofa.hw - 0.02, FURN.sofa.hd);   /* 소파 (늘 있다 · 옮긴 자리 · 돌린 방향 그대로) */
         if (props.crate.visible && cid !== 'crate') bx(props.crate.position.x, props.crate.position.z, FURN.crate.hw, FURN.crate.hd);   /* 상자 더미 1.04 × 0.88 (양초는 그 위) */
+        Object.keys(FURN).forEach(function (id) { var f = FURN[id]; if (!f.season || f.flat || !f.m.visible || cid === id) return; bx(f.m.position.x, f.m.position.z, f.hw, f.hd); });   /* 12-11 계절 상자 가구 (깔개는 밟는다) */
         if (props.moss.visible) bx(props.moss.position.x, props.moss.position.z, 0.22, 0.22);     /* 창가 화분 */
         if (props.curtain.visible) { bx(props.curtain.position.x, WIN.z0 - 0.3, 0.04, 0.25); bx(props.curtain.position.x, WIN.z1 + 0.3, 0.04, 0.25); }   /* 커튼 천 두 폭 */
         bx((STAIR.x0 + STAIR.x1) / 2, (STAIR.z0 + STAIR.z1) / 2, (STAIR.x1 - STAIR.x0) / 2, (STAIR.z1 - STAIR.z0) / 2);   /* 위층 계단 (발치에서 −x 로 밀면 올라간다) */   /* 미용실 병 선반 (뒷벽) */
@@ -9968,7 +10048,7 @@ var SCENE3D = (function () {
          debugPlayerYaw(deg | null) 8방향 샷용 (null = 다시 카메라 쪽) · debugPlayerBlink(s) 깜빡임 강제 (tools/player-shots.js) */
       setPlayer: setPlayer, setPlayerDye: setPlayerDye, playerDye: function () { return plDyeOf('outfit', PL.look); }, setPlayerDyes: setPlayerDyes, playerDyes: function () { return JSON.parse(JSON.stringify(PL_DYES)); }, dyeable: plDyeable,   /* 11-18: 물건별 색 (옷 · 신발 · 머리 장식) · playerDye() = 지금 입은 옷의 색 */ playerPortrait: playerPortrait, playerShot: playerShot,
       setLayout: setLayout, layout: layoutNow, playerSit: playerSit, playerSitting: function () { return !!PL.sit; },
-      furnMode: furnMode, furnSelect: furnSelect, furnRotate: furnRotate, furnScale: furnScale, furnNudge: furnNudge, furnSave: furnSave, furnCancel: furnCancel, furnEditing: furnState, furnSelRect: furnSelRect, furnRectOf: furnRectOf, octSpot: function (k) { var a = ANCHORS[k]; return a ? [a[0], a[2]] : null; }, furnFoot: function (id) { var f = FURN[id]; return f ? { x: f.m.position.x, z: f.m.position.z, hw: f.hw, hd: f.hd, rot: f.rot, sc: f.sc, flat: !!f.flat } : null; }, furnCandle: function () { return { x: candleG.position.x, y: candleG.position.y, z: candleG.position.z, ry: candleG.rotation.y, sc: candleG.scale.x, lx: candleLight.position.x, ly: candleLight.position.y, lz: candleLight.position.z }; }, furnDragTest: function (id, x, z) { return FURN[id] ? furnOk(id, x, z) : false; }, furnLook: function () { return { oct: octG.visible, pl: plG.visible, yaw: yawDelta(), yawDrag: yawDrag, zoom: st.zoomF, sel: selG.visible, nope: selG.visible && selG.children[0].scale.y > SEL_T && selMat.color.getHexString() === C(PAL.white).getHexString() }; },   /* 11-15 가구 모드 시험용 */ furnItems: furnItems,   /* 11-10 인테리어 v0: 가구 자리 되살리기 · 지금 자리 · 소파에 앉기 */
+      furnMode: furnMode, furnSelect: furnSelect, furnRotate: furnRotate, furnScale: furnScale, furnNudge: furnNudge, furnSave: furnSave, furnCancel: furnCancel, furnEditing: furnState, furnSelRect: furnSelRect, furnRectOf: furnRectOf, octSpot: function (k) { var a = ANCHORS[k]; return a ? [a[0], a[2]] : null; }, furnFoot: function (id) { var f = FURN[id]; return f ? { x: f.m.position.x, z: f.m.position.z, hw: f.hw, hd: f.hd, rot: f.rot, sc: f.sc, flat: !!f.flat } : null; }, furnCandle: function () { return { x: candleG.position.x, y: candleG.position.y, z: candleG.position.z, ry: candleG.rotation.y, sc: candleG.scale.x, lx: candleLight.position.x, ly: candleLight.position.y, lz: candleLight.position.z }; }, furnDragTest: function (id, x, z) { return FURN[id] ? furnOk(id, x, z) : false; }, furnLook: function () { return { oct: octG.visible, pl: plG.visible, yaw: yawDelta(), yawDrag: yawDrag, zoom: st.zoomF, sel: selG.visible, nope: selG.visible && selG.children[0].scale.y > SEL_T && selMat.color.getHexString() === C(PAL.white).getHexString() }; },   /* 11-15 가구 모드 시험용 */ furnItems: furnItems, seasonFurn: seasonFurn,   /* 12-11 계절 상자 가구 */   /* 11-10 인테리어 v0: 가구 자리 되살리기 · 지금 자리 · 소파에 앉기 */
       /* 움직이기 (brief MOVE.md · docs/SCENE.md '내 캐릭터 · 움직이기'): setPlayerInput({ x, y } | null) 화면 축 벡터(오른쪽 +x · 위 +y · 길이 0..1) → 매 프레임 1.2 m/s · playerInputAllowed() 보이는 때 규칙 ·
          on.playerInput(allowed) 바뀔 때만 · on.playerStep() 걸음마다 · player().input / footprints · debugPlayerAt(x, z) 자리 옮김 (검사용) */
       setPlayerInput: setPlayerInput, playerInputAllowed: playerInputAllowed, playerInputPause: playerInputPause,
