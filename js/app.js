@@ -8326,7 +8326,8 @@ var APP = (function () {
        문어가 1 분 안에 조용해지지 않으면 (잠 · 산책) 토스트만 낸다.
      · 보기: 살림 시트 맨 아래 '배지' — 받은 것만 (빈칸 · 전체 개수 · 완성률 없음). 칸을 누르면 아래에 자세히 · 조개 배지는 [조개 N 받기]. 받을 조개가 있으면 살림 꼬리표에 금빛 점.
      · 아직 안 한 것 (v0.5 ~): 장면 [배지] 칩 · 대표 배지 · 도전 카드 · 배지 소품 (배웅 종 · 조약돌 병) 놓기 · 모델 알아보기 차례 · 두 탭 합집합 (지금은 다른 탭 기록을 통째로 받는다) */
-  var BG = window.BADGES || null, badgeOpen = null, badgeQ = 0, badgeQ2 = 0, badgeN = 0;
+  var BG = window.BADGES || null, badgeOpen = null, badgeQ = 0, badgeQ2 = 0, badgeN = 0, badgeHold = 0;
+  var BADGE_WAKE = 8000, BADGE_AFTER = 3000;   /* 12-11: 배지 알림은 가장 낮은 알림 — 켠 뒤 · 탭으로 돌아온 뒤 8 초, 다른 알림이 걷힌 뒤 3 초는 비켜 준다 (오늘 선물 · 귀가 요약이 먼저) */
   function badgeRuns() { try { var r = JSON.parse(localStorage.getItem('ppolppol_runner') || 'null'); return r && typeof r === 'object' ? r.runs | 0 : 0; } catch (e) { return 0; } }
   function badgeExt() {
     var d = playerDefault(), l = normalizePlayer(playerLegacy()), c = isObj(S.settings.player) ? S.settings.player : d;
@@ -8340,7 +8341,11 @@ var APP = (function () {
     if (add.length) { save(); renderBagChip(); var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
     return add;
   }
-  function badgeScreenQuiet() { var t = $('toast'); return !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy && !(t && t.classList.contains('show')); }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
+  function badgeScreenQuiet() {
+    var t = $('toast'), now = Date.now();
+    if (t && t.classList.contains('show')) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);
+    return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy;
+  }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
   function badgeTick() {
     if (!BG || trial) return false;
@@ -8398,7 +8403,8 @@ var APP = (function () {
   }
   function badgeInit() {
     if (!BG) return;
-    badgeCheck();
+    badgeCheck(); badgeHold = Date.now() + BADGE_WAKE;
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) badgeHold = Math.max(badgeHold, Date.now() + BADGE_WAKE); });
     setInterval(function () { if (document.hidden) return; if (++badgeN % 2 === 0) badgeCheck(); badgeTick(); }, 1000);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badgeInit); else badgeInit();
