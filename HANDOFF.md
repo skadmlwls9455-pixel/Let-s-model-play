@@ -2,6 +2,12 @@
 
 다음 세션은 이 파일부터 읽는다. 지난 인계 (11-15 04:30 KST · 4차 끝 판) 는 git 기록에 있다.
 
+## 0-B. 12-11 — 출시 전 안전 묶음 (점검 rel-02 · rel-05)
+- 갈래: `feat/launch-safety` (바탕 `445d5a1` = #36). 머지 안 함 — PR 로만.
+- **순위 서버 남용 막기 (rel-05)**: `api/_lib/core.js` `overLimit(req, name)` — 주소(x-forwarded-for)마다 1분 한도 (seed 30 · submit 12 · award 20 · top 60, `core.LIMITS`), 넘으면 429 `slow_down` (no-store). 인스턴스 메모리라 `api/room.js` 와 같은 정도 (스크립트 하나가 저장소를 태우는 것만 막는다). 주소 머리가 없으면 (로컬 · 시험) 안 센다. submit 은 다른 사이트 Origin 이면 403 (`core.foreignOrigin`). 클라이언트는 이미 429 를 '다시 보내기' · 로컬 시드로 받는다 (`js/runner.js`). 시험: `tools/test-api.js` 12-11 절. 더 세게 막으려면 Vercel 방화벽 한도 (대시보드 — 주인 몫).
+- **기록 지키기 (rel-02)**: 새 `js/keep-save.js` (전역 KEEPSAVE, DOM 없음). 이름 있는 기록을 처음 저장할 때 · 부팅 때 한 번 `navigator.storage.persist()` 를 부탁 (파이어폭스는 묻는 창을 띄워 빼고, 아이폰 FxiOS 는 부탁). 아이폰에서만: 설정 › 기록 아래 한 줄 (`#set-keep` — 사파리: 내보내기 안내 · 홈 화면 앱: 사파리에서 내보낸 파일 불러오기 안내) · 함께한 날 2 이상 · 안 지켜진 사파리 기록이면 부팅 6초 뒤 알림 한 번 (기기마다 `ppolppol_ui.keepTip`). 시험: `tools/test-keep-save.js` (npm test · CI fast). 글꼴 검사 통과 (새 글자 없음).
+- 로컬 브라우저 확인은 못 함 (이 세션에 크롬이 없었다) — push 의 CI 스모크가 부팅 길을 본다 (스모크는 아이폰 UA 가 아니라 새 알림은 안 뜬다).
+
 ## 0. 12-11 — 트랙 A (3D 씬 · 렌더 쪽 셋) 한 바퀴
 - 갈래: `feat/pause-3d-and-scene-fixes` (바탕 `962b74b`). 머지 안 함 — PR 로만.
 - **부엌 · 달리기 창 뒤 3D 렌더 (rel-07)**: 이미 11-21 에 되어 있었다 (`js/app.js` `sceneCoverSync` → `js/scene3d.js` `setCovered` — 두 창의 `open` 을 MutationObserver 로 본다). 그리기만 멈추고 시뮬레이션은 30 fps 로 돈다 (고리 전체를 멈추면 창을 연 채 끝나야 하는 산책이 영영 안 끝났다 — 스모크 S · CI 9652270). 12-11 다시 잼: 달리기 창 1.2 s 동안 그리기 44 → 44 · 프레임 55 → 91, 닫으면 49. 부엌 창도 같다. **새로 고친 것 없음.**

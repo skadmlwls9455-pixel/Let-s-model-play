@@ -26,7 +26,7 @@ function check(c, m) { if (c) passes++; else { fails++; console.error('  FAIL ' 
 async function call(name, opts) {
   opts = opts || {};
   var res = { statusCode: 0, headers: {}, body: '', setHeader: function (k, v) { this.headers[k.toLowerCase()] = v; }, end: function (b) { this.body = b || ''; } };
-  var req = { method: opts.method || 'GET', query: opts.query || {}, body: opts.body, url: '/api/runner/' + name };
+  var req = { method: opts.method || 'GET', query: opts.query || {}, body: opts.body, url: '/api/runner/' + name, headers: opts.headers || {} };
   await H[name](req, res);
   var json = null; try { json = JSON.parse(res.body); } catch (e) { /* 빈 몸 */ }
   return { status: res.statusCode, json: json, headers: res.headers };
@@ -396,6 +396,33 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   var lateAfter = await call('submit', { method: 'POST', body: body(token(best7.seed + 1000, false, Date.UTC(2026, 10, 8, 14, 59, 59)), runOf(best7.seed + 1000, false, []), 'later') });
   check(lateAfter.status === 401 && (await core.board(mem, '2026-W45')).length === 11, '닫힌 뒤엔 W45 토큰으로 못 씀 (순위 굳음)');
   check(core.weekClosed('2026-W45', Date.UTC(2026, 10, 8, 15, 30, 4)) === false && core.weekClosed('2026-W45', Date.UTC(2026, 10, 8, 15, 30, 6)) === true, 'weekClosed 경계 = 월 00:30:05 KST');
+
+  console.log('== 12-11. 남용 막기 (주소마다 1분 한도 · 다른 사이트 POST)');
+  core.resetLimits();
+  var ipA = { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }, ipB = { 'x-forwarded-for': '198.51.100.2' };
+  clock = Date.UTC(2026, 10, 18, 3, 0, 0);
+  var seedOk = 0, seed429 = null;
+  for (var l1 = 0; l1 < core.LIMITS.seed + 1; l1++) { var sl = await call('seed', { query: { tz: '540' }, headers: ipA }); if (sl.status === 200) seedOk++; else seed429 = sl; }
+  check(seedOk === core.LIMITS.seed && seed429 && seed429.status === 429 && seed429.json.error === 'slow_down' && seed429.headers['cache-control'] === 'no-store', 'seed: 한 주소 1분 ' + core.LIMITS.seed + '번까지, 그 다음은 429 no-store (' + seedOk + ')');
+  check((await call('seed', { query: { tz: '540' }, headers: ipB })).status === 200, 'seed: 다른 주소는 따로 센다');
+  check((await call('seed', { query: { tz: '540' } })).status === 200, 'seed: 주소 머리가 없으면 (로컬 · 시험) 세지 않는다');
+  clock += 60000;
+  check((await call('seed', { query: { tz: '540' }, headers: ipA })).status === 200, 'seed: 다음 1분엔 다시 된다');
+  var topN = 0; for (var l2 = 0; l2 < core.LIMITS.top + 1; l2++) if ((await call('top', { headers: ipB })).status === 200) topN++;
+  check(topN === core.LIMITS.top, 'top: 1분 ' + core.LIMITS.top + '번까지 (' + topN + ')');
+  var awN = 0, awLast = null; for (var l3 = 0; l3 < core.LIMITS.award + 1; l3++) { awLast = await call('award', { query: { runId: tenth7, week: '2026-W45' }, headers: ipA }); if (awLast.status !== 429) awN++; }
+  check(awN === core.LIMITS.award && awLast.status === 429, 'award: 1분 ' + core.LIMITS.award + '번까지 (' + awN + ')');
+  var subN = 0, sub429 = null;
+  for (var l4 = 0; l4 < core.LIMITS.submit + 1; l4++) {
+    var rs = runOf(2000 + l4, false, []), ss = await call('submit', { method: 'POST', headers: Object.assign({ host: 'ppolppol.example', origin: 'https://ppolppol.example' }, ipB), body: body(token(2000 + l4, false, clock - 60000), rs, 'lim') });
+    if (ss.status === 200) subN++; else sub429 = ss;
+  }
+  check(subN === core.LIMITS.submit && sub429 && sub429.status === 429, 'submit: 같은 사이트에서 1분 ' + core.LIMITS.submit + '번까지, 그 다음 429 (' + subN + ')');
+  var forg = await call('submit', { method: 'POST', headers: { host: 'ppolppol.example', origin: 'https://evil.example', 'x-forwarded-for': '192.0.2.9' }, body: body(token(3000, false, clock - 60000), runOf(3000, false, []), 'x') });
+  check(forg.status === 403 && forg.json.error === 'origin', 'submit: 다른 사이트 페이지에서 온 POST 는 403');
+  var noOrigin = await call('submit', { method: 'POST', headers: { host: 'ppolppol.example', 'x-forwarded-for': '192.0.2.10' }, body: body(token(3001, false, clock - 60000), runOf(3001, false, []), 'y') });
+  check(noOrigin.status === 200, 'submit: Origin 없는 요청 (브라우저 밖) 은 서명 검사로만');
+  core.resetLimits();
 
   console.log('\n' + passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);

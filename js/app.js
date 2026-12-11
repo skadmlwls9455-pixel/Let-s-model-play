@@ -316,6 +316,18 @@ var APP = (function () {
     return n ? Object.assign({}, S.salon, { asks: out }) : null;
   }
   var trial = false;   /* 11-13 (재검증 C4): 불러오기의 '먼저 그려 보기' 동안은 쓰지 않는다 (renderAll → weekState 가 저장했다 — 검사 · lastSeen 자르기 전에 파일이 저장소 · 다른 탭으로) */
+  /* 12-11 기록 지키기 (js/keep-save.js · 점검 rel-02): 이름이 생긴 기록을 처음 저장할 때 한 번 브라우저에 '지우지 말아 줘' 를 부탁한다 (묻는 창 없는 브라우저만) */
+  var keepAsked = false;
+  function keepAsk() { if (keepAsked || !storeOK || !S || !S.octopus || !S.octopus.name || !window.KEEPSAVE) return; keepAsked = true; try { KEEPSAVE.ask(navigator); } catch (e) { /* 없어도 그대로 */ } }
+  function keepEnv() { return { ios: KEEPSAVE.isIOS(navigator), standalone: KEEPSAVE.isStandalone(window), kept: KEEPSAVE.kept() }; }
+  function keepLine() { return window.KEEPSAVE ? KEEPSAVE.line(keepEnv()) : ''; }
+  /* 아이폰 사파리에서만 한 번 (기기마다 · ppolppol_ui 'keepTip'): 함께한 날이 쌓이고 아직 지켜지지 않은 기록이면 내보내기를 알려 준다. 부탁 결과가 아직이면 다음 부팅에 */
+  function keepTip() {
+    if (!window.KEEPSAVE || KEEPSAVE.state() === 'asking' || KEEPSAVE.state() === 'unknown') return;
+    var o = keepEnv(); o.days = (S.octopus.days || []).length; o.shown = !!uiPref().keepTip;
+    if (!KEEPSAVE.tipDue(o)) return;
+    setUiPref('keepTip', 1); toast(KEEPSAVE.TEXT.tip);
+  }
   function save() {
     if (trial) return false;
     dyeMirror();   /* 11-18: 예전 칸 dye 를 지금 입은 옷의 색으로 (옛 빌드 탭이 읽는다 · dyeAdopt 의 기준) */
@@ -323,7 +335,7 @@ var APP = (function () {
     var json = JSON.stringify(S);
     mirrorSet(json);
     if (!storeOK) { mem[KEY] = json; if (!warned) { warned = true; quietWarn('이 브라우저에선 벽이 오늘만 남아'); } return false; }
-    try { localStorage.setItem(KEY, json); lastSaved = json; return true; }
+    try { localStorage.setItem(KEY, json); lastSaved = json; keepAsk(); return true; }
     catch (e) {
       if (isQuota(e)) {
         for (var k = 0, prev = null; k < SLIM_KEEP.length; k++) {
@@ -3586,6 +3598,7 @@ var APP = (function () {
     claudeSection(frag);   /* 내 Claude 와 연결 (원격 뽈뽈 방) */
     frag.appendChild(h('h3', { text: '기록' }));
     frag.appendChild(h('p', { class: 'set-stats', id: 'set-stats', text: statsLine() }));
+    var keepL = keepLine(); if (keepL) frag.appendChild(h('p', { class: 'help set-keep', id: 'set-keep', text: keepL }));   /* 12-11: 아이폰에서만 (js/keep-save.js) */
     var file = h('input', { type: 'file', accept: 'application/json,.json', id: 'set-import' });
     file.addEventListener('change', function () { var f = file.files && file.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function () { importJSON(fr.result); }; fr.readAsText(f); });
     var resetBtn = h('button', { type: 'button', class: 'btn sm danger', id: 'set-reset', text: '전체 초기화' });
@@ -5604,7 +5617,8 @@ var APP = (function () {
     /* 초상은 장면이 두 프레임 그린 뒤부터 (3D 는 2번째 프레임에 idle 을 미리 찍어 셰이더를 데운다) */
     requestAnimationFrame(function () { requestAnimationFrame(function () { PORT.ready = true; flushPortraits(); document.documentElement.classList.add('booted'); }); });   /* 11-15: 장면이 두 프레임 그렸다 → 로딩 문어 (index.html #boot) 를 걷는다 */
     /* 입장 레이어 (js/intro.js): 하늘에서 내려오는 카메라 + 장면 위 타이틀. 타이틀을 누르면 걷히고 바로 게임 — 첫 실행의 이름 짓기는 그다음 */
-    var afterIntro = function () { if (!S.octopus.name && !$('name-dialog').open) openNameDialog(); };
+    keepAsk();   /* 12-11: 이름 있는 기록이면 부팅 때 바로 부탁 (결과는 아래 keepTip 이 본다) */
+    var afterIntro = function () { if (!S.octopus.name && !$('name-dialog').open) openNameDialog(); else setTimeout(keepTip, 6000); };
     if (window.INTRO && INTRO.start(scene, { mode: sceneMode, reduced: reduced(), host: $('scene') })) INTRO.onDone(afterIntro); else afterIntro();
     loadManifest().then(function (ok) { if (ok) { scene.refresh(); renderSouvenirs(); } });
     warmStickers().then(function (got) { if (got && sceneMode === '3d' && S.room.posterOrder.length) { scene.setPosters([]); renderWall(); } });   /* 벽 텍스처를 스티커 그림과 함께 다시 굽는다 (한 번) */
