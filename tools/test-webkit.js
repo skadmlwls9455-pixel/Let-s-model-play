@@ -143,9 +143,9 @@ async function settingsText(page) {
     /* ── 3 내보내기 ── */
     console.log('== 3 내보내기');
     await settingsText(q);
-    var where = await q.evaluate(function () { var b = document.getElementById('set-export'); if (!b) return null; b.scrollIntoView({ block: 'center' }); var r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, hit: e ? (e.id || e.tagName) + (e.className ? '.' + String(e.className).split(' ')[0] : '') : null }; });
+    var where = await q.evaluate(function () { var b = document.getElementById('set-export'); if (!b) return null; b.scrollIntoView({ block: 'center' }); var r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); var d = document.getElementById('settings-sheet'), dr = d.getBoundingClientRect(), cs = getComputedStyle(d); return { sheet: { r: [Math.round(dr.top), Math.round(dr.height)], sh: d.scrollHeight, ch: d.clientHeight, st: d.scrollTop, mh: cs.maxHeight, oy: cs.overflowY, pos: cs.position, inset: [cs.top, cs.bottom].join(' '), disp: cs.display, tf: cs.transform, anim: cs.animationName }, dvh: CSS.supports('height', '1dvh'), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, hit: e ? (e.id || e.tagName) + (e.className ? '.' + String(e.className).split(' ')[0] : '') : null }; });
     var dlP = q.waitForEvent('download', { timeout: 20000 }).catch(function (e) { return e; });
-    var clickErr = await q.click('#set-export', { timeout: 10000 }).then(function () { return null; }).catch(function (e) { return String(e && e.message || e).split('\n').slice(0, 4).join(' | '); });
+    var clickErr = await q.click('#set-export', { timeout: 10000 }).then(function () { return null; }).catch(function (e) { return String(e && e.message || e).split('\n').slice(0, 12).join(' | '); });
     var dl = await dlP;
     if (dl && typeof dl.suggestedFilename === 'function') {
       var name = dl.suggestedFilename(), file = await dl.path().catch(function () { return null; }), body = null;
