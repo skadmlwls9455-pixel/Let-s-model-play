@@ -8899,6 +8899,13 @@ async function scenarioPhoto(browser) {
   await page.waitForSelector('#btn-photo:not([hidden])', { timeout: 10000 }).catch(function () {});
   var vis = function (id) { return page.evaluate(function (i) { var e = document.getElementById(i); if (!e) return false; var r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; }, id); };
   ok(await vis('btn-photo'), '사진기 단추: 3D 장면 · 이름을 지은 뒤 보인다');
+  /* 12-11 (스모크 A 가 조개 꼬리표를 못 눌렀다): 한 화면 배치에서 띠 밑에 따로 뜬 사진기가 꼬리표를 덮지 않는다 — 두 단추 가운데를 누르면 저마다 제 단추 */
+  var hitBP = await page.evaluate(function () {
+    function at(id) { var e = document.getElementById(id); if (!e || e.hidden) return 'none'; var r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return x && x.closest('#' + id) ? 'ok' : (x ? (x.id || x.className || x.tagName) : 'null'); }
+    function edge(id) { var e = document.getElementById(id); if (!e || e.hidden) return 'none'; var r = e.getBoundingClientRect(), x = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2); return x && x.closest('#' + id) ? 'ok' : (x ? (x.id || x.className || x.tagName) : 'null'); }
+    return { bag: at('btn-bag'), bagLow: edge('btn-bag'), photo: at('btn-photo'), one: document.documentElement.getAttribute('data-layout') === 'one' };
+  });
+  ok(hitBP.bag === 'ok' && hitBP.bagLow === 'ok' && hitBP.photo === 'ok', '조개 꼬리표 · 사진기 단추가 서로 안 덮는다 (가운데 · 꼬리표 아래 끝을 누르면 제 단추) ' + JSON.stringify(hitBP));
   var y0 = await page.evaluate(function () { return APP.scene.yaw(); });
   await page.click('#btn-photo'); await page.waitForTimeout(400);
   var f1 = await page.evaluate(function () {
