@@ -144,9 +144,16 @@ async function settingsText(page) {
     console.log('== 3 내보내기');
     await settingsText(q);
     var where = await q.evaluate(function () { var b = document.getElementById('set-export'); if (!b) return null; b.scrollIntoView({ block: 'center' }); var r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); var d = document.getElementById('settings-sheet'), dr = d.getBoundingClientRect(), cs = getComputedStyle(d); return { sheet: { r: [Math.round(dr.top), Math.round(dr.height)], sh: d.scrollHeight, ch: d.clientHeight, st: d.scrollTop, mh: cs.maxHeight, oy: cs.overflowY, pos: cs.position, inset: [cs.top, cs.bottom].join(' '), disp: cs.display, tf: cs.transform, anim: cs.animationName }, dvh: CSS.supports('height', '1dvh'), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, hit: e ? (e.id || e.tagName) + (e.className ? '.' + String(e.className).split(' ')[0] : '') : null }; });
+    /* 시트 본문을 손가락으로 끝까지 민 것처럼 (scrollTop) — WebKit 은 맨 위 층 <dialog> 안에서 scrollIntoView 가 안 움직였다 */
+    var after = await q.evaluate(function () { var d = document.getElementById('settings-sheet'); d.scrollTop = d.scrollHeight; var r = document.getElementById('set-export').getBoundingClientRect(); return { st: d.scrollTop, top: Math.round(r.top) }; });
+    await q.waitForTimeout(300);
     var dlP = q.waitForEvent('download', { timeout: 20000 }).catch(function (e) { return e; });
-    var clickErr = await q.click('#set-export', { timeout: 10000 }).then(function () { return null; }).catch(function (e) { return String(e && e.message || e).split('\n').slice(0, 12).join(' | '); });
+    var clickErr = await q.click('#set-export', { timeout: 8000 }).then(function () { return null; }).catch(function (e) { return String(e && e.message || e).split('\n').slice(0, 12).join(' | '); });
+    var how = 'tap';
+    if (clickErr) { how = 'el.click'; await q.evaluate(function () { document.getElementById('set-export').click(); }); }   /* 누르기 검사가 막혀도 내려받기 길은 본다 (어느 쪽이었는지 남긴다) */
     var dl = await dlP;
+    console.log('   내보내기 누름: ' + how + ' · 시트 굴린 뒤 ' + JSON.stringify(after) + (clickErr ? ' · 누르기 막힘: ' + clickErr.slice(0, 300) : ''));
+    check(!clickErr, '설정 시트를 끝까지 굴리면 [내보내기]를 누를 수 있음', { clickErr: clickErr, where: where, after: after });
     if (dl && typeof dl.suggestedFilename === 'function') {
       var name = dl.suggestedFilename(), file = await dl.path().catch(function () { return null; }), body = null;
       try { body = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch (e) { body = null; }
@@ -154,7 +161,7 @@ async function settingsText(page) {
       check(!!(body && body.octopus && body.octopus.name === '안개'), '내려받은 기록에 같은 문어', body && body.octopus && body.octopus.name);
     } else {
       var ac = await q.evaluate(function () { return window.__aclicks.slice(-3); });
-      check(false, '내보내기가 파일을 내려받음', { err: String(dl && dl.message || dl).split('\n')[0], clicks: ac, clickErr: clickErr, where: where });
+      check(false, '내보내기가 파일을 내려받음', { err: String(dl && dl.message || dl).split('\n')[0], clicks: ac, how: how });
     }
     check(B.bag.length === 0, '며칠 지난 기록 쪽 오류 없음', B.bag.slice(0, 5));
     await B.ctx.close();
