@@ -331,6 +331,14 @@ var APP = (function () {
   function save() {
     if (trial) return false;
     dyeMirror();   /* 11-18: 예전 칸 dye 를 지금 입은 옷의 색으로 (옛 빌드 탭이 읽는다 · dyeAdopt 의 기준) */
+    /* 12-11: 다른 탭이 방금 다른 문어의 기록 (전체 초기화 · 불러오기 — born 이 다름) 을 썼는데 그 storage 알림이 아직 이 탭에 안 왔으면, 여기서 옛 문어를 덮어쓰면
+       지운 기록이 되살아난다 (탭 A 의 저장 → 저장소엔 옛 기록 · A 는 뒤늦게 새 기록을 받음: walk-free §7 '초기화한 기록에 옛 산책'). 쓰기 전에 한 번 보고, 그렇다면 쓰지 않고 그쪽을 받는다.
+       같은 문어의 다른 탭 저장은 그대로 둔다 (그건 storage 알림에서 여행을 다시 얹는 규칙이 맡는다) */
+    if (storeOK && lastSaved) {
+      var cur = store.get(KEY);
+      if (cur && cur !== lastSaved) { var co = parseState(cur), lo = parseState(lastSaved), mineB = S.octopus.born || 0;   /* 이 탭이 스스로 문어를 바꾼 저장 (이 탭의 초기화 · 불러오기) 은 막지 않는다: 지난 저장과 같은 문어일 때만 본다 */
+        if (co && co.octopus && lo && lo.octopus && (lo.octopus.born || 0) === mineB && (co.octopus.born || 0) !== mineB && seenOf(co) > seenOf(lo)) { takeRemote(cur, co); return false; } }   /* 그쪽이 더 나중에 쓴 것일 때만 (불러오기 직후 늦게 온 옛 기록은 storage 알림 규칙처럼 받지 않는다) */
+    }
     S.settings.lastSeen = Math.max(Date.now(), seenOf(S) + 1);   /* 단조 증가: 같은 ms 안의 연속 저장도 순서가 남는다 */
     var json = JSON.stringify(S);
     mirrorSet(json);
