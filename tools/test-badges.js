@@ -139,7 +139,7 @@ section('3 check', function () {
   check(add.filter(function (g) { return g.id === 'hello'; })[0].on === DK, '날짜를 모르면 오늘');
   check(add.filter(function (g) { return g.id === 'stay_home'; })[0].chosenBy === 'demo-rules', '문어 기록에 chosenBy');
   check(!('chosenBy' in add.filter(function (g) { return g.id === 'hello'; })[0]), '다른 배지엔 chosenBy 없음');
-  check(S.badges.at === 1000, 'at 적힘');
+  check(S.user.badges.at === 1000, 'at 적힘');
   check(B.check(S, ext(), DK, 2000).length === 0, '두 번 세도 같은 배지 안 적힘');
   var add2 = B.check(S, ext({ runs: 1 }), '2026-12-12', 3000);
   check(add2.length === 1 && add2[0].id === 'runner_first' && add2[0].retro === false && add2[0].on === '2026-12-12', '그 뒤 새 배지 = retro 아님 · 오늘');
@@ -157,7 +157,7 @@ section('4 알림', function () {
   p = B.pending(S); n = B.notice(S, p, '뽈뽈');
   check(n.text === '배지 2개 · 상자에 콩! 외' && n.react === true, '여럿: ' + n.text);
   B.markSeen(S, p.map(function (g) { return g.id; }), DK, 'demo-rules');
-  check(S.badges.seen.filter(function (x) { return x.by === 'demo-rules' && x.glyph === '오!'; }).length === 2, "seen 에 by demo-rules · '오!'");
+  check(S.user.badges.seen.filter(function (x) { return x.by === 'demo-rules' && x.glyph === '오!'; }).length === 2, "seen 에 by demo-rules · '오!'");
   S.trips = [trip({ kind: 'home' })]; B.check(S, ext({ runs: 1, lookChanged: true }), DK, 3);
   p = B.pending(S).filter(function (g) { return g.id === 'stay_home'; });
   n = B.notice(S, p, '뽈뽈');
@@ -175,7 +175,7 @@ section('5 받기', function () {
   check(B.claimable(S).sort().join() === 'my_look,runner_30,runner_first', 'claimable');
   check(B.claim(S, 'runner_30', DK) === 15, '조개 15');
   check(B.claim(S, 'runner_30', DK) === 0, '두 번째 = 0');
-  check(S.badges.claimed.filter(function (c) { return c.id === 'runner_30'; }).length === 1, '장부 한 줄');
+  check(S.user.badges.claimed.filter(function (c) { return c.id === 'runner_30'; }).length === 1, '장부 한 줄');
   check(B.claim(S, 'hello', DK) === 0, '조개 없는 배지 = 0');
   check(B.claim(S, 'nope', DK) === 0, '없는 배지 = 0');
   var v = B.view(S, 'a').filter(function (x) { return x.id === 'runner_30'; })[0];
@@ -186,16 +186,20 @@ section('6 normalize', function () {
   var S = base();
   S.badges = { got: [{ id: 'hello', on: '2026-12-05' }, { id: 'hello', on: '2026-12-01' }, 'junk', { id: 'future_badge', on: '2026-12-02' }, { on: 'x' }], seen: null, claimed: [{ id: 'runner_first', on: DK }], featured: 'hello', extra: 7 };
   B.normalize(S);
-  check(S.badges.got.length === 2, '같은 id 하나 · 깨진 줄 버림');
-  check(S.badges.got.filter(function (g) { return g.id === 'hello'; })[0].on === '2026-12-01', '이른 것을 남김');
-  check(S.badges.got.some(function (g) { return g.id === 'future_badge'; }), '모르는 id 지킴');
-  check(Array.isArray(S.badges.seen) && S.badges.seen.length === 0, '깨진 seen → []');
-  check(S.badges.extra === 7 && S.badges.featured === 'hello', '모르는 칸 지킴');
-  check(S.badges.at === 0, 'at 없음 → 0');
-  var once = JSON.stringify(S.badges); B.normalize(S);
-  check(JSON.stringify(S.badges) === once, '멱등');
+  check(S.user.badges.got.length === 2, '같은 id 하나 · 깨진 줄 버림');
+  check(S.user.badges.got.filter(function (g) { return g.id === 'hello'; })[0].on === '2026-12-01', '이른 것을 남김');
+  check(S.user.badges.got.some(function (g) { return g.id === 'future_badge'; }), '모르는 id 지킴');
+  check(Array.isArray(S.user.badges.seen) && S.user.badges.seen.length === 0, '깨진 seen → []');
+  check(S.user.badges.extra === 7 && S.user.badges.featured === 'hello', '모르는 칸 지킴');
+  check(S.user.badges.at === 0, 'at 없음 → 0');
+  var once = JSON.stringify(S.user.badges); B.normalize(S);
+  check(JSON.stringify(S.user.badges) === once, '멱등');
   check(B.view(S, 'a').every(function (v) { return v.id !== 'future_badge'; }), '모르는 id 는 숨김');
-  var G = { badges: 'garbage' }; B.normalize(G); check(Array.isArray(G.badges.got), '문자열 → 빈 블록');
+  var G = { badges: 'garbage' }; B.normalize(G); check(Array.isArray(G.user.badges.got), '문자열 → 빈 블록');
+  var Mg = { user: { shells: 3, badges: { got: [{ id: 'hello', on: '2026-12-03' }], at: 0 } }, badges: { got: [{ id: 'hello', on: '2026-12-01' }, { id: 'send_off', on: '2026-12-02' }], seen: [{ id: 'hello', on: '2026-12-01' }], at: 5, odd: 1 } };
+  B.normalize(Mg);
+  check(!('badges' in Mg) && Mg.user.shells === 3, '12-11 첫 판 자리 (S.badges) 는 살림 칸으로 옮기고 지운다 · 다른 살림 칸 그대로');
+  check(Mg.user.badges.got.map(function (g) { return g.id + '@' + g.on; }).join() === 'hello@2026-12-01,send_off@2026-12-02' && Mg.user.badges.seen.length === 1 && Mg.user.badges.at === 5 && Mg.user.badges.odd === 1, '옮길 때 합침 (같은 id 는 이른 것 · at · 모르는 칸)');
 });
 
 console.log('\n' + passes + ' passed, ' + failures + ' failed');

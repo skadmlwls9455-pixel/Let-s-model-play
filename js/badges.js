@@ -1,11 +1,11 @@
 /* 배지 v0 (12-11, docs/ACHIEVEMENTS.md §9.1 · 점검 J8 '사실만 세는 장부 + 살림 시트 아래 배지 칸') — 전역 BADGES, DOM 없음 (node 로 시험: tools/test-badges.js).
    · 배지 12개 가운데 11개가 지금 켜진다. '내 손으로'(place_10, 내가 자리 잡아 준 물건 10개)는 지금 옮길 수 있는 가구가 셋뿐이라 꺼 둔다 (later — 가구가 늘면 켠다).
    · 진행도는 저장하지 않는다. 이미 있는 사실 (S.octopus · S.trips · S.room.layout · 달리기 판 수 · 내 모습) 에서 매번 센다.
-   · 저장은 추가만: S.badges = { got: [{ id, on, at, retro, chosenBy? }], seen: [{ id, on, by, glyph }], claimed: [{ id, on }], at }
+   · 저장은 추가만: S.user.badges = { got: [{ id, on, at, retro, chosenBy? }], seen: [{ id, on, by, glyph }], claimed: [{ id, on }], at }
        got = 모은 배지 · seen = 알아본 기록 (got 에 있고 seen 에 없으면 = 알림 대기) · claimed = 조개 받음 · at = 처음 센 때 (0 이면 아직 — 그때 찾은 건 retro).
    · 지킬 선 (§2): 조건은 사람이 한 일 · 이미 있는 사실만. 조개는 놀이 배지 셋 (23 · 24 · 26) 만, 합 25. 문어 기록(octo)은 숨김 · 조개 없음 · 누가 골랐는지 (chosenBy) 를 붙인다.
      연속 · 기한 · 남은 날 · 전체 개수 · 완성률 칸이 없다. 이름 · 설명에 감정 말 없음 (시험).
-   · 문어 선택 쪽 (BRAIN 요청) 에는 아무것도 넘기지 않는다 — 이 파일은 S 를 읽고 S.badges 만 쓴다. */
+   · 문어 선택 쪽 (BRAIN 요청) 에는 아무것도 넘기지 않는다 — 이 파일은 S 를 읽고 S.user.badges 만 쓴다. */
 var BADGES = (function () {
   'use strict';
 
@@ -83,17 +83,23 @@ var BADGES = (function () {
       .forEach(function (x) { if (!seen[x.id]) { seen[x.id] = 1; out.push(x); } });
     return out;
   }
+  /* 장부 자리는 S.user.badges (살림 칸 — 놀이방 · 달리기에서 생기는 배지가 문어 저장을 건드리지 않게. 조개 · 씨앗과 같은 칸).
+     12-11 첫 판은 S.badges 에 두었다 — 있으면 한 번 옮기고 지운다 (같은 id 는 이른 것) */
+  function book(S) { return S && isObj(S.user) && isObj(S.user.badges) ? S.user.badges : normalize(S); }
   function normalize(S) {
     if (!S) return null;
-    var b = isObj(S.badges) ? S.badges : {};
-    S.badges = { got: uniq(b.got, 'on'), seen: uniq(b.seen, 'on'), claimed: uniq(b.claimed, 'on'), at: typeof b.at === 'number' && isFinite(b.at) ? b.at : 0 };
-    Object.keys(b).forEach(function (k) { if (!(k in S.badges)) S.badges[k] = b[k]; });   /* 모르는 칸은 그대로 */
-    return S.badges;
+    if (!isObj(S.user)) S.user = {};
+    var b = isObj(S.user.badges) ? S.user.badges : {}, old = isObj(S.badges) ? S.badges : null;
+    if (old) { ['got', 'seen', 'claimed'].forEach(function (k) { b[k] = (Array.isArray(b[k]) ? b[k] : []).concat(Array.isArray(old[k]) ? old[k] : []); }); if (!(b.at > 0) && old.at > 0) b.at = old.at; Object.keys(old).forEach(function (k) { if (!(k in b)) b[k] = old[k]; }); delete S.badges; }
+    var nb = { got: uniq(b.got, 'on'), seen: uniq(b.seen, 'on'), claimed: uniq(b.claimed, 'on'), at: typeof b.at === 'number' && isFinite(b.at) ? b.at : 0 };
+    Object.keys(b).forEach(function (k) { if (!(k in nb)) nb[k] = b[k]; });   /* 모르는 칸은 그대로 */
+    S.user.badges = nb;
+    return nb;
   }
 
   /* 지금 켜진 배지 가운데 조건이 맞고 아직 없는 것 → [{ id, on, by }] (저장은 안 한다) */
   function evaluate(S, ext) {
-    if (!S) return []; var bl = isObj(S.badges) ? S.badges : normalize(S), e = ext || {}, out = [];
+    if (!S) return []; var bl = book(S), e = ext || {}, out = [];
     LIST.forEach(function (b) {
       if (b.later || has(bl.got, b.id)) return;
       var f = null; try { f = b.fact(S, e); } catch (err) { f = null; }
@@ -112,7 +118,7 @@ var BADGES = (function () {
     if (!bl.at) bl.at = t;
     return add;
   }
-  function pending(S) { var bl = isObj(S && S.badges) ? S.badges : normalize(S); return bl.got.filter(function (g) { return BY_ID[g.id] && !has(bl.seen, g.id); }); }
+  function pending(S) { var bl = book(S); return bl.got.filter(function (g) { return BY_ID[g.id] && !has(bl.seen, g.id); }); }
   /* 알아봤다고 적는다 — by: 'demo-rules' (문어가 '오!') | null (토스트만) */
   function markSeen(S, ids, today, by) {
     var bl = normalize(S);
@@ -128,7 +134,7 @@ var BADGES = (function () {
     var first = us[0];
     return { text: list.length > 1 ? TEXT.many(list.length, nameOf(BY_ID[first.id], nm)) : TEXT.one(nameOf(BY_ID[first.id], nm)), react: true };
   }
-  function claimable(S) { var bl = isObj(S && S.badges) ? S.badges : normalize(S); return bl.got.filter(function (g) { var b = BY_ID[g.id]; return b && b.reward && b.reward.shells && !has(bl.claimed, g.id); }).map(function (g) { return g.id; }); }
+  function claimable(S) { var bl = book(S); return bl.got.filter(function (g) { var b = BY_ID[g.id]; return b && b.reward && b.reward.shells && !has(bl.claimed, g.id); }).map(function (g) { return g.id; }); }
   /* 조개 받기 → 준 수 (0 = 이미 받음 · 조개 없는 배지 · 없는 배지). 두 번 눌려도 한 줄 */
   function claim(S, id, today) {
     var bl = normalize(S), b = BY_ID[id]; if (!b || !b.reward || !b.reward.shells || !has(bl.got, id) || has(bl.claimed, id)) return 0;
@@ -136,7 +142,7 @@ var BADGES = (function () {
   }
   /* 살림 시트에 그릴 줄 (받은 것만 · 받은 차례) */
   function view(S, nm) {
-    var bl = isObj(S && S.badges) ? S.badges : normalize(S);
+    var bl = book(S);
     return bl.got.filter(function (g) { return BY_ID[g.id]; }).map(function (g) {
       var b = BY_ID[g.id], s = has(bl.seen, g.id), c = has(bl.claimed, g.id);
       return { id: g.id, name: nameOf(b, nm), short: b.short, how: b.how, on: g.on, family: b.family, familyName: FAMILY[b.family], tier: b.tier, tierName: TIERS[b.tier],

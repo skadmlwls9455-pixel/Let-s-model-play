@@ -8842,21 +8842,21 @@ async function scenarioBadges(browser) {
     " if (b) new MutationObserver(function () { if (/오!/.test(b.textContent || '') && !b.hidden) window.__oh++; }).observe(b, { childList: true, subtree: true, characterData: true, attributes: true }); });" });
   await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&scene=2d');
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 });
-  await page.waitForFunction(function () { var b = APP.state.badges; return b && b.got.length >= 5 && b.seen.length >= b.got.length; }, null, { timeout: 15000 });
+  await page.waitForFunction(function () { var b = APP.state.user.badges; return b && b.got.length >= 5 && b.seen.length >= b.got.length; }, null, { timeout: 15000 });
   var r0 = await page.evaluate(function () {
-    var b = APP.state.badges, d = JSON.parse(localStorage.getItem('ppolppol_v2')).badges || { got: [] };
-    return { got: b.got.map(function (g) { return g.id; }).sort().join(), retro: b.got.every(function (g) { return g.retro; }), sh: (b.got.filter(function (g) { return g.id === 'stay_home'; })[0] || {}).chosenBy, saved: d.got.length, toasts: window.__toasts.slice(), oh: window.__oh,
+    var b = APP.state.user.badges, sv = JSON.parse(localStorage.getItem('ppolppol_v2')), d = (sv.user || {}).badges || { got: [] };
+    return { got: b.got.map(function (g) { return g.id; }).sort().join(), retro: b.got.every(function (g) { return g.retro; }), sh: (b.got.filter(function (g) { return g.id === 'stay_home'; })[0] || {}).chosenBy, saved: d.got.length, top: 'badges' in sv, toasts: window.__toasts.slice(), oh: window.__oh,
       chip: document.getElementById('btn-bag').classList.contains('has-gift'), label: document.getElementById('btn-bag').getAttribute('aria-label') };
   });
   console.log('   ' + JSON.stringify(r0));
-  ok(r0.got === 'days_7,hello,runner_first,send_off,stay_home' && r0.retro && r0.saved === 5, '옛 기록: 배지 다섯 (안녕 · 잘 다녀와 · 일곱 날 · 상자에 콩! · 오늘은 집) · retro · 저장됨');
+  ok(r0.got === 'days_7,hello,runner_first,send_off,stay_home' && r0.retro && r0.saved === 5 && !r0.top, '옛 기록: 배지 다섯 (안녕 · 잘 다녀와 · 일곱 날 · 상자에 콩! · 오늘은 집 — 모습을 안 바꿨으니 내 모습은 없음) · retro · 살림 칸 (user.badges) 에 저장됨');
   ok(r0.toasts.indexOf('지난 기록에서 배지 5개를 찾았어') >= 0 && r0.oh === 0, "토스트 한 줄 '지난 기록에서 배지 5개를 찾았어' · 문어 '오!' 없음 (옛 기록)");
   ok(r0.sh === 'demo-rules', '문어 기록 (오늘은 집) 에 고른 이 = 데모 규칙');
   ok(r0.chip && /배지 조개를 받을 수 있어/.test(r0.label), '받을 조개가 있으면 살림 꼬리표에 금빛 점 · 이름에도');
   await page.click('#btn-bag'); await page.waitForSelector('#bag-sheet[open]'); await page.waitForTimeout(300);
   var r1 = await page.evaluate(function () {
     var sh = document.getElementById('bag-sheet'), cells = sh.querySelectorAll('.bdg-cell'), img = sh.querySelector('.bdg-img'), r = img ? img.getBoundingClientRect() : null;
-    return { n: cells.length, cnt: (document.getElementById('bag-badge-n') || {}).textContent, frac: /\d+\s*\/\s*\d+|%/.test(sh.querySelector('#bag-body').textContent), sx: sh.scrollWidth - sh.clientWidth, imgW: r ? r.width : 0, imgOk: img ? img.naturalWidth === 24 : false, due: sh.querySelectorAll('.bdg-cell.due').length, hits: [].map.call(cells, function (c) { var b = c.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); }).join(' ') };
+    return { n: cells.length, cnt: (document.getElementById('bag-badge-n') || {}).textContent, frac: /\d+\s*\/\s*\d+|%/.test([].map.call(sh.querySelectorAll('#bag-badge-h, #bag-badge-n, .bdg-grid, #bdg-detail'), function (e) { return e.textContent; }).join(' ')), sx: sh.scrollWidth - sh.clientWidth, imgW: r ? r.width : 0, imgOk: img ? img.naturalWidth === 24 : false, due: sh.querySelectorAll('.bdg-cell.due').length, hits: [].map.call(cells, function (c) { var b = c.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); }).join(' ') };
   });
   console.log('   ' + JSON.stringify(r1));
   ok(r1.n === 5 && r1.cnt === '배지 5개' && !r1.frac, "살림 시트: 받은 배지 다섯 칸만 · '배지 5개' · 'n/m' · % 없음");
@@ -8865,7 +8865,7 @@ async function scenarioBadges(browser) {
   var r2 = await page.evaluate(function () { var d = document.getElementById('bdg-detail'); return { txt: d ? d.textContent.replace(/\s+/g, ' ') : '', btn: !!document.getElementById('bdg-claim'), exp: (document.querySelector('.bdg-cell[aria-expanded="true"]') || {}).getAttribute && document.querySelector('.bdg-cell[aria-expanded="true"]').getAttribute('aria-label') }; });
   ok(/상자에 콩!/.test(r2.txt) && /다락방 달리기 첫 판/.test(r2.txt) && r2.btn && /^상자에 콩!/.test(r2.exp || ''), '칸 톡 → 자세히 (이름 · 받은 날 · 조건) · [조개 5 받기]');
   await page.click('#bdg-claim'); await page.waitForTimeout(200);
-  var r3 = await page.evaluate(function () { var s = APP.state, d = JSON.parse(localStorage.getItem('ppolppol_v2')); return { shells: s.user.shells, saved: d.user.shells, cl: (d.badges.claimed || []).map(function (c) { return c.id; }).join(), btn: !!document.getElementById('bdg-claim'), focus: document.activeElement && document.activeElement.id, toasts: window.__toasts.slice(-2), chip: document.getElementById('btn-bag').classList.contains('has-gift') }; });
+  var r3 = await page.evaluate(function () { var s = APP.state, d = JSON.parse(localStorage.getItem('ppolppol_v2')); return { shells: s.user.shells, saved: d.user.shells, cl: (d.user.badges.claimed || []).map(function (c) { return c.id; }).join(), btn: !!document.getElementById('bdg-claim'), focus: document.activeElement && document.activeElement.id, toasts: window.__toasts.slice(-2), chip: document.getElementById('btn-bag').classList.contains('has-gift') }; });
   console.log('   ' + JSON.stringify(r3));
   ok(r3.shells === 15 && r3.saved === 15 && r3.cl === 'runner_first' && !r3.btn && r3.focus === 'bdg-d-name', '받기: 조개 10 → 15 · 저장 · 단추가 사라지고 포커스는 배지 이름');
   ok(r3.toasts.indexOf('조개 5 받았어. 지금 15.') >= 0 && !r3.chip, "토스트 '조개 5 받았어. 지금 15.' · 꼬리표 점 꺼짐");
@@ -8875,13 +8875,13 @@ async function scenarioBadges(browser) {
   ok(/문어가 스스로 고른 일의 기록이야/.test(r4.txt) && /고른 것: 데모 규칙/.test(r4.txt) && /11\.20 받음/.test(r4.txt) && !r4.btn, '문어 기록 자세히: 기록이라는 말 · 고른 것 · 그날 날짜 · 받기 없음');
   await page.click('#bag-close'); await page.waitForSelector('#bag-sheet[open]', { state: 'hidden' });
   await page.evaluate(function () { window.__oh = 0; localStorage.setItem('ppolppol_runner', JSON.stringify({ v: 1, best: 120, best2: 0, runs: 30, day: '', dayN: 0, last: null })); });
-  await page.waitForFunction(function () { return APP.state.badges.seen.some(function (s) { return s.id === 'runner_30'; }); }, null, { timeout: 70000 });
-  var r5 = await page.evaluate(function () { var s = APP.state.badges.seen.filter(function (x) { return x.id === 'runner_30'; })[0], g = APP.state.badges.got.filter(function (x) { return x.id === 'runner_30'; })[0]; return { by: s.by, retro: g.retro, toasts: window.__toasts.slice(-3), oh: window.__oh, tag: !document.getElementById('brain-tag').hidden }; });
+  await page.waitForFunction(function () { return APP.state.user.badges.seen.some(function (s) { return s.id === 'runner_30'; }); }, null, { timeout: 70000 });
+  var r5 = await page.evaluate(function () { var s = APP.state.user.badges.seen.filter(function (x) { return x.id === 'runner_30'; })[0], g = APP.state.user.badges.got.filter(function (x) { return x.id === 'runner_30'; })[0]; return { by: s.by, retro: g.retro, toasts: window.__toasts.slice(-3), oh: window.__oh, tag: !document.getElementById('brain-tag').hidden }; });
   console.log('   ' + JSON.stringify(r5));
   ok(r5.retro === false && r5.toasts.indexOf('배지 하나 · 다락 단골') >= 0, "새 배지 (달리기 30판): '배지 하나 · 다락 단골' · retro 아님");
   ok(r5.by === null || (r5.by === 'demo-rules' && r5.oh > 0 && r5.tag), "문어 반응은 '데모' 꼬리표 아래에서만 '오!' (by " + r5.by + ' · 오! ' + r5.oh + ')');
   await page.reload(); await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 }); await page.waitForTimeout(2500);
-  var r6 = await page.evaluate(function () { var b = APP.state.badges; return { got: b.got.length, cl: b.claimed.length, pend: b.got.length - b.seen.length, shells: APP.state.user.shells, toasts: (window.__toasts || []).filter(function (t) { return /배지/.test(t); }) }; });
+  var r6 = await page.evaluate(function () { var b = APP.state.user.badges; return { got: b.got.length, cl: b.claimed.length, pend: b.got.length - b.seen.length, shells: APP.state.user.shells, toasts: (window.__toasts || []).filter(function (t) { return /배지/.test(t); }) }; });
   ok(r6.got === 6 && r6.cl === 1 && r6.pend === 0 && r6.shells === 15 && !r6.toasts.length, '새로고침: 배지 여섯 · 받은 것 그대로 · 다시 알리지 않음');
   reportErrors(bag, 'BDG'); await ctx.close();
 }

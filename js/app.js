@@ -425,7 +425,7 @@ var APP = (function () {
       if (!isObj(s.salon) || !Array.isArray(s.salon.asks)) s.salon = { asks: [] };
     }
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
-    if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.badges (추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
+    if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     return s;
   }
 
@@ -8329,10 +8329,11 @@ var APP = (function () {
   var BG = window.BADGES || null, badgeOpen = null, badgeQ = 0, badgeQ2 = 0, badgeN = 0;
   function badgeRuns() { try { var r = JSON.parse(localStorage.getItem('ppolppol_runner') || 'null'); return r && typeof r === 'object' ? r.runs | 0 : 0; } catch (e) { return 0; } }
   function badgeExt() {
-    var d = playerDefault(), c = isObj(S.settings.player) ? S.settings.player : d;
-    return { runs: badgeRuns(), lookChanged: Object.keys(d).some(function (k) { return c[k] !== d[k]; }), nodes: (W && W.nodes) || {} };
+    var d = playerDefault(), l = normalizePlayer(playerLegacy()), c = isObj(S.settings.player) ? S.settings.player : d;
+    function same(x) { return Object.keys(x).every(function (k) { return c[k] === x[k]; }); }
+    return { runs: badgeRuns(), lookChanged: !same(d) && !same(l), nodes: (W && W.nodes) || {} };   /* 새 기본 · 옛 기본 (player 없던 옛 기록이 받는 모습) 둘 다와 다를 때만 — 손대지 않은 사람에게 '내 모습' 을 주지 않는다 (CI BDG 12-11) */
   }
-  function badgeClaimN() { return BG && S.octopus.name && isObj(S.badges) ? BG.claimable(S).length : 0; }
+  function badgeClaimN() { return BG && S.octopus.name ? BG.claimable(S).length : 0; }
   function badgeCheck() {
     if (!BG || trial) return [];
     var add = BG.check(S, badgeExt(), todayKey(), Date.now());
