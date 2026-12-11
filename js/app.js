@@ -2583,6 +2583,7 @@ var APP = (function () {
   var logDay = null;
   function renderLog() {
     var log = $('log'); if (!log) return;
+    if (window.__logTrace) window.__logTrace.push(String(new Error().stack || '').split('\n').slice(2, 6).map(function (x) { return x.trim().replace(/\(.*\//, '('); }).join(' < '));   /* 12-11: 스모크 Z 진단 — 시험이 켤 때만, 누가 기록 줄을 다시 그렸나 */
     log.innerHTML = '';
     var today = todayKey();
     /* 다른 길(다른 탭 저장 · 산책이 끝날 때 밀린 다시 그리기 · 복구 · 불러오기)로 그리다 자정을 넘겼으면 인사 · 어제 메모부터 새 날로 — 안 그러면 logDay 만 넘어가
