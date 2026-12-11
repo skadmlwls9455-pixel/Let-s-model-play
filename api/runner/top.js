@@ -5,6 +5,7 @@ var core = require('../_lib/core.js');
 
 module.exports = async function top(req, res) {
   if (req.method && req.method !== 'GET') return core.send(res, 405, { ok: false, error: 'method' });
+  if (core.overLimit(req, 'top')) return core.send(res, 429, { ok: false, error: 'slow_down' });
   var q = core.query(req), week = core.one(q.week) || core.weekKey(core.now());
   if (!core.isWeek(week)) return core.send(res, 400, { ok: false, error: 'bad_week' });
   try {
