@@ -1,0 +1,138 @@
+#!/usr/bin/env node
+/* tools/test-webkit.js — 아이폰 사파리와 같은 엔진 (WebKit) 으로 한 바퀴. 실패하면 exit 1.
+ *
+ *   npx playwright install webkit   (처음 한 번)
+ *   node tools/test-webkit.js        (-v: 통과한 검사도 한 줄씩)
+ *
+ * 왜: 주인은 아이폰이 없다 (12-11). 출시 전 안전 묶음 (js/keep-save.js · 점검 rel-02) 은 아이폰에서만 보이는 글이 있어서
+ *     크롬 스모크로는 안 보인다. Playwright 의 WebKit 에 아이폰 기기 설정 (화면 · 터치 · 아이폰 UA) 을 씌워 그 길을 지나가 본다.
+ * 진짜 아이폰과 다른 점: 리눅스에서 도는 WebKit 이라 iOS 의 기록 지우기 (7일 규칙) · 홈 화면 앱 · 저장 공간 정책 ·
+ *     GPU 는 흉내 내지 못한다. 여기서 잡는 것은 'WebKit 에서 코드가 깨지는가' 와 '아이폰 UA 일 때 안내 길이 도는가' 까지다.
+ *
+ *   1 첫 실행: 쪽 오류 없이 부팅 · 이름 짓기 · 기록이 저장되고 새로고침해도 그대로 · 아이폰으로 알아봄 · 기록 지키기 부탁이 끝까지 돈다 (throw 없음)
+ *   2 며칠 지난 기록: 설정 › 기록의 아이폰 한 줄 · 한 번만 뜨는 내보내기 알림 (다시 열면 안 뜸) — 브라우저가 기록을 지켜 주기로 했으면 둘 다 없어야 맞다
+ *   3 내보내기: 설정의 [내보내기] 가 파일 하나를 내려받는다 (기록 JSON · 이름 그대로)
+ */
+'use strict';
+var path = require('path');
+var fs = require('fs');
+
+var ROOT = path.resolve(__dirname, '..');
+var INDEX = 'file://' + path.join(ROOT, 'index.html');
+var VERBOSE = process.argv.indexOf('-v') >= 0;
+var DEVICE = 'iPhone 13';
+var passes = 0, failures = 0;
+function check(ok, label, extra) { if (ok) { passes++; if (VERBOSE) console.log('  ok  ' + label); } else { failures++; console.log('  FAIL ' + label + (extra != null ? ' — ' + JSON.stringify(extra) : '')); } }
+
+var pw;
+try { pw = require('playwright'); } catch (e) { console.log('playwright 가 없다 — npm install --no-save playwright 뒤 npx playwright install webkit'); process.exit(1); }
+var KS = require(path.join(ROOT, 'js', 'keep-save.js'));
+
+/* 쪽 오류 · console.error 를 모은다 (에셋 · 글꼴 · 막아 둔 바깥 요청 실패는 폴백 설계라 뺀다) */
+function watch(page, bag) {
+  page.on('pageerror', function (e) { bag.push('pageerror: ' + e.message); });
+  page.on('console', function (m) {
+    if (m.type() !== 'error') return;
+    var t = m.text();
+    if (/Failed to load resource|ERR_|net::|fonts\.g|access control|Cross origin|cancelled|WebGL|webgl|GPU/i.test(t)) return;
+    bag.push('console.error: ' + t);
+  });
+}
+/* 알림 (#toast) 에 뜬 글을 다 적어 둔다 — 2.5 초 뒤 사라져도 시험이 볼 수 있게 */
+var TOAST_LOG = "window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (!t) return; new MutationObserver(function () { var s = (t.textContent || '').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, characterData: true, subtree: true }); });";
+
+async function open(browser, init) {
+  var dev = pw.devices[DEVICE];
+  var ctx = await browser.newContext(Object.assign({}, dev, { locale: 'ko-KR', colorScheme: 'light', acceptDownloads: true }));
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  await ctx.addInitScript({ content: TOAST_LOG });
+  for (var s of (init || [])) await ctx.addInitScript({ content: s });
+  await ctx.route(/^https?:/, function (r) { return r.abort(); });   /* 위키 · 순위 서버 · 글꼴 CDN 은 막는다 (오프라인 폴백 길) */
+  var page = await ctx.newPage(), bag = [];
+  watch(page, bag);
+  return { ctx: ctx, page: page, bag: bag };
+}
+async function booted(page) {
+  await page.waitForFunction(function () { return !!(window.APP && document.documentElement.classList.contains('booted')); }, null, { timeout: 60000 });
+}
+async function settingsText(page) {
+  await page.click('#btn-settings');
+  await page.waitForSelector('#settings-sheet[open]', { timeout: 10000 });
+  var o = await page.evaluate(function () { var k = document.getElementById('set-keep'); return { keep: k ? k.textContent.trim() : '', exp: !!document.getElementById('set-export') }; });
+  return o;
+}
+
+(async function main() {
+  var browser = await pw.webkit.launch();
+  console.log('WebKit ' + browser.version() + ' · ' + DEVICE);
+  try {
+    /* ── 1 첫 실행 ── */
+    console.log('== 1 첫 실행');
+    var A = await open(browser), p = A.page;
+    await p.goto(INDEX + '?dev=0&intro=0');
+    await p.waitForSelector('#name-dialog[open]', { timeout: 60000 });
+    await p.fill('#name-in', '안개');
+    await p.click('#name-form button[type=submit]');
+    await p.waitForSelector('#name-dialog[open]', { state: 'hidden', timeout: 10000 });
+    await p.waitForTimeout(800);
+    var a1 = await p.evaluate(function () {
+      var sv = null; try { sv = JSON.parse(localStorage.getItem('ppolppol_v2') || 'null'); } catch (e) { sv = 'bad'; }
+      return { name: sv && sv.octopus && sv.octopus.name, ios: !!(window.KEEPSAVE && KEEPSAVE.isIOS(navigator)), ks: window.KEEPSAVE ? KEEPSAVE.state() : 'none', ua: navigator.userAgent, persist: !!(navigator.storage && navigator.storage.persist), mode: document.documentElement.getAttribute('data-layout') };
+    });
+    check(a1.name === '안개', '이름이 기록에 저장됨', a1.name);
+    check(a1.ios, '아이폰으로 알아봄 (UA)', a1.ua);
+    await p.waitForFunction(function () { return window.KEEPSAVE && ['granted', 'denied', 'unsupported', 'skipped'].indexOf(KEEPSAVE.state()) >= 0; }, null, { timeout: 15000 }).catch(function () {});
+    var ks1 = await p.evaluate(function () { return KEEPSAVE.state(); });
+    check(['granted', 'denied', 'unsupported'].indexOf(ks1) >= 0, '기록 지키기 부탁이 끝까지 돎 (WebKit 은 묻는 창 없이)', ks1);
+    console.log('   persist() ' + (a1.persist ? '있음' : '없음') + ' → ' + ks1 + ' · 배치 ' + a1.mode);
+    await p.reload(); await booted(p); await p.waitForTimeout(600);
+    var a2 = await p.evaluate(function () { return { name: APP.state.octopus.name, nameOpen: !!document.querySelector('#name-dialog[open]') }; });
+    check(a2.name === '안개' && !a2.nameOpen, '새로고침해도 같은 문어 (이름 창 안 뜸)', a2);
+    check(A.bag.length === 0, '첫 실행 쪽 오류 없음', A.bag.slice(0, 5));
+    await A.ctx.close();
+
+    /* ── 2 며칠 지난 기록 (아이폰 안내 한 줄 · 한 번만 뜨는 알림) ── */
+    console.log('== 2 며칠 지난 기록');
+    var SEED = "try { if (!localStorage.getItem('__wk_seed')) { localStorage.setItem('__wk_seed', '1'); localStorage.setItem('ppolppol_v2', JSON.stringify({ v: 2, octopus: { name: '안개', days: ['2026-12-01', '2026-12-04', '2026-12-08'] } })); } } catch (e) {}";
+    var B = await open(browser, [SEED]), q = B.page;
+    await q.goto(INDEX + '?dev=0&intro=0'); await booted(q);
+    await q.waitForFunction(function () { return window.KEEPSAVE && ['granted', 'denied', 'unsupported'].indexOf(KEEPSAVE.state()) >= 0; }, null, { timeout: 15000 }).catch(function () {});
+    var kept = await q.evaluate(function () { return KEEPSAVE.kept(); });
+    await q.waitForTimeout(8000);   /* app.js: 입장이 끝난 뒤 6 초에 keepTip */
+    var t1 = await q.evaluate(function () { return window.__toasts.slice(); });
+    var tipN = t1.filter(function (s) { return s === KS.TEXT.tip; }).length;
+    var st = await settingsText(q);
+    if (kept) {
+      console.log('   이 WebKit 은 기록을 지켜 주기로 했다 → 안내 없음이 맞다');
+      check(tipN === 0, '지켜진 기록엔 알림 없음', t1);
+      check(st.keep === '', '지켜진 기록엔 설정 한 줄 없음', st.keep);
+    } else {
+      check(tipN === 1, '내보내기 알림 한 번', t1);
+      check(st.keep === KS.TEXT.safari, '설정 › 기록에 아이폰 한 줄', st.keep);
+    }
+    check(st.exp, '설정에 [내보내기] 단추');
+    await q.click('#set-close');
+    await q.reload(); await booted(q); await q.waitForTimeout(8000);
+    var t2 = await q.evaluate(function () { return window.__toasts.slice(); });
+    check(t2.filter(function (s) { return s === KS.TEXT.tip; }).length === 0, '다시 열면 알림 안 뜸 (한 번만)', t2);
+
+    /* ── 3 내보내기 ── */
+    console.log('== 3 내보내기');
+    await settingsText(q);
+    var dl = await Promise.all([q.waitForEvent('download', { timeout: 15000 }), q.click('#set-export')]).then(function (r) { return r[0]; }).catch(function (e) { return e; });
+    if (dl && typeof dl.suggestedFilename === 'function') {
+      var name = dl.suggestedFilename(), file = await dl.path().catch(function () { return null; }), body = null;
+      try { body = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch (e) { body = null; }
+      check(/^ppolppol_\d{4}-\d\d-\d\d\.json$/.test(name), '내려받은 파일 이름', name);
+      check(!!(body && body.octopus && body.octopus.name === '안개'), '내려받은 기록에 같은 문어', body && body.octopus && body.octopus.name);
+    } else check(false, '내보내기가 파일을 내려받음', String(dl && dl.message || dl));
+    check(B.bag.length === 0, '며칠 지난 기록 쪽 오류 없음', B.bag.slice(0, 5));
+    await B.ctx.close();
+  } catch (e) {
+    failures++; console.log('  FAIL (던짐) ' + (e && e.stack || e));
+  } finally {
+    await browser.close();
+  }
+  console.log('\ntest-webkit: ' + passes + ' passed, ' + failures + ' failed');
+  process.exit(failures ? 1 : 0);
+})();

@@ -2,6 +2,12 @@
 
 다음 세션은 이 파일부터 읽는다. 지난 인계 (11-15 04:30 KST · 4차 끝 판) 는 git 기록에 있다.
 
+## 0-B2. 12-11 — 아이폰 엔진 (WebKit) 자동 검사
+- 갈래: `feat/webkit-check` (바탕 `feat/launch-safety`). 주인이 아이폰이 없어서 (12-11 주인 요청 'WebKit 검사 추가해줘').
+- 새 `tools/test-webkit.js`: Playwright WebKit + 아이폰 13 기기 설정 (화면 · 터치 · 아이폰 UA). 첫 실행 · 이름 · 새로고침 · 기록 지키기 부탁 (`js/keep-save.js`) · 며칠 지난 기록의 설정 › 기록 한 줄 · 한 번만 뜨는 내보내기 알림 · [내보내기] 파일. 바깥 요청은 막는다 (오프라인 폴백 길).
+- CI: `.github/workflows/test.yml` 의 새 작업 `webkit` (`npx playwright install --with-deps webkit`). `npm test` · `test:slow` 엔 안 넣었다 (로컬에 WebKit 이 없으면 깨지니까 — 돌릴 땐 `npx playwright install webkit` 뒤 `node tools/test-webkit.js -v`).
+- 진짜 아이폰과 다른 점: 리눅스 WebKit 이라 iOS 의 기록 지우기 (7일) · 홈 화면 앱 · 저장 공간 정책 · GPU 는 흉내 못 낸다. 이 WebKit 이 `persist()` 를 들어주면 안내가 안 뜨는 게 맞고, 시험도 그 갈래를 따로 본다.
+
 ## 0-B. 12-11 — 출시 전 안전 묶음 (점검 rel-02 · rel-05)
 - 갈래: `feat/launch-safety` (바탕 `445d5a1` = #36). 머지 안 함 — PR 로만.
 - **순위 서버 남용 막기 (rel-05)**: `api/_lib/core.js` `overLimit(req, name)` — 주소(x-forwarded-for)마다 1분 한도 (seed 30 · submit 12 · award 20 · top 60, `core.LIMITS`), 넘으면 429 `slow_down` (no-store). 인스턴스 메모리라 `api/room.js` 와 같은 정도 (스크립트 하나가 저장소를 태우는 것만 막는다). 주소 머리가 없으면 (로컬 · 시험) 안 센다. submit 은 다른 사이트 Origin 이면 403 (`core.foreignOrigin`). 클라이언트는 이미 429 를 '다시 보내기' · 로컬 시드로 받는다 (`js/runner.js`). 시험: `tools/test-api.js` 12-11 절. 더 세게 막으려면 Vercel 방화벽 한도 (대시보드 — 주인 몫).
