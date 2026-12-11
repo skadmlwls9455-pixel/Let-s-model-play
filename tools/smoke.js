@@ -5845,12 +5845,13 @@ async function scenarioWeek(browser) {
   var pd = await tab(c10);
   await ready(pd);
   var r10a = await rowsOf(pd);
-  await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); window.__hide = true; }, TUE);
+  var diag10 = await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; var pre = APP.dayDiag ? APP.dayDiag() : null; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); var post = APP.dayDiag ? APP.dayDiag() : null; window.__hide = true; return { pre: pre, post: post, giftDay: APP.state.user.giftDay }; }, TUE);   /* 12-11: 막은 것을 실패 줄에 남기려고 그 순간의 상태도 읽는다 (읽기만) */
   var gave10 = await pd.waitForFunction(function (d) { return JSON.parse(localStorage.getItem('ppolppol_v2')).user.giftDay === d; }, TUE, { timeout: WAIT, polling: 100 }).then(function () { return true; }, function () { return false; });
   var hid10 = await dayToasts(pd);
   await pd.evaluate(function () { window.__hide = false; });
   var seen10 = await dayWait(pd), u10 = await disk(pd), r10b = await rowsOf(pd), t10a = await dayToasts(pd);
   console.log('   열어 둔 탭, 다음 날:', JSON.stringify({ rows: [r10a[3], r10b[3]], shells: u10.shells, days: u10.days, hidden: hid10.length, shown: t10a }));
+  if (hid10.length !== 1) console.log('   (12-11 진단) 돌아온 순간 알림이 없었다:', JSON.stringify(diag10), JSON.stringify(await pd.evaluate(function () { return window.__toasts.map(function (x) { return [x.t, x.hid]; }); })));
   ok(gave10 && u10.giftDay === TUE && u10.days.join() === [MON, TUE].join() && u10.shells === 23 && u10.seeds === 1 && r10a[3] === '씨앗 심기|0/1' && r10b.join() === r10a.join() && !/사흘/.test(r10b.join()) && hid10.length === 1 && seen10 && t10a.length === 1 && t10a[0].t === '오늘 선물: 조개 3 · 씨앗 1 (들어온 날 2일째)',
     '열어 둔 탭이 다음 날로 (날짜 훅 + 탭으로 돌아옴): 그날 선물 조개 3 · 씨앗 1 · 들어온 날 ' + u10.days.length + ' · 알림 «' + (t10a[0] && t10a[0].t) + '» 은 돌아온 그 순간 한 번 (다시 보여도 한 번) · 할 일 목록은 그대로 (들어온 날로 오르는 일 없음)');
   /* 그날 선물 알림은 떠 있는 다른 알림을 밀어내지 않는다 (F19): 다른 알림(씨앗 없음)이 뜬 채 그날 선물이 들어오면, 그 알림이 걷힌 뒤에 */
@@ -5869,6 +5870,7 @@ async function scenarioWeek(browser) {
   await pd2.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
   await dayWait(pd);
   var u10c = await disk(pd), a10 = await dayToasts(pd), b10 = await dayToasts(pd2);
+  if (a10.length + b10.length !== 1) { var dg = function (pg) { return pg.evaluate(function () { return { d: APP.dayDiag ? APP.dayDiag() : null, gt: APP.state.user.giftTell || null, gd: APP.state.user.giftDay, hidden: document.hidden, intro: window.INTRO ? INTRO.phase : '', toasts: window.__toasts.map(function (x) { return [x.t, x.hid]; }) }; }); }; console.log('   (12-11 진단) 두 탭 알림:', JSON.stringify({ a: await dg(pd), b: await dg(pd2), sync: sync10 })); }
   ok(sync10 && u10c.shells === 29 && u10c.seeds === 2 && u10c.days.filter(function (d) { return d === THU; }).length === 1 && a10.length + b10.length === 1, '두 탭: 그날 선물은 둘 합쳐 한 번 (조개 26 → ' + u10c.shells + ' · 알림 ' + a10.length + ' + ' + b10.length + ')');
   await c10.close();
 
@@ -6760,11 +6762,14 @@ async function scenarioLoft(browser) {
   var KEY64 = function (id) { function k(S) { var t = S.trips.filter(function (x) { return x.id === id; })[0] || {}; return JSON.stringify({ inv: S.octopus.invites, trips: S.octopus.trips, days: S.octopus.days, lantern: S.room.lantern, sv: S.room.souvenirs.map(function (x) { return x.id; }), po: S.room.posterOrder, aff: S.octopus.affinity, vis: S.octopus.visits, notes: Object.keys(S.notes).sort(), cn: S.curiosityNotes.length, n: S.trips.length, kind: t.kind, st: t.status, rc: t.receipt, poster: t.poster, sum: t.summary }); }
     var rows = Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent; }).filter(function (x) { return /네가 없는 동안/.test(x); });
     return { app: k(APP.state), store: k(JSON.parse(localStorage.getItem('ppolppol_v2'))), rows: rows, running: APP.state.trips.some(function (x) { return x.status === 'running'; }) }; };
+  await pg.evaluate(function () { window.__logTrace = []; });   /* 12-11 진단: 불러온 뒤 기록 줄을 다시 그린 길 */
   var i64 = await pg.evaluate(function (t) { return APP.importJSON(t); }, F64); await tick(pg, 1); await tick(B64.page, 1);
   var z32 = await R5(pg), k64 = await pg.evaluate(KEY64, x64[0]), kb64 = await B64.page.evaluate(KEY64, x64[0]);
+  var trace64 = await pg.evaluate(function () { var t = window.__logTrace || []; window.__logTrace = null; return t; }), rows64 = await pg.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 40); }); }), kind64 = await pg.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length }; }, x64[0]);
   var C64 = await open(Object.assign({}, CB, { rec: JSON.parse(F64) }));   /* 같은 파일로 부팅 (새로고침이 하는 그대로) */
-  await tick(C64.page, 5, function () { return !APP.state.trips.some(function (x) { return x.status === 'running'; }); }); var kc64 = await C64.page.evaluate(KEY64, x64[0]); await C64.ctx.close();
+  await tick(C64.page, 5, function () { return !APP.state.trips.some(function (x) { return x.status === 'running'; }); }); var kc64 = await C64.page.evaluate(KEY64, x64[0]), kindC64 = await C64.page.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length, rows: Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 30); }) }; }, x64[0]); await C64.ctx.close();
   console.log('   차례 동안 내보낸 파일 불러오기:', J5(z32), '줄', JSON.stringify(k64.rows), '· 부팅과 같음', k64.app === kc64.app, '· 다른 탭', kb64.app === k64.app);
+  if (k64.rows.length !== 1) console.log('   (12-11 진단) 불러온 탭 기록 다시 그림:', JSON.stringify(trace64), '· 행', JSON.stringify(rows64), '· 차례', JSON.stringify(kind64), '· 부팅 탭', JSON.stringify(kindC64));
   ok(x64.length === 1 && e64.done && i64 && !k64.running && JSON.parse(k64.app).st === 'done' && k64.rows.length === 1 && k64.rows[0] === kc64.rows[0] && k64.app === kc64.app && k64.store === k64.app && kb64.app === k64.app && kb64.store === k64.app && !kb64.running && z32.phase === 'awake' && z32.rest && z32.an === 'blanket',
     '차례 동안 내보낸 파일을 불러오면 그 차례를 부팅처럼 지금 데려온다 (같은 한 줄 «' + k64.rows[0] + '» · 반영 한 번 — 부팅 · 저장소 · 다른 탭이 같은 수) ' + JSON.stringify(JSON.parse(k64.app), ['inv', 'days', 'lantern', 'kind', 'st']));
   var h64 = await homeTurn(pg), l64 = await tick(pg, 150, function () { return APP.oct.state === 'sleep' && !APP.rest; }, null, 1, 0.5), z33 = await R5(pg);
