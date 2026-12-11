@@ -8367,8 +8367,8 @@ var APP = (function () {
   function badgeScreenQuiet(going) {   /* going = 이미 하는 중인 대화가 계속해도 되나 (제 대답 말풍선 · 알림은 비킬 까닭이 아니다) */
     var t = $('toast'), now = Date.now();
     var bb = $('oct-bubble');
-    if (!going && ((t && t.classList.contains('show')) || (bb && !bb.hidden))) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);
-    if (going) now = Infinity;   /* 12-11: 대화 중엔 '말풍선 뒤 3 초' 를 안 본다 — 보면 문어가 대답하는 동안 talkTick 이 대화를 끊어 둘째 차례 칩이 안 떴다 (스모크 TLK) */   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
+    if (!going && ((t && t.classList.contains('show')) || (bb && !bb.hidden))) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
+    if (going) now = Infinity;   /* 12-11: 대화 중엔 '말풍선 뒤 3 초' 를 안 본다 — 보면 문어가 대답하는 동안 talkTick 이 대화를 끊어 둘째 차례 칩이 안 떴다 (스모크 TLK) */
     return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy;
   }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
