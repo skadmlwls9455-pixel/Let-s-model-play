@@ -138,7 +138,8 @@ var UIART = (function () {
   function topBand(r, pad) {
     if (!layoutOne()) return 0;
     var y = 0;
-    [boxesOf($('status')), boxesOf($('scene-ctl'), '.icon-btn:not([hidden]) .snd-box')].forEach(function (g) { if (g && r.left < g.R + pad && r.right > g.L - pad) y = Math.max(y, g.B + pad); });
+    [boxesOf($('status')), boxesOf($('scene-ctl'), '.icon-btn:not([hidden]):not(#btn-photo) .snd-box'), boxesOf($('scene-ctl'), '#btn-photo:not([hidden]) .snd-box')].forEach(   /* 12-11: 사진기는 띠 아래 따로 뜬다 (css) — 제 상자로 따로 잰다 (묶음에 섞으면 띠 전체가 사진기 밑까지 내려간 셈이 된다) */
+      function (g) { if (g && r.left < g.R + pad && r.right > g.L - pad) y = Math.max(y, g.B + pad); });
     return y;
   }
   function avoidCtl(r, pad) {

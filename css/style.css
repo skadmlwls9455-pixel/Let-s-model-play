@@ -1450,6 +1450,13 @@ html.intro-reveal .stick { transition: opacity var(--t-ui) var(--ease-enter); tr
 :root[data-font="pixel"][data-layout="one"] .scene-ctl { top: calc(var(--safe-t) - 2px); right: -2px; background-image: var(--dither-panel); background-size: 4px 4px; image-rendering: pixelated; border-bottom: 2px solid var(--line); box-shadow: 0 2px 0 rgba(27, 21, 34, .35); }
 :root[data-layout="one"] .scene-ctl .icon-btn .snd-box, :root[data-font="pixel"][data-layout="one"] .scene-ctl .icon-btn .snd-box { border-color: transparent; background: transparent; box-shadow: none; color: var(--fg); }
 :root[data-font="pixel"][data-layout="one"] .scene-ctl .icon-btn:active .snd-box { box-shadow: none; }
+/* 12-11 사진기 단추: 한 화면 배치의 위 띠는 아이콘 넷 몫 (--ctl-w 180) — 다섯째로 넣으면 묶음이 상태 줄 위로 넘쳐 겹친다 (360 폭 34px · 스모크 L).
+   그래서 사진기만 띠 바로 아래 오른쪽에 따로 뜬다 (DOM 은 묶음 안 그대로 — 숨김 · 탭 차례 · 입장 연출은 묶음을 따른다). 장면 위에 뜨니 상자 테두리를 다시 그린다 */
+:root[data-layout="one"] .scene-ctl > #btn-photo { position: absolute; top: calc(100% + 4px); right: 2px; }
+:root[data-layout="one"].furn-on .scene-ctl > #btn-photo { visibility: hidden; }   /* 가구 모드엔 사진을 못 찍는다 · 띠 아래 판 단추 줄(.furn-top)과 겹치지 않게 */
+:root[data-layout="one"] .scene-ctl > #btn-photo .snd-box { border-color: var(--rim); background: var(--panel); color: var(--fg); }
+:root[data-font="pixel"][data-layout="one"] .scene-ctl > #btn-photo .snd-box { border-color: var(--line); background-color: var(--panel2); box-shadow: inset 1px 1px 0 var(--hi-px), inset -1px -1px 0 var(--lo-px), 2px 2px 0 var(--line); }
+:root[data-font="pixel"][data-layout="one"] .scene-ctl > #btn-photo:active .snd-box { box-shadow: inset 1px 1px 0 var(--hi-px), inset -1px -1px 0 var(--lo-px); }
 :root[data-font="pixel"][data-layout="one"] .scene-ctl { align-items: flex-start; }   /* 밑줄 2px 를 뺀 42px 가운데에 44px 단추를 두면 위 1px 가 화면 밖으로 나간다 (누르는 곳 43px) → 위에 붙인다 */
 :root[data-layout="one"] .scene-ctl :is(.album-btn, .today-btn) .ib-dot { box-shadow: 0 0 0 2px var(--panel); }
 
