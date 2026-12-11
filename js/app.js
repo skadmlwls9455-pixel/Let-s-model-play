@@ -8344,7 +8344,8 @@ var APP = (function () {
   }
   function badgeScreenQuiet() {
     var t = $('toast'), now = Date.now();
-    if (t && t.classList.contains('show')) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);
+    var bb = $('oct-bubble');
+    if ((t && t.classList.contains('show')) || (bb && !bb.hidden)) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
     return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy;
   }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
