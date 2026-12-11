@@ -1480,7 +1480,7 @@ async function scenarioAlbumIcon(browser) {
     order: [].map.call(document.querySelectorAll('#scene-ctl .icon-btn'), function (x) { return x.id; }).join(','), statusIcons: document.querySelectorAll('#status #btn-album, #status #btn-settings, #status .icon-btn').length,
     one: document.documentElement.getAttribute('data-layout') === 'one', today: !document.getElementById('btn-today').hidden }; });
   /* 한 화면 배치 (주인 11-08 · 3D): 묶음 맨 앞에 '오늘의 산책' 쪽지 단추가 하나 더 있다 (2D 폴백에선 숨는다 — 목록이 페이지에 그대로 있으므로) */
-  ok(b0.hidden && b0.inCtl && !b0.sound && b0.gear && b0.order === 'btn-furn,btn-today,btn-album,btn-settings' && b0.today === b0.one && b0.statusIcons === 0, '첫 포스터 전엔 앨범 아이콘 숨김 · 가구 (11-10 · 11-28 맨 왼쪽: 다락 밖에선 빠진다) · [오늘의 산책 (한 화면 배치만 보임)] · 앨범 · ⚙ = 장면 오른쪽 위 묶음 (소리는 설정 안, 11-08) · 상태 줄엔 아이콘 없음 ' + JSON.stringify(b0));
+  ok(b0.hidden && b0.inCtl && !b0.sound && b0.gear && b0.order === 'btn-furn,btn-today,btn-album,btn-photo,btn-settings' && b0.today === b0.one && b0.statusIcons === 0, '첫 포스터 전엔 앨범 아이콘 숨김 · 가구 (11-10 · 11-28 맨 왼쪽: 다락 밖에선 빠진다) · [오늘의 산책 (한 화면 배치만 보임)] · 앨범 · ⚙ = 장면 오른쪽 위 묶음 (소리는 설정 안, 11-08) · 상태 줄엔 아이콘 없음 ' + JSON.stringify(b0));
   var rs = await page.evaluate(function () { APP.openSettings(); var t = document.getElementById('set-body').textContent; document.getElementById('settings-sheet').close(); return t; });
   ok(/누가 고르나/.test(rs) && /모델이 아니라 미리 만든 규칙이 골라/.test(rs) && /고른 이는 포스터와 쪽지 뒷면/.test(rs) && !/MCP/.test(rs), "설정 '누가 고르나' 한 줄: 규칙이 고른다 · 고른 이는 포스터·쪽지 뒷면 (MCP 같은 말 없이 — 이름 창과 같다)");
   /* 날아가는 포스터 관찰: #scene 에 붙었다 떨어지는 .album-fly, 붙는 순간의 애니메이션 길이·칸 위치 */
@@ -1600,9 +1600,9 @@ async function scenarioAlbumIcon(browser) {
       if (w === 320 && font === 'pixel') await page.screenshot({ path: path.join(SHOTS, 'status-320-pixel.png'), clip: { x: 0, y: 0, width: 320, height: 420 } });
     }
   }
-  /* 아이콘 넷(가구 · 오늘 · 앨범 · 설정)의 누르는 곳: 어느 폭에서나 44 × 44 (11-28 P0 — 예전 340–379 는 40 · 그 아래는 36). 이름 · 등불은 아이콘 묶음 밑으로 들어가지 않는다 (좁은 폭은 등불 칸이 작다) */
-  var bad = fit.filter(function (x) { return x.cut.length || x.docW > x.w || x.ctl > x.w || x.btnN !== 4 || x.btnH < 44 || x.btnW < 44 || x.over > 0; });
-  ok(!bad.length && fit.length === 16, '320–480 px · 픽셀·시스템: 1–4 글자 이름 안 잘림 · 가로 스크롤 없음 · 아이콘 넷 (누르는 곳 44 × 44) · 이름 · 등불이 묶음과 안 겹침 · 놀이방 문 화면 안' + (bad.length ? ' ✗ ' + JSON.stringify(bad) : ''));
+  /* 아이콘 넷(가구 · 오늘 · 앨범 · 설정) — 12-11 사진기가 보이면 다섯 — 의 누르는 곳: 어느 폭에서나 44 × 44 (11-28 P0 — 예전 340–379 는 40 · 그 아래는 36). 이름 · 등불은 아이콘 묶음 밑으로 들어가지 않는다 (좁은 폭은 등불 칸이 작다) */
+  var bad = fit.filter(function (x) { return x.cut.length || x.docW > x.w || x.ctl > x.w || (x.btnN < 4 || x.btnN > 5) || x.btnH < 44 || x.btnW < 44 || x.over > 0; });
+  ok(!bad.length && fit.length === 16, '320–480 px · 픽셀·시스템: 1–4 글자 이름 안 잘림 · 가로 스크롤 없음 · 아이콘 넷–다섯 (누르는 곳 44 × 44) · 이름 · 등불이 묶음과 안 겹침 · 놀이방 문 화면 안' + (bad.length ? ' ✗ ' + JSON.stringify(bad) : ''));
   await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'pixel'); });
   await page.setViewportSize({ width: 360, height: 740 });
   reportErrors(s.bag, 'L');
@@ -2715,7 +2715,7 @@ async function scenarioWave7(browser) {
   sn0.axName = await page.getByRole('checkbox', { name: '소리 켜기', exact: true }).count();   /* 화면 낭독기 이름 = 칸 제목 '소리' + 글자 '켜기' (aria-labelledby) */
   console.log('   sound:', JSON.stringify(sn0));
   /* 한 화면 배치 (11-10)엔 맨 앞에 '오늘의 산책' 쪽지 단추가 하나 더 있다 (2D 폴백엔 없다 — 목록이 페이지에 그대로 보여서) */
-  ok(!sn0.speaker && (sn0.ctl === 'btn-album,btn-settings' || (yOne && sn0.ctl === 'btn-furn,btn-today,btn-album,btn-settings')), '장면 오른쪽 위 묶음에 소리 단추 없음 (' + (yOne ? '오늘의 산책 · 가구 · ' : '') + '앨범 · 설정뿐) — ' + sn0.ctl);
+  ok(!sn0.speaker && (sn0.ctl === 'btn-album,btn-photo,btn-settings' || (yOne && sn0.ctl === 'btn-furn,btn-today,btn-album,btn-photo,btn-settings')), '장면 오른쪽 위 묶음에 소리 단추 없음 (' + (yOne ? '오늘의 산책 · 가구 · ' : '') + '앨범 · 설정뿐) — ' + sn0.ctl);
   ok(sn0.has && sn0.type === 'checkbox' && sn0.name === '켜기' && sn0.axName === 1 && sn0.cls === 'set' && sn0.first && sn0.focusable && sn0.h >= 44, "설정 › 소리 맨 위 '켜기' 체크 칸 ('소리 / 소리' 겹침 없이 · 낭독 이름 '소리 켜기' · 음악 · 효과음 위 · 다른 켜고 끄기 줄과 같은 모양 · Tab 으로 감 · 줄 높이 " + sn0.h + 'px)');
   ok(sn0.avail && sn0.checked === false && sn0.en === false && sn0.note === '', '처음엔 빈 칸 = 꺼짐 (AUDIO 와 같음) · 보통 때 안내 줄 없음');
   await page.click('#set-sound');
