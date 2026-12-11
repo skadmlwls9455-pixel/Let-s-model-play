@@ -337,7 +337,7 @@ var APP = (function () {
     if (storeOK && lastSaved) {
       var cur = store.get(KEY);
       if (cur && cur !== lastSaved) { var co = parseState(cur), lo = parseState(lastSaved), mineB = S.octopus.born || 0;   /* 이 탭이 스스로 문어를 바꾼 저장 (이 탭의 초기화 · 불러오기) 은 막지 않는다: 지난 저장과 같은 문어일 때만 본다 */
-        if (co && co.octopus && lo && lo.octopus && (lo.octopus.born || 0) === mineB && (co.octopus.born || 0) !== mineB && seenOf(co) > seenOf(lo)) { takeRemote(cur, co); return false; } }   /* 그쪽이 더 나중에 쓴 것일 때만 (불러오기 직후 늦게 온 옛 기록은 storage 알림 규칙처럼 받지 않는다) */
+        if (co && co.octopus && lo && lo.octopus && (lo.octopus.born || 0) === mineB && (co.octopus.born || 0) !== mineB && seenOf(co) > seenOf(lo) && !leftOct(co)) { takeRemote(cur, co); return false; } }   /* 그쪽이 더 나중에 쓴 것일 때만 (불러오기 직후 늦게 온 옛 기록은 storage 알림 규칙처럼 받지 않는다) */
     }
     S.settings.lastSeen = Math.max(Date.now(), seenOf(S) + 1);   /* 단조 증가: 같은 ms 안의 연속 저장도 순서가 남는다 */
     var json = JSON.stringify(S);
@@ -2203,6 +2203,7 @@ var APP = (function () {
     if (mm) { R = mm.state; mineMeals = mm.mine; }
     if (same) ownedMerge(S, R);   /* 11-21: 산 옷은 두 탭의 합집합 (줄지 않는다) */
     if (same) recipesAdopt(S, R);   /* 11-21 7차: 선물 받은 레시피 · 센 수를 옛 저장이 덮지 않게 (RECIPES.merge) */
+    if (!same) leaveOct(S.octopus.born || 0);   /* 12-11: 떠나는 문어 — 늦게 오는 그 문어의 기록은 잠깐 받지 않는다 (leftOct) */
     if (same) cafeAdopt(S, R);   /* [7-C] 11-21 7차: 이 탭이 센 카페 기록 (먹은 수 · 선물 · 튼 레코드) 을 다른 탭의 저장이 덮지 않게 (CAFE.adopt) */
     S = R; lastSaved = raw;
     var dyeIn = dyeAdopt();   /* 옛 빌드 탭이 물들인 색 (dye 만 바뀜) 을 받아들인다 */
@@ -3980,6 +3981,11 @@ var APP = (function () {
     return JSON.stringify(S);
   }
   /* 불러오기: 먼저 그려 보고(검사), 되면 그때 저장. 안 되면 원래 기록·화면으로 되돌린다 — 저장된 기록은 건드리지 않는다 */
+  /* 12-11: 방금 떠난 문어 (이 탭의 전체 초기화 · 다른 탭의 다른 문어 기록을 받음). 탭 사이 알림은 늦게 오므로, 떠나기 직전에 다른 탭이 쓴 옛 문어 기록이 그 뒤에 도착할 수 있다 —
+     그걸 받으면 지운 기록이 되살아난다 (walk-free §7). LEFT_MS 안에 떠난 문어의 기록이 오면 받지 않고 지금 기록을 다시 쓴다 */
+  var leftBorn = 0, leftAt = -1e9, LEFT_MS = 15000;
+  function leaveOct(b) { if (b) { leftBorn = b; leftAt = performance.now(); } }
+  function leftOct(o) { return !!leftBorn && !!(o && o.octopus) && o.octopus.born === leftBorn && (S.octopus.born || 0) !== leftBorn && performance.now() - leftAt < LEFT_MS; }
   var importSeen = 0, importAt = -1e9, IMPORT_HOLD = 1000;   /* 11-13 (재검증 C2): 지키는 건 불러온 뒤 1 s 만 (performance.now — 기기 시계가 뒤로 가도 그대로). 늘 지키면 시계가 뒤로 간 뒤 다른 탭의 초기화를 버리고 옛 기록을 되썼다.
                            11-13: 불러온 순간 (그 기록의 lastSeen, 지금보다 크면 지금) — 불러오기 전에 쓰인 다른 탭 기록의 storage 이벤트가 늦게 와도 불러온 것을 되돌리지 않게 (닫힌 탭의 마지막 저장이 몇 ms 뒤에 와서 옛 밭 · 조개가 돌아왔다).
                            지금으로 자르는 까닭: 시계가 앞선 기기의 파일이면 lastSeen 이 미래라, 그 뒤 다른 탭의 초기화 · 저장을 버리고 이 탭이 옛 기록을 되썼다 */
@@ -4022,6 +4028,7 @@ var APP = (function () {
     if (busy) { octToast(homeWaitOn ? homeLine() + ' 다락에서 귀가를 본 뒤에 지워 줘' : '다녀오는 중이라 못 지워. 끝나고 해 줘'); return false; }   /* 문어 산책 이야기라 위 알림 (octToast) */
     salonFinish();   /* 미용실 연출 중이면 끝 상태로 먼저 */
     var ssh = $('salon-sheet'); if (ssh && ssh.open) ssh.close();
+    leaveOct(S.octopus.born || 0);   /* 12-11: 지운 문어 — 그 뒤 늦게 오는 다른 탭의 옛 저장은 받지 않고 새 기록을 다시 쓴다 */
     store.remove(KEY); clearRest();   /* 11-13 (재검증 S4): 앞 문어의 깨어 있는 틈도 */
     S = defaults(); mine = []; mineAsks = []; mineMeals = []; save(); setDayGreeting(); renderAll(); syncSceneLook();   /* renderAll → renderScene → applyLook: 장면 문어도 기본 빨강. 몸 색은 이름 창에서 다시 고른다 */
     mealDrop(); if (octWithMe() && typeof scene.octDown === 'function') scene.octDown(); octInitial();   /* 11-18: 식탁의 문어도 먼저 다락으로 · 11-14: 위층에 따라 와 있던 문어였으면 다락으로 먼저 (불러오기 C-1 과 같은 까닭 — 다락 창가 좌표로 위층 방 안에 서지 않게). 새 문어는 나를 따라 온 적이 없다: 부팅처럼 다락 창가에서 처음 만난다 */
@@ -5123,6 +5130,7 @@ var APP = (function () {
       if (e.key !== KEY || !e.newValue || e.newValue === lastSaved) return;
       var o = parseState(e.newValue);   /* 11-13 (C6): 한 번만 읽어 그대로 넘긴다 */
       if (performance.now() - importAt < IMPORT_HOLD && seenOf(o) < importSeen) return;   /* 11-13: 불러오기 전에 쓰인 기록 (importSeen) — 불러온 직후만 (C2) */
+      if (leftOct(o)) { save(); return; }   /* 12-11: 방금 떠난 문어의 늦은 저장 (초기화 직전에 다른 탭이 쓴 것) → 받지 않고 지금 기록으로 다시 덮는다 */
       takeRemote(e.newValue, o);
     });
     $('name-form').addEventListener('submit', function (e) {
