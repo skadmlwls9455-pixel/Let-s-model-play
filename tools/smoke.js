@@ -5865,10 +5865,11 @@ async function scenarioWeek(browser) {
   await pd.evaluate(function (d) { localStorage.setItem('__q_day', d); }, WED);   /* 새 탭도 같은 날로 연다 (탭마다의 날짜 훅이 없을 때) */
   var pd2 = await tab(c10); await ready(pd2);
   await setDay(pd, THU); await setDay(pd2, THU);
+  await pd2.evaluate(function () { window.__toasts = []; });   /* 12-11: 다른 탭의 알림 기록도 선물 전에 비운다 — 기록을 받은 다른 탭이 먼저 띄운 한 번을 받은 뒤에 비우면 지워져 0 + 0 으로 셌다 */
   await pd.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
   var sync10 = await pd2.waitForFunction(function (d) { return APP.state.user.giftDay === d; }, THU, { timeout: WAIT, polling: 100 }).then(function () { return true; }, function () { return false; });
-  await pd2.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
-  await dayWait(pd);
+  await pd2.evaluate(function () { APP.dailyGift(); });
+  await Promise.race([dayWait(pd), dayWait(pd2)]); await pd.waitForTimeout(1500);   /* 12-11: 어느 탭이 띄우든 한 번 (먼저 본 탭) — 그 뒤 잠깐 더 봐서 두 번째가 오면 센다 */
   var u10c = await disk(pd), a10 = await dayToasts(pd), b10 = await dayToasts(pd2);
   if (a10.length + b10.length !== 1) { var dg = function (pg) { return pg.evaluate(function () { return { d: APP.dayDiag ? APP.dayDiag() : null, gt: APP.state.user.giftTell || null, gd: APP.state.user.giftDay, hidden: document.hidden, intro: window.INTRO ? INTRO.phase : '', toasts: window.__toasts.map(function (x) { return [x.t, x.hid]; }) }; }); }; console.log('   (12-11 진단) 두 탭 알림:', JSON.stringify({ a: await dg(pd), b: await dg(pd2), sync: sync10 })); }
   ok(sync10 && u10c.shells === 29 && u10c.seeds === 2 && u10c.days.filter(function (d) { return d === THU; }).length === 1 && a10.length + b10.length === 1, '두 탭: 그날 선물은 둘 합쳐 한 번 (조개 26 → ' + u10c.shells + ' · 알림 ' + a10.length + ' + ' + b10.length + ')');
