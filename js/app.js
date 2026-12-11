@@ -8341,7 +8341,7 @@ var APP = (function () {
     if (add.length) { save(); renderBagChip(); var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
     return add;
   }
-  function badgeScreenQuiet() { return !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name; }
+  function badgeScreenQuiet() { var t = $('toast'); return !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy && !(t && t.classList.contains('show')); }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
   function badgeTick() {
     if (!BG || trial) return false;
