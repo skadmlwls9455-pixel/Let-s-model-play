@@ -153,6 +153,10 @@ html:not(.booted) #oct-svg { visibility: hidden; }
       <span class="ib-dot" aria-hidden="true" hidden></span>
       <span id="album-new" class="sr-only"></span>
     </button>
+    <!-- 12-11 사진 모드 v0 (js/photo.js · app.js [12-P]): 3D 장면 · 이름을 지은 뒤에만. 사진기 12×12 픽셀 -->
+    <button type="button" id="btn-photo" class="icon-btn photo-btn" aria-label="사진 찍기" title="사진 찍기" aria-pressed="false" hidden>
+      <span class="snd-box" aria-hidden="true"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" fill="currentColor" focusable="false"><path d="M4 2h4v1H4zM1 3h10v1H1zM1 10h10v1H1zM1 4h1v6H1zM10 4h1v6h-1zM8 5h1v1H8z"/><path d="M5 5h2v1H5zM4 6h1v2H4zM7 6h1v2H7zM5 8h2v1H5z"/></svg></span>
+    </button>
     <!-- ⚙ 설정 (문어 색 안내 · 소리 켜기·크기 · 모션 · 글꼴 · 기록): 예전 '방 보기' 자리 (주인 11-07: 방 보기는 없앴다) -->
     <button type="button" id="btn-settings" class="icon-btn settings-btn" aria-label="설정" title="설정" aria-haspopup="dialog" aria-controls="settings-sheet">
       <span class="snd-box" aria-hidden="true"><svg viewBox="0 0 12 12" width="24" height="24" shape-rendering="crispEdges" fill="currentColor" focusable="false"><path d="M5 1h2v1H5zM2 2h2v1H2zM5 2h2v1H5zM8 2h2v1H8zM2 3h8v1H2zM3 4h2v1H3zM7 4h2v1H7zM1 5h3v1H1zM8 5h3v1H8zM1 6h3v1H1zM8 6h3v1H8zM3 7h2v1H3zM7 7h2v1H7zM2 8h8v1H2zM2 9h2v1H2zM5 9h2v1H5zM8 9h2v1H8zM5 10h2v1H5z"/></svg></span>
@@ -301,6 +305,34 @@ html:not(.booted) #oct-svg { visibility: hidden; }
     <p id="back-note-txt" class="bn-txt" role="status" aria-live="polite"></p>
     <button type="button" id="btn-back-see" class="btn sm pressable bn-go">보러 가기</button>
   </div>
+  <!-- 12-11 사진 모드 덮개: 테두리 밖은 어둡게 (box-shadow) · 위 [나가기] · 비율 칩 · 아래 각도 단추 · 방금 찍은 줄 · 셔터 -->
+  <div id="photo-ui" class="photo-ui" role="group" aria-label="사진 모드" hidden>
+    <div id="photo-frame" class="photo-frame" aria-hidden="true"></div>
+    <div id="photo-flash" class="photo-flash" aria-hidden="true"></div>
+    <div class="photo-top">
+      <button type="button" id="photo-x" class="btn sm pressable">나가기</button>
+      <button type="button" id="photo-ratio" class="btn sm pressable photo-chip" aria-label="비율 4:5">4:5</button>
+    </div>
+    <div class="photo-bottom">
+      <div id="photo-angle" class="photo-row" role="group" aria-label="각도">
+        <button type="button" class="btn sm pressable" data-act="left">왼쪽</button>
+        <button type="button" class="btn sm pressable" data-act="right">오른쪽</button>
+        <button type="button" class="btn sm pressable" data-act="near">가까이</button>
+        <button type="button" class="btn sm pressable" data-act="far">멀리</button>
+        <button type="button" class="btn sm pressable" data-act="reset">처음</button>
+      </div>
+      <div id="photo-just" class="photo-row photo-just" role="group" aria-label="방금 찍은 사진" hidden>
+        <img id="photo-thumb" class="photo-thumb" alt="방금 찍은 사진" width="48" height="60">
+        <button type="button" id="photo-share" class="btn sm pressable">공유</button>
+        <button type="button" id="photo-save" class="btn sm pressable">저장</button>
+        <button type="button" id="photo-again" class="btn sm pressable">다시 찍기</button>
+      </div>
+      <div class="photo-row photo-shoot">
+        <button type="button" id="photo-album-btn" class="btn sm pressable" aria-haspopup="dialog" aria-controls="photo-album">내 사진첩</button>
+        <button type="button" id="photo-shutter" class="photo-shutter pressable" aria-label="찍기"><span aria-hidden="true"></span></button>
+      </div>
+    </div>
+  </div>
 </section>
 
 <!-- ══ STATUS (§7.2) — 한 줄: 이름 [데모] · 방 제목 | 등불 ■■□□□□□□ n/8.
@@ -433,6 +465,25 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <div id="set-body"></div>
   <button type="button" class="btn wide pressable" id="set-close">닫기</button>
   <p class="set-foot">뽈뽈 문어 · <a href="https://github.com/skadmlwls9455-pixel/model-welfare-idea" rel="noopener" target="_blank">뽈뽈 복지</a>에서 왔어</p>
+</dialog>
+<!-- 12-11 내 사진첩 (사진 모드): 이 브라우저에만 (IndexedDB · 100장). 문어의 추억 앨범과 따로 — 사진은 내 몫 -->
+<dialog id="photo-album" class="sheet photo-album" aria-labelledby="pa-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="pa-h" class="set-h dlg-top" tabindex="-1">내 사진첩</h2>
+  <p id="pa-count" class="help"></p>
+  <div id="pa-grid" class="pa-grid" role="list" aria-label="찍은 사진"></div>
+  <div id="pa-view" class="pa-view" hidden>
+    <img id="pa-img" class="pa-img" alt="">
+    <p id="pa-cap" class="pa-cap"></p>
+    <div class="photo-row">
+      <button type="button" id="pa-share" class="btn sm pressable">공유</button>
+      <button type="button" id="pa-save" class="btn sm pressable">저장</button>
+      <button type="button" id="pa-del" class="btn sm pressable danger">지우기</button>
+      <button type="button" id="pa-back" class="btn sm pressable">목록</button>
+    </div>
+  </div>
+  <p id="pa-note" class="pa-note" role="status" hidden>지웠어 <button type="button" id="pa-undo" class="btn sm pressable">되돌리기</button></p>
+  <button type="button" class="btn wide pressable" id="pa-close">닫기</button>
 </dialog>
 
 <!-- ══ 내 모습 옷장 (11-09 주인: "외관도 이런 느낌 ui로 각 항목별로 고를 수 있게 카테고리 나눠도 좋을 듯") — 설정 › 내 모습 › '모습 바꾸기' 로 연다 (설정 시트 위에 겹친다).
@@ -615,6 +666,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 <script src="js/zoom-step.js"></script><!-- 12-10: [크게 보기] 셈 (전역 ZOOMSTEP, DOM 없음): 1× · 1.41× · 2× → 1× -->
 <script src="js/badges.js"></script><!-- 12-11 배지 v0 (전역 BADGES, DOM 없음): 사실만 세는 장부 · 살림 시트 아래 배지 칸 (docs/ACHIEVEMENTS.md §9.1) -->
 <script src="js/talk.js"></script><!-- 12-11 돌아와서 대화 v0: 칩 · 데모 대답 · S.talk (전역 TALK, DOM 없음) -->
+<script src="js/photo.js"></script><!-- 12-11 사진 모드 v0 (전역 PHOTO, DOM 없음): 비율 · 자르기 · 파일 이름 · 사진첩 저장 (IndexedDB) -->
 <script src="js/app.js"></script>
 <script src="js/ui-art.js"></script>
 <script src="js/runner.js"></script>

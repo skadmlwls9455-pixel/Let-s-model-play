@@ -4029,7 +4029,7 @@ var APP = (function () {
     if (!scene || typeof scene.furnMode !== 'function' || sceneMode !== '3d') return false;
     if (!on) { if (furnMode && scene.furnSave) scene.furnSave(); return furnMode; }
     if (furnMode) return true;
-    var ok = !inPlay() && !roomJob && !introUp() && !salonActive && !salonRun && scene.furnMode(true, furnInsets());
+    var ok = !inPlay() && !roomJob && !introUp() && !salonActive && !salonRun && !photoOn && scene.furnMode(true, furnInsets());   /* 12-11: 사진 모드 중엔 가구 모드 안 됨 */
     if (!ok) furnShake($('btn-furn'));
     else furnHand();   /* 다락이 아니거나 연출 중: 글 없이 살짝 흔들림 */
     return !!ok;
@@ -8346,7 +8346,7 @@ var APP = (function () {
     var t = $('toast'), now = Date.now();
     var bb = $('oct-bubble');
     if ((t && t.classList.contains('show')) || (bb && !bb.hidden)) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
-    return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name && !busy;
+    return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !photoOn && !!S.octopus.name && !busy;   /* 12-11 사진 모드 중엔 배지 · 대화가 안 뜬다 */
   }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
   function badgeTick() {
@@ -8472,6 +8472,202 @@ var APP = (function () {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', talkInit); else talkInit();
 
+  /* ───────────────────────── [12-P] 사진 모드 v0 (docs/PHOTO_AND_FURNITURE.md §1 · DESIGN §16.4) ─────────────────────────
+     장면 오른쪽 위 사진기 단추 (#btn-photo, 3D 장면에서만) → 사진 모드: 다른 단추 · 큰 단추 · 문어 말풍선이 숨고, 고른 비율의 테두리 밖이 어두워진다.
+     위: [나가기] · 비율 칩 (4:5 → 1:1 → 16:9). 아래: [왼쪽] [오른쪽] [가까이] [멀리] [처음] · [내 사진첩] · 셔터.
+     셔터 = 장면 snap() 한 장 (아트 해상도) → 비율대로 자르기 → 정수 배로 키운 PNG → 이 브라우저의 사진첩 (IndexedDB, 저장 기록 S 와 따로 · 100 장).
+     방금 찍은 줄: 작은 사진 · [공유] (폰 공유 창 · 안 되면 내려받기) · [저장] (내려받기) · [다시 찍기]. 나가면 들어오기 전 각도 · 줌으로.
+     사진은 내 몫이라 문어 기록 · 두뇌 · 저장 S 에 아무것도 남기지 않는다. 포즈 · 필터 · 액자 · 위아래 각도는 나중 */
+  var PH = window.PHOTO || null, photoOn = false, photoRatio = '4:5', photoBack = null, photoLast = 0, photoStore = null, photoList = [], photoJustOne = null, photoView = null, photoUndo = null, photoUndoT = 0;
+  function photoDb() { if (!photoStore && PH) { var idb = null; try { idb = window.indexedDB || null; } catch (e) { idb = null; } photoStore = PH.store(idb); } return photoStore; }
+  function photoCanOpen() { return !!(PH && scene && sceneMode === '3d' && typeof scene.snap === 'function' && !furnMode && !roomJob && !introUp() && !salonActive && !salonRun && !document.querySelector('dialog[open]')); }
+  function photoSync() {   /* 사진기 단추: 3D 장면 · 이름을 지은 뒤 · 입장 연출이 아닐 때 */
+    var b = $('btn-photo'); if (!b) return;
+    var show = !!(PH && sceneMode === '3d' && scene && typeof scene.snap === 'function' && S.octopus.name && !introUp());
+    if (b.hidden === show) b.hidden = !show;
+    if (photoOn && sceneMode !== '3d') photoClose();
+  }
+  function photoFrame() {   /* 비율 테두리를 장면 캔버스 위 그 자리에 (아트 px → CSS px) */
+    var f = $('photo-frame'), host = $('scene'); if (!f || !host || !scene || !scene.renderer) return;
+    var cv = scene.renderer.domElement, st = scene.stats ? scene.stats() : null; if (!cv || !st || !st.target) return;
+    var cr = cv.getBoundingClientRect(), hr = host.getBoundingClientRect(), rw = st.target[0], rh = st.target[1], c = PH.crop(rw, rh, photoRatio), sx = cr.width / rw, sy = cr.height / rh;
+    f.style.left = Math.round(cr.left - hr.left + c.x * sx) + 'px'; f.style.top = Math.round(cr.top - hr.top + c.y * sy) + 'px';
+    f.style.width = Math.round(c.w * sx) + 'px'; f.style.height = Math.round(c.h * sy) + 'px';
+    var r = $('photo-ratio'); if (r) { r.textContent = photoRatio; r.setAttribute('aria-label', PH.TEXT.ratio + ' ' + photoRatio); }
+  }
+  function photoOpen() {
+    if (photoOn) return true;
+    if (!photoCanOpen()) { furnShake($('btn-photo')); return false; }
+    if (talkOn) talkEnd();
+    photoBack = { yaw: scene.yaw ? scene.yaw() : 0, k: scene.pan ? scene.pan().k : 0 };
+    photoOn = true; document.documentElement.classList.add('photo-on');
+    var ui = $('photo-ui'); if (ui) ui.hidden = false;
+    var b = $('btn-photo'); if (b) b.setAttribute('aria-pressed', 'true');
+    photoJust(null); photoFrame(); photoRefresh();
+    var sh = $('photo-shutter'); if (sh) { try { sh.focus({ preventScroll: true }); } catch (e) { sh.focus(); } }
+    return true;
+  }
+  function photoClose() {
+    if (!photoOn) return;
+    photoOn = false; document.documentElement.classList.remove('photo-on');
+    var ui = $('photo-ui'); if (ui) ui.hidden = true;
+    if (photoBack && scene) { if (scene.setYaw) scene.setYaw(photoBack.yaw); if (scene.zoomStep) scene.zoomStep(photoBack.k); }
+    photoBack = null; photoJust(null);
+    var b = $('btn-photo'); if (b) { b.setAttribute('aria-pressed', 'false'); if (!b.hidden) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } } }
+  }
+  function photoAct(a) {   /* 각도 단추 · 키보드 */
+    if (!photoOn || !scene) return;
+    var k = scene.pan ? scene.pan().k : 0;
+    if (a === 'left' || a === 'right') { if (scene.setYaw) scene.setYaw(PH.yawStep(scene.yaw ? scene.yaw() : 0, a === 'left' ? -1 : 1)); }
+    else if (a === 'near' || a === 'far') { if (scene.zoomStep) scene.zoomStep(clamp(k + (a === 'near' ? 2 : -2), 0, 6)); }
+    else if (a === 'reset') { if (scene.setYaw) scene.setYaw(0); if (scene.zoomStep) scene.zoomStep(0); }
+  }
+  function photoRefresh() {   /* 사진첩 목록을 다시 읽어 [내 사진첩] 단추 · 사진첩 창을 맞춘다 */
+    var db = photoDb(); if (!db) return Promise.resolve([]);
+    return db.all().then(function (list) {
+      photoList = list;
+      var b = $('photo-album-btn'); if (b) b.setAttribute('aria-label', PH.TEXT.album + ' · ' + PH.countText(list.length));
+      if ($('photo-album') && $('photo-album').open) photoGrid();
+      return list;
+    }).catch(function () { return photoList; });
+  }
+  function photoN(rec) { var n = photoList.filter(function (r) { return r.day === rec.day && r.at <= rec.at; }).length; return n || 1; }
+  function photoFlash() {
+    var f = $('photo-flash'); if (!f) return;
+    f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+    setTimeout(function () { f.classList.remove('on'); }, 260);
+  }
+  function photoShoot() {
+    if (!photoOn || !scene || typeof scene.snap !== 'function') return false;
+    var now = Date.now(); if (!PH.shutterOk(photoLast, now)) return false; photoLast = now;
+    var sn = scene.snap(); if (!sn || !sn.canvas) { toast(PH.TEXT.fail); return false; }
+    var c = PH.crop(sn.w, sn.h, photoRatio), k = PH.exportK(c.w, c.h), out = document.createElement('canvas');
+    out.width = c.w * k; out.height = c.h * k;
+    var x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(sn.canvas, c.x, c.y, c.w, c.h, 0, 0, c.w * k, c.h * k);
+    photoFlash();
+    var rec = PH.makeRec({ at: now, ratio: photoRatio, w: c.w, h: c.h, k: k, place: sceneView() });
+    try {
+      out.toBlob(function (blob) {   /* PNG 는 찍자마자 만든다 — [공유] 를 누른 바로 그 순간 navigator.share 를 부를 수 있게 (사파리는 늦으면 막는다) */
+        if (!blob) { toast(PH.TEXT.fail); return; }
+        photoJust({ rec: rec, blob: blob });
+        photoKeep(rec, blob);
+      }, 'image/png');
+    } catch (e) { toast(PH.TEXT.fail); return false; }   /* 남의 그림이 섞여 캔버스가 막힌 경우 */
+    return true;
+  }
+  function photoKeep(rec, blob) {
+    var db = photoDb(); if (!db) return;
+    db.all().then(function (list) {
+      if (!PH.canStore(list.length)) { toast(PH.TEXT.tookFull); return; }
+      return db.put(rec, blob).then(function () { return photoRefresh(); }).then(function (l2) {
+        toast(db.mem ? PH.TEXT.tookMem : (PH.roomNote(l2.length) || PH.TEXT.took));
+      });
+    }).catch(function () { toast(PH.TEXT.tookMem); });
+  }
+  function photoJust(one) {   /* 방금 찍은 줄 (시간 제한 없음 — 다시 찍기 · 나가기 · 새로 찍으면 바뀐다) */
+    if (photoJustOne && photoJustOne.url) URL.revokeObjectURL(photoJustOne.url);
+    photoJustOne = one; if (one) one.url = URL.createObjectURL(one.blob);
+    var row = $('photo-just'), ang = $('photo-angle'), im = $('photo-thumb');
+    if (row) row.hidden = !one; if (ang) ang.hidden = !!one;
+    if (im) { if (one) im.src = one.url; else im.removeAttribute('src'); }
+  }
+  function photoFile(rec, blob) { try { return new File([blob], PH.fileName(rec.day, photoN(rec)), { type: 'image/png' }); } catch (e) { return null; } }
+  function photoDownload(rec, blob) {
+    var url = URL.createObjectURL(blob), a = h('a', { href: url, download: PH.fileName(rec.day, photoN(rec)) });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    toast(PH.TEXT.saved);
+  }
+  function photoShare(rec, blob) {   /* §1.7: 공유 창 (글 · 주소 없이 그림만) → 사람이 닫으면 아무 말 없음 → 못 하면 내려받기 */
+    if (!rec || !blob) return;
+    var f = photoFile(rec, blob);
+    if (f && navigator.share && navigator.canShare && navigator.canShare({ files: [f] })) {
+      navigator.share({ files: [f], title: PH.TEXT.title }).catch(function (e) { if (e && e.name === 'AbortError') return; photoDownload(rec, blob); });
+      return;
+    }
+    photoDownload(rec, blob);
+  }
+  /* 내 사진첩 (문어의 추억 앨범과 따로 — 사진은 내 몫) */
+  function photoAlbumOpen() {
+    var d = $('photo-album'); if (!d) return;
+    photoView = null; photoShowView(null);
+    photoRefresh().then(function () { photoGrid(); });
+    showDialog(d);
+  }
+  function photoGrid() {
+    var g = $('pa-grid'), n = $('pa-count'); if (!g) return;
+    Array.prototype.forEach.call(g.querySelectorAll('img[data-url]'), function (i) { URL.revokeObjectURL(i.getAttribute('data-url')); });
+    g.textContent = '';
+    if (n) n.textContent = photoList.length ? PH.countText(photoList.length) + (PH.roomNote(photoList.length) && photoList.length < PH.MAX ? ' · ' + PH.roomNote(photoList.length) : '') : PH.TEXT.empty;
+    var db = photoDb();
+    photoList.slice().reverse().forEach(function (rec) {
+      var im = h('img', { alt: PH.caption(rec), width: String(Math.min(160, rec.w)), height: String(Math.round(Math.min(160, rec.w) * rec.h / rec.w)) });
+      var b = h('button', { type: 'button', class: 'pa-cell pressable', role: 'listitem' }, [im]);
+      b.addEventListener('click', function () { photoOpenOne(rec); });
+      g.appendChild(b);
+      db.get(rec.id).then(function (blob) { if (!blob || !im.isConnected) return; var u = URL.createObjectURL(blob); im.src = u; im.setAttribute('data-url', u); }).catch(function () {});
+    });
+  }
+  function photoOpenOne(rec) {
+    var db = photoDb(); if (!db) return;
+    db.get(rec.id).then(function (blob) { if (!blob) return; photoView = { rec: rec, blob: blob }; photoShowView(photoView); }).catch(function () {});
+  }
+  function photoShowView(v) {
+    var box = $('pa-view'), g = $('pa-grid'), im = $('pa-img'), cap = $('pa-cap'); if (!box) return;
+    if (im && im.getAttribute('data-url')) { URL.revokeObjectURL(im.getAttribute('data-url')); im.removeAttribute('data-url'); im.removeAttribute('src'); }
+    box.hidden = !v; if (g) g.hidden = !!v;
+    if (!v) return;
+    var u = URL.createObjectURL(v.blob); if (im) { im.src = u; im.setAttribute('data-url', u); im.alt = PH.caption(v.rec); }
+    if (cap) cap.textContent = PH.caption(v.rec);
+    var b = $('pa-back'); if (b) { try { b.focus({ preventScroll: true }); } catch (e) { b.focus(); } }
+  }
+  function photoDelete() {   /* 확인 창 없이 지우고 4 초 동안 [되돌리기] (§1.9) */
+    var v = photoView, db = photoDb(); if (!v || !db) return;
+    clearTimeout(photoUndoT); photoUndo = v;
+    db.del(v.rec.id).then(function () { photoView = null; photoShowView(null); return photoRefresh(); }).then(function () {
+      var nt = $('pa-note'); if (!nt) return;
+      nt.hidden = false;
+      photoUndoT = setTimeout(function () { photoUndo = null; nt.hidden = true; }, 4000);
+      var ub = $('pa-undo'); if (ub) { try { ub.focus({ preventScroll: true }); } catch (e) { ub.focus(); } }
+    }).catch(function () {});
+  }
+  function photoRestore() {
+    var u = photoUndo, db = photoDb(); if (!u || !db) return;
+    clearTimeout(photoUndoT); photoUndo = null;
+    var nt = $('pa-note'); if (nt) nt.hidden = true;
+    db.put(u.rec, u.blob).then(function () { return photoRefresh(); }).catch(function () {});
+  }
+  function photoInit() {
+    if (!PH) return;
+    var on = function (id, fn) { var b = $(id); if (b) b.addEventListener('click', fn); };
+    on('btn-photo', function () { if (photoOn) photoClose(); else photoOpen(); });
+    on('photo-x', photoClose);
+    on('photo-ratio', function () { photoRatio = PH.nextRatio(photoRatio); photoFrame(); });
+    on('photo-shutter', photoShoot);
+    on('photo-share', function () { if (photoJustOne) photoShare(photoJustOne.rec, photoJustOne.blob); });
+    on('photo-save', function () { if (photoJustOne) photoDownload(photoJustOne.rec, photoJustOne.blob); });
+    on('photo-again', function () { photoJust(null); var s = $('photo-shutter'); if (s) s.focus(); });
+    on('photo-album-btn', photoAlbumOpen);
+    on('pa-share', function () { if (photoView) photoShare(photoView.rec, photoView.blob); });
+    on('pa-save', function () { if (photoView) photoDownload(photoView.rec, photoView.blob); });
+    on('pa-del', photoDelete);
+    on('pa-undo', photoRestore);
+    on('pa-back', function () { photoView = null; photoShowView(null); });
+    on('pa-close', function () { var d = $('photo-album'); if (d && d.open) d.close(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#photo-angle [data-act]'), function (b) { b.addEventListener('click', function () { photoAct(b.getAttribute('data-act')); }); });
+    window.addEventListener('keydown', function (e) {   /* 사진 모드: Esc 나가기 · ←→ 옆으로 (내 캐릭터 걷기 대신 — 캡처 단계에서 먼저 받는다) */
+      if (!photoOn || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+      var a = e.key === 'Escape' ? 'exit' : e.key === 'ArrowLeft' ? 'left' : e.key === 'ArrowRight' ? 'right' : '';
+      if (!a) return;
+      e.preventDefault(); e.stopPropagation();
+      if (a === 'exit') photoClose(); else photoAct(a);
+    }, true);
+    window.addEventListener('resize', function () { if (photoOn) setTimeout(photoFrame, 60); });
+    setInterval(function () { photoSync(); if (photoOn) photoFrame(); }, 1000);
+    photoSync();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', photoInit); else photoInit();
+
   /* ───────────────────────── 공개 (§12.3) ───────────────────────── */
   return {
     get state() { return S; },
@@ -8482,7 +8678,7 @@ var APP = (function () {
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
     zoomCycle: zoomCycle,
-    badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; }, talkTick: talkTick, talkPick: talkPick, talkEnd: talkEnd, talkNow: function () { return talkOn ? { trip: talkOn.trip.id, round: talkOn.round, wait: talkOn.wait } : null; },   /* 12-11 돌아와서 대화 v0 — 시험 · 도구 */   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
+    badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; }, talkTick: talkTick, talkPick: talkPick, talkEnd: talkEnd, talkNow: function () { return talkOn ? { trip: talkOn.trip.id, round: talkOn.round, wait: talkOn.wait } : null; }, photoOpen: photoOpen, photoClose: photoClose, photoShoot: photoShoot, photoAct: photoAct, photoNow: function () { return { on: photoOn, ratio: photoRatio, n: photoList.length, just: !!photoJustOne, mem: !!(photoStore && photoStore.mem) }; }, photoRefresh: photoRefresh,   /* 12-11 돌아와서 대화 v0 — 시험 · 도구 */   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },
     get room() { return roomNow(); }, openMachine: openMachine,   /* 8물결: 놀이방에 있는가 · 오락기 (테스트·도구) */

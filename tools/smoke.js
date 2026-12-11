@@ -8877,6 +8877,77 @@ async function scenarioTalk(browser) {
   reportErrors(bag, 'TLK'); await ctx.close();
 }
 
+/* [12-P] 사진 모드 v0 (12-11): 사진기 단추 (3D · 이름 뒤) → 테두리 · 다른 단추 숨김 · 비율 · 옆으로 · 셔터 → 방금 찍은 줄 · 사진첩 (IndexedDB) · 지우기 · 되돌리기 · Esc 로 나가면 들어오기 전 각도 */
+async function scenarioPhoto(browser) {
+  console.log('\n== PH. 사진 모드 v0');
+  var BORN = 1762600000000, bag = []; bag.ignored = [];
+  var rec = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 1, invites: 2, days: ['2026-11-20'], affinity: {}, visits: {}, state: 'idle' },
+    room: { lantern: 1, souvenirs: [], posterOrder: [] }, notes: {}, curiosityNotes: [], salon: { asks: [] }, user: { shells: 10, seeds: 1, days: ['2026-11-21'], giftDay: '2026-11-21' },
+    trips: [], settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, flipped: false, pixelFont: true, albumSeen: 0 } };
+  var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true, acceptDownloads: true });
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var page = await ctx.newPage(); watchErrors(page, bag);
+  await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); }" +
+    " window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (t) new MutationObserver(function () { var s = (t.textContent || '').replace(/\\s+/g, ' ').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, subtree: true, characterData: true }); });" });
+  await routeWiki(page, 'ok');
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0');
+  await page.waitForFunction(function () { return window.APP && APP.scene && APP.sceneMode === '3d'; }, null, { timeout: 60000 });
+  await page.waitForSelector('#btn-go:not(.away)', { timeout: 60000 });
+  await page.waitForSelector('#btn-photo:not([hidden])', { timeout: 10000 }).catch(function () {});
+  var vis = function (id) { return page.evaluate(function (i) { var e = document.getElementById(i); if (!e) return false; var r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && c.display !== 'none'; }, id); };
+  ok(await vis('btn-photo'), '사진기 단추: 3D 장면 · 이름을 지은 뒤 보인다');
+  var y0 = await page.evaluate(function () { return APP.scene.yaw(); });
+  await page.click('#btn-photo'); await page.waitForTimeout(400);
+  var f1 = await page.evaluate(function () {
+    var f = document.getElementById('photo-frame').getBoundingClientRect(), sc = document.getElementById('scene').getBoundingClientRect();
+    return { on: document.documentElement.classList.contains('photo-on'), w: f.width, h: f.height, inside: f.left >= sc.left - 1 && f.right <= sc.right + 1 && f.top >= sc.top - 1 && f.bottom <= sc.bottom + 1, focus: document.activeElement && document.activeElement.id, now: APP.photoNow() };
+  });
+  console.log('   들어감: ' + JSON.stringify(f1));
+  ok(f1.on && f1.w > 50 && Math.abs(f1.w / f1.h - 0.8) < 0.04 && f1.inside && f1.focus === 'photo-shutter', '사진 모드: 4:5 테두리가 장면 안 · 포커스는 셔터');
+  ok(!(await vis('btn-go')) && !(await vis('btn-settings')) && await vis('photo-shutter') && await vis('photo-x'), '큰 단추 · 설정 단추는 숨고 셔터 · [나가기] 가 보인다');
+  var hs = await page.evaluate(function () { return [].map.call(document.querySelectorAll('#photo-ui button'), function (b) { var r = b.getBoundingClientRect(); return r.height; }).filter(function (h) { return h > 0; }); });
+  ok(hs.length >= 8 && hs.every(function (h) { return h >= 44; }), '사진 모드 단추는 모두 44px 이상 (' + hs.map(Math.round).join(',') + ')');
+  await page.click('#photo-ratio'); await page.waitForTimeout(200);
+  var f2 = await page.evaluate(function () { var f = document.getElementById('photo-frame').getBoundingClientRect(); return { r: f.width / f.height, t: document.getElementById('photo-ratio').textContent }; });
+  ok(f2.t === '1:1' && Math.abs(f2.r - 1) < 0.04, '비율 칩: 4:5 → 1:1 (테두리도 정사각)');
+  await page.click('#photo-angle [data-act="right"]'); await page.waitForTimeout(700);
+  var y1 = await page.evaluate(function () { return APP.scene.yaw(); });
+  ok(Math.abs(y1 - (Math.round((y0 + 15) / 15) * 15)) < 1.5, '[오른쪽]: 15° 돈다 (' + y0 + ' → ' + y1 + ')');
+  await page.click('#photo-shutter');
+  await page.waitForSelector('#photo-just:not([hidden])', { timeout: 10000 }).catch(function () {});
+  await page.waitForFunction(function () { return APP.photoNow().n >= 1; }, null, { timeout: 10000 }).catch(function () {});
+  var s1 = await page.evaluate(function () { var im = document.getElementById('photo-thumb'); return new Promise(function (res) { var done = function () { res({ nw: im.naturalWidth, nh: im.naturalHeight, src: /^blob:/.test(im.src || ''), now: APP.photoNow(), angle: document.getElementById('photo-angle').hidden, toasts: window.__toasts.slice() }); }; if (im.complete && im.naturalWidth) done(); else { im.onload = done; setTimeout(done, 3000); } }); });
+  console.log('   찍음: ' + JSON.stringify(s1));
+  ok(s1.src && s1.nw > 0 && s1.nw === s1.nh && s1.nw >= 4 * 100, '셔터: 정사각 PNG · 아트 px 를 4 배 이상 정수로 키움 (' + s1.nw + '×' + s1.nh + ')');
+  ok(s1.now.n === 1 && s1.angle && s1.toasts.some(function (t) { return /^찍었어/.test(t) || /사진첩을 못 남겨/.test(t); }), '사진첩에 한 장 · 방금 찍은 줄이 각도 줄 자리에 · 알림 한 줄');
+  ok(await page.evaluate(function () { return !('photos' in APP.state) && !JSON.stringify(JSON.parse(localStorage.getItem('ppolppol_v2'))).includes('ph_'); }), '저장 기록에는 사진이 안 들어간다 (사진은 내 몫)');
+  await page.click('#photo-shutter'); await page.waitForTimeout(100);
+  ok(await page.evaluate(function () { return APP.photoNow().n; }) <= 2, '셔터 연달아: 400 ms 안의 두 번째는 무시');
+  await page.waitForTimeout(500);
+  await page.click('#photo-again'); await page.waitForTimeout(150);
+  ok(!(await vis('photo-just')) && await vis('photo-angle'), '[다시 찍기]: 각도 줄로 돌아온다');
+  await page.click('#photo-album-btn'); await page.waitForSelector('#photo-album[open]', { timeout: 5000 });
+  await page.waitForFunction(function () { return document.querySelectorAll('#pa-grid .pa-cell').length >= 1; }, null, { timeout: 5000 }).catch(function () {});
+  var n0 = await page.evaluate(function () { return document.querySelectorAll('#pa-grid .pa-cell').length; });
+  await page.click('#pa-grid .pa-cell'); await page.waitForSelector('#pa-view:not([hidden])', { timeout: 5000 }).catch(function () {});
+  var cap = await page.evaluate(function () { return document.getElementById('pa-cap').textContent; });
+  ok(n0 >= 1 && /^\d+월 \d+일 (새벽|아침|낮|저녁|밤)( · 다락)?/.test(cap), '내 사진첩: 칸 ' + n0 + ' · 크게 보기 한 줄 «' + cap + '»');
+  await page.click('#pa-del'); await page.waitForSelector('#pa-note:not([hidden])', { timeout: 5000 }).catch(function () {});
+  var n1 = await page.evaluate(function () { return APP.photoNow().n; });
+  await page.click('#pa-undo'); await page.waitForTimeout(400);
+  var n2 = await page.evaluate(function () { return APP.photoNow().n; });
+  ok(n1 === n0 - 1 && n2 === n0, '[지우기] 는 확인 창 없이 · [되돌리기] 로 다시 (' + n0 + ' → ' + n1 + ' → ' + n2 + ')');
+  await page.click('#pa-close'); await page.waitForTimeout(300);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(800);
+  var out = await page.evaluate(function () { return { on: document.documentElement.classList.contains('photo-on'), yaw: APP.scene.yaw(), ui: document.getElementById('photo-ui').hidden }; });
+  ok(!out.on && out.ui && Math.abs(out.yaw - y0) < 1.5 && await vis('btn-go'), 'Esc: 나가면 들어오기 전 각도 (' + out.yaw + ') · 큰 단추가 돌아온다');
+  await page.reload(); await page.waitForFunction(function () { return window.APP && APP.photoRefresh; }, null, { timeout: 60000 });
+  var kept = await page.evaluate(function () { return APP.photoRefresh().then(function (l) { return l.length; }); });
+  ok(kept === n0, '새로고침해도 사진첩 그대로 (' + kept + '장)');
+  reportErrors(bag, 'PH');
+  await ctx.close();
+}
+
 /* [12-B] 배지 v0 (12-11): 옛 기록에서 한꺼번에 찾기 → 토스트 한 줄 · 살림 시트 배지 칸 (받은 것만) · 조개 받기 (한 번) · 문어 기록 자세히 · 새 배지 · 새로고침 */
 async function scenarioBadges(browser) {
   console.log('\n== BDG. 배지 v0');
@@ -8984,6 +9055,7 @@ async function scenarioBadges(browser) {
       /* [7-K] 목록 줄: ['K7', function () { return scenario…(browser); }], */
 
       ['BDG', function () { return scenarioBadges(browser); }],
+      ['PH', function () { return scenarioPhoto(browser); }],   /* PH = 12-11 사진 모드 v0 (테두리 · 비율 · 셔터 · 사진첩 · 되돌리기) */
       ['TLK', function () { return scenarioTalk(browser); }],   /* TLK = 12-11 돌아와서 대화 v0 (칩 · 사실 대답 · S.talk · 그만) */   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
       ['CAM', function () { return scenarioTurn(browser); }]];   /* CAM = 11-15 돌려 보기 (두 손가락 360° · 벽 자르기) — SMOKE_ONLY=CAM */
     for (var sc of all) {   /* 한 시나리오가 터져도 (부하 큰 기계의 시간 초과 등) 뒤 시나리오는 돈다 — 터진 것은 실패 하나로 센다 */

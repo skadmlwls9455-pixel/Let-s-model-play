@@ -9952,6 +9952,10 @@ var SCENE3D = (function () {
          goRoom('play'|'attic', { walkFirst, instant, onDoor }) → Promise<{ ok, reason?, view, room, place }> · playerWalkTo(anchor) → Promise<{ ok, walked, anchor, at }> (내 캐릭터가 문 앞까지 걷는다) · player() → { place, at, walking, pending, yaw, frame, group, visible, walks, height, look } ·
          hotspots({ atticPlay, playAttic, machine }, { edge }) 진짜 <button> 을 문·기계 위에 · spotRect(id) → {mode, x, y, w, h, art, client} | null (#scene 안쪽 CSS px) · finishRoom() 문 작업 즉시 끝 */
       setYaw: setYaw, yaw: function () { return +(yawDrag / DEG).toFixed(2); },   /* 11-15 돌려 보기: 도 (0 = 기본 구도, 끝 없음, 저장 안 함) */
+      snap: function () {   /* 12-11 사진 모드 v0 (PHOTO_AND_FURNITURE §1.6): 지금 장면을 한 번 그려 아트 해상도 캔버스로 → { canvas, w, h, p } | null. 디더는 멈춘 그림 · HTML 층 (말풍선 · 단추) 은 안 들어간다. 그린 바로 그 작업 안에서 읽으므로 preserveDrawingBuffer 가 필요 없다 */
+        if (!ready || ctxLost()) return null;
+        try { dither.still = 1; post.uniforms.uDither.value = ditherNow(); placeCamera(); draw(0); var c = document.createElement('canvas'); c.width = S.rw; c.height = S.rh; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, S.cw, S.ch, 0, 0, S.rw, S.rh); return { canvas: c, w: S.rw, h: S.rh, p: S.p }; } catch (e) { return null; }
+      },
       voidAt: function (x, y) {   /* 11-15 검사용: 클라이언트 px 의 그 픽셀이 허공인가 (지금 장소에서 보이고 그려지는 메시에 하나도 안 맞는다 — 숨김 · 잘림(layers 0) · 그림자 전용 · 발광 쌍둥이는 뺀다) */
         var g = groupOf(PLACE.vis), r = canvas.getBoundingClientRect(), objs = []; scene.updateMatrixWorld(); camera.updateMatrixWorld();
         ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, camera);
