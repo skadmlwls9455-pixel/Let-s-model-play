@@ -155,6 +155,22 @@ jobs:
             tests/evidence/
             ci-shots/
 
+  # 12-11 아이폰 엔진 (WebKit) 한 바퀴 — 주인이 아이폰이 없어서. 아이폰 기기 설정 (화면 · 터치 · UA) 을 씌운 WebKit 으로
+  #   첫 실행 · 새로고침 · 기록 지키기 부탁 · 아이폰 안내 한 줄 · 한 번만 뜨는 알림 · 내보내기를 본다 (tools/test-webkit.js).
+  #   리눅스 WebKit 이라 iOS 의 기록 지우기 규칙 · 홈 화면 앱 · GPU 는 흉내 내지 못한다 — '코드가 WebKit 에서 깨지는가' 까지만
+  webkit:
+    name: 아이폰 엔진 (WebKit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
+      - run: npx playwright install --with-deps webkit
+      - run: node tools/test-webkit.js -v
+
   suites:
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
