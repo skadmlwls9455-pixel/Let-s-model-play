@@ -17,8 +17,26 @@
 var path = require('path');
 var fs = require('fs');
 
+var http = require('http');
 var ROOT = path.resolve(__dirname, '..');
-var INDEX = 'file://' + path.join(ROOT, 'index.html');
+var INDEX = '';   /* http://127.0.0.1:<빈 포트>/index.html — 아이폰은 https 로 연다. file:// 는 WebKit 이 같은 폴더 읽기를 막아서 (Origin null) 진짜와 다르다 */
+var MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon' };
+function serve() {   /* 저장소 뿌리를 127.0.0.1 빈 포트에 (읽기만) */
+  return new Promise(function (resolve) {
+    var srv = http.createServer(function (req, res) {
+      var u = '/'; try { u = decodeURIComponent(String(req.url || '/').split('?')[0]); } catch (e) { u = '/'; }
+      if (u === '/') u = '/index.html';
+      var f = path.normalize(path.join(ROOT, u));
+      if (f.indexOf(ROOT + path.sep) !== 0) { res.writeHead(403); res.end(); return; }
+      fs.stat(f, function (err, st) {
+        if (err || !st.isFile()) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('404'); return; }
+        res.writeHead(200, { 'content-type': MIME[path.extname(f).toLowerCase()] || 'application/octet-stream', 'content-length': st.size, 'cache-control': 'no-store' });
+        fs.createReadStream(f).pipe(res);
+      });
+    });
+    srv.listen(0, '127.0.0.1', function () { resolve(srv); });
+  });
+}
 var VERBOSE = process.argv.indexOf('-v') >= 0;
 var DEVICE = 'iPhone 13';
 var passes = 0, failures = 0;
@@ -41,13 +59,17 @@ function watch(page, bag) {
 /* 알림 (#toast) 에 뜬 글을 다 적어 둔다 — 2.5 초 뒤 사라져도 시험이 볼 수 있게 */
 var TOAST_LOG = "window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (!t) return; new MutationObserver(function () { var s = (t.textContent || '').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, characterData: true, subtree: true }); });";
 
+/* 내려받기 실패를 알아보려고: 코드가 부른 a.click() 마다 download 이름 · 문서에 붙어 있었나 · 열린 모달 창이 있었나 */
+var A_CLICKS = "window.__aclicks = []; (function () { var c = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { try { window.__aclicks.push({ download: this.getAttribute('download') || '', href: String(this.href || '').slice(0, 12), connected: this.isConnected, modal: !!document.querySelector('dialog[open]') }); } catch (e) {} return c.apply(this, arguments); }; })();";
+
 async function open(browser, init) {
   var dev = pw.devices[DEVICE];
   var ctx = await browser.newContext(Object.assign({}, dev, { locale: 'ko-KR', colorScheme: 'light', acceptDownloads: true }));
   await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
   await ctx.addInitScript({ content: TOAST_LOG });
   for (var s of (init || [])) await ctx.addInitScript({ content: s });
-  await ctx.route(/^https?:/, function (r) { return r.abort(); });   /* 위키 · 순위 서버 · 글꼴 CDN 은 막는다 (오프라인 폴백 길) */
+  await ctx.route(function (u) { return /^https?:/.test(u.href) && u.hostname !== '127.0.0.1'; }, function (r) { return r.abort(); });   /* 위키 · 순위 서버 · 글꼴 CDN 은 막는다 (오프라인 폴백 길) */
+  await ctx.addInitScript({ content: A_CLICKS });
   var page = await ctx.newPage(), bag = [];
   watch(page, bag);
   return { ctx: ctx, page: page, bag: bag };
@@ -63,6 +85,8 @@ async function settingsText(page) {
 }
 
 (async function main() {
+  var srv = await serve();
+  INDEX = 'http://127.0.0.1:' + srv.address().port + '/index.html';
   var browser = await pw.webkit.launch();
   console.log('WebKit ' + browser.version() + ' · ' + DEVICE);
   try {
@@ -125,13 +149,17 @@ async function settingsText(page) {
       try { body = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : null; } catch (e) { body = null; }
       check(/^ppolppol_\d{4}-\d\d-\d\d\.json$/.test(name), '내려받은 파일 이름', name);
       check(!!(body && body.octopus && body.octopus.name === '안개'), '내려받은 기록에 같은 문어', body && body.octopus && body.octopus.name);
-    } else check(false, '내보내기가 파일을 내려받음', String(dl && dl.message || dl));
+    } else {
+      var ac = await q.evaluate(function () { return window.__aclicks.slice(-3); });
+      check(false, '내보내기가 파일을 내려받음', { err: String(dl && dl.message || dl).split('\n')[0], clicks: ac });
+    }
     check(B.bag.length === 0, '며칠 지난 기록 쪽 오류 없음', B.bag.slice(0, 5));
     await B.ctx.close();
   } catch (e) {
     failures++; console.log('  FAIL (던짐) ' + (e && e.stack || e));
   } finally {
     await browser.close();
+    srv.close();
   }
   console.log('\ntest-webkit: ' + passes + ' passed, ' + failures + ' failed');
   process.exit(failures ? 1 : 0);
