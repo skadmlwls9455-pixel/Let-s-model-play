@@ -8824,6 +8824,59 @@ async function scenarioShop7(browser) {
 /* [7-K] */
 
 
+/* [12-T] 돌아와서 대화 v0 (12-11): 이 탭에서 끝난 데모 차례 → 큰 단추 위 칩 셋 → 대답 말풍선 (사실) · S.talk 저장 → 차례 2 → [그만] → 다시 묻지 않음 · 새로고침해도 안 물음 */
+async function scenarioTalk(browser) {
+  console.log('\n== TLK. 돌아와서 대화 v0');
+  var BORN = 1762600000000, RED = '#e8463c', bag = []; bag.ignored = [];
+  var rec = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 1, days: ['2026-11-21'], affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-21', color: RED, how: 'first', by: 'player' }] },
+    room: { lantern: 1, souvenirs: [], posterOrder: [] }, notes: {}, curiosityNotes: [], salon: { asks: [] }, user: { shells: 0, seeds: 1, days: ['2026-11-21'], giftDay: '2026-11-21' }, trips: [],
+    badges: { got: [{ id: 'hello', on: '2026-11-21', at: BORN, retro: true }], seen: [{ id: 'hello', on: '2026-11-21', by: null }], claimed: [], at: BORN },
+    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 } };
+  var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var page = await ctx.newPage(); watchErrors(page, bag);
+  await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); } window.__ppolTest = { today: '2026-11-21' };" });
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&scene=2d');
+  await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 });
+  await page.waitForTimeout(1500);
+  ok(await page.evaluate(function () { return document.getElementById('talk-chips').hidden && !APP.talkNow(); }), '산책 전: 칩 없음');
+  await page.evaluate(function () {   /* 이 탭에서 막 끝난 데모 차례 (나감 · 들른 곳 셋 · 기억 = 자물쇠 · 반응 폴짝) */
+    APP.state.trips.push({ id: 'trip_tlk1', date: '2026-11-21', seq: 1, seed: 7, kind: 'out', by: 'demo', status: 'done', startedAt: Date.now() - 60000, endedAt: Date.now(), hint: { raw: '' },
+      events: [{ type: 'wrap_up', t: 1, reaction: '폴짝' }],
+      receipt: { rememberedIdx: 1, reaction: '폴짝', counts: {}, stops: [{ idx: 0, nodeId: 'hat', name: '모자', status: 'builtin' }, { idx: 1, nodeId: 'lock', name: '자물쇠', status: 'read' }, { idx: 2, nodeId: 'key', name: '열쇠', status: 'builtin' }] }, poster: null });
+  });
+  await page.waitForFunction(function () { var c = document.getElementById('talk-chips'); return c && !c.hidden && c.querySelectorAll('button').length === 3; }, null, { timeout: 30000 });
+  var r1 = await page.evaluate(function () {
+    var c = document.getElementById('talk-chips'), bs = [].slice.call(c.querySelectorAll('button')), go = document.getElementById('btn-go').getBoundingClientRect();
+    return { labels: bs.map(function (b) { return b.textContent; }).join('|'), hs: bs.map(function (b) { return Math.round(b.getBoundingClientRect().height); }), ws: bs.map(function (b) { return Math.round(b.getBoundingClientRect().width); }),
+      inView: bs.every(function (b) { var r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }), overGo: bs.some(function (b) { var r = b.getBoundingClientRect(); return r.bottom > go.top + 1 && r.top < go.bottom - 1 && r.right > go.left && r.left < go.right; }),
+      pressed: bs.some(function (b) { return b.getAttribute('aria-pressed') === 'true'; }), group: c.getAttribute('role') + ':' + c.getAttribute('aria-label'), sx: document.documentElement.scrollWidth - innerWidth };
+  });
+  console.log('   ' + JSON.stringify(r1));
+  ok(r1.labels === '어디 갔어?|어땠어?|그만' && r1.group === 'group:문어에게 묻기' && !r1.pressed, "차례 1 칩: '어디 갔어? · 어땠어? · 그만' · 미리 골라진 것 없음");
+  ok(r1.hs.every(function (x) { return x >= 44; }) && r1.inView && !r1.overGo && r1.sx <= 0, '칩 높이 44px 이상 · 화면 안 · 큰 단추를 덮지 않음 · 가로 넘침 없음 (' + r1.ws + ')');
+  await page.click('#talk-chips button[data-talk="where"]');
+  await page.waitForFunction(function () { var b = document.getElementById('oct-bubble'); return b && !b.hidden && /자물쇠/.test(b.textContent); }, null, { timeout: 5000 });
+  var r2 = await page.evaluate(function () {
+    var d = JSON.parse(localStorage.getItem('ppolppol_v2')).talk || [];
+    return { bub: document.getElementById('oct-bubble').textContent.trim(), chips: !document.getElementById('talk-chips').hidden, saved: d.map(function (x) { return x.who + '/' + x.by + '/' + x.text; }), tag: !document.getElementById('brain-tag').hidden };
+  });
+  console.log('   ' + JSON.stringify(r2));
+  ok(r2.bub === '모자, 자물쇠에 갔어.' && !r2.chips && r2.tag, "대답: '모자, 자물쇠에 갔어.' (사실) · '데모' 꼬리표 아래 · 대답 동안 칩 걷힘");
+  ok(r2.saved.join('|') === 'user/user/어디 갔어?|octopus/demo-rules/모자, 자물쇠에 갔어.', 'S.talk 두 줄 저장 (칩 · 데모 대답)');
+  await page.waitForFunction(function () { var n = APP.talkNow(); return n && n.round === 2 && !document.getElementById('talk-chips').hidden; }, null, { timeout: 10000 });
+  var lab2 = await page.evaluate(function () { return [].map.call(document.querySelectorAll('#talk-chips button'), function (b) { return b.textContent; }).join('|'); });
+  ok(lab2 === '뭐 봤어?|어땠어?|그만', "차례 2: '뭐 봤어? · 어땠어? · 그만' (" + lab2 + ')');
+  await page.click('#talk-chips button[data-talk="stop"]');
+  await page.waitForTimeout(3200);
+  var r3 = await page.evaluate(function () { return { hidden: document.getElementById('talk-chips').hidden, now: APP.talkNow(), n: (JSON.parse(localStorage.getItem('ppolppol_v2')).talk || []).length }; });
+  ok(r3.hidden && !r3.now && r3.n === 2, '[그만]: 조용히 끝 · 다시 묻지 않음 · 그만은 적지 않음');
+  await page.reload(); await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 }); await page.waitForTimeout(3500);
+  var r4 = await page.evaluate(function () { return { hidden: document.getElementById('talk-chips').hidden, n: (APP.state.talk || []).length }; });
+  ok(r4.hidden && r4.n === 2, '새로고침: 기록 두 줄 그대로 · 옛 차례엔 다시 묻지 않음');
+  reportErrors(bag, 'TLK'); await ctx.close();
+}
+
 /* [12-B] 배지 v0 (12-11): 옛 기록에서 한꺼번에 찾기 → 토스트 한 줄 · 살림 시트 배지 칸 (받은 것만) · 조개 받기 (한 번) · 문어 기록 자세히 · 새 배지 · 새로고침 */
 async function scenarioBadges(browser) {
   console.log('\n== BDG. 배지 v0');
@@ -8930,7 +8983,8 @@ async function scenarioBadges(browser) {
 
       /* [7-K] 목록 줄: ['K7', function () { return scenario…(browser); }], */
 
-      ['BDG', function () { return scenarioBadges(browser); }],   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
+      ['BDG', function () { return scenarioBadges(browser); }],
+      ['TLK', function () { return scenarioTalk(browser); }],   /* TLK = 12-11 돌아와서 대화 v0 (칩 · 사실 대답 · S.talk · 그만) */   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
       ['CAM', function () { return scenarioTurn(browser); }]];   /* CAM = 11-15 돌려 보기 (두 손가락 360° · 벽 자르기) — SMOKE_ONLY=CAM */
     for (var sc of all) {   /* 한 시나리오가 터져도 (부하 큰 기계의 시간 초과 등) 뒤 시나리오는 돈다 — 터진 것은 실패 하나로 센다 */
       if (only.length && only.indexOf(sc[0]) < 0) continue;

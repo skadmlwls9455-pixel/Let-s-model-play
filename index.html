@@ -323,6 +323,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 <section id="invite" aria-label="초대">
   <!-- 큰 버튼 하나 (주인 11-07): 나가 있는 동안엔 "다녀오는 중…" (글자만, 기호 없음) — 누르면 바로 데려온다 (예전 건너뛰기). 따로 된 건너뛰기·방 보기 버튼은 없다.
        11-24: 문어가 돌아왔는데 내 캐릭터가 다락 밖이면 "보러 갈래?" — 누르면 다락으로만 데려간다 (거기서 귀가 장면 전부 · 줄이지 않는다) -->
+  <!-- 12-11 돌아와서 대화 (DIALOGUE_UI §4.5): 산책에서 돌아온 뒤 문어가 한가해지면 칩 셋 (어디 갔어? · 어땠어? · 그만). 대답은 문어 말풍선 (app.js [12-T]) -->
+  <div id="talk-chips" class="talk-chips" role="group" aria-label="문어에게 묻기" hidden></div>
   <div class="btn-row">
     <button type="button" class="btn primary pressable" id="btn-go"><span class="go-txt">산책 갈래?</span></button>
   </div>
@@ -612,6 +614,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 
 <script src="js/zoom-step.js"></script><!-- 12-10: [크게 보기] 셈 (전역 ZOOMSTEP, DOM 없음): 1× · 1.41× · 2× → 1× -->
 <script src="js/badges.js"></script><!-- 12-11 배지 v0 (전역 BADGES, DOM 없음): 사실만 세는 장부 · 살림 시트 아래 배지 칸 (docs/ACHIEVEMENTS.md §9.1) -->
+<script src="js/talk.js"></script><!-- 12-11 돌아와서 대화 v0: 칩 · 데모 대답 · S.talk (전역 TALK, DOM 없음) -->
 <script src="js/app.js"></script>
 <script src="js/ui-art.js"></script>
 <script src="js/runner.js"></script>

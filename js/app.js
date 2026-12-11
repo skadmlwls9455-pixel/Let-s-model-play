@@ -426,6 +426,7 @@ var APP = (function () {
     }
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.badges (추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
+    if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
     return s;
   }
 
@@ -8344,7 +8345,7 @@ var APP = (function () {
   function badgeTick() {
     if (!BG || trial) return false;
     var list = BG.pending(S); if (!list.length || !badgeScreenQuiet()) { badgeQ = badgeQ2 = 0; return false; }
-    var t = Date.now(), oq = badgeOctQuiet(), nt = BG.notice(S, list, S.octopus.name);
+    var t = Date.now(), oq = badgeOctQuiet() && !talkOn, nt = BG.notice(S, list, S.octopus.name);
     if (!badgeQ) badgeQ = t; if (oq) { if (!badgeQ2) badgeQ2 = t; } else badgeQ2 = 0;
     var ready = nt.react ? (badgeQ2 && t - badgeQ2 >= 1200) || t - badgeQ >= 60000 : t - badgeQ >= 1200;
     if (!ready) return false;
@@ -8402,6 +8403,67 @@ var APP = (function () {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badgeInit); else badgeInit();
 
+  /* ───────────────────────── [12-T] 돌아와서 대화 v0 (docs/DIALOGUE_UI.md §4.5 · 결정 18) ─────────────────────────
+     산책에서 돌아온 뒤 (이 탭에서 끝난 그 차례만 — 새로고침한 옛 차례엔 다시 묻지 않는다) 문어가 다락에서 한가해지면 큰 단추 위에 칩 셋.
+     칩 → 문어 말풍선 (데모 규칙 · 그 산책의 사실만 · 얼굴은 평소 C6 b) → 차례 2 → 끝. [그만] · Esc · 다른 일 (창 · 방 옮기기 · 산책 · 가구) 이면 조용히 끝. 다시 묻지 않는다. 시간 제한 없음.
+     데모 규칙이 고른 차례만 ('데모' 꼬리표가 보일 때). 고른 칩과 대답은 S.talk 에 (kind 'chat' — 다시 만들 수 없는 말이라 저장) */
+  var TK = window.TALK || null, talkOn = null, talkDone = {}, talkBoot = Date.now(), talkQ = 0, talkTimer = 0;
+  function talkBase() { return badgeScreenQuiet() && sceneView() === 'attic' && !busy && !document.documentElement.classList.contains('card-up') && oct.state !== 'sleep' && oct.state !== 'away' && !rest; }
+  function talkTrip() {
+    var t = lastTurn();
+    if (!TK || !t || !TK.canTalk(t) || talkDone[t.id] || (t.endedAt || 0) < talkBoot || TK.talked(S, t.id)) return null;
+    return t;
+  }
+  function talkChips(on) { var c = $('talk-chips'); if (!c) return null; c.hidden = !on; if (!on) c.textContent = ''; toastRefit(); return c; }
+  function talkOpen(trip, round, picked) {
+    var c = talkChips(true); if (!c) return false;
+    var hadFocus = talkOn && talkOn.kbd;
+    talkOn = { trip: trip, round: round, picked: picked || null, wait: false, kbd: !!hadFocus };
+    TK.menu(trip, round, picked).forEach(function (id) {
+      var b = h('button', { type: 'button', class: 'btn sm pressable talk-chip', 'data-talk': id, text: TK.label(id) });
+      b.addEventListener('click', function (e) { talkPick(id, kbdClick(e)); });
+      c.appendChild(b);
+    });
+    if (hadFocus) { var f = c.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
+    return true;
+  }
+  function talkEnd() {
+    clearTimeout(talkTimer);
+    var c = $('talk-chips'), back = !!(c && c.contains(document.activeElement));
+    if (talkOn) talkDone[talkOn.trip.id] = 1;
+    talkOn = null; talkQ = 0; talkChips(false);
+    if (back) { var g = $('btn-go'); if (g) g.focus({ preventScroll: true }); }   /* 칩이 사라지면 큰 단추로 */
+  }
+  function talkPick(id, kbd) {
+    if (!talkOn || talkOn.wait) return false;
+    if (id === 'stop') { talkEnd(); return true; }
+    var on = talkOn, trip = on.trip, text = TK.answer(trip, id, window.WORLD);
+    if (!text) { talkEnd(); return false; }
+    on.wait = true; on.kbd = !!kbd || on.kbd;
+    talkChips(false);   /* 대답이 떠 있는 동안 칩은 걷는다 (키보드로 골랐으면 다음 차례 첫 칩으로 포커스 — talkOpen) */
+    TK.record(S, trip, id, text, Date.now(), todayKey()); save();
+    var ms = clamp(2000 + 90 * Array.from(text).length, 2200, 4600);
+    bubble(text, ms, 'say'); tapSR(text); expressRow('idle');
+    talkTimer = setTimeout(function () {
+      if (talkOn !== on) return;
+      if (on.round === 1 && talkBase()) talkOpen(trip, 2, id); else talkEnd();
+    }, ms + 300);
+    return true;
+  }
+  function talkTick() {
+    if (!TK || trial) return;
+    if (talkOn) { if (!talkBase()) talkEnd(); return; }
+    var t = talkTrip();
+    if (t && talkBase() && badgeOctQuiet() && demoTagShown() && $('oct-bubble') && $('oct-bubble').hidden) { if (++talkQ >= 2) talkOpen(t, 1); }
+    else talkQ = 0;
+  }
+  function talkInit() {
+    if (!TK) return;
+    setInterval(talkTick, 1000);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && talkOn && !document.querySelector('dialog[open]')) talkEnd(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', talkInit); else talkInit();
+
   /* ───────────────────────── 공개 (§12.3) ───────────────────────── */
   return {
     get state() { return S; },
@@ -8412,7 +8474,7 @@ var APP = (function () {
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
     zoomCycle: zoomCycle,
-    badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; },   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
+    badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; }, talkTick: talkTick, talkPick: talkPick, talkEnd: talkEnd, talkNow: function () { return talkOn ? { trip: talkOn.trip.id, round: talkOn.round, wait: talkOn.wait } : null; },   /* 12-11 돌아와서 대화 v0 — 시험 · 도구 */   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },
     get room() { return roomNow(); }, openMachine: openMachine,   /* 8물결: 놀이방에 있는가 · 오락기 (테스트·도구) */
