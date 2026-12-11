@@ -425,6 +425,7 @@ var APP = (function () {
       if (!isObj(s.salon) || !Array.isArray(s.salon.asks)) s.salon = { asks: [] };
     }
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
+    if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.badges (추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     return s;
   }
 
@@ -2247,7 +2248,7 @@ var APP = (function () {
       chain = chain.then(function () {
         if (trip.events && trip.events.length && trip.kind) return;
         if (!B) return;
-        return B.plan(Object.assign(brainInput(trip), { online: false })).then(function (p) { mergePlan(trip, p); }).catch(function () { trip.kind = 'empty'; trip.events = [{ type: 'empty_turn', t: 0 }]; });
+        return B.plan(Object.assign(brainInput(trip), { online: false })).then(function (p) { mergePlan(trip, p); }).catch(function () { trip.kind = 'empty'; trip.fallback = true; trip.events = [{ type: 'empty_turn', t: 0 }]; });   /* 12-11: fallback = 오류로 비운 차례 (배지 '가만히 있던 날' 이 문어가 고른 일로 세지 않게 — ACHIEVEMENTS §3.8) */
       }).then(function () { commitTrip(trip); });
     });
     return chain.then(function () {
@@ -5342,8 +5343,8 @@ var APP = (function () {
     frag.appendChild(list);
   }
   function renderBagChip() {   /* 주 먼저 (11-11): 주가 바뀌며 넣은 지난주 선물이 조개 수에 바로 보이게. 11-12 (검증 W8 · F5): 받을 선물이 있으면 이름에도 (점은 눈에만 보인다) */
-    var b = $('btn-bag'); if (!b) return; var u = userState(), w = S.octopus.name ? weekState() : null, gift = !!w && !w.claimed && weekDoneN(w) >= WEEK_NEED; b.hidden = !S.octopus.name; var t = $('bag-n'); if (t) t.textContent = String(u.shells); snapBagN();   /* 11-15 (주인 답): 조개 그림 (index.html) + 수 */
-    if (w) b.classList.toggle('has-gift', gift); b.setAttribute('aria-label', '살림, 조개 ' + u.shells + (gift ? ', 주간 선물이 있어' : ''));
+    var b = $('btn-bag'); if (!b) return; var u = userState(), w = S.octopus.name ? weekState() : null, gift = !!w && !w.claimed && weekDoneN(w) >= WEEK_NEED, bc = badgeClaimN(); b.hidden = !S.octopus.name; var t = $('bag-n'); if (t) t.textContent = String(u.shells); snapBagN();   /* 11-15 (주인 답): 조개 그림 (index.html) + 수 */
+    if (w) b.classList.toggle('has-gift', gift || bc > 0); b.setAttribute('aria-label', '살림, 조개 ' + u.shells + (gift ? ', 주간 선물이 있어' : '') + (bc ? ', 배지 조개를 받을 수 있어' : ''));   /* 12-11: 배지 조개도 같은 금빛 점 (움직임 · 숫자 없음) */
     plotLabels();   /* 11-13: 바깥 밭 단추 이름도 — 씨앗 · 밭 · 날이 바뀌는 길(오늘 선물 · 주간 선물 · 다른 탭 · 불러오기 · 초기화)이 다 여기를 지난다 (포커스 없이 훑는 화면 낭독기) */
   }
   /* 11-11: 텃밭 칸 하나를 읽는다 — 모르는 색(손댄 기록 · 나중 빌드의 새 색)이어도 던지지 않는다: 이름 없이 '꽃', 그림은 FL_UNKNOWN (11-13) */
@@ -5561,6 +5562,7 @@ var APP = (function () {
     frag.appendChild(h('h3', { text: '염료' }));
     var have = DYES.filter(function (d) { return (u.dyes[d[0]] | 0) > 0; });
     frag.appendChild(h('p', { class: 'set-note', text: (have.length ? have.map(function (d) { return d[1] + ' ' + (u.dyes[d[0]] | 0); }).join(' · ') + '. ' : '아직 없어. 꽃을 길러 거두면 생겨. ') + '물들이기는 위층 재봉틀에서 해.' }));
+    badgeSection(frag);   /* 12-11 배지 v0 (아래 [12-B]) */
     body.textContent = ''; body.appendChild(frag); renderBagChip();
   }
   function snapBagN() { var n = $('bag-n'); if (n && window.UIART && UIART.snapLeft) UIART.snapLeft(n); }   /* 11-15 (검증 T-5): 꼬리표 수의 시작을 기기 px 에 (오른쪽에 붙은 꼬리표라 2.625 배율에서 0.2px 어긋나 번졌다) */
@@ -8317,6 +8319,89 @@ var APP = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ctInit); else ctInit();
 
 
+  /* [12-B] 배지 v0 (12-11 — js/badges.js · docs/ACHIEVEMENTS.md §9.1 · 점검 J8: 사실만 세는 장부 + 살림 시트 아래 배지 칸)
+     · 세기: 1 초마다 (탭이 보일 때) 사실에서 다시 센다 — 이름 짓기 · 산책 · 달리기 · 내 모습 · 가구 옮기기 어디서 생겨도 같은 길. 새 배지는 got 에 적고 저장.
+     · 알리기: 화면이 조용할 때 (열린 창 · 놀이방 · 입장 · 가구 모드 없음) 토스트 한 줄. 문어도 조용하면 (깨어 있고 쉬는 중 · 산책 · 식탁 · 미용실 아님) 데모 규칙일 때만 '오!' 말풍선 —
+       '데모' 꼬리표가 보일 때만이고 얼굴은 평소 그대로 (주인 C6 b). 모델이 붙어 있으면 반응을 지어내지 않는다 (토스트만). 문어 기록 배지 · 옛 기록에서 찾은 배지는 토스트만 (§3.8 · §7.5).
+       문어가 1 분 안에 조용해지지 않으면 (잠 · 산책) 토스트만 낸다.
+     · 보기: 살림 시트 맨 아래 '배지' — 받은 것만 (빈칸 · 전체 개수 · 완성률 없음). 칸을 누르면 아래에 자세히 · 조개 배지는 [조개 N 받기]. 받을 조개가 있으면 살림 꼬리표에 금빛 점.
+     · 아직 안 한 것 (v0.5 ~): 장면 [배지] 칩 · 대표 배지 · 도전 카드 · 배지 소품 (배웅 종 · 조약돌 병) 놓기 · 모델 알아보기 차례 · 두 탭 합집합 (지금은 다른 탭 기록을 통째로 받는다) */
+  var BG = window.BADGES || null, badgeOpen = null, badgeQ = 0, badgeQ2 = 0, badgeN = 0;
+  function badgeRuns() { try { var r = JSON.parse(localStorage.getItem('ppolppol_runner') || 'null'); return r && typeof r === 'object' ? r.runs | 0 : 0; } catch (e) { return 0; } }
+  function badgeExt() {
+    var d = playerDefault(), c = isObj(S.settings.player) ? S.settings.player : d;
+    return { runs: badgeRuns(), lookChanged: Object.keys(d).some(function (k) { return c[k] !== d[k]; }), nodes: (W && W.nodes) || {} };
+  }
+  function badgeClaimN() { return BG && S.octopus.name && isObj(S.badges) ? BG.claimable(S).length : 0; }
+  function badgeCheck() {
+    if (!BG || trial) return [];
+    var add = BG.check(S, badgeExt(), todayKey(), Date.now());
+    if (add.length) { save(); renderBagChip(); var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
+    return add;
+  }
+  function badgeScreenQuiet() { return !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !!S.octopus.name; }
+  function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
+  function badgeTick() {
+    if (!BG || trial) return false;
+    var list = BG.pending(S); if (!list.length || !badgeScreenQuiet()) { badgeQ = badgeQ2 = 0; return false; }
+    var t = Date.now(), oq = badgeOctQuiet(), nt = BG.notice(S, list, S.octopus.name);
+    if (!badgeQ) badgeQ = t; if (oq) { if (!badgeQ2) badgeQ2 = t; } else badgeQ2 = 0;
+    var ready = nt.react ? (badgeQ2 && t - badgeQ2 >= 1200) || t - badgeQ >= 60000 : t - badgeQ >= 1200;
+    if (!ready) return false;
+    var react = nt.react && oq && demoTagShown();
+    toast(nt.text);
+    if (react) { expressRow('idle'); bubble(BG.TEXT.glyph, 1400, 'shout'); }   /* '오!' = 알아봤다 (칭찬 · 감정 말 아님). 대사 기록에 남기지 않는다 (§7.3) */
+    BG.markSeen(S, list.map(function (g) { return g.id; }), todayKey(), react ? 'demo-rules' : null);
+    badgeQ = badgeQ2 = 0; save();
+    return true;
+  }
+  function badgeImg(id) {
+    var a = window.ASSETS_INLINE && window.ASSETS_INLINE['badge.' + id], i = document.createElement('img');
+    i.className = 'bdg-img'; i.src = (a && (typeof a === 'string' ? a : a.src)) || 'assets/badges/' + id + '.png';
+    i.alt = ''; i.setAttribute('aria-hidden', 'true'); i.width = 48; i.height = 48; i.draggable = false; i.decoding = 'async';
+    i.addEventListener('error', function () { i.remove(); });   /* 그림이 안 오면 이름만 (이모지로 되돌리지 않는다) */
+    return i;
+  }
+  function badgeSection(frag) {
+    if (!BG || !S.octopus.name) return;
+    var v = BG.view(S, S.octopus.name), T = BG.TEXT;
+    frag.appendChild(h('h3', { id: 'bag-badge-h', text: T.head }));
+    if (!v.length) { frag.appendChild(h('p', { class: 'set-note', id: 'bag-badge-empty', text: T.empty })); return; }
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-badge-n', text: T.count(v.length) }));   /* 가진 수만 (전체 몇 개 중 · % 없음) */
+    var grid = h('div', { class: 'bdg-grid', role: 'group', 'aria-labelledby': 'bag-badge-h' }), open = null;
+    v.forEach(function (x) {
+      var due = x.shells && !x.claimed, on = badgeOpen === x.id;
+      var b = h('button', { type: 'button', class: 'bdg-cell pressable' + (on ? ' on' : '') + (due ? ' due' : ''), 'aria-expanded': on ? 'true' : 'false', 'aria-controls': 'bdg-detail', 'aria-label': x.name + (due ? ', 조개를 받을 수 있어' : '') }, [badgeImg(x.id), h('span', { class: 'bdg-name', 'aria-hidden': 'true', text: x.short })]);
+      b.addEventListener('click', function () { badgeOpen = badgeOpen === x.id ? null : x.id; renderBag(); var nb = document.querySelector('.bdg-cell[aria-expanded="true"]') || $('bag-badge-h'); if (nb && nb.focus) nb.focus(); });
+      grid.appendChild(b); if (on) open = x;
+    });
+    frag.appendChild(grid);
+    if (!open) return;
+    var d = h('div', { class: 'bdg-detail', id: 'bdg-detail' });
+    d.appendChild(h('p', { class: 'bdg-d-name', id: 'bdg-d-name', tabindex: '-1' }, [h('span', { text: open.name }), h('span', { class: 'bdg-d-fam', text: ' · ' + open.familyName })]));
+    d.appendChild(h('p', { class: 'set-note', text: fmtDate(open.on) + T.got + open.how }));   /* 사실만 */
+    if (open.family === 'octo') { d.appendChild(h('p', { class: 'set-note', text: T.octoNote })); if (open.chosenName) d.appendChild(h('p', { class: 'set-note', text: T.chose + open.chosenName })); }
+    if (open.reacted) d.appendChild(h('p', { class: 'set-note', text: T.react }));
+    if (open.shells) {
+      if (open.claimed) d.appendChild(h('p', { class: 'set-note', text: T.claimed }));
+      else { var c = h('button', { type: 'button', class: 'btn wide pressable', id: 'bdg-claim' }, [h('span', { text: '조개 ' }), shellAmt(open.shells), h('span', { text: ' 받기' })]); c.setAttribute('aria-label', T.claim(open.shells)); c.addEventListener('click', function () { badgeClaim(open.id); }); d.appendChild(c); }
+    }
+    frag.appendChild(d);
+  }
+  function badgeClaim(id) {
+    if (!BG) return 0; var n = BG.claim(S, id, todayKey()); if (!n) return 0;
+    var u = userState(); u.shells += n; save(); renderBag(); renderBagChip();
+    toast(BG.TEXT.claimedToast(n, u.shells));
+    var f = $('bdg-d-name'); if (f) f.focus();   /* 받기 단추가 사라지면 그 배지 이름으로 */
+    return n;
+  }
+  function badgeInit() {
+    if (!BG) return;
+    badgeCheck();
+    setInterval(function () { if (document.hidden) return; if (++badgeN % 2 === 0) badgeCheck(); badgeTick(); }, 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badgeInit); else badgeInit();
+
   /* ───────────────────────── 공개 (§12.3) ───────────────────────── */
   return {
     get state() { return S; },
@@ -8326,7 +8411,8 @@ var APP = (function () {
     importEvents: importEvents, exportJSON: exportJSON, importJSON: importJSON,
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
     get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
-    zoomCycle: zoomCycle,   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
+    zoomCycle: zoomCycle,
+    badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; },   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
     setSeason: setSeasonPref, get ceremony() { return cer.kind; },
     get room() { return roomNow(); }, openMachine: openMachine,   /* 8물결: 놀이방에 있는가 · 오락기 (테스트·도구) */
