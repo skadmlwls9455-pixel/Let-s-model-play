@@ -2299,9 +2299,12 @@ async function scenarioFirst(browser) {
     await pg.waitForFunction(function () { return window.__fs.length >= 160; }, null, { timeout: 30000 }).catch(function () {});
     var g = await pg.evaluate(function () { return { log: window.__fs, row: [].map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent; }).join(' | ') }; });
     var shut = (g.log.filter(function (x) { return !x.open; })[0] || { t: 0 }).t; g.log.forEach(function (x) { x.t -= shut; });   /* 이름 창이 닫힌 때부터 (첫 3 초는 장면을 세우느라 바빠 누름 자체가 늦다) */
-    var first = g.log.filter(function (x) { return x.bub; })[0], both = g.log.filter(function (x) { return x.bub && x.toast; }).length, toastAt = (g.log.filter(function (x) { return x.toast; })[0] || {}).t;
+    var first = g.log.filter(function (x) { return x.bub; })[0], over = g.log.filter(function (x) { return x.bub && x.toast && first && x.bub === first.bub; }), both = over.length, toastAt = (g.log.filter(function (x) { return x.toast; })[0] || {}).t;
+    /* 12-11: 겹침은 첫 인사 말풍선과만 센다 — 배지 v0 의 '안녕, 이름' 알림은 토스트와 '오!' 말풍선이 일부러 같이 뜬다 (알아봤다는 몸짓 · ACHIEVEMENTS §7.3). 배지 알림은 선물 알림 · 다른 말풍선이 걷힌 뒤 3 초에야 오니
+       표본 끝 (느린 CI 에선 8 초를 넘긴다) 에 그 짝이 걸려 '겹침' 으로 셌다 (FM 12-11 · 겹친 표본 4 · 6). 무엇과 겹쳤는지는 실패 줄에 남긴다 */
+    var otherBub = g.log.filter(function (x) { return x.bub && x.toast && first && x.bub !== first.bub; }).map(function (x) { return x.bub; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     ok(first && first.bub === '안녕, 나는 뚜루야.' && first.t <= 1000, '11-18 ' + tag + ' 이름 짓고 ' + (first && first.t) + ' ms 에 문어 말풍선 «' + (first && first.bub) + '»');
-    ok(both === 0 && toastAt != null, '11-18 ' + tag + ' 첫날 선물 알림은 말풍선이 내려간 뒤 (' + toastAt + ' ms · 겹친 표본 ' + both + ')');
+    ok(both === 0 && toastAt != null, '11-18 ' + tag + ' 첫날 선물 알림은 말풍선이 내려간 뒤 (' + toastAt + ' ms · 겹친 표본 ' + both + (both ? ' 첫 겹침 ' + over[0].t + ' ms' : '') + (otherBub.length ? ' · 다른 말풍선과 알림이 같이 뜬 것: ' + otherBub.join(' / ') : '') + ')');
     ok(/안녕, 나는 뚜루야\. 비 오는 다락방에 온 걸 환영해\./.test(g.row), '11-18 ' + tag + ' 기록 행은 온 문장 그대로');
     return first;
   }
@@ -5842,12 +5845,13 @@ async function scenarioWeek(browser) {
   var pd = await tab(c10);
   await ready(pd);
   var r10a = await rowsOf(pd);
-  await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); window.__hide = true; }, TUE);
+  var diag10 = await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; var pre = APP.dayDiag ? APP.dayDiag() : null; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); var post = APP.dayDiag ? APP.dayDiag() : null; window.__hide = true; return { pre: pre, post: post, giftDay: APP.state.user.giftDay }; }, TUE);   /* 12-11: 막은 것을 실패 줄에 남기려고 그 순간의 상태도 읽는다 (읽기만) */
   var gave10 = await pd.waitForFunction(function (d) { return JSON.parse(localStorage.getItem('ppolppol_v2')).user.giftDay === d; }, TUE, { timeout: WAIT, polling: 100 }).then(function () { return true; }, function () { return false; });
   var hid10 = await dayToasts(pd);
   await pd.evaluate(function () { window.__hide = false; });
   var seen10 = await dayWait(pd), u10 = await disk(pd), r10b = await rowsOf(pd), t10a = await dayToasts(pd);
   console.log('   열어 둔 탭, 다음 날:', JSON.stringify({ rows: [r10a[3], r10b[3]], shells: u10.shells, days: u10.days, hidden: hid10.length, shown: t10a }));
+  if (hid10.length !== 1) console.log('   (12-11 진단) 돌아온 순간 알림이 없었다:', JSON.stringify(diag10), JSON.stringify(await pd.evaluate(function () { return window.__toasts.map(function (x) { return [x.t, x.hid]; }); })));
   ok(gave10 && u10.giftDay === TUE && u10.days.join() === [MON, TUE].join() && u10.shells === 23 && u10.seeds === 1 && r10a[3] === '씨앗 심기|0/1' && r10b.join() === r10a.join() && !/사흘/.test(r10b.join()) && hid10.length === 1 && seen10 && t10a.length === 1 && t10a[0].t === '오늘 선물: 조개 3 · 씨앗 1 (들어온 날 2일째)',
     '열어 둔 탭이 다음 날로 (날짜 훅 + 탭으로 돌아옴): 그날 선물 조개 3 · 씨앗 1 · 들어온 날 ' + u10.days.length + ' · 알림 «' + (t10a[0] && t10a[0].t) + '» 은 돌아온 그 순간 한 번 (다시 보여도 한 번) · 할 일 목록은 그대로 (들어온 날로 오르는 일 없음)');
   /* 그날 선물 알림은 떠 있는 다른 알림을 밀어내지 않는다 (F19): 다른 알림(씨앗 없음)이 뜬 채 그날 선물이 들어오면, 그 알림이 걷힌 뒤에 */
@@ -5861,11 +5865,13 @@ async function scenarioWeek(browser) {
   await pd.evaluate(function (d) { localStorage.setItem('__q_day', d); }, WED);   /* 새 탭도 같은 날로 연다 (탭마다의 날짜 훅이 없을 때) */
   var pd2 = await tab(c10); await ready(pd2);
   await setDay(pd, THU); await setDay(pd2, THU);
+  await pd2.evaluate(function () { window.__toasts = []; });   /* 12-11: 다른 탭의 알림 기록도 선물 전에 비운다 — 기록을 받은 다른 탭이 먼저 띄운 한 번을 받은 뒤에 비우면 지워져 0 + 0 으로 셌다 */
   await pd.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
   var sync10 = await pd2.waitForFunction(function (d) { return APP.state.user.giftDay === d; }, THU, { timeout: WAIT, polling: 100 }).then(function () { return true; }, function () { return false; });
-  await pd2.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
-  await dayWait(pd);
+  await pd2.evaluate(function () { APP.dailyGift(); });
+  await Promise.race([dayWait(pd), dayWait(pd2)]); await pd.waitForTimeout(1500);   /* 12-11: 어느 탭이 띄우든 한 번 (먼저 본 탭) — 그 뒤 잠깐 더 봐서 두 번째가 오면 센다 */
   var u10c = await disk(pd), a10 = await dayToasts(pd), b10 = await dayToasts(pd2);
+  if (a10.length + b10.length !== 1) { var dg = function (pg) { return pg.evaluate(function () { return { d: APP.dayDiag ? APP.dayDiag() : null, gt: APP.state.user.giftTell || null, gd: APP.state.user.giftDay, hidden: document.hidden, intro: window.INTRO ? INTRO.phase : '', toasts: window.__toasts.map(function (x) { return [x.t, x.hid]; }) }; }); }; console.log('   (12-11 진단) 두 탭 알림:', JSON.stringify({ a: await dg(pd), b: await dg(pd2), sync: sync10 })); }
   ok(sync10 && u10c.shells === 29 && u10c.seeds === 2 && u10c.days.filter(function (d) { return d === THU; }).length === 1 && a10.length + b10.length === 1, '두 탭: 그날 선물은 둘 합쳐 한 번 (조개 26 → ' + u10c.shells + ' · 알림 ' + a10.length + ' + ' + b10.length + ')');
   await c10.close();
 
@@ -6757,11 +6763,15 @@ async function scenarioLoft(browser) {
   var KEY64 = function (id) { function k(S) { var t = S.trips.filter(function (x) { return x.id === id; })[0] || {}; return JSON.stringify({ inv: S.octopus.invites, trips: S.octopus.trips, days: S.octopus.days, lantern: S.room.lantern, sv: S.room.souvenirs.map(function (x) { return x.id; }), po: S.room.posterOrder, aff: S.octopus.affinity, vis: S.octopus.visits, notes: Object.keys(S.notes).sort(), cn: S.curiosityNotes.length, n: S.trips.length, kind: t.kind, st: t.status, rc: t.receipt, poster: t.poster, sum: t.summary }); }
     var rows = Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent; }).filter(function (x) { return /네가 없는 동안/.test(x); });
     return { app: k(APP.state), store: k(JSON.parse(localStorage.getItem('ppolppol_v2'))), rows: rows, running: APP.state.trips.some(function (x) { return x.status === 'running'; }) }; };
+  await pg.evaluate(function () { window.__logTrace = []; });   /* 12-11 진단: 불러온 뒤 기록 줄을 다시 그린 길 */
   var i64 = await pg.evaluate(function (t) { return APP.importJSON(t); }, F64); await tick(pg, 1); await tick(B64.page, 1);
   var z32 = await R5(pg), k64 = await pg.evaluate(KEY64, x64[0]), kb64 = await B64.page.evaluate(KEY64, x64[0]);
+  var trace64 = await pg.evaluate(function () { var t = window.__logTrace || []; window.__logTrace = null; return t; }), rows64 = await pg.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 40); }); }), kind64 = await pg.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length }; }, x64[0]);
   var C64 = await open(Object.assign({}, CB, { rec: JSON.parse(F64) }));   /* 같은 파일로 부팅 (새로고침이 하는 그대로) */
-  await tick(C64.page, 5, function () { return !APP.state.trips.some(function (x) { return x.status === 'running'; }); }); var kc64 = await C64.page.evaluate(KEY64, x64[0]); await C64.ctx.close();
+  await tick(C64.page, 5, function () { return !APP.state.trips.some(function (x) { return x.status === 'running'; }); }); var kc64 = await C64.page.evaluate(KEY64, x64[0]), kindC64 = await C64.page.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length, rows: Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 30); }) }; }, x64[0]); await C64.ctx.close();
   console.log('   차례 동안 내보낸 파일 불러오기:', J5(z32), '줄', JSON.stringify(k64.rows), '· 부팅과 같음', k64.app === kc64.app, '· 다른 탭', kb64.app === k64.app);
+  console.log('   (12-11 진단) 5-12 조건:', JSON.stringify({ x: x64.length, e: e64.done, i: !!i64, run: k64.running, rows: k64.rows, boot: kc64.rows, store: k64.store === k64.app, bApp: kb64.app === k64.app, bStore: kb64.store === k64.app, bRun: kb64.running, z: [z32.phase, !!z32.rest, z32.an] }));
+  if (k64.rows.length !== 1) console.log('   (12-11 진단) 불러온 탭 기록 다시 그림:', JSON.stringify(trace64), '· 행', JSON.stringify(rows64), '· 차례', JSON.stringify(kind64), '· 부팅 탭', JSON.stringify(kindC64));
   ok(x64.length === 1 && e64.done && i64 && !k64.running && JSON.parse(k64.app).st === 'done' && k64.rows.length === 1 && k64.rows[0] === kc64.rows[0] && k64.app === kc64.app && k64.store === k64.app && kb64.app === k64.app && kb64.store === k64.app && !kb64.running && z32.phase === 'awake' && z32.rest && z32.an === 'blanket',
     '차례 동안 내보낸 파일을 불러오면 그 차례를 부팅처럼 지금 데려온다 (같은 한 줄 «' + k64.rows[0] + '» · 반영 한 번 — 부팅 · 저장소 · 다른 탭이 같은 수) ' + JSON.stringify(JSON.parse(k64.app), ['inv', 'days', 'lantern', 'kind', 'st']));
   var h64 = await homeTurn(pg), l64 = await tick(pg, 150, function () { return APP.oct.state === 'sleep' && !APP.rest; }, null, 1, 0.5), z33 = await R5(pg);
@@ -8824,6 +8834,69 @@ async function scenarioShop7(browser) {
 /* [7-K] */
 
 
+/* [12-B] 배지 v0 (12-11): 옛 기록에서 한꺼번에 찾기 → 토스트 한 줄 · 살림 시트 배지 칸 (받은 것만) · 조개 받기 (한 번) · 문어 기록 자세히 · 새 배지 · 새로고침 */
+async function scenarioBadges(browser) {
+  console.log('\n== BDG. 배지 v0');
+  var BORN = 1762600000000, RED = '#e8463c', bag = []; bag.ignored = [];
+  var days = ['2026-11-01', '2026-11-03', '2026-11-05', '2026-11-09', '2026-11-12', '2026-11-15', '2026-11-20'];
+  var rec = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 1, invites: 7, days: days.slice(), affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-01', color: RED, how: 'first', by: 'player' }] },
+    room: { lantern: 3, souvenirs: [], posterOrder: [] }, notes: {}, curiosityNotes: [], salon: { asks: [] }, user: { shells: 10, seeds: 1, days: ['2026-11-21'], giftDay: '2026-11-21' },
+    trips: [{ id: 'trip_home1', date: '2026-11-20', seq: 1, seed: 1, kind: 'home', by: 'demo-rules', hint: { raw: '' }, status: 'done', startedAt: BORN, endedAt: BORN + 1000, events: [], receipt: null, poster: null }],
+    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 } };
+  var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var page = await ctx.newPage(); watchErrors(page, bag);
+  await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); localStorage.setItem('ppolppol_runner', JSON.stringify({ v: 1, best: 120, best2: 0, runs: 1, day: '', dayN: 0, last: null })); } window.__ppolTest = { today: '2026-11-21' };" +
+    " window.__toasts = []; window.__oh = 0; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'), b = document.getElementById('oct-bubble');" +
+    " if (t) new MutationObserver(function () { var s = (t.textContent || '').replace(/\\s+/g, ' ').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, subtree: true, characterData: true });" +
+    " if (b) new MutationObserver(function () { if (/오!/.test(b.textContent || '') && !b.hidden) window.__oh++; }).observe(b, { childList: true, subtree: true, characterData: true, attributes: true }); });" });
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&scene=2d');
+  await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 });
+  await page.waitForFunction(function () { var b = APP.state.user.badges; return b && b.got.length >= 5 && b.seen.length >= b.got.length; }, null, { timeout: 15000 });
+  var r0 = await page.evaluate(function () {
+    var b = APP.state.user.badges, sv = JSON.parse(localStorage.getItem('ppolppol_v2')), d = (sv.user || {}).badges || { got: [] };
+    return { got: b.got.map(function (g) { return g.id; }).sort().join(), retro: b.got.every(function (g) { return g.retro; }), sh: (b.got.filter(function (g) { return g.id === 'stay_home'; })[0] || {}).chosenBy, saved: d.got.length, top: 'badges' in sv, toasts: window.__toasts.slice(), oh: window.__oh,
+      chip: document.getElementById('btn-bag').classList.contains('has-gift'), label: document.getElementById('btn-bag').getAttribute('aria-label') };
+  });
+  console.log('   ' + JSON.stringify(r0));
+  ok(r0.got === 'days_7,hello,runner_first,send_off,stay_home' && r0.retro && r0.saved === 5 && !r0.top, '옛 기록: 배지 다섯 (안녕 · 잘 다녀와 · 일곱 날 · 상자에 콩! · 오늘은 집 — 모습을 안 바꿨으니 내 모습은 없음) · retro · 살림 칸 (user.badges) 에 저장됨');
+  ok(r0.toasts.indexOf('지난 기록에서 배지 5개를 찾았어') >= 0 && r0.oh === 0, "토스트 한 줄 '지난 기록에서 배지 5개를 찾았어' · 문어 '오!' 없음 (옛 기록)");
+  ok(r0.sh === 'demo-rules', '문어 기록 (오늘은 집) 에 고른 이 = 데모 규칙');
+  ok(r0.chip && /배지 조개를 받을 수 있어/.test(r0.label), '받을 조개가 있으면 살림 꼬리표에 금빛 점 · 이름에도');
+  await page.click('#btn-bag'); await page.waitForSelector('#bag-sheet[open]'); await page.waitForTimeout(300);
+  var r1 = await page.evaluate(function () {
+    var sh = document.getElementById('bag-sheet'), cells = sh.querySelectorAll('.bdg-cell'), img = sh.querySelector('.bdg-img'), r = img ? img.getBoundingClientRect() : null;
+    return { n: cells.length, cnt: (document.getElementById('bag-badge-n') || {}).textContent, frac: /\d+\s*\/\s*\d+|%/.test([].map.call(sh.querySelectorAll('#bag-badge-h, #bag-badge-n, .bdg-grid, #bdg-detail'), function (e) { return e.textContent; }).join(' ')), sx: sh.scrollWidth - sh.clientWidth, imgW: r ? r.width : 0, imgOk: img ? img.naturalWidth === 24 : false, due: sh.querySelectorAll('.bdg-cell.due').length, hits: [].map.call(cells, function (c) { var b = c.getBoundingClientRect(); return Math.round(b.width) + 'x' + Math.round(b.height); }).join(' ') };
+  });
+  console.log('   ' + JSON.stringify(r1));
+  ok(r1.n === 5 && r1.cnt === '배지 5개' && !r1.frac, "살림 시트: 받은 배지 다섯 칸만 · '배지 5개' · 'n/m' · % 없음");
+  ok(r1.imgW === 48 && r1.imgOk && r1.due === 1 && r1.sx <= 0, '그림 24×24 → 48px · 받을 칸 하나에 점 · 가로 넘침 없음 (' + r1.hits + ')');
+  await page.click('.bdg-cell[aria-label^="상자에 콩!"]'); await page.waitForTimeout(150);
+  var r2 = await page.evaluate(function () { var d = document.getElementById('bdg-detail'); return { txt: d ? d.textContent.replace(/\s+/g, ' ') : '', btn: !!document.getElementById('bdg-claim'), exp: (document.querySelector('.bdg-cell[aria-expanded="true"]') || {}).getAttribute && document.querySelector('.bdg-cell[aria-expanded="true"]').getAttribute('aria-label') }; });
+  ok(/상자에 콩!/.test(r2.txt) && /다락방 달리기 첫 판/.test(r2.txt) && r2.btn && /^상자에 콩!/.test(r2.exp || ''), '칸 톡 → 자세히 (이름 · 받은 날 · 조건) · [조개 5 받기]');
+  await page.click('#bdg-claim'); await page.waitForTimeout(200);
+  var r3 = await page.evaluate(function () { var s = APP.state, d = JSON.parse(localStorage.getItem('ppolppol_v2')); return { shells: s.user.shells, saved: d.user.shells, cl: (d.user.badges.claimed || []).map(function (c) { return c.id; }).join(), btn: !!document.getElementById('bdg-claim'), focus: document.activeElement && document.activeElement.id, toasts: window.__toasts.slice(-2), chip: document.getElementById('btn-bag').classList.contains('has-gift') }; });
+  console.log('   ' + JSON.stringify(r3));
+  ok(r3.shells === 15 && r3.saved === 15 && r3.cl === 'runner_first' && !r3.btn && r3.focus === 'bdg-d-name', '받기: 조개 10 → 15 · 저장 · 단추가 사라지고 포커스는 배지 이름');
+  ok(r3.toasts.indexOf('조개 5 받았어. 지금 15.') >= 0 && !r3.chip, "토스트 '조개 5 받았어. 지금 15.' · 꼬리표 점 꺼짐");
+  ok(await page.evaluate(function () { return APP.badgeClaim('runner_first') === 0 && APP.state.user.shells === 15; }), '두 번 받기 = 0 (장부 한 줄)');
+  await page.click('.bdg-cell[aria-label^="오늘은 집"]'); await page.waitForTimeout(150);
+  var r4 = await page.evaluate(function () { var d = document.getElementById('bdg-detail'); return { txt: d ? d.textContent.replace(/\s+/g, ' ') : '', btn: !!document.getElementById('bdg-claim') }; });
+  ok(/문어가 스스로 고른 일의 기록이야/.test(r4.txt) && /고른 것: 데모 규칙/.test(r4.txt) && /11\.20 받음/.test(r4.txt) && !r4.btn, '문어 기록 자세히: 기록이라는 말 · 고른 것 · 그날 날짜 · 받기 없음');
+  await page.click('#bag-close'); await page.waitForSelector('#bag-sheet[open]', { state: 'hidden' });
+  await page.evaluate(function () { window.__oh = 0; localStorage.setItem('ppolppol_runner', JSON.stringify({ v: 1, best: 120, best2: 0, runs: 30, day: '', dayN: 0, last: null })); });
+  await page.waitForFunction(function () { return APP.state.user.badges.seen.some(function (s) { return s.id === 'runner_30'; }); }, null, { timeout: 70000 });
+  var r5 = await page.evaluate(function () { var s = APP.state.user.badges.seen.filter(function (x) { return x.id === 'runner_30'; })[0], g = APP.state.user.badges.got.filter(function (x) { return x.id === 'runner_30'; })[0]; return { by: s.by, retro: g.retro, toasts: window.__toasts.slice(-3), oh: window.__oh, tag: !document.getElementById('brain-tag').hidden }; });
+  console.log('   ' + JSON.stringify(r5));
+  ok(r5.retro === false && r5.toasts.indexOf('배지 하나 · 다락 단골') >= 0, "새 배지 (달리기 30판): '배지 하나 · 다락 단골' · retro 아님");
+  ok(r5.by === null || (r5.by === 'demo-rules' && r5.oh > 0 && r5.tag), "문어 반응은 '데모' 꼬리표 아래에서만 '오!' (by " + r5.by + ' · 오! ' + r5.oh + ')');
+  await page.reload(); await page.waitForSelector('#btn-go:not(.away)', { timeout: 20000 }); await page.waitForTimeout(2500);
+  var r6 = await page.evaluate(function () { var b = APP.state.user.badges; return { got: b.got.length, cl: b.claimed.length, pend: b.got.length - b.seen.length, shells: APP.state.user.shells, toasts: (window.__toasts || []).filter(function (t) { return /배지/.test(t); }) }; });
+  ok(r6.got === 6 && r6.cl === 1 && r6.pend === 0 && r6.shells === 15 && !r6.toasts.length, '새로고침: 배지 여섯 · 받은 것 그대로 · 다시 알리지 않음');
+  reportErrors(bag, 'BDG'); await ctx.close();
+}
+
+
 (async function main() {
   console.log('smoke: ' + (useStubs ? 'tools/stubs.js 주입' : '실제 js/world.js + js/brain.js') + ' · ' + INDEX);
   var browser = await chromium.launch();
@@ -8867,6 +8940,7 @@ async function scenarioShop7(browser) {
 
       /* [7-K] 목록 줄: ['K7', function () { return scenario…(browser); }], */
 
+      ['BDG', function () { return scenarioBadges(browser); }],   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
       ['CAM', function () { return scenarioTurn(browser); }]];   /* CAM = 11-15 돌려 보기 (두 손가락 360° · 벽 자르기) — SMOKE_ONLY=CAM */
     for (var sc of all) {   /* 한 시나리오가 터져도 (부하 큰 기계의 시간 초과 등) 뒤 시나리오는 돈다 — 터진 것은 실패 하나로 센다 */
       if (only.length && only.indexOf(sc[0]) < 0) continue;
