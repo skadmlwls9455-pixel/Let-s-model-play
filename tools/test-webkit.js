@@ -144,6 +144,13 @@ async function settingsText(page) {
     console.log('== 3 내보내기');
     await settingsText(q);
     var where = await q.evaluate(function () { var b = document.getElementById('set-export'); if (!b) return null; b.scrollIntoView({ block: 'center' }); var r = b.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); var d = document.getElementById('settings-sheet'), dr = d.getBoundingClientRect(), cs = getComputedStyle(d); return { sheet: { r: [Math.round(dr.top), Math.round(dr.height)], sh: d.scrollHeight, ch: d.clientHeight, st: d.scrollTop, mh: cs.maxHeight, oy: cs.overflowY, pos: cs.position, inset: [cs.top, cs.bottom].join(' '), disp: cs.display, tf: cs.transform, anim: cs.animationName }, dvh: CSS.supports('height', '1dvh'), r: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], vw: innerWidth, vh: innerHeight, hit: e ? (e.id || e.tagName) + (e.className ? '.' + String(e.className).split(' ')[0] : '') : null }; });
+    /* 설정 시트가 열리는 연출 (fade-only · px-rise-8) 이 WebKit 에서 끝까지 도는지: 연 뒤 0.1 · 0.6 · 2 초의 불투명도 */
+    var fades = [];
+    for (var ms of [100, 500, 1400]) { await q.waitForTimeout(ms); fades.push(await q.evaluate(function () { var d = document.getElementById('settings-sheet'), c = getComputedStyle(d); return { op: c.opacity, tf: c.transform, an: d.getAnimations().map(function (a) { return (a.animationName || '?') + ':' + a.playState + '@' + Math.round(a.currentTime || 0); }).join(',') }; })); }
+    console.log('   설정 시트 연출: ' + JSON.stringify(fades) + ' · 시간줄 ' + await q.evaluate(function () { return Math.round(document.timeline.currentTime || -1); }));
+    fs.mkdirSync(path.join(ROOT, 'ci-shots'), { recursive: true });
+    await q.screenshot({ path: path.join(ROOT, 'ci-shots', 'webkit-settings.png') }).catch(function () {});
+    check(+fades[fades.length - 1].op === 1, '설정 창이 열리면 2 초 안에 다 보인다 (불투명도 1)', fades);
     /* 시트 본문을 손가락으로 끝까지 민 것처럼 (scrollTop) — WebKit 은 맨 위 층 <dialog> 안에서 scrollIntoView 가 안 움직였다 */
     var after = await q.evaluate(function () { var d = document.getElementById('settings-sheet'); d.scrollTop = d.scrollHeight; var b = document.getElementById('set-export'), r = b.getBoundingClientRect(), up = [];
       for (var e = b; e && e !== document; e = e.parentElement) { var c = getComputedStyle(e); if (c.visibility !== 'visible' || c.display === 'contents' || (c.contentVisibility && c.contentVisibility !== 'visible') || +c.opacity < 1 || e.inert) up.push((e.id || e.tagName) + ':' + [c.visibility, c.display, c.contentVisibility, c.opacity, e.inert ? 'inert' : ''].join('/')); }
