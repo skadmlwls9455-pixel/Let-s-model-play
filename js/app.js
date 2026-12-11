@@ -8384,10 +8384,11 @@ var APP = (function () {
     if (add.length) { save(); renderBagChip(); var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
     return add;
   }
-  function badgeScreenQuiet() {
+  function badgeScreenQuiet(going) {   /* going = 이미 하는 중인 대화가 계속해도 되나 (제 대답 말풍선 · 알림은 비킬 까닭이 아니다) */
     var t = $('toast'), now = Date.now();
     var bb = $('oct-bubble');
-    if ((t && t.classList.contains('show')) || (bb && !bb.hidden)) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
+    if (!going && ((t && t.classList.contains('show')) || (bb && !bb.hidden))) badgeHold = Math.max(badgeHold, now + BADGE_AFTER);   /* 문어 말풍선 (첫 자기소개 등) 도 다른 알림처럼 비켜 준다 */
+    if (going) now = Infinity;   /* 12-11: 대화 중엔 '말풍선 뒤 3 초' 를 안 본다 — 보면 문어가 대답하는 동안 talkTick 이 대화를 끊어 둘째 차례 칩이 안 떴다 (스모크 TLK) */
     return now >= badgeHold && !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !photoOn && !(window.GUIDE && GUIDE.up()) && !!S.octopus.name && !busy;   /* 12-11 사진 모드 · 윤슬 쪽지 중엔 배지 · 대화가 안 뜬다 */
   }   /* 12-11: 산책 중 · 다른 알림이 떠 있는 동안은 기다린다 (알림은 한 번에 하나라 귀가 요약을 밀어냈다) */
   function badgeOctQuiet() { return !busy && !oct.busy && !salonActive && oct.state === 'idle' && !lookHook() && !rest && !octAtTable(); }
@@ -8458,7 +8459,7 @@ var APP = (function () {
      칩 → 문어 말풍선 (데모 규칙 · 그 산책의 사실만 · 얼굴은 평소 C6 b) → 차례 2 → 끝. [그만] · Esc · 다른 일 (창 · 방 옮기기 · 산책 · 가구) 이면 조용히 끝. 다시 묻지 않는다. 시간 제한 없음.
      데모 규칙이 고른 차례만 ('데모' 꼬리표가 보일 때). 고른 칩과 대답은 S.talk 에 (kind 'chat' — 다시 만들 수 없는 말이라 저장) */
   var TK = window.TALK || null, talkOn = null, talkDone = {}, talkBoot = Date.now(), talkQ = 0, talkTimer = 0;
-  function talkBase() { return badgeScreenQuiet() && sceneView() === 'attic' && !busy && !document.documentElement.classList.contains('card-up') && oct.state !== 'sleep' && oct.state !== 'away' && !rest; }
+  function talkBase(going) { return badgeScreenQuiet(going) && sceneView() === 'attic' && !busy && !document.documentElement.classList.contains('card-up') && oct.state !== 'sleep' && oct.state !== 'away' && !rest; }
   function talkTrip() {
     var t = lastTurn();
     if (!TK || !t || !TK.canTalk(t) || talkDone[t.id] || (t.endedAt || 0) < talkBoot || TK.talked(S, t.id)) return null;
@@ -8496,13 +8497,13 @@ var APP = (function () {
     bubble(text, ms, 'say'); tapSR(text); expressRow('idle');
     talkTimer = setTimeout(function () {
       if (talkOn !== on) return;
-      if (on.round === 1 && talkBase()) talkOpen(trip, 2, id); else talkEnd();
+      if (on.round === 1 && talkBase(true)) talkOpen(trip, 2, id); else talkEnd();
     }, ms + 300);
     return true;
   }
   function talkTick() {
     if (!TK || trial) return;
-    if (talkOn) { if (!talkBase()) talkEnd(); return; }
+    if (talkOn) { if (!talkBase(true)) talkEnd(); return; }
     var t = talkTrip();
     if (t && talkBase() && badgeOctQuiet() && demoTagShown() && $('oct-bubble') && $('oct-bubble').hidden) { if (++talkQ >= 2) talkOpen(t, 1); }
     else talkQ = 0;

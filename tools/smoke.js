@@ -8944,7 +8944,8 @@ async function scenarioPhoto(browser) {
   ok(n0 >= 1 && /^\d+월 \d+일 (새벽|아침|낮|저녁|밤)( · 다락)?/.test(cap), '내 사진첩: 칸 ' + n0 + ' · 크게 보기 한 줄 «' + cap + '»');
   await page.click('#pa-del'); await page.waitForSelector('#pa-note:not([hidden])', { timeout: 5000 }).catch(function () {});
   var n1 = await page.evaluate(function () { return APP.photoNow().n; });
-  await page.click('#pa-undo'); await page.waitForTimeout(400);
+  await page.click('#pa-undo');
+  await page.waitForFunction(function (n) { return APP.photoNow().n === n; }, n0, { timeout: 5000 }).catch(function () {});   /* 12-11: 되돌리기는 사진첩 (IndexedDB) 에 다시 적고 목록을 다시 읽는다 — 바쁜 러너에선 400 ms 를 넘겼다 (새로고침 뒤엔 두 장 그대로였다) */
   var n2 = await page.evaluate(function () { return APP.photoNow().n; });
   ok(n1 === n0 - 1 && n2 === n0, '[지우기] 는 확인 창 없이 · [되돌리기] 로 다시 (' + n0 + ' → ' + n1 + ' → ' + n2 + ')');
   await page.click('#pa-close'); await page.waitForTimeout(300);
