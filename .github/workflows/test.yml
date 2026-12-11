@@ -165,12 +165,6 @@ jobs:
       - run: npm install --no-save --no-audit --no-fund playwright@1.63.0
       - run: npx playwright install --with-deps webkit
       - run: node tools/test-webkit.js -v
-      - uses: actions/upload-artifact@v7
-        if: ${{ failure() }}
-        with:
-          name: webkit-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ci-shots/
-          if-no-files-found: ignore
 
   suites:
     name: ${{ matrix.name }}

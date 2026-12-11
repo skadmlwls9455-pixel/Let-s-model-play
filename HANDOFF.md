@@ -7,6 +7,7 @@
 - 새 `tools/test-webkit.js`: Playwright WebKit + 아이폰 13 기기 설정 (화면 · 터치 · 아이폰 UA). 첫 실행 · 이름 · 새로고침 · 기록 지키기 부탁 (`js/keep-save.js`) · 며칠 지난 기록의 설정 › 기록 한 줄 · 한 번만 뜨는 내보내기 알림 · [내보내기] 파일. 바깥 요청은 막는다 (오프라인 폴백 길).
 - CI: `.github/workflows/test.yml` 의 새 작업 `webkit` (`npx playwright install --with-deps webkit`). `npm test` · `test:slow` 엔 안 넣었다 (로컬에 WebKit 이 없으면 깨지니까 — 돌릴 땐 `npx playwright install webkit` 뒤 `node tools/test-webkit.js -v`).
 - 진짜 아이폰과 다른 점: 리눅스 WebKit 이라 iOS 의 기록 지우기 (7일) · 홈 화면 앱 · 저장 공간 정책 · GPU 는 흉내 못 낸다. 이 WebKit 이 `persist()` 를 들어주면 안내가 안 뜨는 게 맞고, 시험도 그 갈래를 따로 본다.
+- 첫 돌린 결과 (WebKit 26.6): 기록 지키기 부탁은 '거절' 로 끝나 안내 한 줄 · 알림 한 번이 뜬다 (맞는 길). 처음엔 `file://` 로 열어 같은 폴더 읽기가 막혔다 (Origin null) → 시험은 `127.0.0.1` 빈 포트 서버로 연다 (아이폰은 https). [내보내기]는 설정 '기록' 구역이 접혀 있어 펼친 뒤 눌러야 한다 — 펼치면 WebKit 에서도 파일이 받아진다.
 
 ## 0-B. 12-11 — 출시 전 안전 묶음 (점검 rel-02 · rel-05)
 - 갈래: `feat/launch-safety` (바탕 `445d5a1` = #36). 머지 안 함 — PR 로만.
