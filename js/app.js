@@ -5121,7 +5121,9 @@ var APP = (function () {
            첫날 선물 알림은 말풍선이 내려간 뒤 (giftWait 동안 알림 줄은 기다린다) */
         var cut = hello.indexOf('. ', hello.indexOf(v) + v.length), hi = cut > 0 ? hello.slice(0, cut + 1) : hello;
         giftWait = true; bubble(hi, 2600, 'say');
-        greetT = setTimeout(function () { greetT = 0; giftWait = false; renderBagChip(); dailyGift(); }, 2800);   /* 첫날도 선물 */
+        var gw = 0; greetT = setTimeout(function giftGo() {   /* 첫날도 선물 */
+          var bb = $('oct-bubble'); if (bb && !bb.hidden && ++gw <= 30) { greetT = setTimeout(giftGo, 100); return; }   /* 12-11: 3D 장면은 프레임으로 말풍선을 내린다 — 바쁜 첫 몇 초엔 2.6 초보다 늦게 내려가 알림과 겹쳤다 (CI FM). 내려갈 때까지 (3 초까지) 기다린다 */
+          greetT = 0; giftWait = false; renderBagChip(); dailyGift(); }, 2800);
       }
     });
     $('name-dialog').addEventListener('cancel', function (e) { if (!S.octopus.name) e.preventDefault(); });
