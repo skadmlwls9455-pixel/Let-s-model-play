@@ -7,7 +7,7 @@
  *       ③ 데모 산책 한 번의 알림 (예전 새 줄 알림 9 + 포스터 1 → 둘: 출발 줄 + 귀가 요약 한 장 '뚜루가 돌아왔어 · 등불 +1 · 포스터 1')
  *       ④ 부엌 창을 연 채 산책 → 창 안 산책 알림 0 · 닫을 때 낭독기 한 줄 · 다락에서 귀가 장면 뒤 귀가 요약 한 장
  *       ⑤ 미용실에서 물은 뒤 #toast 글에 '데모 규칙' 한 번 (미용실 결과 줄의 정직 꼬리가 화면에 나오는 길은 새 줄 알림 하나뿐)
- *       ⑥ 윗줄 아이콘 넷 · 주말 콘테스트 포스터의 누르는 곳 44 이상 (::before 포함) — 320 · 360 · 412 폭
+ *       ⑥ 윗줄 아이콘 다섯 (12-11 사진기) · 주말 콘테스트 포스터의 누르는 곳 44 이상 (::before 포함) — 320 · 360 · 412 폭
  *       ⑦ 알림 길이 — 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s
  *       ⑧ 글자 바닥 (12-11 트랙 C): 픽셀 글꼴을 끈 상태에서 보이는 글자는 어느 화면 · 쪽에서도 16 px 밑으로 안 간다
  *          (HUD · 설정 · 기록 · 앨범 · 옷장 · 가게 둘 · 콘테스트 · 카페 · credits.html · cook.html — 11-23 점검의 11~15 px 자리) */
@@ -180,7 +180,7 @@ async function hits(browser) {
   for (const w of [320, 360, 412]) {
     await page.setViewportSize({ width: w, height: 740 }); await page.waitForTimeout(250);
     const r = await page.evaluate(() => {
-      document.getElementById('btn-album').hidden = false;   /* 첫 포스터 뒤의 아이콘 넷 (가장 좁은 때) */
+      document.getElementById('btn-album').hidden = false;   /* 첫 포스터 뒤의 아이콘 다섯 (가장 좁은 때) */
       const hit = e => { const q = e.getBoundingClientRect(), b = getComputedStyle(e, '::before'); let L = q.left, T = q.top, R = q.right, B = q.bottom;
         if (b.content !== 'none' && b.position === 'absolute') { L = Math.min(L, q.left + parseFloat(b.left || 0)); T = Math.min(T, q.top + parseFloat(b.top || 0)); R = Math.max(R, q.right - parseFloat(b.right || 0)); B = Math.max(B, q.bottom - parseFloat(b.bottom || 0)); }   /* inset 이 음수면 상자 밖으로 넓어진다 */
         return { id: e.id, L: L, T: Math.max(0, T), R: R, B: B, w: R - L, h: B - Math.max(0, T) }; };
@@ -195,8 +195,8 @@ async function hits(browser) {
       document.getElementById('btn-album').hidden = true;
       return { icons, st, cut, poster: { seen: [Math.round(pq.width), Math.round(pq.height)], hit: [Math.round(ph.w), Math.round(ph.h)] }, vw: innerWidth };
     });
-    const small = r.icons.filter(x => x.w < 43.5 || x.h < 43.5), lap = r.icons.some((x, i) => i && x.L < r.icons[i - 1].R - 0.5);
-    ok(r.icons.length === 4 && !small.length && !lap && r.icons.every(x => x.R <= r.vw + 0.5), w + ' px: 윗줄 아이콘 넷 누르는 곳 44 × 44 이상 · 서로 안 겹침 · 화면 안', r.icons.map(x => x.id + ' ' + Math.round(x.w) + 'x' + Math.round(x.h)));
+    const small = r.icons.filter(x => x.w < 43.5 || x.h < 43.5), lap = r.icons.some((x, i) => r.icons.some((y, j) => j > i && x.L < y.R - 0.5 && y.L < x.R - 0.5 && x.T < y.B - 0.5 && y.T < x.B - 0.5));   /* 12-11: 한 화면 배치에선 사진기가 띠 아래 따로 뜬다 (css) — DOM 차례 왼→오른 대신 두 상자씩 진짜 겹침을 본다 */
+    ok(r.icons.length === 5 && !small.length && !lap && r.icons.every(x => x.R <= r.vw + 0.5), w + ' px: 윗줄 아이콘 다섯 (사진 12-11) 누르는 곳 44 × 44 이상 · 서로 안 겹침 · 화면 안', r.icons.map(x => x.id + ' ' + Math.round(x.w) + 'x' + Math.round(x.h)));
     ok(r.st <= r.icons[0].L + 0.5 && !r.cut, w + ' px: 이름 · 등불 칸이 아이콘 묶음과 안 겹치고 네 글자 이름이 안 잘림', { st: r.st, left: r.icons[0].L, cut: r.cut });
     ok(r.poster.seen[0] === 38 && r.poster.hit[0] >= 44 && r.poster.hit[1] >= 44, w + ' px: 주말 콘테스트 포스터 — 보이는 판 38 · 누르는 곳 ' + r.poster.hit.join('x'), r.poster);
   }

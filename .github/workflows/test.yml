@@ -57,6 +57,7 @@ jobs:
       - run: node tools/test-meal.js
       - run: node tools/test-badges.js   # 12-11 배지 v0 장부 (js/badges.js)
       - run: node tools/test-talk.js   # 12-11 돌아와서 대화 v0 (js/talk.js)
+      - run: node tools/test-photo.js   # 12-11 사진 모드 v0 (js/photo.js)
       # 진동 도우미 (js/haptics.js, 11-15 5차): 켬/끔 · 정직한 supported() · 활성화 전 · 숨은 쪽 · 파이어폭스엔 안 부름 · 부엌 무늬. 노드만 쓴다
       - run: node tools/test-haptics.js
       - run: node tools/test-play-stickers.js
