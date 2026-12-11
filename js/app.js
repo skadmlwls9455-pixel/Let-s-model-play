@@ -8448,7 +8448,7 @@ var APP = (function () {
     posterSVG: posterSVG, receiptHTML: receiptHTML, inspectHTML: inspectHTML, openPoster: openPoster, openSettings: openSettings, openLook: openLook, openAlbum: openAlbum, openLog: openLog, dlgDemo: dlgDemo, goRoom: goRoom,
     importEvents: importEvents, exportJSON: exportJSON, importJSON: importJSON,
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
-    get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
+    get scene() { return scene; }, dayDiag: function () { return { giftWait: giftWait, logDay: logDay, today: todayKey(), busy: !!busy, tell: !!weekTellT, toast: ($('toast') || {}).className || '' }; },   /* 12-11: 스모크 Q 가 그날 선물 알림이 늦을 때 무엇이 막았는지 적는다 (읽기만) */ get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
     zoomCycle: zoomCycle,
     badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; },   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },

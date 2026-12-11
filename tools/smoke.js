@@ -5845,12 +5845,13 @@ async function scenarioWeek(browser) {
   var pd = await tab(c10);
   await ready(pd);
   var r10a = await rowsOf(pd);
-  await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); window.__hide = true; }, TUE);
+  var diag10 = await pd.evaluate(function (d) { window.__hide = true; sessionStorage.setItem('__q_day', d); window.__ppolTest.today = d; window.__toasts = []; var pre = APP.dayDiag ? APP.dayDiag() : null; window.__hide = false; document.dispatchEvent(new Event('visibilitychange')); var post = APP.dayDiag ? APP.dayDiag() : null; window.__hide = true; return { pre: pre, post: post, giftDay: APP.state.user.giftDay }; }, TUE);   /* 12-11: 막은 것을 실패 줄에 남기려고 그 순간의 상태도 읽는다 (읽기만) */
   var gave10 = await pd.waitForFunction(function (d) { return JSON.parse(localStorage.getItem('ppolppol_v2')).user.giftDay === d; }, TUE, { timeout: WAIT, polling: 100 }).then(function () { return true; }, function () { return false; });
   var hid10 = await dayToasts(pd);
   await pd.evaluate(function () { window.__hide = false; });
   var seen10 = await dayWait(pd), u10 = await disk(pd), r10b = await rowsOf(pd), t10a = await dayToasts(pd);
   console.log('   열어 둔 탭, 다음 날:', JSON.stringify({ rows: [r10a[3], r10b[3]], shells: u10.shells, days: u10.days, hidden: hid10.length, shown: t10a }));
+  if (hid10.length !== 1) console.log('   (12-11 진단) 돌아온 순간 알림이 없었다:', JSON.stringify(diag10), JSON.stringify(await pd.evaluate(function () { return window.__toasts.map(function (x) { return [x.t, x.hid]; }); })));
   ok(gave10 && u10.giftDay === TUE && u10.days.join() === [MON, TUE].join() && u10.shells === 23 && u10.seeds === 1 && r10a[3] === '씨앗 심기|0/1' && r10b.join() === r10a.join() && !/사흘/.test(r10b.join()) && hid10.length === 1 && seen10 && t10a.length === 1 && t10a[0].t === '오늘 선물: 조개 3 · 씨앗 1 (들어온 날 2일째)',
     '열어 둔 탭이 다음 날로 (날짜 훅 + 탭으로 돌아옴): 그날 선물 조개 3 · 씨앗 1 · 들어온 날 ' + u10.days.length + ' · 알림 «' + (t10a[0] && t10a[0].t) + '» 은 돌아온 그 순간 한 번 (다시 보여도 한 번) · 할 일 목록은 그대로 (들어온 날로 오르는 일 없음)');
   /* 그날 선물 알림은 떠 있는 다른 알림을 밀어내지 않는다 (F19): 다른 알림(씨앗 없음)이 뜬 채 그날 선물이 들어오면, 그 알림이 걷힌 뒤에 */
@@ -5869,6 +5870,7 @@ async function scenarioWeek(browser) {
   await pd2.evaluate(function () { window.__toasts = []; APP.dailyGift(); });
   await dayWait(pd);
   var u10c = await disk(pd), a10 = await dayToasts(pd), b10 = await dayToasts(pd2);
+  if (a10.length + b10.length !== 1) { var dg = function (pg) { return pg.evaluate(function () { return { d: APP.dayDiag ? APP.dayDiag() : null, gt: APP.state.user.giftTell || null, gd: APP.state.user.giftDay, hidden: document.hidden, intro: window.INTRO ? INTRO.phase : '', toasts: window.__toasts.map(function (x) { return [x.t, x.hid]; }) }; }); }; console.log('   (12-11 진단) 두 탭 알림:', JSON.stringify({ a: await dg(pd), b: await dg(pd2), sync: sync10 })); }
   ok(sync10 && u10c.shells === 29 && u10c.seeds === 2 && u10c.days.filter(function (d) { return d === THU; }).length === 1 && a10.length + b10.length === 1, '두 탭: 그날 선물은 둘 합쳐 한 번 (조개 26 → ' + u10c.shells + ' · 알림 ' + a10.length + ' + ' + b10.length + ')');
   await c10.close();
 
