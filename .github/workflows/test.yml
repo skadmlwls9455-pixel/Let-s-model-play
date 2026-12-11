@@ -88,6 +88,8 @@ jobs:
       - run: node tools/test-vista.js
       # 글자 크기 맞춤 (js/fs-snap.js): 작은 글 · 말풍선 크기가 어느 배율 (1 ~ 4) 에서도 목표 밑으로 안 감 (7차 넷째 바퀴 U)
       - run: node tools/test-fs-snap.js
+      # 12-11 기록 지키기 (js/keep-save.js): 브라우저에 한 번만 부탁 · 파이어폭스엔 안 부탁 · 아이폰 안내 한 줄 · 한 번만 뜨는 알림. 노드만 쓴다
+      - run: node tools/test-keep-save.js
       # 배포 묶음 (tools/export-site.js): 임시 폴더로 내보내서 게임 파일만 나가는지 (문서 · 스킬 · 도구 · 시험 · 서버 코드 없음), 쪽 · 스타일 · 스크립트 ·
       # 목록이 가리키는 파일이 다 실렸는지, 저장소 맨 위의 새 폴더가 '싣는다 / 안 싣는다' 로 정해졌는지. 노드만 쓴다
       - run: node tools/test-export.js
