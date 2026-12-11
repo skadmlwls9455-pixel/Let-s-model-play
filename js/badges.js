@@ -39,7 +39,7 @@ var BADGES = (function () {
     { id: 'my_look', no: 26, name: '내 모습', short: '내 모습', how: '처음 내 모습 바꾸기', family: 'play', tier: 'bronze', reward: { shells: 5 },
       fact: function (S, ext) { return { ok: !!ext.lookChanged }; } },
     { id: 'place_first', no: 27, name: '여기 어때?', short: '여기', how: '가구를 처음 옮겨 놓기', family: 'play', tier: 'bronze', reward: null,
-      fact: function (S) { var l = S.room && S.room.layout && typeof S.room.layout === 'object' ? S.room.layout : {}; return { ok: Object.keys(l).length >= 1 }; } },   /* 꾸미기는 조개 없음 (INTERIOR_MODE · §3.7) */
+      fact: function (S) { var l = S.room && S.room.layout && typeof S.room.layout === 'object' ? S.room.layout : {}; return { ok: Object.keys(l).filter(function (k) { return !(Array.isArray(l[k]) && l[k][4] === 'auto'); }).length >= 1 }; } },   /* 12-11: 계절 상자가 처음 놓아 준 자리 (다섯째 값 'auto') 는 사람이 옮긴 게 아니다 */   /* 꾸미기는 조개 없음 (INTERIOR_MODE · §3.7) */
     { id: 'place_10', no: 28, name: '내 손으로', short: '내 손으로', how: '내가 자리 잡아 준 물건 10개', family: 'play', tier: 'silver', reward: null, later: true,
       fact: function (S) { var l = S.room && S.room.layout && typeof S.room.layout === 'object' ? S.room.layout : {}; return { ok: Object.keys(l).length >= 10 }; } },
     { id: 'first_10', no: 32, name: '처음 가 본 곳 10곳', short: '열 곳', how: '문어가 처음 간 방이 10곳', family: 'octo', tier: 'hidden', reward: null,

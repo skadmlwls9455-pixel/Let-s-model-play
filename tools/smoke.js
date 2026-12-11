@@ -9069,6 +9069,96 @@ async function scenarioGuide(browser) {
   await ctx.close();
 }
 
+/* SB. 계절 상자 v0 (12-11 — js/season-box.js · docs/SEASON_BOX.md): 살림 시트 › 계절 상자 · 하루 하나 · 다락에 두기 · 되살리기 · 가구 모드 줄 */
+async function scenarioSeasonBox(browser) {
+  console.log('\n== SB. 계절 상자 v0');
+  var BORN = 1762600000000, bag = []; bag.ignored = [];
+  var rec = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 1, invites: 2, days: ['2026-11-20'], affinity: {}, visits: {}, state: 'idle' },
+    room: { lantern: 1, souvenirs: [], posterOrder: [] }, notes: {}, curiosityNotes: [], salon: { asks: [] }, user: { shells: 10, seeds: 1, days: ['2026-12-11'], giftDay: '2026-12-11' },
+    trips: [], settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, flipped: false, pixelFont: true, albumSeen: 0 } };
+  var ctx = await browser.newContext({ viewport: { width: 390, height: 780 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
+  await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var page = await ctx.newPage(); watchErrors(page, bag);
+  await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('__today', '2026-12-11'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); }" +
+    " window.__ppolTest = Object.assign(window.__ppolTest || {}, { today: localStorage.getItem('__today') });" +
+    " window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (t) new MutationObserver(function () { var s = (t.textContent || '').replace(/\\s+/g, ' ').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, subtree: true, characterData: true }); });" });
+  await routeWiki(page, 'ok');
+  var URL1 = 'file://' + ROOT + '/index.html?dev=0&intro=0';
+  async function boot() {
+    await page.goto(URL1);
+    await page.waitForFunction(function () { return window.APP && APP.scene && APP.sceneMode === '3d'; }, null, { timeout: 60000 });
+    await page.waitForSelector('#btn-go:not(.away)', { timeout: 60000 });
+    await page.waitForTimeout(400);
+  }
+  async function openBag() { await page.evaluate(function () { document.getElementById('btn-bag').click(); }); await page.waitForSelector('#bag-sheet[open]'); await page.waitForTimeout(250); }
+  async function closeBag() { await page.evaluate(function () { var d = document.getElementById('bag-sheet'); if (d && d.open) document.getElementById('bag-close').click(); }); await page.waitForTimeout(300); }
+  function now() {
+    return page.evaluate(function () {
+      var S = APP.state, b = S.user.seasonBox || {}, items = APP.scene.furnItems().map(function (x) { return x.id; });
+      var foot = function (id) { var f = APP.scene.furnFoot(id); return f ? { x: +f.x.toFixed(2), z: +f.z.toFixed(2), hw: f.hw, hd: f.hd, flat: f.flat } : null; };
+      var st = document.getElementById('bag-sb-st');
+      return { got: (b.got || []).map(function (g) { return g.id + '@' + g.on; }), day: b.day, out: Object.keys(b.out || {}).sort(), layout: Object.keys(S.room.layout || {}).filter(function (k) { return /^sb_/.test(k); }).sort(),
+        items: items, snow: foot('sb_snowman'), logs: foot('sb_logs'), sofa: foot('sofa'), crate: foot('crate'),
+        st: st ? st.textContent : null, open: !!document.getElementById('sb-open'), toasts: window.__toasts.slice(),
+        cb: [].map.call(document.querySelectorAll('.sb-list input[type=checkbox]'), function (c) { return c.id + ':' + (c.checked ? 1 : 0) + (c.disabled ? 'd' : ''); }),
+        saved: JSON.parse(localStorage.getItem('ppolppol_v2')).user.seasonBox };
+    });
+  }
+  function overlap(a, b) { return !!a && !!b && Math.abs(a.x - b.x) < a.hw + b.hw - 1e-3 && Math.abs(a.z - b.z) < a.hd + b.hd - 1e-3; }
+
+  await boot();
+  await openBag();
+  var a = await page.evaluate(function () { var h = document.getElementById('bag-sb-h'), o = document.getElementById('sb-open'), r = o ? o.getBoundingClientRect() : null; return { h: h && h.textContent, intro: (document.getElementById('bag-sb-intro') || {}).textContent, st: (document.getElementById('bag-sb-st') || {}).textContent, btn: o && o.textContent, bh: r ? r.height : 0, dot: document.getElementById('btn-bag').classList.contains('has-gift') }; });
+  console.log('   처음: ' + JSON.stringify(a));
+  ok(a.h === '계절 상자' && /계속 네 거야/.test(a.intro || '') && a.st === '오늘 하나 꺼낼 수 있어.' && a.btn === '상자 열기' && a.bh >= 44, "살림 시트 › 계절 상자: 소개 · '오늘 하나 꺼낼 수 있어.' · [상자 열기] 44px 이상");
+  ok(!a.dot, '꺼낼 게 있어도 살림 꼬리표에 금빛 점은 없다 (알림 · 재촉 없음)');
+
+  await page.click('#sb-open'); await page.waitForTimeout(500);
+  var b = await now();
+  console.log('   첫 상자: ' + JSON.stringify(b));
+  ok(b.got.join() === 'sb_snowman@2026-12-11' && b.day === '2026-12-11' && b.out.join() === 'sb_snowman' && b.layout.join() === 'sb_snowman', '첫 가구 눈사람 인형: 저장 (got · day · out · 자리)');
+  ok(b.toasts.indexOf('눈사람 인형을 꺼내서 다락에 뒀어.') >= 0, "토스트 '눈사람 인형을 꺼내서 다락에 뒀어.'");
+  ok(b.items.indexOf('sb_snowman') >= 0 && !!b.snow && !overlap(b.snow, b.sofa) && !overlap(b.snow, b.crate), '다락에 놓였다 (가구 줄에 있고 소파 · 상자와 안 겹친다) ' + JSON.stringify(b.snow));
+  ok(!b.open && b.st === '오늘 몫은 꺼냈어. 다음 것은 내일 꺼낼 수 있어.' && b.cb.join() === 'sb-sb_snowman:1', '같은 날엔 [상자 열기] 없음 · 체크 칸 하나 (켜짐)');
+  var fx = await page.evaluate(function () { return document.activeElement && document.activeElement.id; });
+  ok(fx === 'sb-sb_snowman', '포커스는 새 가구의 체크 칸으로 (' + fx + ')');
+  ok(await page.evaluate(function () { return APP.sbOpen() === null; }), '같은 날 두 번째 꺼내기는 아무것도 안 한다');
+
+  await page.click('#sb-sb_snowman'); await page.waitForTimeout(300);
+  var c = await now();
+  ok(c.items.indexOf('sb_snowman') < 0 && c.out.length === 0 && c.got.length === 1 && c.layout.join() === 'sb_snowman', '체크를 끄면 상자로 (다락에서 사라지고 · 가진 건 그대로 · 자리값도 남는다)');
+  await page.click('#sb-sb_snowman'); await page.waitForTimeout(300);
+  var d = await now();
+  ok(d.items.indexOf('sb_snowman') >= 0 && d.snow && d.snow.x === b.snow.x && d.snow.z === b.snow.z, '다시 켜면 아까 자리에 (' + JSON.stringify(d.snow) + ')');
+  await closeBag();
+
+  await page.evaluate(function () { localStorage.setItem('__today', '2026-12-12'); });
+  await boot();
+  var e = await now();
+  ok(e.items.indexOf('sb_snowman') >= 0 && e.snow && e.snow.x === b.snow.x && e.snow.z === b.snow.z, '새로 열어도 다락에 그 자리 그대로');
+  await openBag();
+  var e2 = await now();
+  ok(e2.open && e2.st === '오늘 하나 꺼낼 수 있어.', '다음 날엔 다시 하나 꺼낼 수 있다');
+  await page.click('#sb-open'); await page.waitForTimeout(500);
+  var f = await now();
+  console.log('   둘째 날: ' + JSON.stringify({ got: f.got, logs: f.logs, cb: f.cb }));
+  ok(f.got.join() === 'sb_snowman@2026-12-11,sb_logs@2026-12-12' && f.items.indexOf('sb_logs') >= 0 && !overlap(f.logs, f.snow) && !overlap(f.logs, f.sofa) && !overlap(f.logs, f.crate), '둘째 날: 장작 바구니 · 다른 가구와 안 겹치게 놓였다');
+  await closeBag();
+
+  /* 가구 모드: 계절 가구도 다른 가구처럼 줄에 (그림 · 이름은 읽어 주기로) — 저장하면 옮긴 자리를 적는다 */
+  await page.click('#btn-furn'); await page.waitForTimeout(600);
+  var g = await page.evaluate(function () { return [].map.call(document.querySelectorAll('#furn-items .furn-tile'), function (t) { return t.getAttribute('aria-label') + (t.querySelector('svg') ? '' : '(글자)'); }); });
+  ok(g.indexOf('눈사람 인형') >= 0 && g.indexOf('장작 바구니') >= 0, '가구 모드 줄: 그림 칸 ' + g.join(' · '));
+  await page.click('#furn-items .furn-tile[aria-label="눈사람 인형"]'); await page.waitForTimeout(200);
+  var rot = await page.evaluate(function () { return APP.scene.furnRotate(); });
+  await page.click('#furn-ok'); await page.waitForTimeout(400);
+  var h = await page.evaluate(function () { return (APP.state.room.layout || {}).sb_snowman; });
+  ok(!rot || (Array.isArray(h) && h[2] !== 0 && h.length === 4), '가구 모드에서 돌리고 저장하면 그 자리를 적는다 · 처음 놓아 준 표시(auto)는 빠진다 ('  + JSON.stringify(h) + ')');
+
+  await ctx.close();
+  reportErrors(bag, 'SB');
+}
+
 /* [12-B] 배지 v0 (12-11): 옛 기록에서 한꺼번에 찾기 → 토스트 한 줄 · 살림 시트 배지 칸 (받은 것만) · 조개 받기 (한 번) · 문어 기록 자세히 · 새 배지 · 새로고침 */
 async function scenarioBadges(browser) {
   console.log('\n== BDG. 배지 v0');
@@ -9177,7 +9267,8 @@ async function scenarioBadges(browser) {
 
       ['BDG', function () { return scenarioBadges(browser); }],
       ['PH', function () { return scenarioPhoto(browser); }],   /* PH = 12-11 사진 모드 v0 (테두리 · 비율 · 셔터 · 사진첩 · 되돌리기) */
-      ['GD', function () { return scenarioGuide(browser); }],   /* GD = 12-11 윤슬 안내 v0 (첫 누름 비춤 · 탭 · Esc · 그만 볼래 · 설정 › 안내 · 둘러보기 · 한 번 묻기) */
+      ['GD', function () { return scenarioGuide(browser); }],
+      ['SB', function () { return scenarioSeasonBox(browser); }],   /* SB = 12-11 계절 상자 v0 (하루 하나 · 다락에 두기 · 되살리기 · 가구 모드 줄) */   /* GD = 12-11 윤슬 안내 v0 (첫 누름 비춤 · 탭 · Esc · 그만 볼래 · 설정 › 안내 · 둘러보기 · 한 번 묻기) */
       ['TLK', function () { return scenarioTalk(browser); }],   /* TLK = 12-11 돌아와서 대화 v0 (칩 · 사실 대답 · S.talk · 그만) */   /* BDG = 12-11 배지 v0 (옛 기록 · 살림 시트 칸 · 받기 · 새 배지) */
       ['CAM', function () { return scenarioTurn(browser); }]];   /* CAM = 11-15 돌려 보기 (두 손가락 360° · 벽 자르기) — SMOKE_ONLY=CAM */
     for (var sc of all) {   /* 한 시나리오가 터져도 (부하 큰 기계의 시간 초과 등) 뒤 시나리오는 돈다 — 터진 것은 실패 하나로 센다 */
