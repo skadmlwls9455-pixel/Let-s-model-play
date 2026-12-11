@@ -120,7 +120,8 @@ section('5 글', function () {
   check(B.tookLine('눈사람 인형', 'out') === '눈사람 인형을 꺼내서 다락에 뒀어.', '꺼냄 + 다락 (을)');
   check(B.tookLine('호박 걸상', 'box') === '호박 걸상을 꺼냈어.', '2D: 꺼내기만');
   check(B.tookLine('낙엽 깔개', 'full').indexOf('낙엽 깔개를 꺼냈어. ') === 0 && B.tookLine('낙엽 깔개', 'full').indexOf('빈자리가 없어서') > 0, '빈 칸이 없으면 상자에 (를)');
-  check(B.tookLine('도토리 쿠션', 'out', function (w, p) { return w + '[' + p + ']'; }).indexOf('도토리 쿠션[을]') === 0, '앱 조사 함수를 쓴다');
+  check(B.tookLine('도토리 쿠션', 'out', function (w, p) { return '[' + p + ']'; }).indexOf('도토리 쿠션[을]') === 0, '앱 조사 함수를 쓴다 (앱의 giftJosa 처럼 조사만 돌려준다)');
+  check(B.tookLine('눈사람 인형', 'out', function (w, p) { return p === '을' ? '을' : p; }) === '눈사람 인형을 꺼내서 다락에 뒀어.', '조사만 주는 함수여도 이름이 빠지지 않는다 (12-11 스모크 SB)');
   check(B.TEXT.intro.indexOf('계속 네 거야') > 0, '꺼낸 건 계속 남는다고 말한다');
 });
 

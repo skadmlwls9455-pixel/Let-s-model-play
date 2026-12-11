@@ -101,7 +101,7 @@ var SEASON_BOX = (function () {
   }
   function sceneList(S) { return view(S).map(function (x) { return { id: x.id, out: x.out }; }); }   /* 장면에 넘길 것 (js/scene3d.js seasonFurn) */
   function tookLine(name, placed, jf) {
-    var j = typeof jf === 'function' ? jf(name, '을') : josa(name, '을');
+    var j = typeof jf === 'function' ? String(name || '') + jf(name, '을') : josa(name, '을');   /* 앱의 giftJosa 는 조사만 돌려준다 (이름은 여기서 붙인다 — 12-11 스모크 SB: '을 꺼내서…' 로 이름이 빠졌다) */
     return placed === 'out' ? j + ' 꺼내서 다락에 뒀어.' : placed === 'full' ? j + ' 꺼냈어. ' + TEXT.noSpot : j + ' 꺼냈어.';
   }
 
