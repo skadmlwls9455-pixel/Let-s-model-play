@@ -7,6 +7,7 @@ var core = require('../_lib/core.js');
 
 module.exports = async function award(req, res) {
   if (req.method && req.method !== 'GET') return core.send(res, 405, { ok: false, error: 'method' });
+  if (core.overLimit(req, 'award')) return core.send(res, 429, { ok: false, error: 'slow_down' });   /* 12-11: 클라이언트는 다음에 다시 묻는다 */
   var q = core.query(req), runId = String(core.one(q.runId) || ''), week = String(core.one(q.week) || '');
   if (!/^[0-9a-f]{12}$/.test(runId) || !core.isWeek(week)) return core.send(res, 400, { ok: false, error: 'bad_query' });
   try {

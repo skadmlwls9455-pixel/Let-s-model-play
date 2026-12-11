@@ -208,6 +208,27 @@ function query(req) {
   return q;
 }
 function one(v) { return Array.isArray(v) ? v[0] : v; }
+/* ───────── 남용 막기 (12-11 · rel-05) ─────────
+ *   주소(IP)마다 1분에 몇 번까지. 인스턴스 메모리라 인스턴스가 여럿이면 그만큼 느슨하다 (api/room.js 와 같은 방식 — 스크립트 하나가 저장소 사용량을 태우는 것만 막는다).
+ *   x-forwarded-for 가 없으면 (로컬 · 시험) 세지 않는다 — Vercel 은 늘 붙인다. 시계는 core.now (시험이 넘길 수 있게). */
+var LIMITS = { seed: 30, submit: 12, award: 20, top: 60 };
+var hits = new Map();
+function clientIp(req) { var h = req && req.headers ? req.headers['x-forwarded-for'] : null; return h ? String(Array.isArray(h) ? h[0] : h).split(',')[0].trim() : ''; }
+function overLimit(req, name) {
+  var ip = clientIp(req), cap = LIMITS[name];
+  if (!ip || !cap) return false;
+  var k = name + '|' + ip + '|' + Math.floor(now() / 60000), n = (hits.get(k) || 0) + 1;
+  if (hits.size > 5000) hits.clear();
+  hits.set(k, n);
+  return n > cap;
+}
+function resetLimits() { hits.clear(); }
+/* 브라우저에서 부른 POST 는 이 사이트에서만 (Origin 이 있고 host 와 다르면 거절 · Origin 이 없으면 브라우저 밖이라 통과 — 서명 검증이 따로 있다) */
+function foreignOrigin(req) {
+  var o = req && req.headers ? req.headers.origin : null, host = req && req.headers ? String(req.headers.host || '') : '';
+  if (!o || !host) return false;
+  try { return new URL(o).host !== host; } catch (e) { return true; }
+}
 async function readJson(req, limit) {
   limit = limit || 1024 * 1024;
   var b = req.body;
@@ -233,5 +254,6 @@ module.exports = {
   b64u: b64u, unb64u: unb64u, signToken: signToken, readToken: readToken, runIdOf: runIdOf,
   weekKey: weekKey, isWeek: isWeek, isEventWeek: isEventWeek, sanitizeNick: sanitizeNick,
   verDir: verDir, encodePath: encodePath, decodePath: decodePath, weekPrefix: weekPrefix, idPath: idPath, board: board, weekClosed: weekClosed,
-  memoryStore: memoryStore, blobStore: blobStore, send: send, query: query, one: one, readJson: readJson
+  memoryStore: memoryStore, blobStore: blobStore, send: send, query: query, one: one, readJson: readJson,
+  LIMITS: LIMITS, overLimit: overLimit, resetLimits: resetLimits, foreignOrigin: foreignOrigin
 };
