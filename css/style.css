@@ -1463,7 +1463,7 @@ html.intro-reveal .stick { transition: opacity var(--t-ui) var(--ease-enter); tr
 /* 12-11 돌아와서 대화: 큰 단추 바로 위 칩 줄 (크기 같음 · 미리 골라진 쪽 없음 · 누르는 곳 44px). 한 화면 배치에선 단추 묶음과 같이 오른쪽 아래 */
 .talk-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin: 0 0 8px; }
 .talk-chips[hidden] { display: none; }
-.talk-chips .talk-chip { flex: 0 0 auto; min-width: 72px; min-height: 44px; }
+.talk-chips .talk-chip, :root[data-font="pixel"] .talk-chips .talk-chip { flex: 0 0 auto; min-width: 72px; min-height: 44px; }   /* 픽셀 글꼴의 .btn.sm (36px) 보다 앞서게 — 누르는 칸은 44px */
 .talk-chips .talk-chip::before { display: none; }
 :root[data-layout="one"] .talk-chips { margin: 0; pointer-events: auto; max-width: calc(100vw - 108px); }
 
