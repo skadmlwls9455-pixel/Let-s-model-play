@@ -195,7 +195,7 @@ async function hits(browser) {
       document.getElementById('btn-album').hidden = true;
       return { icons, st, cut, poster: { seen: [Math.round(pq.width), Math.round(pq.height)], hit: [Math.round(ph.w), Math.round(ph.h)] }, vw: innerWidth };
     });
-    const small = r.icons.filter(x => x.w < 43.5 || x.h < 43.5), lap = r.icons.some((x, i) => i && x.L < r.icons[i - 1].R - 0.5);
+    const small = r.icons.filter(x => x.w < 43.5 || x.h < 43.5), lap = r.icons.some((x, i) => r.icons.some((y, j) => j > i && x.L < y.R - 0.5 && y.L < x.R - 0.5 && x.T < y.B - 0.5 && y.T < x.B - 0.5));   /* 12-11: 한 화면 배치에선 사진기가 띠 아래 따로 뜬다 (css) — DOM 차례 왼→오른 대신 두 상자씩 진짜 겹침을 본다 */
     ok(r.icons.length === 5 && !small.length && !lap && r.icons.every(x => x.R <= r.vw + 0.5), w + ' px: 윗줄 아이콘 다섯 (사진 12-11) 누르는 곳 44 × 44 이상 · 서로 안 겹침 · 화면 안', r.icons.map(x => x.id + ' ' + Math.round(x.w) + 'x' + Math.round(x.h)));
     ok(r.st <= r.icons[0].L + 0.5 && !r.cut, w + ' px: 이름 · 등불 칸이 아이콘 묶음과 안 겹치고 네 글자 이름이 안 잘림', { st: r.st, left: r.icons[0].L, cut: r.cut });
     ok(r.poster.seen[0] === 38 && r.poster.hit[0] >= 44 && r.poster.hit[1] >= 44, w + ' px: 주말 콘테스트 포스터 — 보이는 판 38 · 누르는 곳 ' + r.poster.hit.join('x'), r.poster);
