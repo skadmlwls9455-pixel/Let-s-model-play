@@ -2299,9 +2299,12 @@ async function scenarioFirst(browser) {
     await pg.waitForFunction(function () { return window.__fs.length >= 160; }, null, { timeout: 30000 }).catch(function () {});
     var g = await pg.evaluate(function () { return { log: window.__fs, row: [].map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent; }).join(' | ') }; });
     var shut = (g.log.filter(function (x) { return !x.open; })[0] || { t: 0 }).t; g.log.forEach(function (x) { x.t -= shut; });   /* 이름 창이 닫힌 때부터 (첫 3 초는 장면을 세우느라 바빠 누름 자체가 늦다) */
-    var first = g.log.filter(function (x) { return x.bub; })[0], both = g.log.filter(function (x) { return x.bub && x.toast; }).length, toastAt = (g.log.filter(function (x) { return x.toast; })[0] || {}).t;
+    var first = g.log.filter(function (x) { return x.bub; })[0], over = g.log.filter(function (x) { return x.bub && x.toast && first && x.bub === first.bub; }), both = over.length, toastAt = (g.log.filter(function (x) { return x.toast; })[0] || {}).t;
+    /* 12-11: 겹침은 첫 인사 말풍선과만 센다 — 배지 v0 의 '안녕, 이름' 알림은 토스트와 '오!' 말풍선이 일부러 같이 뜬다 (알아봤다는 몸짓 · ACHIEVEMENTS §7.3). 배지 알림은 선물 알림 · 다른 말풍선이 걷힌 뒤 3 초에야 오니
+       표본 끝 (느린 CI 에선 8 초를 넘긴다) 에 그 짝이 걸려 '겹침' 으로 셌다 (FM 12-11 · 겹친 표본 4 · 6). 무엇과 겹쳤는지는 실패 줄에 남긴다 */
+    var otherBub = g.log.filter(function (x) { return x.bub && x.toast && first && x.bub !== first.bub; }).map(function (x) { return x.bub; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     ok(first && first.bub === '안녕, 나는 뚜루야.' && first.t <= 1000, '11-18 ' + tag + ' 이름 짓고 ' + (first && first.t) + ' ms 에 문어 말풍선 «' + (first && first.bub) + '»');
-    ok(both === 0 && toastAt != null, '11-18 ' + tag + ' 첫날 선물 알림은 말풍선이 내려간 뒤 (' + toastAt + ' ms · 겹친 표본 ' + both + ')');
+    ok(both === 0 && toastAt != null, '11-18 ' + tag + ' 첫날 선물 알림은 말풍선이 내려간 뒤 (' + toastAt + ' ms · 겹친 표본 ' + both + (both ? ' 첫 겹침 ' + over[0].t + ' ms' : '') + (otherBub.length ? ' · 다른 말풍선과 알림이 같이 뜬 것: ' + otherBub.join(' / ') : '') + ')');
     ok(/안녕, 나는 뚜루야\. 비 오는 다락방에 온 걸 환영해\./.test(g.row), '11-18 ' + tag + ' 기록 행은 온 문장 그대로');
     return first;
   }
