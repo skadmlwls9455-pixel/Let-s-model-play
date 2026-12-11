@@ -33,6 +33,8 @@ function same(d, score, ticks) { return !!d && d.score === score && d.ticks === 
 
 module.exports = async function submit(req, res) {
   if (req.method !== 'POST') return bad(res, 405, 'method');
+  if (core.foreignOrigin(req)) return bad(res, 403, 'origin');   /* 12-11: 다른 사이트의 페이지가 대신 올리지 못하게 */
+  if (core.overLimit(req, 'submit')) return bad(res, 429, 'slow_down');   /* 12-11: 클라이언트는 429 를 '다시 보내기' 로 둔다 */
   var key = core.secret();
   if (!key) return bad(res, 503, 'not_configured');
   var body = await core.readJson(req).catch(function () { return null; });
