@@ -2261,6 +2261,16 @@ var APP = (function () {
   }
   /* 열었을 때 running 이 남아 있으면 즉시 귀가 (§3-6) → 실제로 한 일의 종류 ('out' | 'home' | 'empty') 또는 false.
      복구 한 줄도 그대로: 나갔다 왔으면 '다녀왔어', 집에만 있었으면 '집에 있었어', 빈 차례뿐이면 말하지 않는다 */
+  /* 12-11: 복구 한 줄 ('네가 없는 동안 …') — 그날 · 그 문어 · 그 뒤 새 차례가 없는 동안 renderLog 가 오늘 칸 끝에 다시 짓는다 */
+  var backNote = null;
+  function backNoteRow(today) {
+    var n = backNote;
+    if (!n || n.day !== today || n.born !== (S.octopus.born || 0)) return null;
+    if (S.trips.some(function (t) { return (t.startedAt || 0) > n.at; })) return null;
+    var first = !n.shown; n.shown = true;   /* 처음 그릴 때만 등장 움직임 */
+    return n.kind === 'out' ? logRow('귀가', '네가 없는 동안 다녀왔어', 'c-teal', first, 'idle')   /* 11-15 (주인 C6 b): 예전 calm */
+      : logRow('집', '네가 없는 동안 집에 있었어', 'c-amber', first, 'idle');
+  }
   function resumeRunning() {
     var run = S.trips.filter(function (t) { return t.status === 'running'; });
     if (!run.length) return Promise.resolve(false);
@@ -2274,10 +2284,9 @@ var APP = (function () {
       }).then(function () { commitTrip(trip); });
     });
     return chain.then(function () {
-      renderLog();
       var kind = run.some(function (t) { return t.kind === 'out'; }) ? 'out' : run.some(function (t) { return t.kind === 'home'; }) ? 'home' : 'empty';
-      if (kind === 'out') appendLogRow(ensureTodaySection(), logRow('귀가', '네가 없는 동안 다녀왔어', 'c-teal', true, 'idle'));   /* 11-15 (주인 C6 b): 예전 calm */
-      else if (kind === 'home') appendLogRow(ensureTodaySection(), logRow('집', '네가 없는 동안 집에 있었어', 'c-amber', true, 'idle'));
+      backNote = kind === 'empty' ? null : { kind: kind, day: todayKey(), born: S.octopus.born || 0, at: Date.now() };
+      renderLog();   /* 12-11: 복구 한 줄은 backNote 로 renderLog 가 짓는다 — 예전엔 그린 뒤 덧붙여서, 곧이어 다른 탭 저장 (배지) 을 받아 다시 그리면 사라졌다 (스모크 Z 5-12) */
       return kind;
     });
   }
@@ -2584,6 +2593,7 @@ var APP = (function () {
   var logDay = null;
   function renderLog() {
     var log = $('log'); if (!log) return;
+    if (window.__logTrace) window.__logTrace.push(String(new Error().stack || '').split('\n').slice(2, 6).map(function (x) { return x.trim().replace(/\(.*\//, '('); }).join(' < '));   /* 12-11: 스모크 Z 진단 — 시험이 켤 때만, 누가 기록 줄을 다시 그렸나 */
     log.innerHTML = '';
     var today = todayKey();
     /* 다른 길(다른 탭 저장 · 산책이 끝날 때 밀린 다시 그리기 · 복구 · 불러오기)로 그리다 자정을 넘겼으면 인사 · 어제 메모부터 새 날로 — 안 그러면 logDay 만 넘어가
@@ -2593,6 +2603,7 @@ var APP = (function () {
     var sec = h('div', { class: 'lday', 'data-day': today });
     greetRows().forEach(function (g) { sec.appendChild(g); });
     dayRows(tripsOn(today), asksOn(today), mealsOn(today)).forEach(function (r) { sec.appendChild(r); });   /* 11-18: 식탁 행도 (먹은 기록만 — 연출 중인 식사는 지금 박자까지) */   /* 미용실 물음 행도 (연출 중인 물음은 지금 박자까지 — 두 번 그리지 않는다) */
+    var bn = backNoteRow(today); if (bn) sec.appendChild(bn);
     log.appendChild(sec);
     if (!log.querySelector('.lrow')) log.appendChild(h('div', { class: 'lempty', text: S.octopus.name ? "아직 아무 데도 안 갔어. '" + (STR.goButton || '산책 갈래?') + "'를 눌러 봐." : '문어 이름부터 지어 주자.' }));
     logStick = true; scrollLog();
@@ -8727,7 +8738,7 @@ var APP = (function () {
     posterSVG: posterSVG, receiptHTML: receiptHTML, inspectHTML: inspectHTML, openPoster: openPoster, openSettings: openSettings, openLook: openLook, openAlbum: openAlbum, openLog: openLog, dlgDemo: dlgDemo, goRoom: goRoom,
     importEvents: importEvents, exportJSON: exportJSON, importJSON: importJSON,
     oct: oct, walkTo: walkTo, octState: octState, anchors: ANCHORS, placeholders: PH, commitTrip: commitTrip,
-    get scene() { return scene; }, get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
+    get scene() { return scene; }, dayDiag: function () { return { giftWait: giftWait, logDay: logDay, today: todayKey(), busy: !!busy, tell: !!weekTellT, toast: ($('toast') || {}).className || '' }; },   /* 12-11: 스모크 Q 가 그날 선물 알림이 늦을 때 무엇이 막았는지 적는다 (읽기만) */ get sceneMode() { return sceneMode; }, earnFromPlay: earnFromPlay, dailyGift: dailyGift, setOctColor: setOctColor, setPlayerPart: setPlayerPart, playerParts: playerParts, setPalette: setPalette, weatherFor: weatherFor, itemsFor: itemsFor,
     zoomCycle: zoomCycle,
     badgeCheck: badgeCheck, badgeTick: badgeTick, badgeClaim: badgeClaim, badgeOpen: function (id) { badgeOpen = id || null; }, talkTick: talkTick, talkPick: talkPick, talkEnd: talkEnd, talkNow: function () { return talkOn ? { trip: talkOn.trip.id, round: talkOn.round, wait: talkOn.wait } : null; }, photoOpen: photoOpen, photoClose: photoClose, photoShoot: photoShoot, photoAct: photoAct, photoNow: function () { return { on: photoOn, ratio: photoRatio, n: photoList.length, just: !!photoJustOne, mem: !!(photoStore && photoStore.mem) }; }, photoRefresh: photoRefresh,   /* 12-11 돌아와서 대화 v0 — 시험 · 도구 */   /* 12-11 배지 v0 — 시험 · 도구 */   /* 12-10: [크게 보기] 한 번 (1× → 1.41× → 2× → 1×) — 설정의 단추 · 시험 · 도구 */
     portraitFor: portraitFor, say: say, get portraitCache() { return Object.keys(PORT.cache); },
