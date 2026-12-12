@@ -597,16 +597,23 @@ function rectOf(page, sel) { return page.evaluate(function (sel) { var e = docum
         flips = quick('pl'); back = quick('cam');
         for (f = 2; f < R.length; f++) for (var k = 0; k < 2; k++) acc = Math.max(acc, Math.abs((R[f].pan[k] - R[f - 1].pan[k]) / (R[f].dt * 60) - (R[f - 1].pan[k] - R[f - 2].pan[k]) / (R[f - 1].dt * 60)));   /* 속도 (아트px / 60분의 1 초) 의 프레임 사이 변화 — 버벅인 프레임도 같은 잣대 */
         for (f = n + 1; f < R.length; f++) stopStep = Math.max(stopStep, Math.abs(R[f].cam[0] - R[f - 1].cam[0]), Math.abs(R[f].cam[1] - R[f - 1].cam[1]));
-        out[name] = { flips: flips, back: back, acc: +acc.toFixed(2), stop: +stopStep.toFixed(2), run: run, rest: R[R.length - 1].mode };
+        var lo = [9, 9], hi = [-9, -9];
+        for (var w = 0; w < n; w++) for (var kw = 0; kw < 2; kw++) { lo[kw] = Math.min(lo[kw], R[w].pl[kw]); hi[kw] = Math.max(hi[kw], R[w].pl[kw]); }
+        out[name] = { flips: flips, back: back, acc: +acc.toFixed(2), stop: +stopStep.toFixed(2), run: run, rest: R[R.length - 1].mode, spread: [Math.round(hi[0] - lo[0]), Math.round(hi[1] - lo[1])] };
       }
       await trial('yard', function () { sc.debugPlayerAt(6 * K, 6 * K); sc.wideFocus(); }, function () { return { x: 0, y: -1 }; }, 150, function (f) { return f % 9 === 4 ? 0.1 : 1 / 60; });
       await trial('village', function () { sc.debugPlayerAt(25 * K, 25 * K); sc.wideFocus(); }, function (f) { return f % 60 < 30 ? { x: 0.7, y: -0.7 } : { x: -0.7, y: -0.7 }; }, 180);
       await pump(APP.goRoom('attic')); sc.debugSim(0.05, 20);
       await trial('attic', function () { sc.debugPlayerAt(2.6, -0.6); }, function (f) { return f < 55 ? { x: -1, y: 0 } : { x: 1, y: 0 }; }, 110);   /* 11-24 (갈래 P · 걸음 1.5 배): 가구에 안 닿는 줄에서 잰다 — 예전 길 (80 프레임씩 비스듬히) 은 빨라진 걸음으로 상자 모서리와 뒷벽에 닿아, 미끄러지기 시작할 때 · 벗어날 때의 진짜 방향 틀기가 떨림으로 세어졌다 (3 번). 카메라는 그때도 0 번 */
+      sc.zoomStep(6); sc.debugSim(0.05, 10);   /* 12-12: 2× — 아트px 한 칸이 절반이라 같은 뛰기에 프레임당 픽셀이 두 배 (뛸 때 화면 흔들림이 가장 크던 자리) */
+      await trial('yardZoom', function () { sc.debugPlayerAt(6 * K, 6 * K); sc.wideFocus(); }, function () { return { x: 0, y: -1 }; }, 150, function (f) { return f % 2 ? 1 / 30 : 1 / 60; });
+      sc.zoomStep(0); sc.debugSim(0.05, 10);
       return out;
     });
     ['yard', 'village', 'attic'].forEach(function (k) { var v = sh[k], lim = k === 'village' ? 8 : 2;   /* 마을은 0.5 s 마다 방향을 튼다 (여섯 번) — 틀 때 한 번씩까지 (고치기 전 같은 길 100 번 남짓) */
       ok(v && v.flips <= lim && v.back <= 2 && v.acc <= 1.5 && v.stop <= 2 && v.rest === '', 'L12 ' + k + ' 뛰기: 캐릭터 화면 떨림 ' + (v && v.flips) + ' 번 (≤ ' + lim + ' — 예전 수십 번) · 땅 떨림 ' + (v && v.back) + ' 번 (≤ 2) · 카메라 가속 최대 ' + (v && v.acc) + ' 아트px/프레임² (≤ 1.5) · 서고 나서 한 프레임 ' + (v && v.stop) + ' 아트px (≤ 2) · 쉬면 멈춤 ' + JSON.stringify(v)); });
+    var vz = sh.yardZoom;
+    ok(vz && vz.flips <= 2 && vz.back <= 2 && vz.acc <= 1.5 && vz.stop <= 2 && vz.rest === '', 'L12 yardZoom (2× · 30 fps) 뛰기: 캐릭터 화면 떨림 ' + (vz && vz.flips) + ' 번 (≤ 2) · 땅 떨림 ' + (vz && vz.back) + ' 번 (≤ 2) · 카메라 가속 최대 ' + (vz && vz.acc) + ' 아트px/프레임² (≤ 1.5) · 서고 나서 한 프레임 ' + (vz && vz.stop) + ' 아트px (≤ 2) · 쉬면 멈춤 ' + JSON.stringify(vz));   /* 12-12: 아트px 한 칸이 절반인 2× · 30 fps — 프레임당 픽셀이 가장 큰 자리 (캐릭터가 화면에서 움직인 폭은 함께 적는다) */
     ok(sh.yard.run && sh.village.run, 'L12 시험이 실제로 뛰었다 (스틱 0.6 s 넘게)');
     await o.ctx.close();
     /* ── L13 (7차 다섯째 바퀴 갈래 W · 갈래 V 알림) 숲길 · 광장 집 문을 누르면 서는 자리까지 걸어가 들어간다 ──
