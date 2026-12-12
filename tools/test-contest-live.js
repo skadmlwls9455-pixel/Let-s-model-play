@@ -544,6 +544,92 @@ async function main() {
   if (SHOTS) await shot(page, '7-result-412-2625');
   await real.close();
 
+  /* ── I. 공연장 안의 진짜 쇼 (12-12 주인 제보) ─────────────────────────────────────────────────────
+     "콘테스트에서 캐릭터 조종을 안 막아둬서 내 캐가 움직이다가 조작 당하면 걍 자유 상태로 풀려나."
+     "콘테스트도 바로 상이 오는 게 아니라 나갔다가 한 1분 쯤 후에 갑자기 순간이동해서 다시 대회장에서 상 받는 구 구경하고"
+     A 쇼 동안 조종이 잠긴다 (playerLocked · playerInputAllowed false · #stick 숨김 · 스틱 · 방향키 입력이 안 들어간다)
+     B 쇼 중에 [밖으로] → 공연장을 나간다 · 쇼가 끊긴다 (띠 · 팻말 없음 · 잠금 풀림) · 결과 한 줄 (등수 · 조개)
+     C 나간 뒤 8 초 동안 단상으로 끌려가지 않는다 (예전엔 30~40 초 뒤 단상 → '갑자기 순간이동')
+     D 끝까지 보면 그대로: 결과 카드 · 팻말 셋 · 잠금 풀림 */
+  console.log('I 공연장 쇼 · 조종 잠금 · 쇼 중에 나가기');
+  async function sim(p, ms) {   /* 화면을 그리지 않고 프레임만 민다 (debugSim 뒤에는 화면 고리가 서 있어 걷기가 실제 시간으로 안 돈다) */
+    var end = Date.now() + ms;
+    while (Date.now() < end) { await p.evaluate(function () { try { APP.scene.debugSim(0.05, 2); } catch (e) { /* 준비 전 */ } }); await p.waitForTimeout(16); }
+  }
+  function hallSt(p) {
+    return p.evaluate(function () {
+      var sc = APP.scene, q = sc.player(), stick = document.getElementById('stick');
+      return { room: sc.inRoom ? sc.inRoom() : null, at: q.at, input: q.input, allowed: sc.playerInputAllowed ? sc.playerInputAllowed() : null,
+        locked: sc.playerLocked ? sc.playerLocked() : null, live: APP.contestLive, card: !!document.getElementById('ct-wcard'),
+        hud: document.querySelectorAll('.ct-whud').length, plac: document.querySelectorAll('.ct-wplac').length,
+        stickHidden: stick ? !!stick.hidden : null, liveClass: document.documentElement.classList.contains('contest-live') };
+    });
+  }
+  async function hallUntil(p, fn, ms) {   /* 조건이 설 때까지 프레임을 밀면서 기다린다 */
+    var end = Date.now() + (ms || 20000);
+    while (Date.now() < end) { if (await p.evaluate(fn)) return true; await sim(p, 150); }
+    return false;
+  }
+  async function hall() {   /* 마을 → 공연장 (문 앞으로 옮긴 뒤 들어간다 — 마을을 걸어가는 길은 test-village-live 몫) */
+    var c = await context(browser, SAT), pg = await c.newPage(), errs = [];
+    pg.on('pageerror', function (e) { errs.push(e.message); });
+    await pg.goto('file://' + path.join(ROOT, 'index.html') + '?intro=0');
+    if (await pg.$('#name-dialog[open]')) { await pg.fill('#name-in', '뚜루'); await pg.click('#name-form button[type=submit]'); await pg.waitForSelector('#name-dialog[open]', { state: 'hidden' }); }
+    await pg.waitForFunction(function () { return window.APP && APP.scene && document.documentElement.classList.contains('booted'); }, null, { timeout: 40000 });
+    await pg.waitForTimeout(1200);
+    await pg.evaluate(function () { APP.goRoom('yard'); }); await sim(pg, 4000);
+    await pg.evaluate(function () {   /* 공연장 문 앞으로 바로 옮긴다 (마을을 걸어가는 길은 test-village-live 몫) */
+      var D = VILLAGE.DOORS.filter(function (d) { return d.key === 'inHall'; })[0], S = Math.SQRT1_2;
+      APP.scene.debugPlayerAt((D.stand[0] + D.stand[1]) * S, (D.stand[0] - D.stand[1]) * S);
+    });
+    await sim(pg, 800);
+    await pg.evaluate(function () { window.__enter = null; APP.scene.enterRoom('hall').then(function (r) { window.__enter = r; }); });
+    await sim(pg, 6000);
+    await pg.evaluate(function () { APP.contestStageTap(); }); await sim(pg, 2500);   /* 무대 톡 → 참가 카드 */
+    return { c: c, p: pg, errs: errs };
+  }
+  var H = await hall(), hp = H.p;
+  check((await hallSt(hp)).room === 'hall' && (await hallSt(hp)).card, '공연장 안 · 무대를 톡하면 참가 카드');
+  await hp.click('#ct-w-go');
+  check(await hallUntil(hp, function () { return !!APP.contestLive; }, 8000), '쇼가 시작된다');
+  await sim(hp, 600);
+  s0 = await hallSt(hp);
+  check(s0.locked === true && s0.allowed === false, '쇼 동안 playerLocked · playerInputAllowed false (' + s0.locked + ' · ' + s0.allowed + ')');
+  check(s0.stickHidden === true, '스틱이 숨는다 (#stick hidden)');
+  check(s0.hud === 1 && s0.liveClass === true, '쇼 띠 한 줄 · html.contest-live');
+  r = await hp.evaluate(function () { APP.scene.setPlayerInput({ x: -1, y: 0 }); return APP.scene.player().input; });
+  check(r === null, '스틱을 밀어도 입력이 안 들어간다 — ' + JSON.stringify(r));
+  await hp.keyboard.down('ArrowLeft'); await sim(hp, 900);
+  s0 = await hallSt(hp); await hp.keyboard.up('ArrowLeft');
+  check(s0.input === null && Math.abs(s0.at[0]) <= 1.15 && s0.at[2] >= -2.7 && s0.at[2] <= 2.0, '방향키를 누르고 있어도 입력이 안 들어가고 쇼 길 밖으로 안 끌려간다 (자리 ' + s0.at.join(',') + ')');
+  await hp.evaluate(function () {
+    window.__ts = []; var t = document.getElementById('toast');
+    new MutationObserver(function () { if (t.classList.contains('show')) window.__ts.push(t.textContent); }).observe(t, { attributes: true, attributeFilter: ['class'] });
+    var b = document.getElementById('btn-room-exit'); if (b) b.click();
+  });
+  var out = await hallUntil(hp, function () { return !APP.scene.inRoom(); }, 8000);
+  var s3 = await hallSt(hp); await sim(hp, 1200);
+  var ts = await hp.evaluate(function () { return window.__ts; });
+  check(out && s3.room === null, '쇼 중에 [밖으로] → 공연장을 나간다 (예전엔 쇼 걷기가 끊겨 못 나갔다)');
+  check(!s3.live && s3.hud === 0 && s3.plac === 0, '나가면 쇼가 끊긴다 (콘테스트 상태 · 띠 · 팻말 없음)');
+  check(s3.locked === false && s3.allowed === true && s3.stickHidden === false, '잠금이 풀린다 (다시 걸을 수 있다 · 스틱 보임)');
+  check(ts.some(function (t) { return /콘테스트 \d등 · 조개 \d/.test(t); }), '나가도 결과는 바로 한 줄로 — ' + JSON.stringify(ts.slice(0, 2)));
+  var keep = (await hallSt(hp)).at, moved = 0;
+  for (var hI = 0; hI < 16; hI++) { await sim(hp, 500); s0 = await hallSt(hp); if (Math.hypot(s0.at[0] - keep[0], s0.at[2] - keep[2]) > 0.5) { moved++; keep = s0.at; } if (s0.live || s0.card) moved++; }
+  s0 = await hallSt(hp);
+  check(moved === 0 && !s0.live && !s0.card, '나간 뒤 8 초 동안 단상으로 끌려가지 않는다');
+  check(H.errs.length === 0, '오류 없음 (쇼 중에 나가기): ' + H.errs.slice(0, 2).join(' | '));
+  await H.c.close();
+  var H2 = await hall(), h2 = H2.p;
+  await h2.click('#ct-w-go');
+  await hallUntil(h2, function () { return !!APP.contestLive; }, 8000);
+  await h2.evaluate(function () { APP.contestLiveSkip(); });   /* 쇼를 넘긴다 (끝까지 보는 길과 같은 ctLiveEnd 를 지난다 — 느린 기계에서 35 초 쇼를 기다리지 않게) */
+  var done = await hallUntil(h2, function () { return !!document.getElementById('ct-wcard') && !APP.contestLive; }, 20000);
+  s0 = await hallSt(h2);
+  check(done && s0.card && s0.locked === false && s0.allowed === true && s0.hud === 0 && s0.plac === 3, '쇼가 끝나면 (넘기면) 결과 카드 · 팻말 셋 · 잠금 풀림 (' + s0.card + ' · ' + s0.plac + ' · ' + s0.locked + ')');
+  check(H2.errs.length === 0, '오류 없음 (끝까지): ' + H2.errs.slice(0, 2).join(' | '));
+  await H2.c.close();
+
   await browser.close();
   console.log('\n' + (failures ? 'FAILED ' + failures + ' / ' : 'ok ') + (passes + failures) + ' checks');
   process.exit(failures ? 1 : 0);

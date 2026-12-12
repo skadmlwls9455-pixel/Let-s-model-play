@@ -531,6 +531,57 @@ function box(p) {
     ok((await story(p)).hidden, '자동화 브라우저는 ?story=1 없이는 예전 그대로 (타이틀 → 이름 짓기)');
     await p.context().close();
   } catch (e) { fail++; console.log('  FAIL (예외) ' + (e && e.stack || e)); }
+  /* ── 4. 문어에게 말 걸러 가는 걸음 (12-12 주인 제보) ───────────────────────────────────────────
+     "소금이한테 말 걸려고 하는데 얘 누르면 갑자기 집 앞까지 질주해버리는 버그가 있음."
+     먼 데서 문어 단추를 누르면 먼저 곁까지 걸어간다 — 그 걸음이 혼자 걷기 규칙 (길이 4 m 넘으면 뛴다) 을 써서
+     5.6 m/s 로 달려갔다. 사람에게 가는 걸음은 걷는 걸음이어야 한다 (가게 · 문 · 무대 단추는 그대로 뛴다) */
+  console.log('4. 문어에게 가는 걸음 — 걷는다');
+  try {
+    var wctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR' });
+    await wctx.addInitScript(function () { window.__ppolTest = { today: '2026-12-12' }; window.__ppolAwakeMs = 0; window.__ppolLook = { hour: 14 }; });
+    var wp = await wctx.newPage(), werrs = [];
+    wp.on('pageerror', function (e) { werrs.push(e.message); });
+    await wp.goto(URL + '?intro=0');
+    if (await wp.$('#name-dialog[open]')) { await wp.fill('#name-in', '뚜루'); await wp.click('#name-form button[type=submit]'); await wp.waitForSelector('#name-dialog[open]', { state: 'hidden' }); }
+    await wp.waitForFunction(function () { return window.APP && APP.scene && document.documentElement.classList.contains('booted'); }, null, { timeout: 40000 });
+    await wp.waitForTimeout(1200);
+    var sim = async function (ms) { var end = Date.now() + ms; while (Date.now() < end) { await wp.evaluate(function () { try { APP.scene.debugSim(0.05, 2); } catch (e) {} }); await wp.waitForTimeout(16); } };
+    await wp.evaluate(function () { APP.goRoom('yard'); }); await sim(5000);
+    await wp.evaluate(function () { APP.goPlace && APP.goPlace('village'); }); await sim(4000);
+    ok(await wp.evaluate(function () { return !!(APP.scene.wide && APP.scene.wide().on); }), '넓은 마을이 켜져 있다');
+    var walkTo = async function (btn, from) {   /* from = [s, t] 에 세우고 누른다 · 0.2 초마다 자리를 재서 평균 속도 */
+      await wp.evaluate(function (a) { APP.scene.debugPlayerAt((a[0] + a[1]) * Math.SQRT1_2, (a[0] - a[1]) * Math.SQRT1_2); }, from);
+      await wp.evaluate(function () { APP.scene.debugSim(0.05, 6); });
+      var a0 = await wp.evaluate(function () { return APP.scene.player().at; });
+      await wp.evaluate(function (id) { var b = document.getElementById(id); b._vilGo = false; b.click(); }, btn);
+      var t = 0, moved = 0, prev = a0, s = null, guard = 0;
+      while (guard++ < 400) {
+        await wp.evaluate(function () { APP.scene.debugSim(0.05, 4); });   /* 0.2 초 */
+        t += 0.2;
+        s = await wp.evaluate(function () { var q = APP.scene.player(), b = document.getElementById('npc-box'); return { at: q.at, walking: !!q.walking, talk: b && !b.hidden ? b.dataset.npc : null }; });
+        moved += Math.hypot(s.at[0] - prev[0], s.at[2] - prev[2]); prev = s.at;
+        if (!s.walking) break;
+      }
+      await wp.evaluate(function () { APP.scene.debugSim(0.05, 8); });
+      return { from: a0, to: s.at, talk: s.talk, m: Math.hypot(s.at[0] - a0[0], s.at[2] - a0[2]), simS: t, speed: t > 0.2 ? moved / t : 0 };
+    };
+    var spot = await wp.evaluate(function () { var s = VILLAGE.spot('btn-npc-sleep-2'); return { stand: s.stand }; });
+    var a = await walkTo('btn-npc-sleep-2', [42, 0]);
+    ok(a.m > 4, '소금 (광장에서) — 먼 데서 눌러 먼저 걸어간다 (' + a.m.toFixed(2) + ' m)');
+    ok(a.speed <= 3.2, '소금에게 가는 걸음은 걷는다 — 평균 ' + a.speed.toFixed(2) + ' m/s (≤ 3.2 · 예전엔 5.6 질주)');
+    ok(a.talk === 'sleep-2' && Math.hypot((a.to[0] + a.to[2]) * Math.SQRT1_2 - spot.stand[0], (a.to[0] - a.to[2]) * Math.SQRT1_2 - spot.stand[1]) <= 0.5, '소금 앞 서는 자리에 서서 말이 걸린다 (' + a.talk + ')');
+    await wp.evaluate(function () { var n = document.getElementById('npc-next'); if (n) n.click(); var m = document.getElementById('npc-next'); if (m) m.click(); });
+    await sim(300);
+    var b2 = await walkTo('btn-npc-clothes', [20.6, 0]);
+    ok(b2.speed <= 3.2 && b2.talk === 'clothes', '가게 문어에게 가는 걸음도 걷는다 — 평균 ' + b2.speed.toFixed(2) + ' m/s · 말 ' + b2.talk);
+    await wp.evaluate(function () { var n = document.getElementById('npc-next'); if (n) n.click(); var m = document.getElementById('npc-next'); if (m) m.click(); });
+    await sim(300);
+    var c3 = await walkTo('btn-npc-sleep-2', spot.stand);
+    ok(Math.hypot(c3.to[0] - c3.from[0], c3.to[2] - c3.from[2]) < 0.05 && c3.talk === 'sleep-2', '서는 자리에서 누르면 그 자리에서 말한다 (걷지 않는다)');
+    ok(werrs.length === 0, '오류 없음 (걸음): ' + werrs.slice(0, 2).join(' | '));
+    await wctx.close();
+  } catch (e) { fail++; console.log('  FAIL (예외: 걸음) ' + (e && e.stack || e)); }
+
   await browser.close();
   console.log('test-npc-live: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

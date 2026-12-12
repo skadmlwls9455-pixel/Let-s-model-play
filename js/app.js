@@ -6289,6 +6289,7 @@ var APP = (function () {
   }
   function goOutside() {   /* → Promise<boolean> */
     if (!scene || typeof scene.leaveRoom !== 'function' || insideJob) return Promise.resolve(false);
+    if (typeof ctLiveCancel === 'function') ctLiveCancel('leave');   /* 12-12: 콘테스트 쇼 중에 '밖으로' — 쇼를 먼저 끊어야 걷기가 안 끊긴다 */
     var job = insideJob = Promise.resolve(scene.leaveRoom()).then(function (r) { if (insideJob === job) insideJob = null; syncRoomUI(); return !!(r && r.ok); }, function (e) { console.warn('[app] goOutside', e); if (insideJob === job) insideJob = null; return false; });
     return job;
   }
@@ -8344,7 +8345,7 @@ var APP = (function () {
     var st = ctStageInfo(), host = ctHost(); if (!st || !host) { ctResultCard(e); ctTold(); return; }
     ctCardClear(); ctPlacClear();
     var L = ctL = { stage: 'start', n: 0, skip: false, done: false, entry: e }, live = function () { return ctL === L && !L.skip; };
-    ctSceneKey = null; ctSceneCall('stageDress', true);
+    ctSceneKey = null; ctSceneCall('stageDress', true); ctLock(true);   /* 12-12 (주인: "콘테스트에서 캐릭터 조종을 안 막아둬서 … 조작 당하면 자유 상태로 풀려나"): 쇼동안 스틱 · 방향키 · 탭 잠금 */
     var hud = h('div', { class: 'ct-whud', 'data-npc-avoid': '' }, [h('span', { class: 'ct-rule', text: CT.TEXT.rule }), ctWBtn('ct-w-skip', CT.TEXT.skip, '', function () { ctLiveEnd(L); })]);
     host.appendChild(hud); ctDock(hud); ctHudMark();
     ctSayAs(CT_JUDGES[0], 'contest.start');
@@ -8369,11 +8370,30 @@ var APP = (function () {
   function ctLiveEnd(L) {   /* 쇼 끝 (다 봤거나 넘겼거나): 단상 · 팻말 · 결과 카드 */
     if (!L || ctL !== L) return;
     L.skip = true; L.done = true; ctL = null;
+    ctLock(false);
     var st = ctStageInfo(), host = ctHost(); if (host) { delete host.dataset.stage; delete host.dataset.n; }
     if (st) ctPodiumPlace(st, L.entry, true);   /* 경쟁자는 무대 끝에서 단상으로 (쉬는 줄로 돌아가지 않는다) */
     ctResultCard(L.entry); ctSceneKey = null; ctTold();
     ctStepDown();   /* 결과 카드가 떠 있어도 공연장의 단추가 보이게: 단상에서 대기 자리로 내려온다 */
     var l = $('ct-w-line'); if (l) { try { l.focus({ preventScroll: true }); } catch (e) { l.focus(); } }
+  }
+  function ctLock(on) {   /* 쇼 동안 내 캐릭터 조종 잠금 (장면의 playerLock — 없으면 아무것도 안 한다: 2D · 옛 장면) */
+    if (!scene || typeof scene.playerLock !== 'function') return false;
+    try { return !!scene.playerLock(!!on); } catch (e) { console.warn('[contest] playerLock', e); return false; }
+  }
+  function ctLiveCancel(why) {   /* 쇼 도중에 나가려 했거나 방을 옮겼다: 시상 콜백 · 타이머를 끊고 (순간이동 없이) 결과 카드만 보여 준다.
+       예전엔 쇼가 그대로 돌아서, 공연장을 나가려 해도 걷기가 끊겨 못 나갔고 30~40 초 뒤 단상으로 순간이동해 시상을 다시 보여 줬다 (주인 제보 '1분 쯤 후에 갑자기 순간이동') */
+    var L = ctL; if (!L) return false;
+    L.skip = true; L.done = true; ctL = null;
+    ctLock(false);
+    var host = ctHost(); if (host) { delete host.dataset.stage; delete host.dataset.n; }
+    ctCardClear(); ctPlacClear(); ctSceneKey = null;
+    if (L.entry) {   /* 나가려 했어도 결과 (등수 · 조개) 는 바로 알린다 */
+      if (why === 'leave' || why === 'room') { ctTold(); toast(CT.logLine(L.entry, true)); }   /* 방을 떠나면 카드는 방과 함께 사라진다 — 한 줄로 */
+      else { ctResultCard(L.entry); ctTold(); }
+    }
+    if (why !== 'leave') ctSceneSync(true);
+    return true;
   }
   function ctStepDown() {   /* 12-11: 쇼가 끝나면 내 캐릭터가 단상에서 대기 자리로 내려오고 화면도 그쪽으로 돌아온다.
        화면이 단상에 머물면 공연장의 무대 · 결과판 · 밖으로 단추가 다 화면 밖이라 결과 카드를 닫을 때까지 숨는다 (마지막 점검: '쇼 뒤 무대 · 게시판 단추가 나갈 때까지 숨음') */
@@ -8392,7 +8412,8 @@ var APP = (function () {
     ['btn-in-hall', 'btn-plaza-stage'].forEach(function (id) { var b = $(id); if (b) b.addEventListener('click', function () { if (ctHallMode()) { ctGoHall(); return; } if (id === 'btn-plaza-stage') ctStageTap(); }); });   /* 리드 결정: 공연장 문은 F 가 묶는다 */
     var rk = $('btn-hall-rack'); if (rk) rk.addEventListener('click', function () { openLook(); });
     var bd = $('btn-hall-board'); if (bd) bd.addEventListener('click', function () { var e = ctEntry(); if (e && ctLiveOk()) ctResultCard(e); else openContest(); });
-    document.addEventListener('ppol:room', function () { ctCardClear(); ctPlacClear(); if (ctL) { ctL.skip = true; ctL = null; ctTold(); } ctSceneKey = null; setTimeout(function () { ctSceneSync(true); }, 0); setTimeout(function () { ctSceneKey = null; ctSceneSync(true); }, 700); });   /* N 이 방을 바꿀 때 마을 문어를 다시 세우므로 한 번 더 */
+    document.addEventListener('ppol:room', function () { ctLiveCancel('room'); ctCardClear(); ctPlacClear(); ctTold(); ctSceneKey = null; setTimeout(function () { ctSceneSync(true); }, 0); setTimeout(function () { ctSceneKey = null; ctSceneSync(true); }, 700); });   /* N 이 방을 바꿀 때 마을 문어를 다시 세우므로 한 번 더 */
+    document.addEventListener('ppol:room-leaving', function () { ctLiveCancel('leave'); });   /* 12-12: 쇼 중에 문 쪽으로 걷기 시작하면 쇼를 먼저 끊는다 (안 그러면 걷기가 끊겨 나가지도 못하고 40 초 뒤 단상으로 끌려간다) */
     setInterval(function () { if (!document.hidden && !ctL) ctSceneSync(false); }, 1000);   /* 광장에 들어섬 · 날이 바뀜 · 다른 탭이 나감 */
     setTimeout(function () { ctSceneSync(true); }, 0);
   }
