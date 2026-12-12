@@ -447,6 +447,7 @@ var APP = (function () {
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
     if (window.SEASON_BOX) SEASON_BOX.normalize(s);   /* 12-11 계절 상자: S.user.seasonBox (추가만 하는 줄 · 모르는 가구 id 는 그대로 — js/season-box.js) */
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
+    if (window.FRIENDSHIP) FRIENDSHIP.normalize(s);   /* 12-12 이웃과의 사이 v0: S.user.story.friends (제자리에서 채운다 · 모르는 칸은 그대로 — js/friendship.js) */
     if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
     return s;
   }
@@ -5277,7 +5278,7 @@ var APP = (function () {
     if (!r || !r.id) return 0; var u = userState(); if (u.earned.indexOf(r.id) >= 0) return 0;
     var n = clamp(2 + Math.floor((r.score | 0) / 150), 2, 8);
     u.earned.push(r.id); if (u.earned.length > 50) u.earned.splice(0, u.earned.length - 50);
-    u.shells += n; save(); renderBagChip(); if (!(o && o.quiet)) toast('조개 ' + n + '개 · 이제 ' + u.shells + '개'); questMark('run');
+    u.shells += n; save(); renderBagChip(); if (!(o && o.quiet)) toast('조개 ' + n + '개 · 이제 ' + u.shells + '개'); questMark('run'); friendMark('run');
     return n;
   }
   function dailyGift() {   /* 그날 처음 열었을 때 한 번. 11-12 (검증 F19): 선물은 바로, 알림 줄은 볼 수 있을 때 (weekTell — 입장 연출 밑에 깔리거나 다른 알림을 밀어내지 않게, 새로고침해도 이어서) */
@@ -5436,7 +5437,7 @@ var APP = (function () {
     if (!g) { if (u.seeds < 1) { toast('씨앗이 없어. 들어온 날 선물이나 주간 선물로 생겨'); return; } u.seeds--; var rng = mkRng(B ? B.hashSeed('seed', dk, i, u.days.length, u.seeds) : Date.now()); u.garden[i] = { color: DYES[Math.floor(rng() * DYES.length)][0], water: 0, wateredDay: '' }; toast('씨앗을 심었어'); questMark('plant'); }
     else if (v.w >= 2) { u.dyes[g.color] = (u.dyes[g.color] | 0) + 1; u.garden[i] = null; toast(v.name ? v.name + ' 염료 1개를 얻었어' : '꽃을 거뒀어'); questMark('harvest'); }
     else if (g.wateredDay === dk) { toast('오늘은 물을 줬어. 내일 또 줄 수 있어'); return; }
-    else { g.water = v.w + 1; g.wateredDay = dk; toast(g.water >= 2 ? '꽃이 피었어' : '물을 줬어'); questMark('water'); }
+    else { g.water = v.w + 1; g.wateredDay = dk; toast(g.water >= 2 ? '꽃이 피었어' : '물을 줬어'); questMark('water'); friendMark('water'); }
     save(); renderBag(); applyGarden();
   }
   function wornOf(cat) { var c = S.settings && S.settings.player; return (isObj(c) && typeof c[cat] === 'string' && c[cat]) || (cat === 'outfit' ? 'dress' : null); }   /* 지금 입은 것 (옷은 기본 원피스) */
@@ -5617,6 +5618,7 @@ var APP = (function () {
     frag.appendChild(h('p', { class: 'bag-line' }, [shellAmt(u.shells), h('span', { text: ' · 씨앗 ' + u.seeds })]));
     frag.appendChild(h('p', { class: 'set-note', id: 'bag-earn', text: (gardenHere() ? '조개는 달리기 · 선물에서.' : '조개는 바닷가 · 달리기 · 선물에서.') + (u.days.length <= 2 ? ' 쉬어도 잃는 건 없어.' : '') }));
     renderWeek(frag);
+    friendSection(frag);   /* 12-12 이웃과의 사이 v0 (아래 [12-F]) — 이번 주 할 일 바로 아래 */
     /* 12-01 (P0-11): 3D 엔 밭이 마당에만 있어 '텃밭' 소제목째 뺀다 — 씨앗이 있는데 열린 칸에 심은 게 없을 때만 어디로 가는지 한 줄. 2D 폴백은 소제목 + 밭 단추 그대로 */
     if (gardenHere()) frag.appendChild(h('h3', { text: '텃밭' }));
     else if (u.seeds > 0 && u.garden.slice(0, gardenOpen()).every(function (g) { return !g; })) frag.appendChild(h('p', { class: 'set-note', id: 'bag-plant', text: '씨앗은 마당 밭에 심어.' }));
@@ -6488,6 +6490,7 @@ var APP = (function () {
     if (!window.SHOP || !S.octopus.name) return false; var u = shopU(), dk = todayKey(), r = SHOP.pick(u.beach, i, dk);
     if (!r.ok) { beachSync(true); return false; }
     u.beach = r.beach; u.shells += 1; shopMineAdd({ t: 'pick', i: i, day: dk, d: 1 }); save(); renderBagChip(); beachSync(true);
+    friendMark('beach');
     toast('조개 1개를 주웠어'); return true;
   }
   function beachTap(i) {   /* 조개 단추: 멀리서 눌렀으면 먼저 걸어가고 (바깥 갈래의 beachShellNear · beachShellGo — 있을 때만), 닿으면 줍는다 */
@@ -7727,6 +7730,8 @@ var APP = (function () {
     }
     npcMarkSet(run.ln.id, false);
     run.res(!!done);
+    /* 12-12: 칸이 올라 이어 말할 줄이 있으면 다 읽은 뒤에 한 마디 더 (그 사이 다른 말이 왔으면 그쪽이 이긴다 — npcRun 이 접는다) */
+    if (done && run.up && run.up.length) { var up = run.up; setTimeout(function () { friendSpeak(run.ln.id, 'friend.seed', up); }, 300); }
   }
   /* 계약 C7: APP.npcSay(id, key, vars) → Promise<boolean> (줄을 끝까지 봤으면 true · 접혔거나 보일 수 없으면 false). 갈래는 차례로 돈다 (같은 줄이 연달아 안 나오게 — 난수 없음) */
   var npcGateSt = { visit: {}, day: '', daySaid: {} };   /* 12-01 P0-6: 직원 말 줄이기 (NPC.gate) — 방에 들고 나면 visit 을 비운다 */
@@ -7740,13 +7745,17 @@ var APP = (function () {
     if (npcGateSt.day + '|' + Object.keys(npcGateSt.daySaid || {}).join(',') !== before) { sv.daySaid = { day: npcGateSt.day, said: Object.assign({}, npcGateSt.daySaid) }; save(); }
     return true;
   }
+  /* 문어 한 줄을 띄운다 (12-12: 대본 줄 · 이웃의 새 말 모두 이 길로 — up = 이 줄을 다 읽은 뒤에 이어 말할 풍선들) */
+  function npcRun(ln, up) {
+    npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
+    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now(), up: up || null }; npcMarkSet(ln.id, true); npcShow(); npcLook(npcNow); });
+  }
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
     if (typeof NPCR.gate === 'function' && !npcGatePass(id, key)) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
-    npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
-    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now() }; npcMarkSet(id, true); npcShow(); npcLook(npcNow); });
+    return npcRun(ln, friendTalk(id));   /* 12-12: 말을 걸면 사이 +1 (하루 한 번). 칸이 오르면 그 줄을 이어 말한다 */
   }
   /* 11-24 (다섯째 바퀴 · 주인 "문어 npc들은 안 보이고 창으로만 뜨는데"): 말하는 문어가 화면에 보이게.
      · npcWhere(id): 장면이 그 문어를 지금 보이는 장소에 그려 두었으면 그 자리 (scene.npcWhere — [7-N] 장면 블록). 공연장의 심사 문어는 judge0..2 (콘테스트 갈래의 순서 clothes · goods · cafe).
@@ -8548,6 +8557,253 @@ var APP = (function () {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', badgeInit); else badgeInit();
 
+  /* ───────────────────────── [12-F] 이웃과의 사이 v0 (12-12 · js/friendship.js · docs/FRIENDSHIP.md) ─────────────────────────
+     · 무엇을 세나: 말 걸기 (그 이웃에게, 하루 한 번 +1) · 선물 (하루 한 번, 무엇을 주었나로 +1~+4) · 오늘의 부탁 답례 (+2).
+       사이는 다섯 칸 (낯섦 → 인사하는 사이 → 아는 사이 → 단짝 → 오랜 이웃). 마음이 아니라 한 일만 센다.
+     · 칸이 오르면 그 이웃이 바이블의 '친밀도 씨앗' 줄을 말하고 (아는 사이 · 단짝), 아는 사이 · 오랜 이웃에 편지가 온다.
+       편지는 이웃 수첩 안의 편지함에 쌓인다 (읽으면 표시).
+     · 오늘의 부탁: 하루에 이웃 하나가 제 일 하나를 부탁한다 (지금 할 수 있는 일만 — 달리기 · 물 주기 · 조개 줍기 · 편지 읽기 · 말 걸기 · 선물).
+       들어주면 사이 +2 · 조개 2 를 [받기] 로 받는다 (받을 것이 생기면 살림 시트 이웃 칸에 한 줄).
+     · 보기: 살림 시트 › 이웃 (요약 + [이웃 수첩] → #friend-sheet). 말 걸기는 마을에서 그 이웃을 눌러 (npcSay 가 부른다).
+     · 저장: S.user.story.friends — 채우는 것은 js/friendship.js, 이 칸은 그리고 부르기만 한다.
+     · v0 에서 안 하는 것: 씨앗 3 (고리 — 다른 이웃의 장면 · 겉모습까지 바뀌는 물결), 사이에 따른 문어 표정 · 소품 변화, 두 탭 합치기. */
+  var FS = window.FRIENDSHIP || null, frOpen = null, frGift = null, frLetter = null;
+  function frDay() { return todayKey(); }
+  /* 선물 칸에 필요한 가진 것 (조개 · 씨앗 · 염료 · 식탁 요리 · 기념품) */
+  function frInv() {
+    var u = userState(), t = mealTable(), names = {}, souv = [];
+    DYES.forEach(function (d) { names[d[0]] = d[1]; });
+    (ownedSouvenirs() || []).forEach(function (id) { var d = W && W.souvenirs && W.souvenirs[id]; souv.push({ id: id, name: d ? d.name : id }); });
+    return {
+      shells: u.shells | 0, seeds: u.seeds | 0, dyes: isObj(u.dyes) ? u.dyes : {}, dyeNames: names,
+      dish: t ? { id: t.id, name: MEALR && MEALR.dishName ? MEALR.dishName(t.recipe) : '요리' } : null,
+      souvenirs: souv
+    };
+  }
+  /* 지금 할 수 있는 일 (오늘의 부탁을 고를 때 — 할 수 없는 부탁은 내주지 않는다) */
+  function frCan() {
+    var u = userState(), dk = frDay(), inv = frInv();
+    var water = false;
+    if (Array.isArray(u.garden)) { var n = gardenOpen(); for (var i = 0; i < n; i++) { var g = u.garden[i]; if (g && (g.water | 0) < 2 && g.wateredDay !== dk) { water = true; break; } } }
+    return {
+      talk: true,
+      gift: (inv.seeds > 0 || inv.shells >= 3 || inv.dish || inv.souvenirs.length > 0 || Object.keys(inv.dyes).some(function (c) { return (inv.dyes[c] | 0) > 0; })),
+      run: true,
+      water: water,
+      beach: sceneMode === '3d',
+      read: !!(FS && FS.unreadAll(S) > 0)
+    };
+  }
+  function frFav() { return FS ? FS.fav(S, frDay(), frCan()) : null; }
+  function frBagRefresh() { var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
+  function frFriendRefresh() { var fs = $('friend-sheet'); if (fs && fs.open) renderFriend(); }
+  function frFavorToast(f) { if (f) toast(f.name + '의 부탁을 들어줬어 · 이웃 수첩에서 받아'); }
+  function frLetterToast(rows) {
+    if (!rows || !rows.length) return;
+    var one = rows[0], nm = FS.nameOf(one.id);
+    toast(nm + '에게서 편지가 왔어 · 살림 › 이웃');
+  }
+  /* 말 걸기 (npcSay 가 부른다) → 이어 말할 씨앗 줄이 있으면 그 풍선들 */
+  function friendTalk(id) {
+    if (!FS || trial || !S.octopus.name) return null;
+    var r = FS.talk(S, id, frDay());
+    if (!r || r.already) return null;
+    save(); frBagRefresh();
+    frLetterToast(r.letters); frFavorToast(r.favor);
+    return r.line ? r.line.slice() : null;
+  }
+  /* 한 일을 오늘 장부에 (달리기 · 물 주기 · 조개 줍기 · 편지 읽기). 부탁이 끝났으면 알린다 */
+  function friendMark(act) {
+    if (!FS || trial) return null;
+    var m = FS.mark(S, act, frDay());
+    if (!m) return null;
+    save();
+    if (m.favors) { frFavorToast(m.favors); frBagRefresh(); }
+    return m.favors;
+  }
+  /* 그 이웃이 한 줄 말한다 (선물 반응 · 씨앗 줄). 열린 창 위에 — 대사창과 같은 길 (npcRun) */
+  function friendSpeak(id, key, bubbles, up) {
+    if (!NPCR || sceneMode !== '3d' || !$('npc-box') || !bubbles || !bubbles.length) return false;
+    var who = NPCR.who(id); if (!who) return false;
+    var ln = { id: id, key: key, name: who.name, tag: NPCR.tag(id), by: 'script', n: 0, bubbles: bubbles.slice() };
+    var p = npcRun(ln, up && up.length ? up.slice() : null);
+    if (p && typeof p.catch === 'function') p.catch(function () { /* 접혀도 그만 */ });
+    return true;
+  }
+  /* 선물하기 — 가진 것을 빼고 장부에 적는다. r = 장부 결과 | null (못 하면 null) */
+  function frGive(id, kind, info) {
+    if (!FS || !S.octopus.name) return null;
+    var u = userState(), it = info || {}, c = it.color;
+    /* 가진 것을 먼저 보고 (없으면 장부에도 안 적는다) */
+    if (kind === 'seed' && (u.seeds | 0) < 1) return null;
+    if (kind === 'dye' && (!isObj(u.dyes) || (u.dyes[c] | 0) < 1)) return null;
+    if (kind === 'shell' && (u.shells | 0) < 3) return null;
+    if (kind === 'dish' && !mealTable()) return null;
+    var r = FS.gift(S, id, kind, it, frDay());
+    if (!r.ok) { toast(kind === 'souvenir' && r.why === 'shown' ? '이 기념품은 이미 보여 줬어' : r.why === 'day' ? '선물은 하루에 한 번이야' : '그건 선물할 수 없어'); return null; }
+    if (kind === 'seed') u.seeds -= 1;
+    else if (kind === 'dye') u.dyes[c] = (u.dyes[c] | 0) - 1;
+    else if (kind === 'shell') u.shells -= 3;
+    else if (kind === 'dish') { u.table = null; try { mealRefresh(); } catch (e) { console.warn('[app] mealRefresh', e); } }
+    save(); renderBagChip(); frBagRefresh(); frFriendRefresh();
+    toast(FS.nameOf(id) + '에게 ' + (r.what || '선물') + ' · 사이 +' + r.added);
+    friendSpeak(id, 'friend.gift', r.giftLine, r.line);
+    frLetterToast(r.letters); frFavorToast(r.favor);
+    return r;
+  }
+  /* 부탁의 답례 받기 */
+  function frClaim() {
+    if (!FS) return null;
+    var r = FS.claim(S, frDay());
+    if (!r.ok) return null;
+    var u = userState(); u.shells += r.shells; save(); renderBagChip(); frBagRefresh(); frFriendRefresh();
+    toast(r.name + '의 답례 · 조개 ' + r.shells + ' · 사이 +' + r.p);
+    if (r.line) friendSpeak(r.id, 'friend.seed', r.line);   /* 칸이 올랐으면 그 줄은 다 읽은 뒤에 (npcRun 의 up) */
+    frLetterToast(r.letters);
+    return r;
+  }
+  /* 편지 읽기 — 처음 읽을 때만 '읽기' 일로 센다 */
+  function frRead(id, key) {
+    if (!FS) return null;
+    var was = false;
+    FS.lettersOf(S, id).forEach(function (x) { if (x.key === key) was = !!x.read; });
+    var r = FS.read(S, id, key, frDay());
+    if (!r) return null;
+    save();
+    if (!was) { var m = FS.mark(S, 'read', frDay()); if (m && m.favors) { frFavorToast(m.favors); } save(); }
+    frFriendRefresh(); frBagRefresh();
+    return r;
+  }
+  function frGiftKey(it) { return it.kind + ':' + (it.color || it.id || ''); }
+  function frPips(stage) {
+    var w = h('span', { class: 'friend-pips', 'aria-hidden': 'true' });
+    for (var i = 0; i < FS.STAGES.length; i++) w.appendChild(h('i', { class: i <= stage ? 'on' : '' }));
+    return w;
+  }
+  function frFace(id, cls) {
+    var cv = h('canvas', { class: 'friend-face' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' });
+    try { if (NPCR && typeof npcFace === 'function') npcFace(cv, NPCR.who(id)); } catch (e) { console.warn('[app] npcFace', e); }
+    return cv;
+  }
+  /* 이웃 한 줄 — 누르면 아래에 사이 · 선물 · 편지 */
+  function frRow(x) {
+    var T = FS.TEXT, on = frOpen === x.id, li = h('li', { class: 'friend-row' + (on ? ' on' : '') });
+    var head = h('button', { type: 'button', class: 'friend-head pressable', 'aria-expanded': on ? 'true' : 'false', 'aria-controls': 'fr-d-' + x.id }, [
+      frFace(x.id, 'sm'),
+      h('span', { class: 'friend-id' }, [
+        h('span', { class: 'friend-name' }, [h('span', { text: x.name }), x.unread ? h('span', { class: 'friend-new', text: ' · ' + T.letterNew }) : null]),
+        h('span', { class: 'friend-stage', text: x.stageName })
+      ]),
+      frPips(x.stage)
+    ]);
+    head.addEventListener('click', function () { frOpen = on ? null : x.id; frGift = null; frLetter = null; renderFriend(); var b = document.querySelector('.friend-head[aria-expanded="true"]') || $('friend-sheet').querySelector('.dlg-top'); if (b && b.focus) b.focus(); });
+    li.appendChild(head);
+    if (!on) return li;
+    var d = h('div', { class: 'friend-detail', id: 'fr-d-' + x.id });
+    d.appendChild(h('p', { class: 'set-note fr-line', text: T.points(x.p, x.nextAt == null ? null : x.left) }));
+    d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
+    /* 선물 */
+    d.appendChild(h('h4', { text: T.giftHead }));
+    var list = FS.giftList(S, x.id, frInv());
+    if (!list.length) d.appendChild(h('p', { class: 'set-note', text: T.giftNoneHave }));
+    else {
+      var grid = h('div', { class: 'fr-gifts', role: 'group', 'aria-label': x.name + ' ' + T.giftHead });
+      list.forEach(function (it) {
+        var sel = frGift && frGift.id === x.id && frGift.key === frGiftKey(it);
+        var b = h('button', { type: 'button', class: 'fchip fr-gift pressable' + (sel ? ' on' : ''), 'aria-pressed': sel ? 'true' : 'false', text: it.label });
+        b.addEventListener('click', function () { frGift = sel ? null : { id: x.id, key: frGiftKey(it), item: it }; renderFriend(); var nb = document.querySelector('.fr-gift[aria-pressed="true"]') || $('fr-d-' + x.id).querySelector('h4'); if (nb && nb.focus) { nb.setAttribute('tabindex', '-1'); nb.focus(); } });
+        grid.appendChild(b);
+      });
+      d.appendChild(grid);
+    }
+    if (frGift && frGift.id === x.id) {
+      var it = frGift.item, what = it.kind === 'souvenir' ? it.label.replace(' 보여 주기', '') : it.label;
+      var yes = h('button', { type: 'button', class: 'btn sm pressable fr-yes', text: T.giftYes }), no = h('button', { type: 'button', class: 'btn sm pressable fr-no', text: T.giftNo });
+      yes.addEventListener('click', function () { var g = frGift; frGift = null; frGive(g.id, g.item.kind, g.item); renderFriend(); });
+      no.addEventListener('click', function () { frGift = null; renderFriend(); });
+      d.appendChild(h('div', { class: 'fr-ask', role: 'group', 'aria-label': T.giftAsk(x.name, what) }, [h('p', { class: 'fr-ask-line', text: T.giftAsk(x.name, what) }), h('div', { class: 'btn-row' }, [no, yes])]));
+    }
+    /* 편지함 */
+    d.appendChild(h('h4', { text: T.lettersHead }));
+    var ls = FS.lettersOf(S, x.id);
+    if (!ls.length) d.appendChild(h('p', { class: 'set-note', text: T.letterNone }));
+    ls.forEach(function (L) {
+      var openL = frLetter && frLetter.id === x.id && frLetter.key === L.key;
+      var b = h('button', { type: 'button', class: 'fchip fr-letter pressable' + (openL ? ' on' : ''), 'aria-expanded': openL ? 'true' : 'false' }, [
+        h('span', { text: (L.read ? '' : '새 ') + (L.n === 1 ? '첫 편지' : '둘째 편지') }),
+        h('span', { class: 'fr-letter-day', text: ' · ' + fmtDate(L.day) })
+      ]);
+      b.addEventListener('click', function () { frLetter = openL ? null : { id: x.id, key: L.key }; if (!openL && !L.read) frRead(x.id, L.key); else renderFriend(); });
+      d.appendChild(b);
+      if (openL) {
+        var box = h('div', { class: 'fr-letter-body' });
+        L.lines.forEach(function (s) { box.appendChild(h('p', { text: s })); });
+        d.appendChild(box);
+      }
+    });
+    li.appendChild(d);
+    return li;
+  }
+  function renderFriend() {
+    var body = $('friend-body'); if (!body || !FS) return;
+    var T = FS.TEXT, today = frDay(), frag = document.createDocumentFragment();
+    var fav = FS.fav(S, today, frCan());
+    if (fav) {
+      frag.appendChild(h('h3', { id: 'fr-fav-h', text: T.favHead }));
+      var row = h('div', { class: 'friend-fav' }, [frFace(fav.id)]);
+      var info = h('div', { class: 'friend-fav-txt' });
+      info.appendChild(h('p', { class: 'friend-fav-name', text: fav.name }));
+      info.appendChild(h('p', { class: 'friend-fav-line', text: fav.line.join(' ') }));
+      if (fav.paid) { info.appendChild(h('p', { class: 'set-note', text: T.favDone })); info.appendChild(h('p', { class: 'set-note', text: '조개 ' + fav.reward + ' 받았어' })); }
+      else if (fav.done) info.appendChild(h('p', { class: 'set-note', text: T.favDone }));
+      else info.appendChild(h('p', { class: 'set-note' }, [h('span', { class: 'fr-nobr', text: fav.have + '/' + fav.need }), h('span', { text: ' · ' }), h('span', { class: 'fr-nobr', text: '조개 ' + fav.reward }), h('span', { text: ' · 사이 +' + fav.p })]));
+      row.appendChild(info);
+      frag.appendChild(row);
+      if (fav.done && !fav.paid) {
+        var cb = h('button', { type: 'button', class: 'btn wide pressable fr-claim', id: 'fr-claim' }, [h('span', { text: T.favClaim + ' · ' }), shellAmt(fav.reward)]);
+        cb.setAttribute('aria-label', fav.name + ' 부탁 들어줌 · ' + T.favReward(fav.reward));
+        cb.addEventListener('click', function () { frClaim(); });
+        frag.appendChild(cb);
+      }
+    }
+    frag.appendChild(h('h3', { id: 'fr-list-h', text: T.head }));
+    frag.appendChild(h('p', { class: 'set-note', text: T.note + (fav ? '' : ' ' + T.favWhy) }));
+    var list = h('ul', { class: 'friend-list', 'aria-labelledby': 'fr-list-h' });
+    FS.view(S, today).forEach(function (x) { list.appendChild(frRow(x)); });
+    frag.appendChild(list);
+    body.textContent = ''; body.appendChild(frag);
+  }
+  function openFriend() {
+    if (!FS || !S.octopus.name) return false;
+    var sh = $('friend-sheet'); if (!sh) return false;
+    var bag = $('bag-sheet'); if (bag && bag.open) bag.close();   /* 창을 겹치지 않게 (포커스 · 팝오버) */
+    frOpen = null; frGift = null; frLetter = null;
+    renderFriend(); showDialog(sh); return true;
+  }
+  /* 살림 시트의 이웃 칸 (요약 + [이웃 수첩]) */
+  function friendSection(frag) {
+    if (!FS || !S.octopus.name) return;
+    var T = FS.TEXT, sum = FS.summary(S), fav = frFav(), bits = [];
+    frag.appendChild(h('h3', { id: 'bag-friend-h', text: T.head }));
+    if (sum.deep) bits.push('아는 사이부터 ' + sum.deep + '명');
+    if (sum.unread) bits.push(T.unread(sum.unread));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-friend-n', text: bits.length ? bits.join(' · ') : T.quiet }));
+    if (fav && !fav.paid && fav.done) frag.appendChild(h('p', { class: 'set-note', id: 'bag-friend-fav' }, [h('span', { text: fav.name + '의 부탁을 들어줬어' }), h('br'), h('span', { text: T.favReward(fav.reward) })]));
+    else if (fav && !fav.paid) frag.appendChild(h('p', { class: 'set-note', id: 'bag-friend-fav', text: T.favHead + ' · ' + fav.name + ' · ' + fav.have + '/' + fav.need }));
+    var b = h('button', { type: 'button', class: 'btn wide pressable', id: 'friend-open', text: T.open });
+    b.addEventListener('click', function () { openFriend(); });
+    frag.appendChild(b);
+  }
+  function friendInit() {
+    if (!FS) return;
+    var sh = $('friend-sheet'); if (!sh) return;
+    var cl = $('friend-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
+    sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+    sh.addEventListener('close', function () { frOpen = null; frGift = null; frLetter = null; });
+    if (S.octopus.name) FS.fav(S, frDay(), frCan());   /* 오늘의 부탁을 부팅 때 정해 둔다 (그 뒤의 일이 그 부탁으로 세어지게) */
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', friendInit); else friendInit();
+
   /* ───────────────────────── [12-T] 돌아와서 대화 v0 (docs/DIALOGUE_UI.md §4.5 · 결정 18) ─────────────────────────
      산책에서 돌아온 뒤 (이 탭에서 끝난 그 차례만 — 새로고침한 옛 차례엔 다시 묻지 않는다) 문어가 다락에서 한가해지면 큰 단추 위에 칩 셋.
      칩 → 문어 말풍선 (데모 규칙 · 그 산책의 사실만 · 얼굴은 평소 C6 b) → 차례 2 → 끝. [그만] · Esc · 다른 일 (창 · 방 옮기기 · 산책 · 가구) 이면 조용히 끝. 다시 묻지 않는다. 시간 제한 없음.
@@ -8867,6 +9123,10 @@ var APP = (function () {
     /* [7-N] */
     npcSay: npcSay, npcSync: npcSync, npcResident: npcResident, openStory: openStory, storyIntro: storyIntro,
     get npc() { return npcNow ? { id: npcNow.ln.id, key: npcNow.ln.key, n: npcNow.ln.n, i: npcNow.i, tag: npcNow.ln.tag, text: npcNow.ln.bubbles[npcNow.i] } : null; },   /* 지금 떠 있는 마을 문어의 말 (테스트 · 도구) */
+
+    /* [12-F] 이웃과의 사이 (12-12) */
+    friendOpen: openFriend, friendRender: renderFriend, friendCan: frCan, friendGive: frGive, friendClaim: frClaim, friendRead: frRead,
+    get friend() { return FS ? { fav: FS.fav(S, todayKey(), frCan()), view: FS.view(S, todayKey()), unread: FS.unreadAll(S), summary: FS.summary(S) } : null; },
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */

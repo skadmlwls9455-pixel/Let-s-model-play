@@ -574,6 +574,15 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" class="btn wide pressable" id="sew-close">닫기</button>
 </dialog>
 
+<!-- [12-F] 창 — 이웃 수첩 (12-12 · js/friendship.js): 살림 시트 › 이웃 › [이웃 수첩]. 본문은 app.js renderFriend 가 채운다
+     사이 다섯 칸 · 오늘의 부탁 (받기) · 이웃 여덟 (선물 · 편지함) -->
+<dialog id="friend-sheet" class="sheet bag-sheet friend-sheet" aria-labelledby="friend-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="friend-h" class="set-h dlg-top" tabindex="-1">이웃 수첩</h2>
+  <div id="friend-body"></div>
+  <button type="button" class="btn wide pressable" id="friend-close">닫기</button>
+</dialog>
+
 <dialog id="look-sheet" class="sheet look-sheet" aria-labelledby="look-h">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="look-h" class="set-h dlg-top" tabindex="-1">내 모습</h2>
@@ -657,6 +666,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 
 <!-- [7-N] 스크립트 -->
 <script src="js/npc.js"></script><!-- 마을 문어 (전역 NPC, 11-21): 명단 · 대본 · 게시판 쪽지 · 처음 세 줄. DOM 없음 -->
+<script src="js/friendship.js"></script><!-- 12-12 이웃과의 사이 v0 (전역 FRIENDSHIP, DOM 없음): 사이 다섯 칸 · 오늘의 부탁 · 선물 · 편지 (docs/FRIENDSHIP.md) -->
 
 <!-- [7-F] 스크립트 -->
 <script src="js/contest.js"></script><!-- 11-21 주말 콘테스트 규칙 (전역 CONTEST, DOM 없음): 주제 · 채점 · 경쟁자 · 하루 한 번 (docs/CONTEST.md) -->
