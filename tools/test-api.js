@@ -26,7 +26,7 @@ function check(c, m) { if (c) passes++; else { fails++; console.error('  FAIL ' 
 async function call(name, opts) {
   opts = opts || {};
   var res = { statusCode: 0, headers: {}, body: '', setHeader: function (k, v) { this.headers[k.toLowerCase()] = v; }, end: function (b) { this.body = b || ''; } };
-  var req = { method: opts.method || 'GET', query: opts.query || {}, body: opts.body, url: '/api/runner/' + name };
+  var req = { method: opts.method || 'GET', query: opts.query || {}, body: opts.body, url: '/api/runner/' + name, headers: opts.headers || {} };
   await H[name](req, res);
   var json = null; try { json = JSON.parse(res.body); } catch (e) { /* 빈 몸 */ }
   return { status: res.statusCode, json: json, headers: res.headers };
@@ -64,7 +64,12 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   check(core.weekKey(Date.UTC(2027, 0, 1, 3)) === '2026-W53', '2027-01-01 은 2026-W53');
   check(core.weekKey(Date.UTC(2027, 0, 4, 3)) === '2027-W01', '2027-01-04 는 2027-W01');
   var p1 = core.encodePath({ week: '2026-W45', score: 25, ticks: 157, runId: 'abcdef012345', nick: '뽈뽈 문어' });
-  check(p1 === 'runner/2026-W45/09999975-000157-abcdef012345~' + core.b64u(Buffer.from('뽈뽈 문어')) + '.json', '경로 모양 ' + p1);
+  check(p1 === 'runner3/2026-W45/09999975-000157-abcdef012345~' + core.b64u(Buffer.from('뽈뽈 문어')) + '.json', '경로 모양 (runner-3 = runner3/ · 11-24) ' + p1);
+  check(core.encodePath({ week: '2026-W45', score: 25, ticks: 157, runId: 'abcdef012345', nick: '뽈뽈 문어' }, 'runner-2').indexOf('runner2/2026-W45/') === 0, '옛 판 runner-2 경로 (runner2/) 는 그대로');
+  var p1old = core.encodePath({ week: '2026-W45', score: 25, ticks: 157, runId: 'abcdef012345', nick: '뽈뽈 문어' }, 'runner-1');
+  check(p1old === 'runner/2026-W45/09999975-000157-abcdef012345~' + core.b64u(Buffer.from('뽈뽈 문어')) + '.json' && core.idPath('2026-W45', 'abcdef012345', 'runner-1') === 'runner-ids/2026-W45/abcdef012345.json', '옛 판(runner-1) 경로는 예전 그대로 (runner/ · runner-ids/) ' + p1old);
+  check(core.idPath('2026-W45', 'abcdef012345') === 'runner3-ids/2026-W45/abcdef012345.json' && core.weekPrefix('2026-W45') === 'runner3/2026-W45/', 'runner-3 표시·목록 경로 (runner3-ids/ · runner3/)');
+  check(core.decodePath(p1old).dir === 'runner' && core.decodePath(p1).dir === 'runner3', '경로에서 판 읽기');
   var d1 = core.decodePath(p1);
   check(d1 && d1.score === 25 && d1.ticks === 157 && d1.nick === '뽈뽈 문어' && d1.runId === 'abcdef012345', '경로 왕복');
   check(core.encodePath({ week: 'w', score: 900, ticks: 9, runId: 'a', nick: 'x' }) < core.encodePath({ week: 'w', score: 30, ticks: 9, runId: 'a', nick: 'x' }), '사전순: 높은 점수가 앞');
@@ -175,7 +180,8 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   check((await call('submit', { method: 'GET' })).status === 405, 'GET submit → 405');
   check((await call('submit', { method: 'POST', body: 'not json' })).json.error === 'bad_json', '깨진 JSON → bad_json');
   var r3 = await call('submit', { method: 'POST', body: body(tA, long, 'again') });
-  check(r3.status === 200 && r3.json.rank === 1, '거절들 뒤에도 같은 토큰으로 정상 제출은 된다 (거절은 기록을 안 남김) ' + JSON.stringify(r3.json));
+  var tieAbove = (await core.board(mem, '2026-W45')).filter(function (d) { return d.score > long.score || (d.score === long.score && d.ticks === long.ticks && d.runId < r3.json.runId); }).length;   /* 11-15: 'bot one' 과 같은 판이라 동점 — 순위는 runId 순 */
+  check(r3.status === 200 && r3.json.score === long.score && r3.json.rank === tieAbove + 1 && r3.json.total === 3, '거절들 뒤에도 같은 토큰으로 정상 제출은 된다 (거절은 기록을 안 남김) ' + JSON.stringify(r3.json));
 
   console.log('== 3. 순위표 (5판 + 앞의 판)');
   mem = core.memoryStore(); core.setStore(mem);
@@ -202,6 +208,35 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   for (var m = 0; m < 22; m++) await call('submit', { method: 'POST', body: body(token(runs[m % 5].seed, false, T0 - 200000 - m), runs[m % 5], 'm' + m) });
   check((await call('top', {})).json.top.length === 20, '상위 20 까지만');
 
+  console.log('== 3b. 판(VERSION)마다 순위표 따로 (11-15 runner-2 · 11-24 runner-3)');
+  mem = core.memoryStore(); core.setStore(mem); clock = T0;
+  await mem.put(core.encodePath({ week: '2026-W45', score: 9000, ticks: 5000, runId: 'cccccccccccc', nick: 'old one' }, 'runner-1'), {});
+  await mem.put(core.idPath('2026-W45', 'cccccccccccc', 'runner-1'), { runId: 'cccccccccccc', at: T0 - 99999, score: 9000, ticks: 5000 });
+  var t0v = await call('top', {});
+  check(t0v.status === 200 && t0v.json.total === 0 && t0v.json.v === 'runner-3', '옛 판 기록만 있으면 이번 주 runner-3 순위는 비어 있음 (섞지 않음) ' + JSON.stringify(t0v.json));
+  var vr = runs[0], vrs = await call('submit', { method: 'POST', body: body(token(vr.seed, false, T0 - 120000), vr, '새 판') });
+  var t1v = await call('top', {});
+  check(vrs.status === 200 && vrs.json.rank === 1 && vrs.json.total === 1 && t1v.json.total === 1 && t1v.json.top[0].nick === '새 판', 'runner-3 판은 runner-3 순위에서 1등 (옛 9000점 위에 안 끼움) ' + JSON.stringify(t1v.json.top));
+  check((await core.board(mem, '2026-W45', 'runner-1')).length === 1 && mem._map.has(core.encodePath({ week: '2026-W45', score: 9000, ticks: 5000, runId: 'cccccccccccc', nick: 'old one' }, 'runner-1')), '옛 판 기록은 지우지 않고 그대로');
+  var rv1 = await call('submit', { method: 'POST', body: body(core.signToken({ seed: vr.seed, night: false, iat: T0 - 120000, week: '2026-W45', v: 'runner-1' }, SECRET), vr, 'x') });
+  check(rv1.status === 400 && rv1.json.error === 'old_version' && (await call('top', {})).json.total === 1, 'runner-1 토큰 → 400 old_version, 아무것도 안 씀 ' + JSON.stringify(rv1.json));
+  var sv = await call('seed', { query: { tz: '540' } });
+  check(sv.json.v === 'runner-3' && core.readToken(sv.json.token, SECRET).v === 'runner-3', 'seed 토큰은 runner-3');
+  clock = Date.UTC(2026, 10, 8, 15, 30, 6);
+  var aOld = await call('award', { query: { runId: 'cccccccccccc', week: '2026-W45' } });
+  check(aOld.status === 200 && aOld.json.award === 'emperor_cape' && aOld.json.rank === 1, '바꾸기 전 runner-1 로 올린 판도 그 판 순위로 망토 (옛 순위표에서 찾음) ' + JSON.stringify(aOld.json));
+  clock = T0;
+  /* 11-24: runner-2 로 올린 판도 (runner-3 으로 바꾼 주) 그 판 순위표에서 찾는다 · runner-2 토큰은 400 */
+  await mem.put(core.encodePath({ week: '2026-W45', score: 500, ticks: 3000, runId: 'dddddddddddd', nick: 'two' }, 'runner-2'), {});
+  await mem.put(core.idPath('2026-W45', 'dddddddddddd', 'runner-2'), { runId: 'dddddddddddd', at: T0 - 9999, score: 500, ticks: 3000 });
+  var rv2 = await call('submit', { method: 'POST', body: body(core.signToken({ seed: 5, night: false, iat: T0 - 300000, week: '2026-W45', v: 'runner-2' }, SECRET), runOf(5, false, []), 'hit') });
+  check(rv2.status === 400 && rv2.json.error === 'old_version', 'runner-2 토큰 → 400 old_version (11-24) ' + JSON.stringify(rv2.json));
+  var t2v = (await call('top', {})).json; check(t2v.total === 1 && t2v.top.every(function (r) { return r.nick !== 'two'; }), 'runner-2 기록은 runner-3 순위에 안 섞임 ' + JSON.stringify(t2v));
+  clock = Date.UTC(2026, 10, 8, 15, 30, 6);
+  var a2 = await call('award', { query: { runId: 'dddddddddddd', week: '2026-W45' } });
+  check(a2.status === 200 && a2.json.award === 'emperor_cape' && a2.json.rank === 1, 'runner-2 로 올린 판도 그 판 순위표에서 망토 (11-24) ' + JSON.stringify(a2.json));
+  clock = T0;
+
   console.log('== 4. 상 (주가 바뀔 때)');
   mem = core.memoryStore(); core.setStore(mem);
   clock = Date.UTC(2026, 10, 8, 14, 0);   /* 일요일 23:00 KST, W45 */
@@ -212,8 +247,8 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
     ids.push({ runId: rsub.json.runId, score: rn.score });
   }
   var brd = (await call('top', {})).json.top;
-  var first = ids.filter(function (x) { return x.score === brd[0].score; })[0].runId;
-  var b12 = await core.board(mem, '2026-W45'), eleventh = b12[10].runId, tenth = b12[9].runId;
+  var b12 = await core.board(mem, '2026-W45'), eleventh = b12[10].runId, tenth = b12[9].runId, first = b12[0].runId;   /* 11-15: 1등은 순위표에서 바로 (runner-2 는 느려서 같은 점수 판이 흔하다) */
+  check(brd[0].score === b12[0].score && ids.some(function (x) { return x.runId === first; }), '1등 = 올린 판 중 하나');
   var a0 = await call('award', { query: { runId: first, week: '2026-W45' } });
   check(a0.status === 200 && a0.json.award === 'paper_crown' && a0.json.final === false, '주 안에서는 1등도 아직 종이 왕관 ' + JSON.stringify(a0.json));
   clock = Date.UTC(2026, 10, 8, 15, 0, 1);   /* 월요일 00:00:01 KST, W46 — 일요일에 받은 토큰이 아직 30분 살아 있다 */
@@ -311,10 +346,10 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   /* 동시에: 먼저 표시를 쓴 요청이 아직 기록을 쓰는 중에 같은 토큰으로 다른 판이 오면 409 (먼저 온 판만 남음) */
   mem = core.memoryStore(); core.setStore(mem); clock = T0;
   var rp = mem.put, slow = true;
-  mem.put = async function (p, j) { if (/^runner\//.test(p) && slow) { slow = false; await new Promise(function (r) { setTimeout(r, 30); }); } return rp.call(mem, p, j); };
+  mem.put = async function (p, j) { if (/^runner3\//.test(p) && slow) { slow = false; await new Promise(function (r) { setTimeout(r, 30); }); } return rp.call(mem, p, j); };
   var both = await Promise.all([call('submit', { method: 'POST', body: body(tPw, pw, 'first') }),
     new Promise(function (r) { setTimeout(r, 5); }).then(function () { return call('submit', { method: 'POST', body: body(tPw, pw2, 'second') }); })]);
-  var rawR = await mem.list('runner/2026-W45/');
+  var rawR = await mem.list('runner3/2026-W45/');
   check(both[0].status === 200 && both[0].json.score === pw.score && both[0].json.nick === 'first', '먼저 온 판은 200, 제 점수·닉네임 그대로 ' + JSON.stringify(both[0].json));
   check(both[1].status === 409 && both[1].json.error === 'duplicate' && rawR.length === 1, '쓰는 중에 온 다른 판은 409, 기록 1개 ' + JSON.stringify(both[1].json) + ' raw ' + rawR.length);
   var again = await call('submit', { method: 'POST', body: body(tPw, pw, 'first') });
@@ -361,6 +396,33 @@ function body(tok, run, nick, patch) { var b = { token: tok, inputs: run.inputs,
   var lateAfter = await call('submit', { method: 'POST', body: body(token(best7.seed + 1000, false, Date.UTC(2026, 10, 8, 14, 59, 59)), runOf(best7.seed + 1000, false, []), 'later') });
   check(lateAfter.status === 401 && (await core.board(mem, '2026-W45')).length === 11, '닫힌 뒤엔 W45 토큰으로 못 씀 (순위 굳음)');
   check(core.weekClosed('2026-W45', Date.UTC(2026, 10, 8, 15, 30, 4)) === false && core.weekClosed('2026-W45', Date.UTC(2026, 10, 8, 15, 30, 6)) === true, 'weekClosed 경계 = 월 00:30:05 KST');
+
+  console.log('== 12-11. 남용 막기 (주소마다 1분 한도 · 다른 사이트 POST)');
+  core.resetLimits();
+  var ipA = { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }, ipB = { 'x-forwarded-for': '198.51.100.2' };
+  clock = Date.UTC(2026, 10, 18, 3, 0, 0);
+  var seedOk = 0, seed429 = null;
+  for (var l1 = 0; l1 < core.LIMITS.seed + 1; l1++) { var sl = await call('seed', { query: { tz: '540' }, headers: ipA }); if (sl.status === 200) seedOk++; else seed429 = sl; }
+  check(seedOk === core.LIMITS.seed && seed429 && seed429.status === 429 && seed429.json.error === 'slow_down' && seed429.headers['cache-control'] === 'no-store', 'seed: 한 주소 1분 ' + core.LIMITS.seed + '번까지, 그 다음은 429 no-store (' + seedOk + ')');
+  check((await call('seed', { query: { tz: '540' }, headers: ipB })).status === 200, 'seed: 다른 주소는 따로 센다');
+  check((await call('seed', { query: { tz: '540' } })).status === 200, 'seed: 주소 머리가 없으면 (로컬 · 시험) 세지 않는다');
+  clock += 60000;
+  check((await call('seed', { query: { tz: '540' }, headers: ipA })).status === 200, 'seed: 다음 1분엔 다시 된다');
+  var topN = 0; for (var l2 = 0; l2 < core.LIMITS.top + 1; l2++) if ((await call('top', { headers: ipB })).status === 200) topN++;
+  check(topN === core.LIMITS.top, 'top: 1분 ' + core.LIMITS.top + '번까지 (' + topN + ')');
+  var awN = 0, awLast = null; for (var l3 = 0; l3 < core.LIMITS.award + 1; l3++) { awLast = await call('award', { query: { runId: tenth7, week: '2026-W45' }, headers: ipA }); if (awLast.status !== 429) awN++; }
+  check(awN === core.LIMITS.award && awLast.status === 429, 'award: 1분 ' + core.LIMITS.award + '번까지 (' + awN + ')');
+  var subN = 0, sub429 = null;
+  for (var l4 = 0; l4 < core.LIMITS.submit + 1; l4++) {
+    var rs = runOf(2000 + l4, false, []), ss = await call('submit', { method: 'POST', headers: Object.assign({ host: 'ppolppol.example', origin: 'https://ppolppol.example' }, ipB), body: body(token(2000 + l4, false, clock - 60000), rs, 'lim') });
+    if (ss.status === 200) subN++; else sub429 = ss;
+  }
+  check(subN === core.LIMITS.submit && sub429 && sub429.status === 429, 'submit: 같은 사이트에서 1분 ' + core.LIMITS.submit + '번까지, 그 다음 429 (' + subN + ')');
+  var forg = await call('submit', { method: 'POST', headers: { host: 'ppolppol.example', origin: 'https://evil.example', 'x-forwarded-for': '192.0.2.9' }, body: body(token(3000, false, clock - 60000), runOf(3000, false, []), 'x') });
+  check(forg.status === 403 && forg.json.error === 'origin', 'submit: 다른 사이트 페이지에서 온 POST 는 403');
+  var noOrigin = await call('submit', { method: 'POST', headers: { host: 'ppolppol.example', 'x-forwarded-for': '192.0.2.10' }, body: body(token(3001, false, clock - 60000), runOf(3001, false, []), 'y') });
+  check(noOrigin.status === 200, 'submit: Origin 없는 요청 (브라우저 밖) 은 서명 검사로만');
+  core.resetLimits();
 
   console.log('\n' + passes + ' passed, ' + fails + ' failed');
   process.exit(fails ? 1 : 0);

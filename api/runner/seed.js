@@ -6,6 +6,7 @@ var core = require('../_lib/core.js');
 
 module.exports = async function seed(req, res) {
   if (req.method && req.method !== 'GET') return core.send(res, 405, { ok: false, error: 'method' });
+  if (core.overLimit(req, 'seed')) return core.send(res, 429, { ok: false, error: 'slow_down' });   /* 12-11: 받은 쪽은 로컬 시드로 그냥 논다 (js/runner.js) */
   var key = core.secret();
   if (!key) return core.send(res, 503, { ok: false, error: 'not_configured' });
   var q = core.query(req), tz = parseInt(core.one(q.tz), 10);

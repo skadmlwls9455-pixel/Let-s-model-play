@@ -237,7 +237,7 @@ v0 머리칼(큰 구 덮개 + 가운데 갈래 혹 구)은 혹처럼 보였다. 
 - **설정 저장 스키마**(`js/app.js` 기본값, 약 187행): `settings: { motion, thumbs, lastSeen, octColor, flipped, palette, pixelFont, albumSeen, player: SCENE3D.PLAYER_DEFAULT }` — 복원(`Object.assign(d.settings, s.settings)`) 뒤 `player` 가 없거나 키가 빠졌거나 id 가 목록에 없으면 그 칸만 기본값으로(`normalizePlayer(cfg)` 를 app 과 scene 이 같은 규칙으로). 내보내기/불러오기는 settings 에 들어 있으니 그대로. `SCENE.init(..., { player: S.settings.player })`.
 - **설정 줄 + 옷장 시트**(11-09 — 주인: "외관도 이런 느낌 ui로 각 항목별로 고를 수 있게 카테고리 나눠도 좋을 듯"; 옛 '범주마다 칩 한 줄' 열 줄을 갈아 치웠다):
   - **설정 › 내 모습**(`renderPlayerParts`, '문어 색' 바로 아래 `h3 '내 모습'`): 초상 캔버스 `#set-pl-port`(`playerPortrait` 가 있을 때만, 64 → **96 px**) + 한 줄 `#set-look-sum` = **머리 · 옷 · 장식** 이름(장식 '없음' 은 뺀다 — 기본 '단발 · 원피스 · 리본') + 단추 `#set-look-open` **'모습 바꾸기'** → `openLook()`. 2D 면 초상 대신 `#set-parts-note` "2D 장면에서는 미리보기가 없어. 고른 건 저장돼.". 옷장이 닫히면(`close` 이벤트 — `dialog.close()` 한 박자 뒤) 한 줄과 초상을 다시 그리고 포커스는 '모습 바꾸기' 로 돌아온다.
-  - **옷장 `#look-sheet`**(`renderLook`, 설정 시트 위에 겹쳐 뜨는 모달 시트 — Escape · 바깥 톡 · **'다 골랐어'** 는 옷장만 닫는다). 세 칸: **왼쪽 갈래 탭**(`#look-rail` `role=tablist`, 여섯: **머리**(모양 + 색) · **눈**(모양 + 색) · **얼굴**(코 + 입 + 볼) · **옷** · **신발** · **장식**; 탭 = 16×16 픽셀 그림(`icon.look.*`, ×2 = 32 px) + 이름, 44 px 이상; 화살표(세로 · 가로) · Home · End 로 옮기면 바로 고른다, 로빙 tabindex) · **가운데 타일**(`#look-items` `role=tabpanel`, 범주마다 `role=group`; 두 줄 격자, ≥600 px 은 세 줄; 타일 `.look-tile` = 32 → **64 px** 그림 + 이름, 고른 것 = 호박 테 + 오른쪽 위 체크 딱지 + `aria-pressed`; 색은 `.preset` 동그라미 36 px `title`/`aria-label` = 이름; 범주가 둘 넘는 탭엔 `h3.look-sec` 소제목) · **오른쪽 전신 미리보기**(`#look-stage-cv` 64×96 → **128×192 px**, `role=img` '내 모습 앞모습 / 뒷모습' + `#look-turn` **'뒤 보기 / 앞 보기'** + `#look-now` 이 갈래에서 지금 고른 이름들).
+  - **옷장 `#look-sheet`**(`renderLook`, 설정 시트 위에 겹쳐 뜨는 모달 시트 — Escape · 바깥 톡 · **'다 골랐어'** 는 옷장만 닫는다). 세 칸: **왼쪽 갈래 탭**(`#look-rail` `role=tablist`, 여섯: **머리**(모양 + 색) · **눈**(모양 + 색) · **얼굴**(코 + 입 + 볼) · **옷** · **신발** · **장식**; 탭 = 16×16 픽셀 그림(`icon.look.*`, ×2 = 32 px) + 이름, 44 px 이상; 화살표(세로 · 가로) · Home · End 로 옮기면 바로 고른다, 로빙 tabindex) · **가운데 타일**(`#look-items` `role=tabpanel`, 범주마다 `role=group`; 두 줄 격자, ≥600 px 은 세 줄; 타일 `.look-tile` = 32 → **64 px** 그림 + 이름, 고른 것 = 호박 테 + 오른쪽 위 체크 딱지 + `aria-pressed`; 색은 `.preset` 동그라미 36 px `title`/`aria-label` = 이름; 범주가 둘 넘는 탭엔 `h3.look-sec` 소제목) · **오른쪽 전신 미리보기**(`#look-stage-cv` 64×96 → **128×192 px**, `role=img` 이름 = '내 모습 앞모습 / 뒷모습' + 이 갈래에서 지금 고른 이름들 (11-15 5차 검증: 그림 밑 이름 줄 `#look-now` 은 뺐다 — 그림이 보여 주고, 읽어 주기에만 남김) + `#look-turn` **'뒤 보기 / 앞 보기'**). 넉 자 이름 (긴생머리 · 야구점퍼 …) 은 좁은 타일에서 낱말 마디 (`<wbr>`, app.js `LOOK_WBR`) 에서 두 줄.
   - **타일 그림 = 지금 모습에서 그 한 가지만 바꿔 입은 내 캐릭터**(`scene.playerShot({ look: { 범주: id }, frame, shared: true })` — 틀: 머리 `hair` · 눈 · 코 · 입 · 볼 `face` · 옷 `body` · 신발 `feet` · 장식 `head`). 그래서 하나 고르면 보이는 타일을 전부 다시 그린다(머리 색을 바꾸면 머리 타일 여섯이 그 색으로). 한 프레임에 6 ms 어치만(`lookThumbStep` — rAF 큐, 그린 캔버스엔 `data-drawn="1"`), 본 조합은 장면 쪽 캐시라 바로.
   - **고르기**: 타일 · 동그라미 톡 → `setPlayerPart(범주, id)`(정규화 → `S.settings.player` → `save()` → `scene.setPlayer`) → 방의 캐릭터도 바로 바뀐다. 취소 · 되돌리기 단추는 없다(고르는 게 곧 입는 것). 눈 색 아래 한 줄 `#look-eye-note`: 눈 모양이 `smile`/`dot` 이면 "이 눈 모양은 눈 색이 안 보여", 아니면 "눈 색은 크게 봐야 잘 보여".
   - **굴림**: 타일 칸만 안에서 굴러가고 굴림 막대는 감춘다(데스크톱 막대 15 px 이 두 줄을 한 줄로 만든다). 아래로 4 px 넘게 남으면 `#look-body.more` → 칸 아래 띠 `.look-more`(시스템 = 바닥색 그라데이션 · 픽셀 = 체커 + 아래 꺾쇠, 둘 다 글자 아님)가 '더 있다' 를 알린다(`lookMoreSync` — 굴릴 때 · 칸 크기가 바뀔 때).
@@ -299,3 +299,124 @@ v0 머리칼(큰 구 덮개 + 가운데 갈래 혹 구)은 혹처럼 보였다. 
 | 2-6 | 눈 사이 틈 주석 | **반영** | '0.1225 (눈 폭의 78 %, 3.3 px)' |
 | 2-7 | v0 V 앞머리 흔적 | **반영** | §0.2 '지울 것' |
 | 2-8 | 신발 틈 1.35 px | **반영** | 엉덩이 ±0.115, 신발 폭 ≤ 0.16 → 틈 0.07 |
+
+---
+
+## §7 11-21 — 몸 둘 · 눈썹 · 새 부품 · 옷장 목록 · 뛰기
+
+주인: "지금은 여캐만 가능한데 남캐도 자유롭게 커스터마이징 가능하도록 · 눈매나 형태가 약간 캐릭터 구현하기에 적합하지 않은 느낌" · "오래 누르고 있으면 자동으로 뛰었으면" · "하얀 티셔츠에 문어 그려진 옷을 마네킹 위에".
+
+참고한 원리 (이름 없이): 성별을 묻지 않고 몸 · 머리 · 옷을 따로 고른다 · 머리가 인상을 가장 크게 바꾼다 (짧은 머리 실루엣을 여럿) · 눈은 몇 가지 뚜렷한 꼴 (반듯 · 올라감 · 내려감 · 가늘게) · 눈썹이 인상의 절반 · 옷은 치마와 바지가 반반.
+
+### 규칙 (예전 그대로)
+흰자 · 흰 글린트 없음 · 눈은 4×4 칸 (세로 타원 금지) · 반짝은 눈 색을 밝힌 점 · 메시 7 + 데칼 · 새 재질 · 텍스처 · 셰이더 프로그램 없음 · 머리칼은 r 0.38 껍질 조각 + 가닥 (구는 컬 · 매듭만).
+
+### 갈래 둘이 늘었다
+- `body` 몸: `a` 동글 (예전 몸) · `b` 반듯 — 옷을 따로 그리지 않고 몸통 메시의 정점 x 를 위 × 1.12 · 아래 × 0.92 로 민다 (`plBodyB`), 어깨는 ±0.24 → ±0.262 (`plShoulders`). 치마도 둘 다 맞는다.
+- `brow` 눈썹: `none` 없음 · `soft` 둥근 · `flat` 일자 · `bold` 짙은 — 눈과 같은 아틀라스의 4×2 px 조각 한 쌍 (오른쪽은 뒤집음), 눈 윗줄에서 살결 한 줄 위 (20 줄), 색은 머리 색을 따른다 (`plBrowHex`). 아틀라스 칸: x 48 · y 48 / 52 / 56.
+- 저장 열쇠 차례: 예전 열둘 뒤에 `brow`, `body`. 옷장 탭: 눈썹은 '눈' 탭 · 몸은 '옷' 탭.
+
+### 기본 모습 둘
+- 새로 시작하는 사람 (`PLAYER_DEFAULT`): 부스스 · 밤갈색 · 둥근 눈썹 · 문어 티 · 운동화 · 장식 없음 · 몸 a.
+- 이미 있던 기록 (`PLAYER_LEGACY` = 예전 기본: 단발 · 금발 · 원피스 · 단화 · 리본 · 눈썹 없음 · 몸 a): 저장된 모습의 빈 칸 · 모르는 id 는 이쪽으로 → 저장된 모습은 그대로 보인다.
+
+### 새 부품
+| 갈래 | id | 이름 | 그림 |
+|---|---|---|---|
+| hair | crop | 크롭컷 | 귀 위에서 끝나는 윗머리 + 어두운 옆 · 뒤 |
+| hair | dandy | 댄디컷 | 볼륨 있는 윗머리를 한쪽으로 넘김 |
+| hair | tousle | 부스스 | 사방으로 뻗친 짧은 머리 (새 기본) |
+| hair | part | 중단발 | 턱선 길이 + 얼굴 옆 긴 가닥 |
+| hair | curl | 곱슬 | 동글동글한 컬 |
+| hair | twoblock | 투블럭 | 처마 같은 윗머리 + 어두운 옆 · 뒤 |
+| hair | lowtail | 꽁지머리 | 목덜미에서 짧게 묶음 |
+| eyes | calm | 차분 | 윗선이 반듯한 눈 |
+| eyes | upturn | 날렵 | 눈꼬리가 올라간 눈 (오른눈은 뒤집어 그린다 — `art.mir`) |
+| eyes | droop | 순한 | 눈꼬리가 내려간 눈 (뒤집음) |
+| eyes | narrow | 눈웃음 | 가늘게 뜬 눈, 호 아래 눈 색 |
+
+머리를 덮는 장식 (`plHat`: 베레모 · 밀짚모자 · 야구모자 · 두건) 을 쓰면 정수리로 삐치는 가닥 · 윗머리 볼륨은 뺀다. 짧은 머리는 뒤통수 아래를 `nape` 껍질로 덮는다 (뒤에서 민머리로 보이지 않게).
+
+### 옷장 목록 (가게 · 콘테스트가 읽는다)
+`SCENE3D.PLAYER_PARTS` 의 물건마다 `tags` (느낌 낱말 + 색 갈래 `c-…` 하나) 와 `shop` (`{ price }` | `null`). 적는 곳은 `PLAYER_META` 한 표. **이번 판 전부터 있던 id 는 전부 `shop: null`**. 몸 · 머리 · 앞머리 · 눈 · 눈썹 · 코 · 입 · 볼은 팔지 않는다. 머리 색은 처음 여섯은 그냥, 11-28 의 새 여섯은 미용실에서 판다 (§8).
+
+| 갈래 | id | 이름 | 낱말 | 값 |
+|---|---|---|---|---|
+| hair | bob / short / long / twin / pony / wave | 단발 / 숏컷 / 긴생머리 / 양갈래 / 포니테일 / 웨이브 | cute neat / sporty fresh / neat cool / cute flower / sporty fresh / cosy flower | 그냥 |
+| hair | crop / dandy / tousle / part / curl / twoblock / lowtail | 위 표 | sporty cool / neat cool / cosy fresh / cool neat / cute cosy / cool sporty / cool sea | 그냥 |
+| outfit | dress | 원피스 | cute neat c-blue | 그냥 |
+| outfit | knit | 니트 | cosy warm c-red | 그냥 |
+| outfit | hoodie | 후드 | cosy sporty c-white | 그냥 |
+| outfit | overall | 멜빵 | cute fresh c-blue | 그냥 |
+| outfit | raincoat | 비옷 | fresh sea c-orange | 그냥 |
+| outfit | hanbok | 한복 | neat flower c-red | 그냥 |
+| outfit | uniform | 교복 | neat cool c-blue | 그냥 |
+| outfit | varsity | 야구점퍼 | sporty cool c-red | 그냥 |
+| outfit | flannel | 체크셔츠 | cosy warm c-red | 그냥 |
+| outfit | octee | 문어 티 | cute sea fresh c-white | 그냥 (새 기본 · 마네킹과 같은 옷) |
+| outfit | shirt | 셔츠 | neat cool c-blue | 그냥 |
+| outfit | jersey | 운동복 | sporty fresh c-green | 그냥 |
+| outfit | sailor | 세일러 | sea neat fresh c-blue | 24 |
+| outfit | fisher | 어부 니트 | cosy warm sea c-white | 22 |
+| outfit | windbreak | 바람막이 | sporty fresh c-yellow | 20 |
+| outfit | cardigan | 가디건 | cosy neat flower c-pink | 18 |
+| outfit | suit | 정장 | neat cool star c-black | 36 |
+| shoes | flat / boot / sneaker / loafer | 단화 / 부츠 / 운동화 / 로퍼 | neat c-black / warm sea c-blue / sporty c-red / neat c-brown | 그냥 |
+| shoes | hightop | 하이탑 | sporty cool c-black | 14 |
+| shoes | sandal | 샌들 | fresh sea c-brown | 그냥 |
+| acc | none / ribbon / beret / glasses / catears / strawhat | 없음 / 리본 / 베레모 / 동글안경 / 고양이귀 / 밀짚모자 | — / cute c-red / neat cosy c-red / neat c-black / cute star c-black / fresh flower c-yellow | 그냥 |
+| acc | cap | 야구모자 | sporty cool c-blue | 4 (11-24 가게 갈래) |
+| acc | bandana | 두건 | cool sea c-blue | 그냥 |
+| acc | headphones | 헤드폰 | cool star c-white | 20 |
+| acc | scarf | 목도리 | warm cosy c-orange | 5 (11-24 가게 갈래) |
+| acc | sqglasses | 네모안경 | neat cool c-black | 그냥 |
+| acc | bag | 작은 가방 | neat cosy c-brown | 16 |
+
+앱 (`js/app.js` `[7-P]`): `APP.wardrobe()` → `{ cats: [{ key, name, items: [{ id, name, tags, shop, owned, worn }] }] }` (머리 · 옷 · 신발 · 장식) · `APP.wearing()` → `[{ cat, id, name, tags }]` (물들인 물건의 색 낱말은 물든 색으로, 머리는 머리 색의 낱말) · `APP.itemThumb(cat, id, px)` → 새 canvas (32 의 정수 배) | null · `APP.ownItem(cat, id)` → `S.user.owned['갈래:id'] = 산 날` · `APP.isOwned(cat, id)`.
+가진 것 = `shop` 없는 물건 전부 + `owned` 열쇠. `setPlayerPart` 는 없는 가게 물건을 거절한다 (`normalizePlayer` 는 가진 것을 묻지 않는다 — 불러올 때 모습을 지우지 않게). 두 탭은 `ownedMerge` 로 합집합. 옷장은 없는 물건을 잠긴 칸 (흐린 그림 · 자물쇠 · 조개 값) 으로 보이고 누르면 '마을 옷가게에서 팔아.' · 재봉틀은 가진 것만.
+
+### 뛰기
+손잡이 · 방향키를 반 넘게 민 채 0.6 s → 5.6 m/s (걷기 3.3 의 1.7 배). 반 아래로 늦추거나 놓으면 바로 걷기. 걸음새: 같은 4 프레임 · 보폭 1.25 m · 다리 ±0.95 · 팔 ±1.0 · 몸을 앞으로 0.16 rad 숙이고 디딤 프레임에 1 px 뜬다 (걷기는 1 px 내려간다). 뛰는 걸음이 둘레에 걸리면 걷는 걸음 → 반 걸음 → 반의 반 걸음으로 (벽 · 상자 앞 틈 0.08 m 아래). 혼자 걷기 (문 톡 등) 는 길이 4 m 넘으면 같은 속도로 뛴다. `scene.playerSpeeds()` → `{ walk: 3.3, run: 5.6 }` · `scene.player().run`. 모션 감소에선 걸음새 없이 속도만.
+
+**11-24 걸음 1.5 배** (주인: "맵 넓게 보이는 건 좋은데 캐릭터 보폭 대비 이동 시간이 너무 길어서"): 스틱 걷기 2.2 → 3.3 · 뛰기 3.74 → 5.6 · 혼자 걷기 1.8 → 2.7 m/s. 보폭도 같은 비 (0.55 → 0.82 · 0.85 → 1.25 · 0.40 → 0.60) 라 초당 걸음 수는 그대로 (걷기 8 · 뛰기 9 · 혼자 걷기 9). 길을 정해 천천히 걷는 걸음 (`playerWalkPath` 의 `speed` — 콘테스트 무대 1.6 m/s) 은 보폭이 속도를 따라 줄어 같은 초당 9 걸음 (`plAutoStride`). 한 프레임 걸음 상한 0.45 m.
+
+### 문 (놀이방 ↔ 다락 · 마당 · 계단) — 잘못 눌러 되돌아가지 않게 (11-24)
+주인: "게임 요리 방이랑 실제 거실이랑 자꾸 잘못 누르면 사이 와리가리 하게 잘못 들어가게 되는 버그". 길 넷을 막았다 (`js/scene3d.js` — `plDoorTapBlocked` · `plTapOnBody` · `PL.backDoor` · `PL_CLEAR`, `js/app.js` 스틱):
+- 스틱: 방금 그 문으로 들어왔으면 문 앞을 한 번 벗어나기 (앵커에서 1.6 m) 전에는 문 쪽으로 (예전과 같은 벽 쪽 ±75°) 0.4 s 밀어야 넘어간다 — 문 구역에 처음 든 프레임부터 세고, 벽을 타고 미끄러져도 그쪽으로 미는 동안은 이어 센다 (앱이 문 앞까지 걸어간 뒤 연다). 방향키 하나 (벽에 45°) 로도 넘어간다. 벗어난 뒤는 예전 그대로 (바로). 예전엔 도착해 선 자리에서 0.1 s 만 밀어도 여덟 방향 중 셋이 되돌아갔다 — 11-10 에 '한 번 벗어나야' 잠금을 뺀 뒤부터 (45f014d3 "부엌 → 방이 안 넘어감").
+- 스틱 가장자리: 벡터는 진짜 누른 자리에서 잰다 (그림만 장면 안쪽으로 당긴다) — 왼쪽 · 아래 가장자리 40 px 안을 누르기만 해도 끝까지 민 것이 되던 것.
+- 톡: 내 캐릭터 몸 위 톡은 문 · 계단이 아니다 (언제든). 방에 막 들어온 뒤 0.8 s 는 어느 문도, 4 s 까지는 방금 지나온 문의 그림 밖 넓힌 칸도 안 듣는다. 문 그림 (몸 밖) 은 0.9 s 뒤부터 듣는다.
+- 비켜서기: 문으로 들어오면 문 그림 앞에서 한 걸음 비켜선다 (`PL_CLEAR`: 다락 (2.15, 1.6) · (0.95, −0.55) · 놀이방 (−1.55, 0.25) · 마당 (1.55, −0.95)). 화면은 그 걸음을 따라가지 않는다 (`PL.clearStep`). 쥔 채 들어오면 비키지 않고 걷던 대로.
+- 마당: 집에서 나오면 계단 발치 (1.55, −0.95) 로 비켜서고, 현관 잠금 (`PL.yardArm`) 은 집에서 1.75 m 넘게 (비켜선 자리에서 0.6 m 남짓 더) 걸어가야 풀린다 (저절로 내려간 걸음은 세지 않는다).
+- 지키는 시험: `tools/test-light.js` L15 (스틱 32 번 · 문 쪽으로 밀기 · 방향키 하나 · 벗어났다 오기 · 마당 현관 · 몸 위 톡 · 문 그림 톡).
+
+### 마네킹
+위층 마네킹은 흰 원피스 대신 문어 티 (`plDollTee`: 짧은 소매 · 밑단 · 가슴의 빨간 문어). 단추 · 이름 (`마네킹 · 옷 물들이기`) 은 그대로.
+
+## §8 11-28 — 미용실 머리 색 여섯
+
+주인 결정 '마을에 미용실, 조개로' · 주인 규칙 "옷가게에서 파는 것들은 미리 보여주지 말고 이름만 보여주고 사고 입어보는 건 옷가게에서 가능하게 하자." 를 머리 색에도.
+처음 여섯 (금발 · 밤갈색 · 먹남색 · 은빛 · 분홍 · 연두) 은 그대로 그냥. 새 여섯은 미용실 의자에서만 입어 보고 산다. 한 번 산 색은 옷장 (머리 → 색) 에서도 고른다.
+
+| id | 이름 | hex (알베도) | 머리칼에서 가장 넓은 칸 (apollo) | 색 갈래 | 값 (조개) | 비고 |
+|---|---|---|---|---|---|---|
+| `scarlet` | 다홍 | `#d8503a` | #cf573c (그늘 #a53030) | c-red | 8 | 문어 몸 색이 빨강 쪽이면 문어 램프 칸 (#e8463c) 에 앉는다 |
+| `tangerine` | 귤빛 | `#e27a34` | #da863e (그늘 #a53030) | c-orange | 8 | `#e8863a` 는 밝은 단이 금발의 #de9e41 로 떠서 한 톤 붉게. 빨강 쪽 문어면 #ff7f57 |
+| `sky` | 하늘빛 | `#6fb8d8` | #73bed3 (그늘 #3c5e8b) | c-blue | 10 | |
+| `violet` | 보랏빛 | `#8a4a9a` | #a23e8c (그늘 #402751) | c-purple | 10 | |
+| `pine` | 솔잎색 | `#4a8a3a` | #468232 (그늘 #25562e) | c-green | 10 | 연두 (#a8ca58) 와 두 칸 차 |
+| `plum` | 자두빛 | `#7a2440` | #752438 (그늘 #411d31) | c-red | 12 | `#8a2a44` 는 다홍의 그늘 칸 #a53030 이 넓어 한 톤 어둡게 |
+
+- 열두 색의 가장 넓은 칸이 서로 다르다 (`tools/test-player-parts-live.js` 가 잰다). 문어 몸 색 여덟 (빨강 · 파랑 · 초록 · 보라 · 노랑 · 분홍 · 주황 · 먹색) 에서 재도 그렇다 — 팔레트에 문어 램프 칸이 더해져서 빨강 · 주황 쪽 색은 문어 색에 따라 앉는 칸이 달라진다 (금발 · 분홍도 마찬가지).
+- 못 넣은 색: 까망 (먹남색과 1× 에서 안 갈린다) · 하양 (은빛과 같은 칸) · 민트 (apollo 에 칸이 없어 물빛 #a4dddb 로 뜬다) · 쪽빛 (이름 · 칸 모두 먹남색 옆).
+- 눈썹 색: `mixHex(머리 색, FIXED.ink, 0.45)` — 새 여섯은 진한 색이라 회색으로 뜨지 않는다.
+- 빨강 쪽 머리 (`PL_HAIR_RED`: 다홍 · 귤빛 · 자두빛): 빨간 리본 · 양갈래 방울 · 포니테일 매듭이 머리에 묻혀서 **흰색** (`plTieHex`), 베레모는 밤갈색 머리처럼 **초록**. 옷장 꼬리표의 색 갈래도 그려진 색을 따른다 (`PL_ITEM_FAMILY` 에 리본 추가: 빨강 → c-red · 흰색 → c-white). 물들인 리본은 물든 색 그대로 (`ACC_MAIN.ribbon` 에 흰색도 바탕).
+- 색 갈래 (`c-…`) 는 `PLAYER_META` 의 `hairColor:id` 줄 — 콘테스트 색 심사가 `APP.wearing()` 의 머리 낱말로 읽는다 (앱 `hairFamily`: 장면 꼬리표가 주인, 2D 목록엔 앱의 표).
+
+앱 (`js/app.js` `[7-P]`), 가게 갈래 (미용실 목록) 가 부른다:
+- `APP.salonCatalogue()` → `{ styles: [{ id, name, price, owned }], colors: [{ id, name, hex, price, owned }] }` — 목록 차례 그대로. 머리 모양은 전부 값 0.
+- `APP.salonBuy(kind, id)` → `true | false` (`kind` = `'hairColor'` | `'hair'`): `S.user.owned['hairColor:id'] = 산 날` 만 적는다 (옷과 같은 자리 · 두 탭 합치기 · 모르는 열쇠 보존도 같다). 조개를 빼고 입히는 것은 부른 쪽. 이미 가진 것은 그대로 `true`, 모르는 것은 `false`.
+- `APP.tryOn(cat, id)` 는 `hairColor` · `hair` · `bangs` 도 받는다 (없는 색도 — 저장 없음, 방을 나오면 벗는다). `APP.setPlayerPart('hairColor', id)` 는 없는 색을 거절한다.
+- 옷장 머리 → 색: 가진 색은 색 동그라미 (묶음 `.look-colors`), 없는 색은 그 아래 타일 격자 (`.look-tiles.look-hc-locks`) 에 이름 + 자물쇠만 (`.look-tile.locked` — 색 값 · 그림이 마디에 없다). 누르면 '마을 미용실에서 팔아.'.
+- 미용 의자에서 일어나면 (`ppol:salon-seat { on: false }`) 입혀 본 머리 색 · 모양 · 앞머리는 벗는다 (옷 입어 보기는 그대로).
+- 옛 기록: `owned` 에 머리 색 열쇠가 없으니 그대로 (처음 여섯은 값이 없어 늘 가진 것). 2D 목록 (`PLAYER_FALLBACK`) 에도 같은 여섯과 값.
+

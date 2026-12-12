@@ -540,7 +540,7 @@ async function main() {
     for (const l of lines) {
       const t = l.trim();
       if (/^== /.test(t)) sec = t.slice(3, 51);
-      else if (/^(FAIL\b|CRASH:)/.test(t)) failed.push(t.replace(/^FAIL\s+/, '') + (sec ? '   [' + sec + ']' : ''));
+      else if (/^(FAIL\b|CRASH\b)/.test(t)) failed.push(t.replace(/^FAIL\s+/, '') + (sec ? '   [' + sec + ']' : ''));   /* 12-11: smoke 는 시나리오가 죽으면 'CRASH in A: …' 로 적는다 — 'CRASH:' 만 보면 놓쳐서 115/1 실패의 이유가 안 찍혔다 */
     }
     const said = lines.filter(Boolean), tail = said.slice(-1).join('');
     const why = r.error ? ' · ' + (r.error.code || r.error.message) : r.signal ? ' · ' + r.signal : r.status ? ' · exit ' + r.status : '';
