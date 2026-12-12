@@ -590,7 +590,7 @@ var SCENE3D = (function () {
       var want = typeof PL !== 'undefined' && !!PL && !!plG && !!plG.parent && PL.place === PLACE.vis && panOn() && !INTRO.on && !PAN.cut && !!S.pw && (PAN.mode === 'follow' || ((!!PL.moving || !!PL.stick) && !PL.clearStep));   /* 11-24 (갈래 P): 문으로 들어와 비켜서는 한 걸음 (clearStep — 화면은 서 있다) 은 건너뛴다. 그 걸음이 끝나며 그려진 칸을 밀기에 옮기면 놀이방의 쉬는 밀기가 0 이 아니게 됐다 (−0.33 아트px — 스모크 Z '부엌의 닫기 → 놀이방 그대로') */
       if (!want) {
         var was = CLK.on && CLK.place === PLACE.vis && !GEST.mode && (_camSD[0] || _camSD[1]); CLK.on = false;
-        if (!was || !panOn() || PAN.mode) return false;
+        if (!was || !panOn()) return false;   /* 12-12: 따라가기 (PAN.mode 'follow') 가 도는 중에도 고른 칸을 밀기에 옮긴다 — 안 옮기면 그 프레임에 반올림한 자리로 툭 튄다 (여유를 둔 만큼 2~4 아트px — test-light L12 attic '서고 나서' 3 px) */
         PAN.x += _camSD[0]; PAN.y += _camSD[1]; camera.position.addScaledVector(_r, _camSD[0]).addScaledVector(_u, _camSD[1]); _camSD[0] = _camSD[1] = 0;   /* 걷기가 끝난 프레임 (모션 줄이기의 딱 따라가기 등): 지금 그려진 칸으로 밀기를 옮겨 둔다 — 가장 가까운 칸으로 돌아가며 한 칸 튀지 않게 */
         return true;
       }
@@ -600,14 +600,22 @@ var SCENE3D = (function () {
         var ax = k ? _u : _r, rp = ref.dot(ax) / pw, P = Math.round(_clr.dot(ax) / pw) + g.dot(ax) / pw, c = Math.round(rp);
         if (!fresh) {
           var v = rp - CLK.ref[k];
+          /* 12-12: 한 프레임에 움직인 만큼 여유를 둔다 — 뛰기 (5.6 m/s) · 30 fps · 키운 화면에서는 화면이 1 아트px 넘게 움직이는데,
+             예전 상한 (1) 이 그대로면 잠금이 매 프레임 풀려 캐릭터가 화면에서 1~3 px 씩 튀었다 (잰 값 wip/round8/cam-smooth).
+             여유 안에서는 고른 칸을 지키고 (캐릭터가 화면에 못 박힌다), 넘으면 가장 가까운 칸으로 툭 가지 않고 한 칸씩 따라붙는다 */
+          var tol = (PL.moving || PL.stick) ? 1 + Math.min(3, Math.abs(v) * 0.5) : 1;   /* 걷는 동안만 넓힌다 — 서서 따라가기만 마저 다는 프레임에서는 예전처럼 1 (안 그러면 화면이 띄엄띄엄 따라붙어 '서고 나서' 한 프레임에 3 px 튄다) */
           if (Math.abs(v) <= 1e-4) { if (Math.abs(CLK.c[k] - rp) <= 1) c = CLK.c[k]; }   /* 같은 프레임에 다시 놓거나 화면이 서 있음: 고른 칸 그대로 */
           else {
             var cand = [Math.round(P - CLK.rel[k]), CLK.c[k], c], hit = false;
             for (var i = 0; i < 3 && !hit; i++) {
               var st2 = cand[i] - CLK.c[k], flip = st2 && CLK.dir[k] && (st2 > 0 ? 1 : -1) !== CLK.dir[k] && frameNo - CLK.at[k] <= 4;   /* 방금 한 칸 간 쪽을 4 프레임 안에 되돌리지 않는다 (방향을 틀 때 땅이 한 칸 앞뒤로 떨지 않게) */
-              if (Math.abs(cand[i] - rp) <= 1 && st2 * v >= 0 && !flip) { c = cand[i]; hit = true; }
+              if (Math.abs(cand[i] - rp) <= tol && st2 * v >= 0 && !flip) { c = cand[i]; hit = true; }
             }
-            if (!hit && Math.abs(CLK.c[k] - rp) <= 1.5) c = CLK.c[k];
+            if (!hit) {
+              var dr = rp - CLK.c[k];
+              if (Math.abs(dr) <= tol + 0.5) c = CLK.c[k];
+              else c = CLK.c[k] + (dr > 0 ? 1 : -1);   /* 한 칸씩 (고속 · 버벅인 프레임에서도 카메라가 툭 튀지 않게) */
+            }
           }
         }
         if (!fresh && c !== CLK.c[k]) { CLK.dir[k] = c > CLK.c[k] ? 1 : -1; CLK.at[k] = frameNo; } else if (fresh) CLK.dir[k] = 0;
@@ -3044,7 +3052,7 @@ var SCENE3D = (function () {
        방: 다락 ↔ 놀이방을 문으로 오간다 (문어는 놀이방에 안 간다). 쉬는 자리 PL_REST · 문 앞은 DOOR_ANCHORS. 바깥엔 안 나간다 — 바깥이 보이는 동안은 다락 그룹과 같이 숨는다.
        흐름: 문 톡 → playerWalkTo(문 앞 앵커: 1.8 m/s, 서 있다 출발하면 120 ms 예비 눌림) → 도착해 문을 보고 섬 → (goRoom) 문 열림 → 가로 전환 가운데 프레임에 plEnter(건너편 문 앞, 방 안쪽을 보고)
        → 문 닫힘 → 쉬는 자리로 걷는다. 모션 감소 = 걷기 없이 바로. 탭 숨음 · 컨텍스트 잃음 · 준비 전 = 바로 (Promise 가 걸려 있지 않게, walkPoint 와 같다). */
-    var PL_H = 1.22, PL_HEAD_R = 0.35, PL_HEAD_Y = 0.87, PL_HR = 0.38, PL_HC = [0, 0.90, -0.03], PL_SPEED = 2.7, PL_RUN = 3.3, PL_STRIDE = 0.60, PL_RUN_STRIDE = 0.82, PL_TURN = 24, PL_ANTIC = 0.12, PL_LEG = 0.45, PL_LEG_W = 0.52, PL_ARM = 0.4, PL_SWAY = 0.045, PL_DASH = 5.6, PL_DASH_STRIDE = 1.25, PL_DASH_HOLD = 0.6, PL_DASH_AUTO = 4;   /* 11-21 뛰기: 반 넘게 민 채 0.6 s = 5.6 m/s (걷기 3.3 의 1.7 배 — 11-24 전 3.74 · 2.2) · 보폭 1.25 · 혼자 걷기는 길이 4 m 넘으면 뛴다 */
+    var PL_H = 1.22, PL_HEAD_R = 0.35, PL_HEAD_Y = 0.87, PL_HR = 0.38, PL_HC = [0, 0.90, -0.03], PL_SPEED = 2.7, PL_RUN = 3.3, PL_STRIDE = 0.60, PL_RUN_STRIDE = 0.82, PL_TURN = 24, PL_ANTIC = 0.12, PL_LEG = 0.45, PL_LEG_W = 0.52, PL_ARM = 0.4, PL_SWAY = 0.045, PL_DASH = 5.6, PL_DASH_STRIDE = 1.25, PL_DASH_HOLD = 0.45, PL_DASH_AUTO = 4;   /* 11-21 뛰기: 반 넘게 민 채 0.45 s (12-12 — 전 0.6 s) = 5.6 m/s (걷기 3.3 의 1.7 배 — 11-24 전 3.74 · 2.2) · 보폭 1.25 · 혼자 걷기는 길이 4 m 넘으면 뛴다 */
     /* 11-24 (주인 "캐릭터 보폭 대비 이동 시간이 너무 길어서"): 걷기 · 뛰기 · 혼자 걷기를 1.5 배 (2.2 → 3.3 · 3.74 → 5.6 · 1.8 → 2.7 m/s), 보폭도 같은 비로 늘려 걸음 주기 (초당 걸음 수) 는 그대로 — 발이 더 미끄러지지 않게 다리 흔들림도 조금 키운다 (걷기 0.45 → 0.52 · 뛰기 0.85 → 0.95) */
     /* ↑ 걷기 상수:   /* 짧뚱한 몸 = 종종걸음(한 걸음 0.4 m) + 디딤 프레임 좌우 뒤뚱 0.045 rad(머리 꼭대기 ≈ 1 px) */
     var PL_REST = { attic: [1.72, 0, 0.82], play: [0.15, 0, 0.45], yard: [1.95, 0, 0.55] };   /* 11-22 (검토): 다락 쉬는 자리 (1.65, −0.1) 는 앞의 놀이방 문짝 뒤라 첫 화면에서 머리만 보였다 → (1.72, 0.82): 360 · 412 폭 모두 문짝 · 상자에 안 가리고 문어도 안 가리며 온몸이 보인다   /* 11-15 마당: 계단 앞 길가 (밭 첫 줄 바로 위) */   /* 쉬는 자리: 다락 오른쪽 — 가운데 문어와 상자 사이, 화면에서 문어(가운데 앵커)·문짝(x−z 0.62~1.34)과 안 겹친다 (x−z 1.75) · 문 앞까지 1.5 m · 놀이방 빈 바닥 가운데 (문까지 1.7 m) */
@@ -3785,7 +3793,7 @@ var SCENE3D = (function () {
       if (v) {   /* 스틱 · 방향키: 가던 길(쉬는 자리 등)은 취소, 화면 축 → 월드 수평 축, 범위·장애물 보정 뒤 적용. 막혀서 한 발짝도 못 가면 서서 그쪽을 본다 */
         if (PL.walking) plStop(); PL.pending = ''; PL.antic = 0; PL.heldStop = false; PL.lift = 0; PL.clearStep = false;
         PL_IN.rh.set(_r.x, 0, _r.z).normalize(); PL_IN.fh.set(PL_IN.rh.z, 0, -PL_IN.rh.x);   /* 화면 오른쪽 · 화면 위 = 카메라에서 멀어지는 수평 방향 */
-        var wx = PL_IN.rh.x * v.x + PL_IN.fh.x * v.y, wz = PL_IN.rh.z * v.x + PL_IN.fh.z * v.y, step = PL_RUN * dt / (st.speed || 1), dashK = plDashHeld(v, dt) ? PL_DASH / PL_RUN : 1;   /* 스틱 · 방향키는 종종 달리기 3.3 m/s (11-24 전 2.2 — 주인 11-10 "억지로 느리게 한 느낌": 1.2 는 방 하나 건너는 데 4초였다). 문 앞까지 혼자 걷기는 2.7 */
+        var wx = PL_IN.rh.x * v.x + PL_IN.fh.x * v.y, wz = PL_IN.rh.z * v.x + PL_IN.fh.z * v.y, step = PL_RUN * dt / (st.speed || 1), dashK = plDashHeld(v, dt);   /* 스틱 · 방향키는 종종 달리기 3.3 m/s (11-24 전 2.2 — 주인 11-10 "억지로 느리게 한 느낌": 1.2 는 방 하나 건너는 데 4초였다). 문 앞까지 혼자 걷기는 2.7 */
         stick = (dashK > 1 && plMove(wx * step * dashK, wz * step * dashK)) || plMove(wx * step, wz * step) || plMove(wx * step / 2, wz * step / 2) || plMove(wx * step / 4, wz * step / 4);   /* 11-21 뛰는 걸음이 둘레에 걸리면 걷는 걸음으로 한 번 더 (벽 앞에 뛰는 걸음만큼 틈이 남지 않게).
            11-24 (걸음 1.5 배 · 검증): 걷는 걸음도 걸리면 반 걸음 · 반의 반 걸음으로 — 한 걸음이 커져 (0.1 s 프레임에 0.33 m) 상자 앞에 남는 틈이 0.22 → 0.33 m 로 늘었고, 느린 폰 (13 fps 아래) 에선 현관 문 · 계단 발치의 좁은 띠 (0.25 ~ 0.30 m) 에 못 들어섰다. 이제 틈 0.08 m 아래 */
         PL.faceCam = false; PL.wantYaw = Math.atan2(wx, wz);
@@ -6337,11 +6345,16 @@ var SCENE3D = (function () {
 
 
     /* [7-P] 내 캐릭터 · 뛰기 · 마네킹 */
-    /* 11-21 뛰기 (주인 "오래 누르고 있으면 자동으로 뛰었으면"): 손잡이 · 방향키를 반 넘게 민 채 PL_DASH_HOLD 초가 지나면 뛴다. 놓거나 반 아래로 늦추면 바로 걷기. 매 프레임 stepPlayer 가 부른다 (v = 입력 벡터 또는 null) */
+    /* 11-21 뛰기 (주인 "오래 누르고 있으면 자동으로 뛰었으면"): 손잡이 · 방향키를 반 넘게 민 채 PL_DASH_HOLD 초가 지나면 뛴다. 놓거나 반 아래로 늦추면 바로 걷기. 매 프레임 stepPlayer 가 부른다 (v = 입력 벡터 또는 null)
+       12-12: 0.6 s → 0.45 s (반응이 늦다는 제보) · 뛰기 시작 · 끝의 속도는 0.16 s 에 걸쳐 오르내린다 — 한 프레임에 3.3 → 5.6 m/s 로 튀면 화면도 같이 덜컹였다 (wip/round8/cam-smooth).
+       돌려주는 값 = 이번 프레임의 속도 배율 (1 = 걷기 · PL_DASH/PL_RUN = 뛰기). 놓으면 곧바로 1 */
     function plDashHeld(v, dt) {
-      if (v && Math.hypot(v.x, v.y) >= 0.5) PL.dashT = (PL.dashT || 0) + dt; else PL.dashT = 0;
+      var push = !!v && Math.hypot(v.x, v.y) >= 0.5;
+      if (push) PL.dashT = (PL.dashT || 0) + dt; else PL.dashT = 0;
       PL.dash = PL.dashT >= PL_DASH_HOLD;
-      return PL.dash;
+      var k = PL.dash ? PL_DASH / PL_RUN : 1;
+      PL.dashK = push ? (PL.dashK == null ? 1 : PL.dashK + (k - PL.dashK) * (1 - Math.exp(-dt / 0.16))) : 1;
+      return PL.dashK;
     }
     function playerSpeeds() { return { walk: PL_RUN, run: PL_DASH }; }
     /* 11-24 (검토): 옷장 꼬리표의 색 갈래 (c-…) 가 그려진 색과 어긋나지 않게. 모습 (머리 색 등) 에 따라 색이 바뀌는 물건 (베레모: 밤갈색 머리면 초록) 은 꼬리표도 그 모습에서 그려지는 색을 따른다.
@@ -7065,12 +7078,14 @@ var SCENE3D = (function () {
       /* 따라가기 최고 속도: 걷는 속도를 재서 그 1.3 배 (달리기가 3.8 m/s 여도 화면이 뒤처지지 않는다 — 서 있으면 천천히 예전 값 3 으로) */
       var mvx = dt > 1e-4 ? (PL.pos.x - WSTATE.lastX) / dt : 0, mvz = dt > 1e-4 ? (PL.pos.z - WSTATE.lastZ) / dt : 0, sp = Math.hypot(mvx, mvz); WSTATE.lastX = PL.pos.x; WSTATE.lastZ = PL.pos.z;
       if (sp < 6) WSTATE.vmax = Math.max(3, sp * 1.3, WSTATE.vmax - dt * 2);   /* 6 m/s 넘는 건 걸음이 아니라 옮겨진 것 (빠른 이동 · 시험) — 이제 화면 따라가기는 이 값을 안 쓴다 (wideMap 보고용) */
-      /* 앞보기 ([7-W] 다섯째 바퀴): 스틱 방향이 아니라 실제로 움직인 속도 (화면 축) × 0.3 s, 길이 0.9 m 까지 — 0.6 s 에 걸쳐 옮긴다.
-         예전 (스틱 쪽 1.2 · 1.5 m, 0.45 s) 은 방향을 틀 때마다 화면이 2 m 넘게 반대로 휘둘렸고 (지그재그로 뛰면 출렁), 벽에 막혀 서 있어도 스틱을 밀면 화면만 미끄러졌다. 서면 그 자리에 둔다. 모션 감소면 없음 */
+      /* 앞보기 ([7-W] 다섯째 바퀴): 스틱 방향이 아니라 실제로 움직인 속도 (화면 축) × 0.22 s, 길이 0.55 m 까지 — 0.9 s 에 걸쳐 옮긴다.
+         예전 (스틱 쪽 1.2 · 1.5 m, 0.45 s) 은 방향을 틀 때마다 화면이 2 m 넘게 반대로 휘둘렸고 (지그재그로 뛰면 출렁), 벽에 막혀 서 있어도 스틱을 밀면 화면만 미끄러졌다. 서면 그 자리에 둔다. 모션 감소면 없음
+         12-12: 뛰면 (5.6 m/s) 0.3 s × 속도 = 1.68 m 가 상한 0.9 m 에 걸려, 뛰기 시작 · 방향 전환마다 화면을 0.9 m 씩 밀었다 당겼다 (키운 화면 85 아트px 출렁 — wip/round8/cam-smooth).
+         상한을 0.55 m 로 줄이고 0.9 s 에 걸쳐 옮긴다 — 앞을 보여 주는 결은 그대로 두고 출렁만 40 % 줄인다 */
       if (st.reduced) WSTATE.la[0] = WSTATE.la[1] = 0;
       else if (PL.stick && sp > 0.3 && sp < 8) {
-        var tr = (mvx * _r.x + mvz * _r.z) * 0.3, tu = (mvx * _u.x + mvz * _u.z) * 0.3, tl = Math.hypot(tr, tu), lk = 1 - Math.exp(-dt / 0.6);
-        if (tl > 0.9) { tr *= 0.9 / tl; tu *= 0.9 / tl; }
+        var tr = (mvx * _r.x + mvz * _r.z) * 0.22, tu = (mvx * _u.x + mvz * _u.z) * 0.22, tl = Math.hypot(tr, tu), lk = 1 - Math.exp(-dt / 0.9);
+        if (tl > 0.55) { tr *= 0.55 / tl; tu *= 0.55 / tl; }
         WSTATE.la[0] += (tr - WSTATE.la[0]) * lk; WSTATE.la[1] += (tu - WSTATE.la[1]) * lk;
       }
       for (i = 0; i < WIDE_REG.frame.length; i++) { try { WIDE_REG.frame[i](dt, time); } catch (e) { if (!WSTATE.frameErr) { WSTATE.frameErr = true; console.error('[scene3d] WIDE_REG.frame', e); } } }
