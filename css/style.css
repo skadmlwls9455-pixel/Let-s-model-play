@@ -1640,6 +1640,49 @@ html.intro-on .bag-tag, :root.furn-on .bag-tag { visibility: hidden; }
 .bag-pot.st2 { background: linear-gradient(var(--fl, #f07aa8) 0 0) 10px 2px / 16px 12px no-repeat, linear-gradient(#ffe08a 0 0) 16px 6px / 4px 4px no-repeat, linear-gradient(#4fa868 0 0) 16px 12px / 4px 10px no-repeat, linear-gradient(#7a4a30 0 0) 6px 24px / 24px 10px no-repeat, linear-gradient(#5a3422 0 0) 4px 22px / 28px 4px no-repeat; }
 .bag-act { color: var(--muted); }
 
+/* 12-12 이웃과의 사이 v0 — 살림 시트의 이웃 칸 + 이웃 수첩 (#friend-sheet): 오늘의 부탁 · 이웃 여덟 (초상 24×24 → 32 · 사이 다섯 칸 점) · 선물 칩 · 편지함 */
+.friend-sheet h3 { font-size: 14px; font-weight: 700; color: var(--fg); margin: 14px 0 6px; padding-top: 10px; border-top: 1px solid var(--rim); }
+:root[data-font="pixel"] .friend-sheet h3 { font-family: var(--f-ui); font-size: var(--fs-h20, 20px); line-height: 30px; border-top: 2px solid var(--rim); }
+.friend-sheet h4 { font-size: 13px; font-weight: 700; color: var(--fg); margin: 10px 0 4px; }
+:root[data-font="pixel"] .friend-sheet h4 { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 22px; }
+.friend-face { display: block; width: 32px; height: 32px; image-rendering: pixelated; flex: 0 0 auto; }
+.friend-fav .friend-face { width: 48px; height: 48px; }
+.fr-claim { margin: 4px 0 10px; white-space: nowrap; }
+.fr-claim .shell-amt { vertical-align: middle; }
+.fr-nobr { white-space: nowrap; }
+.friend-face.sm { width: 32px; height: 32px; }
+.friend-fav { display: flex; align-items: flex-start; gap: 10px; margin: 4px 0 8px; padding: 8px 10px; background: var(--panel2); border: 1px solid var(--rim); border-radius: 10px; }
+.friend-fav-txt { min-width: 0; flex: 1 1 auto; }
+.friend-fav-name { margin: 0; font-weight: 700; color: var(--fg); }
+.friend-fav-line { margin: 2px 0 4px; color: var(--fg); line-height: 1.45; word-break: keep-all; }
+.friend-fav .set-note { margin: 2px 0; }
+.fr-claim { margin-top: 4px; }
+.friend-list { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 6px; }
+.friend-row { margin: 0; border: 1px solid var(--rim); border-radius: 10px; background: var(--panel2); overflow: hidden; }
+.friend-row.on { border-color: var(--amber); }
+.friend-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; margin: 0; padding: 6px 8px; font: inherit; color: var(--fg); background: none; border: 0; text-align: left; cursor: pointer; touch-action: manipulation; }
+.friend-id { min-width: 0; flex: 1 1 auto; display: grid; gap: 2px; }
+.friend-name { font-weight: 700; color: var(--fg); }
+.friend-new { color: var(--amber); font-weight: 700; }
+.friend-stage { font-size: 12px; color: var(--muted); }
+.friend-pips { display: inline-flex; gap: 3px; flex: 0 0 auto; }
+.friend-pips i { display: block; width: 8px; height: 8px; box-sizing: border-box; border: 1px solid var(--line, var(--rim)); background: transparent; }
+.friend-pips i.on { background: var(--amber-fill, var(--amber)); }
+.friend-detail { padding: 4px 10px 10px; border-top: 1px solid var(--rim); }
+.friend-detail .set-note { margin: 3px 0; }
+.fr-gifts { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.fr-gifts .fr-gift { min-height: 36px; }
+.fr-ask { margin: 4px 0 8px; padding: 6px 8px; background: var(--panel); border: 1px solid var(--rim); border-radius: 8px; }
+.fr-ask-line { margin: 0 0 6px; color: var(--fg); word-break: keep-all; }
+.fr-ask .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.fr-letter { margin: 4px 8px 4px 0; min-height: 36px; }
+.fr-letter-day { color: var(--muted); }
+.fr-letter-body { margin: 2px 0 10px; padding: 8px 10px; background: var(--panel); border: 1px solid var(--rim); border-radius: 8px; }
+.fr-letter-body p { margin: 2px 0; color: var(--fg); line-height: 1.5; word-break: keep-all; }
+:root[data-font="pixel"] .friend-row, :root[data-font="pixel"] .friend-fav, :root[data-font="pixel"] .fr-ask, :root[data-font="pixel"] .fr-letter-body { border: 2px solid var(--line); border-radius: 0; }
+:root[data-font="pixel"] .friend-head, :root[data-font="pixel"] .friend-detail, :root[data-font="pixel"] .fr-letter-body p, :root[data-font="pixel"] .friend-fav-line { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
+:root[data-font="pixel"] .friend-name, :root[data-font="pixel"] .friend-fav-name { font-family: var(--f-ui); font-size: var(--fs-u20, 20px); line-height: 28px; }
+
 /* 12-11 배지 v0 — 살림 시트 맨 아래 칸 (받은 것만 · 칸 72×96 · 그림 24×24 → 48px). 받을 조개가 있는 칸엔 작은 금빛 네모 (움직임 · 숫자 없음) */
 .bdg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; margin: 4px 0 8px; }
 .bdg-cell { position: relative; display: grid; justify-items: center; align-content: start; gap: 4px; min-height: 96px; margin: 0; padding: 8px 2px; font: inherit; color: var(--fg); background: var(--panel2); border: 1px solid var(--rim); border-radius: 10px; cursor: pointer; touch-action: manipulation; }
