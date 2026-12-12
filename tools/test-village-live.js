@@ -422,6 +422,33 @@ async function village(page) {
       ok(tB.over && tB.over[0] === 'crab' && tB.over[1] && tB.unknown === 'cuttle', 'npcSet 의 body 로 몸 틀을 바꾼다 (모아 → ' + (tB.over && tB.over[0]) + ') · 모르는 body 는 그 사람 기본 몸 (' + tB.unknown + ')');
       ok(tB.roomBody && tB.roomBody.goods && tB.roomBody.hall && tB.roomBody.home, '방 안 메시도 바꾼 몸 틀로 다시 굽는다 (가게 keeper → 게 · 공연장 심사 → 오징어 · 집 4 식탁 → 랍스터: ' + JSON.stringify(tB.roomBody) + ')');
       ok(tB.squidSleepTop != null && tB.squidSleepTop < tB.squidTop * 0.6, '자는 오징어는 반듯이 눕는다 (꼭대기 ' + (tB.squidSleepTop || 0).toFixed(2) + ' < 선 몸 ' + tB.squidTop.toFixed(2) + ' × 0.6 — 선 채 눌리거나 머리판에 기댄 꼴이 아니다)');
+
+      /* A10b. 눈 (12-12 — 느루 · 모아 다시 다듬기): 마을 사람의 눈은 둘 · 좌우가 같고 (거울) · 서로 붙지 않고 · 얼굴 앞 (+z) · 눈알은 몸 너비의 8 ~ 45 % (24×24 초상은 5 px / 24 = 21 %).
+         느루 (앵무조개) 는 눈이 두건 앞면 *밖으로* 나와야 한다 — 12-11 그림에서는 껍데기 밑에 반쯤 묻혀 눈이 점처럼 보였다 (이번에 두건을 앞 · 아래로 키우고 눈을 앞 · 위로 올렸다).
+         모아 (랍스터) 는 눈이 등딱지 위 · 앞 (자루 끝) 에서 더듬이 그늘 밖에 있어야 한다 — 예전엔 긴 더듬이가 눈을 가로질렀다 (이번에 더듬이 뿌리를 눈 뒤로 물렸다) */
+      lap('A10b. 눈');
+      var tY = await page.evaluate(function () {
+        var r = {}, BS = ['octopus', 'dumbo', 'squid', 'cuttle', 'nautilus', 'lobster', 'crab', 'hermit'];
+        BS.forEach(function (b) {
+          var e = APP.scene.debugBodyEyes(b); if (!e || !e.left || !e.right) { r[b] = null; return; }
+          var L = e.left, R = e.right;
+          r[b] = { w: e.w, eyeW: (R.max[0] - R.min[0] + L.max[0] - L.min[0]) / 2, x: (R.min[0] + R.max[0]) / 2, sep: R.min[0] - L.max[0],
+            y: (L.min[1] + L.max[1] + R.min[1] + R.max[1]) / 4, z: (L.min[2] + L.max[2] + R.min[2] + R.max[2]) / 4,
+            zHi: Math.max(L.max[2], R.max[2]), mirror: Math.abs(L.max[0] + R.min[0]) };
+        });
+        return r;
+      });
+      var EY = ['octopus', 'dumbo', 'squid', 'cuttle', 'nautilus', 'lobster', 'crab', 'hermit'], eN = function (f) { return EY.map(function (b) { return b + ' ' + f(tY[b]); }).join(' · '); };
+      ok(EY.every(function (b) { return tY[b] && tY[b].x > 0.1 && tY[b].z > 0; }),
+        '몸 틀마다 눈이 둘 · 좌우로 벌어져 얼굴 앞 (+z) 에 있다 (' + eN(function (q) { return 'x±' + q.x.toFixed(2) + ' z' + q.z.toFixed(2); }) + ')');
+      ok(EY.every(function (b) { return tY[b] && tY[b].mirror < 0.03 && tY[b].sep > 0; }),
+        '눈 둘은 좌우가 같고 (거울) 서로 붙지 않는다 — 고글로 보이지 않게 (틈 ' + eN(function (q) { return q.sep.toFixed(2); }) + ')');
+      ok(EY.every(function (b) { var q = tY[b]; return q && q.eyeW / q.w > 0.08 && q.eyeW / q.w < 0.45; }),
+        '눈알은 몸 너비의 8 ~ 45 % — 24×24 초상 (5 px / 24 = 21 %) 과 같은 잣대 (' + eN(function (q) { return (q.eyeW / q.w * 100).toFixed(0) + '%'; }) + ')');
+      ok(tY.nautilus && tY.nautilus.y > 1.3 && tY.nautilus.zHi > 1.3,
+        '느루: 눈이 두건 앞면 밖으로 나온다 — 얼굴 가운데 높이 · 껍데기 밑에 묻히지 않게 (눈 가운데 y ' + (tY.nautilus ? tY.nautilus.y.toFixed(2) : '?') + ' · 눈 앞면 z ' + (tY.nautilus ? tY.nautilus.zHi.toFixed(2) : '?') + ')');
+      ok(tY.lobster && tY.lobster.y > 2.1 && tY.lobster.z > 0.6,
+        '모아: 자루 눈이 등딱지 위 · 앞에 서서 더듬이 그늘 밖에 있다 (y ' + (tY.lobster ? tY.lobster.y.toFixed(2) : '?') + ' · z ' + (tY.lobster ? tY.lobster.z.toFixed(2) : '?') + ')');
     }
     /* A11. 12-01 (갈래 P 발견 · 리드 — 주인의 '와리가리' 와 같은 병): 방에 들어서면 내 캐릭터가 문 안 자리에 서는데 '밖으로' 칸 (문 앞 1 m 상자 — 107×121 px) 이 그 몸을 덮어,
        몸 둘레 톡 절반이 밖으로 나갔다 (아홉 방 모두). 다락 문과 같은 규칙: ① 몸 위 톡 (가운데 · 발 · 양옆 · 머리) 은 '밖으로' 가 아니다 ② 방이 보이고 0.8 s 안의 톡은 '밖으로' 가 아니다

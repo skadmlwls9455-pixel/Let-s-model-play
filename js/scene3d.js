@@ -7584,19 +7584,19 @@ var SCENE3D = (function () {
       for (var i = 0; i < pts.length - 1; i++) vbLimb(L, pts[i], pts[i + 1], rs[i], rs[i + 1], col, n);
       for (i = 1; i < pts.length; i++) L.push({ g: vbSph(rs[i], 6, 4), m: M(pts[i][0], pts[i][1], pts[i][2]), c: col });
     }
-    function vbEye(L, kind, p, yaw, pitch, s, c, sleep) {   /* 눈 하나: p 에 · 바깥 (+z) 이 yaw · pitch 쪽. kind = bar (가로 막대) · w (W 눈동자) · big (큰 눈) · dot (점 눈) · pin (바늘구멍) · bead (자루 끝 구슬) */
+    function vbEye(L, kind, p, yaw, pitch, s, c, sleep, rim) {   /* 눈 하나: p 에 · 바깥 (+z) 이 yaw · pitch 쪽. kind = bar (가로 막대) · w (W 눈동자) · big (큰 눈) · dot (점 눈) · pin (바늘구멍) · bead (자루 끝 구슬). rim = pin 눈의 테 색 (없으면 몸 색에 섞은 회색) */
       var E = new T.Matrix4().compose(new T.Vector3(p[0], p[1], p[2]), new T.Quaternion().setFromEuler(new T.Euler(-(pitch || 0), yaw || 0, 0, 'YXZ')), new T.Vector3(s, s, s)), Q = [];
       if (sleep) Q.push(kind === 'bead' ? { g: vbSph(0.12, 8, 6), m: M(0, -0.02, 0, 0, 0, 0, 1, 0.3, 1), c: c.eye } : { g: box({ big: 0.5, dot: 0.28, pin: 0.4 }[kind] || 0.42, 0.06, 0.08), m: M(0, -0.02, kind === 'dot' ? 0.05 : kind === 'pin' ? 0.08 : 0.11), c: c.eye });   /* 감은 눈 */
-      else if (kind === 'bar') Q.push({ g: vbSph(0.26, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.6), c: '#e8c35a' }, { g: box(0.22, 0.1, 0.06), m: M(0, -0.01, 0.14), c: c.eye }, { g: vbSph(0.055, 5, 4), m: M(-0.09, 0.1, 0.13), c: c.white });   /* 금빛 눈 + 가로 막대 눈동자 (흰자 위 막대는 감은 눈처럼 보였다) */
+      else if (kind === 'bar') Q.push({ g: vbSph(0.28, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.6), c: '#e8c35a' }, { g: box(0.30, 0.13, 0.06), m: M(0, -0.01, 0.15), c: c.eye }, { g: vbSph(0.06, 5, 4), m: M(-0.095, 0.11, 0.14), c: c.white });   /* 금빛 눈 + 가로 막대 눈동자 (흰자 위 막대는 감은 눈처럼 보였다) — 12-11: 눈알 · 막대를 24×24 초상 비율 (눈 지름 ≈ 머리 폭 21 %) 로 키웠다 */
       else if (kind === 'w') {   /* 호박색 눈 + 굵은 W 눈동자 (\/\/) — 흰자 (또는 옅은 풀색) 위의 W 는 햇빛에 하얗게 떠, 기본 구도에서 감은 눈 · 반쯤 감은 눈으로 읽혔다 (12-01 그림 검토) */
         Q.push({ g: vbSph(0.27, 9, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.6), c: '#e6a95a' });
         [[-0.115, -0.9], [-0.04, 0.9], [0.04, -0.9], [0.115, 0.9]].forEach(function (q) { Q.push({ g: box(0.13, 0.09, 0.05), m: M(q[0], 0.05, 0.15, 0, 0, q[1]), c: c.eye }); });   /* 가운데보다 조금 위 — 아래에 붙으면 반쯤 감은 눈처럼 보였다 */
         Q.push({ g: vbSph(0.05, 5, 4), m: M(-0.13, 0.15, 0.13), c: c.white });
-      } else if (kind === 'big') Q.push({ g: vbSph(0.3, 10, 8), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.65), c: c.white }, { g: vbSph(0.19, 8, 6), m: M(0, -0.01, 0.12, 0, 0, 0, 1, 1, 0.6), c: c.eye }, { g: vbSph(0.075, 5, 4), m: M(-0.07, 0.08, 0.22), c: c.white });
-      else if (kind === 'dot') Q.push({ g: vbSph(0.13, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.045, 5, 4), m: M(-0.04, 0.05, 0.1), c: c.white });
-      else if (kind === 'pin') Q.push({ g: vbSph(0.3, 10, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.4), c: c.pin }, { g: vbSph(0.22, 9, 7), m: M(0, 0, 0.04, 0, 0, 0, 1, 1, 0.45), c: c.dark }, { g: vbSph(0.09, 6, 4), m: M(0, 0, 0.11), c: c.eye }, { g: vbSph(0.05, 5, 4), m: M(-0.08, 0.09, 0.12), c: c.white });   /* 바늘구멍 눈: 옅은 테 · 짙은 눈 · 까만 구멍 · 빛 점 (0.19 의 옅은 점은 갈색 두건에 묻혀 얼굴이 안 보였다 — 12-01 그림 검토) */
-      else Q.push({ g: vbSph(0.12, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.04, 5, 4), m: M(-0.035, 0.05, 0.09), c: c.white });   /* bead */
-      Q.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(E, q.m); L.push(q); });
+      } else if (kind === 'big') Q.push({ g: vbSph(0.3, 10, 8), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.65), c: c.white }, { g: vbSph(0.24, 8, 6), m: M(0, -0.01, 0.11, 0, 0, 0, 1, 1, 0.6), c: c.eye }, { g: vbSph(0.08, 5, 4), m: M(-0.08, 0.09, 0.21), c: c.white });   /* 12-11: 초상처럼 눈동자를 크게 (흰자는 테만 남게 — 멀리서도 까만 눈으로 읽힌다) */
+      else if (kind === 'dot') Q.push({ g: vbSph(0.17, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.055, 5, 4), m: M(-0.05, 0.06, 0.13), c: c.white });   /* 12-11: 초상 비율로 키운 점 눈 */
+      else if (kind === 'pin') Q.push({ g: vbSph(0.28, 10, 7), m: M(0, 0, 0, 0, 0, 0, 1, 1, 0.45), c: rim || c.pin }, { g: vbSph(0.22, 9, 7), m: M(0, 0, 0.05, 0, 0, 0, 1, 1, 0.5), c: c.eye }, { g: vbSph(0.058, 5, 4), m: M(-0.065, 0.075, 0.17), c: c.white });   /* 바늘구멍 눈: 옅은 테 · 짙은 눈 · 까만 구멍 · 빛 점 (0.19 의 옅은 점은 갈색 두건에 묻혀 얼굴이 안 보였다 — 12-01 그림 검토). 12-11: 짙은 눈을 키워 크림 두건 위에서도 얼굴로 읽히게. 12-12: 눈알을 까맣게 (c.dark → c.eye) 하고 키웠다 0.26 → 0.22 살짝 키운 눈알을 까맣게 — 24×24 초상도 까만 덩이 + 흰 점이 눈이다 (갈색 얼굴에 갈색 눈알이 묻혀 점 하나처럼 보였다). 테는 눈둘레 선으로 얇게 */
+      else Q.push({ g: vbSph(0.15, 8, 6), m: M(0, 0, 0), c: c.eye }, { g: vbSph(0.05, 5, 4), m: M(-0.045, 0.06, 0.115), c: c.white });   /* bead — 12-11: 초상 비율로 조금 크게 (자루 끝 구슬) */
+      Q.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(E, q.m); q.eye = true; L.push(q); });   /* eye: 시험이 눈 덩이만 골라 잰다 (debugBodyEyes) */
     }
     function vbRing(L, ctr, rad, rx, th, col) {   /* 껍데기 · 몸통의 띠: 몸 가운데를 지나는 얇은 판 — 몸보다 6 % 커서 가장자리만 겉으로 나와 둘레 띠가 된다 (rx 만큼 x 축으로 기울인 판 · 3 % 로는 기운 판이 껍데기 속에 군데군데 묻혀 띠가 점선이 됐다) */
       L.push({ g: vbSph(1, 16, 6), m: M(ctr[0], ctr[1], ctr[2], rx, 0, 0, rad[0] * 1.06, rad[1] * 1.06, th), c: col });
@@ -7615,12 +7615,12 @@ var SCENE3D = (function () {
       return { head: { c: [0, HEAD_Y, 0], s: 1 } };
     };
     VB.octopus = function (L, c, sleep) {
-      L.push({ g: vbSph(0.74, 14, 10), m: M(0, 0.76, 0.22, 0, 0, 0, 1.06, 0.88, 1), c: c.body },   /* 눈 달린 앞 머리 */
-        { g: vbSph(1, 16, 12), m: M(0, 1.42, -0.4, -0.5, 0, 0, 0.8, 1.02, 0.88), c: c.body },   /* 눈 뒤로 솟은 몸통 주머니 */
+      L.push({ g: vbSph(0.74, 14, 10), m: M(0, 0.76, 0.22, 0, 0, 0, 1.10, 0.90, 1.02), c: c.body },   /* 눈 달린 앞 머리 (12-11: 초상처럼 둥글게) */
+        { g: vbSph(1, 16, 12), m: M(0, 1.42, -0.4, -0.5, 0, 0, 0.86, 0.97, 0.90), c: c.body },   /* 눈 뒤로 솟은 몸통 주머니 (12-11: 초상처럼 조금 더 둥글게 — 넓히고 낮췄다) */
         { g: vbSph(0.3, 8, 6), m: M(-0.3, 2.0, -0.22, 0.5, -0.4, 0, 1, 0.55, 0.5), c: c.hi });
       [-1, 1].forEach(function (sx) {
-        L.push({ g: vbSph(0.28, 9, 7), m: M(sx * 0.36, 1.0, 0.46), c: c.body });   /* 눈 혹 */
-        vbEye(L, 'bar', [sx * 0.37, 1.03, 0.64], sx * 0.4, 0.2, 1.0, c, sleep);
+        L.push({ g: vbSph(0.30, 9, 7), m: M(sx * 0.37, 1.05, 0.48), c: c.body });   /* 눈 혹 */
+        vbEye(L, 'bar', [sx * 0.38, 1.08, 0.66], sx * 0.45, 0.2, 1.15, c, sleep);   /* 12-11: 눈을 키우고 조금 높였다 */
       });
       vbLimb(L, [-0.52, 0.6, 0.52], [-0.84, 0.52, 0.7], 0.13, 0.09, c.body, 7); L.push({ g: vbSph(0.07, 6, 4), m: M(-0.86, 0.52, 0.71), c: c.mouth });   /* 깔때기 */
       for (var i = 0; i < 8; i++) {
@@ -7630,13 +7630,13 @@ var SCENE3D = (function () {
       return { head: { c: [0, 1.44, -0.4], s: [0.82, 1.18, 0.9], rx: -0.5 } };   /* 머리 틀 = 몸통 주머니 둘레 (0.8 · 1.02 · 0.88) 보다 조금 크게 — 고른 0.86 이면 베레 · 밧줄이 주머니 속에 묻혔다 (12-01 검토) */
     };
     VB.dumbo = function (L, c, sleep) {
-      var B = [0, 1.04, 0], R = [0.9, 0.95, 0.86], on = function (x, y, z) { var l = Math.hypot(x, y, z); return [B[0] + x / l * R[0], B[1] + y / l * R[1], B[2] + z / l * R[2]]; };
+      var B = [0, 1.04, 0], R = [0.96, 0.90, 0.90], on = function (x, y, z) { var l = Math.hypot(x, y, z); return [B[0] + x / l * R[0], B[1] + y / l * R[1], B[2] + z / l * R[2]]; };   /* 12-11: 초상처럼 둥글게 — 조금 넓히고 낮췄다 (0.9 · 0.95 · 0.86) */
       L.push({ g: vbSph(1, 16, 12), m: M(B[0], B[1], B[2], 0, 0, 0, R[0], R[1], R[2]), c: c.body },   /* 종 모양 머리 */
         { g: new T.CylinderGeometry(0.84, 1.16, 0.62, 16), m: M(0, 0.32, 0), c: c.body });   /* 물갈퀴 치마 */
       for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2 + Math.PI / 8; L.push({ g: vbSph(0.2, 7, 5), m: M(Math.cos(a) * 1.12, 0.09, Math.sin(a) * 1.12, 0, 0, 0, 1, 0.55, 1), c: c.pale }); }   /* 치마 끝 혹 여덟 */
       [-1, 1].forEach(function (sx) {
         L.push({ g: vbSph(0.62, 10, 7), m: M(sx * 0.9, 1.55, -0.06, 0, sx * 0.25, -sx * 0.7, 0.2, 0.72, 0.55), c: c.hi });   /* 귀 지느러미 */
-        vbEye(L, 'dot', [sx * 0.37, 1.02, 0.83], sx * 0.42, 0.05, 1.1, c, sleep);
+        vbEye(L, 'dot', [sx * 0.39, 1.08, 0.88], sx * 0.45, 0.05, 1.2, c, sleep);   /* 12-11: 초상처럼 큰 점 눈 */
       });
       [[0.35, 0.8, -0.35, 0.1], [-0.2, 0.92, -0.1, 0.12], [-0.45, 0.6, -0.55, 0.09], [0.6, 0.45, -0.6, 0.11], [-0.1, 0.5, -0.8, 0.08]].forEach(function (q) { var p = on(q[0], q[1], q[2]); L.push({ g: vbSph(q[3], 6, 4), m: M(p[0], p[1], p[2], 0, 0, 0, 1, 0.55, 1), c: c.pale }); });   /* 조약돌 얼룩 */
       return { head: { c: [0, 1.12, 0], s: 0.95 } };
@@ -7646,8 +7646,8 @@ var SCENE3D = (function () {
         { g: vbSph(0.47, 12, 8), m: M(0, 0.86, -0.04, 0, 0, 0, 1, 0.55, 1), c: c.body },
         { g: vbSph(0.34, 12, 8), m: M(0, 1.75, -0.04, 0, 0, 0, 1, 0.8, 1), c: c.body },
         { g: new T.OctahedronGeometry(1, 0), m: M(0, 1.56, -0.08, 0, 0, 0, 0.98, 0.44, 0.08), c: c.hi },   /* 마름모 지느러미 (화살촉) */
-        { g: vbSph(0.46, 12, 9), m: M(0, 0.6, 0.04, 0, 0, 0, 1.02, 0.72, 1), c: c.body });   /* 머리 */
-      [-1, 1].forEach(function (sx) { vbEye(L, 'big', [sx * 0.31, 0.66, 0.3], sx * 0.62, 0.05, 1.0, c, sleep); });
+        { g: vbSph(0.46, 12, 9), m: M(0, 0.6, 0.04, 0, 0, 0, 1.06, 0.74, 1.02), c: c.body });   /* 머리 (12-11: 초상처럼 조금 넓고 둥글게) */
+      [-1, 1].forEach(function (sx) { vbEye(L, 'big', [sx * 0.33, 0.74, 0.40], sx * 0.5, 0.05, 1.05, c, sleep); });   /* 12-11: 눈을 조금 더 앞 · 위로 (팔에 덜 가리게) */
       for (var i = 0; i < 8; i++) {   /* 짧은 팔 여덟 (자면 모아서 아래로 — 누우면 발치 쪽으로 늘어진다) */
         var a = i / 8 * Math.PI * 2 + Math.PI / 8, ca = Math.cos(a), sa = Math.sin(a);
         if (sleep) vbChain(L, [[ca * 0.24, 0.38, sa * 0.24 + 0.04], [ca * 0.3, 0.06, sa * 0.3 + 0.04], [ca * 0.2, -0.28, sa * 0.2 + 0.04]], [0.1, 0.07, 0.04], c.body, 6);
@@ -7669,24 +7669,24 @@ var SCENE3D = (function () {
         { g: new T.TorusGeometry(1.2, 0.055, 4, 36), m: M(B[0], B[1] - 0.12, B[2], Math.PI / 2, 0, 0, 1, 1.3 / 1.12 * R[2] / 1.12, 1), c: c.dark });   /* 짙은 단: 몸을 빙 두른 한 줄 (옆 두 혹이 귀처럼 보이지 않게 — 덤보문어와 갈린다) */
       for (var i = 0; i < 18; i++) { var a = i / 18 * Math.PI * 2; L.push({ g: vbSph(0.21, 7, 5), m: M(Math.cos(a) * 1.12, B[1] - 0.14 + (i % 2) * 0.05, B[2] + Math.sin(a) * 1.3 * R[2] / 1.12, 0, -a, 0, 0.6, 0.26, 1.0), c: c.hi }); }   /* 지느러미 물결 */
       [-0.95, -0.52, -0.1, 0.32].forEach(function (z) { var k = Math.sqrt(1 - z * z / (R[2] * R[2])); L.push({ g: vbSph(1, 16, 6), m: M(B[0], B[1], B[2] + z, 0, 0, 0, R[0] * k * 1.05, R[1] * k * 1.05, 0.11), c: c.dark }); });   /* 등의 얼룩말 줄 넷 (굵게) */
-      L.push({ g: vbSph(0.54, 12, 9), m: M(0, 0.8, 0.66, 0, 0, 0, 1.16, 0.86, 0.9), c: c.body });   /* 넓은 머리 */
-      [-1, 1].forEach(function (sx) { L.push({ g: vbSph(0.27, 9, 7), m: M(sx * 0.5, 0.92, 0.66), c: c.body }); vbEye(L, 'w', [sx * 0.56, 0.96, 0.78], sx * 0.6, 0.3, 1.25, c, sleep); });   /* 머리 양옆의 큰 W 눈 (조금 앞 · 위로 — 비스듬히 위에서 보는 카메라에 눈동자가 읽히게) */
+      L.push({ g: vbSph(0.54, 12, 9), m: M(0, 0.8, 0.66, 0, 0, 0, 1.20, 0.90, 0.92), c: c.body });   /* 넓은 머리 (12-11: 초상처럼 조금 더 둥글게) */
+      [-1, 1].forEach(function (sx) { L.push({ g: vbSph(0.27, 9, 7), m: M(sx * 0.5, 0.94, 0.68), c: c.body }); vbEye(L, 'w', [sx * 0.56, 0.99, 0.80], sx * 0.55, 0.3, 1.3, c, sleep); });   /* 12-11: W 눈을 조금 키우고 높였다 (꼴은 그대로) */   /* 머리 양옆의 큰 W 눈 (조금 앞 · 위로 — 비스듬히 위에서 보는 카메라에 눈동자가 읽히게) */
       for (var j = 0; j < 8; j++) { var u = (j + 0.5) / 8 - 0.5, x = u * 0.7; vbChain(L, [[x, 0.6 - Math.abs(u) * 0.1, 0.98], [x * 1.05, 0.34, 1.2], [x * 1.25, 0.08, 1.3]], [0.1, 0.075, 0.05], c.body, 5); }   /* 짧은 팔 다발 (턱수염처럼 — 끝을 모으면 코끼리 코처럼 보였다) */
       return { head: { c: [0, 1.12, -0.32], s: 0.6 } };
     };
     VB.nautilus = function (L, c, sleep) {
-      var S = [0, 1.12, -0.22], R = [0.7, 1.0, 0.98], base = mixHex(VC.cream, c.body, 0.5);   /* 껍데기 바탕: 크림에 몸 색 반 (0.3 이면 밝은 방에서 하얀 알처럼 떠 흰 모자가 묻혔다 — 12-01 그림 검토) */
+      var S = [0, 1.10, -0.26], R = [0.71, 0.97, 0.98], base = mixHex(VC.cream, c.body, 0.5), face = c.body, cuff = mixHex(VC.cream, c.body, 0.72);   /* 껍데기 바탕: 크림에 몸 색 반 (0.3 이면 밝은 방에서 하얀 알처럼 떠 흰 모자가 묻혔다 — 12-01 그림 검토) — 12-11: 초상처럼 둥글게. 12-12: 껍데기를 한 올 줄이고 (0.72 · 0.99 · 0.98 → 0.71 · 0.97 · 0.98) 아래로 내렸다 — 두건 = 얼굴이 몸에서 제 몫을 갖게. 얼굴은 초상대로 몸 색, 얼굴 밑 입구는 크림 소매 (cuff) */
       L.push({ g: vbSph(1, 18, 14), m: M(S[0], S[1], S[2], 0, 0, 0, R[0], R[1], R[2]), c: base });   /* 감긴 껍데기 */
       [-1.15, -0.58, 0, 0.58, 1.15].forEach(function (th) { vbRing(L, S, R, th, 0.15, c.dark); });   /* 줄무늬: 옆면 가운데에서 부챗살로 (굵게 · 진하게 — 0.1 로는 비스듬히 본 앞에서 줄이 거의 안 보여 알 같았다, 12-01 그림 검토) */
       [-1, 1].forEach(function (sx) {
         L.push({ g: new T.TorusGeometry(0.3, 0.05, 5, 14), m: M(sx * (R[0] - 0.05), S[1] + 0.02, S[2] - 0.04, 0, Math.PI / 2, 0, 1, 1, 0.6), c: c.dark },   /* 소용돌이 */
           { g: vbSph(0.12, 7, 5), m: M(sx * (R[0] - 0.03), S[1] + 0.02, S[2] - 0.04, 0, 0, 0, 0.5, 1, 1), c: c.dark });
       });
-      L.push(sleep ? { g: vbSph(0.56, 12, 8), m: M(0, 0.86, 0.62, 0.62, 0, 0, 1.06, 0.66, 0.8), c: c.body } : { g: vbSph(0.52, 12, 8), m: M(0, 0.98, 0.56, 0.35, 0, 0, 1.0, 0.6, 0.75), c: c.body },   /* 두건 (자면 내려 입구를 덮는다) */
-        { g: vbSph(0.4, 10, 8), m: M(0, 0.62, 0.62, 0, 0, 0, 1.1, 0.55, 0.8), c: c.dark });   /* 입구 그늘 */
-      [-1, 1].forEach(function (sx) { vbEye(L, 'pin', [sx * 0.42, 0.8, 0.72], sx * 0.75, 0, 1.0, c, sleep); });
-      var n = sleep ? 6 : 14;   /* 자면 촉수를 거둔다 */
-      for (var i = 0; i < n; i++) { var u = (i + 0.5) / n - 0.5, row = i % 2; vbChain(L, [[u * 0.9, 0.62 - row * 0.08, 0.8], [u * 1.25, 0.3 - row * 0.05, 1.02 + row * 0.05], [u * 1.45, 0.04, sleep ? 1.0 : 1.18 + row * 0.08]], [0.05, 0.04, 0.03], c.pale, 4); }
+      L.push(sleep ? { g: vbSph(0.62, 12, 9), m: M(0, 0.92, 0.64, 0.62, 0, 0, 1.10, 0.74, 0.84), c: face } : { g: vbSph(0.64, 12, 9), m: M(0, 1.06, 0.84, 0, 0, 0, 1.08, 0.94, 0.80), c: face },   /* 두건 = 얼굴 (자면 내려 입구를 덮는다) — 12-11: 초상처럼 둥글고 앞 · 위로. 12-12: 키우고 (0.52 → 0.64) 껍데기 앞 · 아래로 내렸다: 위에서 32° 내려보는 카메라에도 얼굴판이 껍데기 밑에 묻히지 않는다 */
+        { g: vbSph(0.48, 10, 8), m: M(0, 0.50, 0.78, 0, 0, 0, 1.14, 0.42, 0.88), c: cuff });   /* 입구 자리 = 크림 소매: 12-12 어두운 그늘 (c.dark) 대신 밝은 띠 — 12-11 그림에서 얼굴 밑이 검은 구멍처럼 보였고, 24×24 초상도 얼굴 밑은 크림 띠다 */
+      [-1, 1].forEach(function (sx) { vbEye(L, 'pin', sleep ? [sx * 0.34, 0.98, 1.04] : [sx * 0.34, 1.42, 1.20], sx * 0.38, 0.06, 1.2, c, sleep); });   /* 12-11: 껍데기 밑에 묻혀 안 보이던 눈을 두건 앞 · 위로 올렸다 — 자면 두건이 내려오므로 감은 눈도 같이 내린다. 12-12: 눈알이 두건 앞면을 뚫고 나오게 앞으로 (1.16 → 1.20) · 얼굴 가운데 높이로 (1.10 → 1.42 — 아이 높이에 두니 눈이 몸 바닥에 달린 것처럼 보였다) · 크기 1.2 */
+      var n = sleep ? 5 : 6;   /* 자면 촉수를 거둔다 · 12-12: 열넷 → 여섯 (굵직한 여섯이 크림 소매 밑으로 늘어진다 — 얇은 실 열넷은 화면에서 빗자루 · 수염으로 보였다) */
+      for (var i = 0; i < n; i++) { var u = (i + 0.5) / n - 0.5, row = i % 2; vbChain(L, [[u * 0.85, 0.48 - row * 0.05, 0.92], [u * 1.02, 0.26 - row * 0.03, 1.0], [u * 1.12, 0.04, sleep ? 0.96 : 1.02 + row * 0.05]], [0.095, 0.075, 0.05], cuff, 5); }
       return { head: { c: [0, 1.52, -0.22], s: 0.66 } };
     };
     VB.lobster = function (L, c, sleep) {
@@ -7694,14 +7694,14 @@ var SCENE3D = (function () {
       [[0.48, 0.15, 0.34, 0.38], [0.84, 0.5, 0.25, 0.33], [1.16, 0.85, 0.18, 0.27], [1.42, 1.15, 0.13, 0.22]].forEach(function (q, k) { L.push({ g: vbSph(q[3], 10, 7), m: M(-q[0] * Math.sin(q[1]), q[2], -q[0] * Math.cos(q[1]), 0, q[1], 0, 1.15, 0.72, 0.85), c: k % 2 ? c.hi : c.body }); });
       var fa = 1.38, fx = -1.66 * Math.sin(fa), fz = -1.66 * Math.cos(fa);
       [-0.32, -0.16, 0, 0.16, 0.32].forEach(function (u) { L.push({ g: vbSph(0.24, 7, 5), m: M(fx + u * Math.cos(fa), 0.08, fz - u * Math.sin(fa), 0, fa + u * 1.2, 0, 0.42, 0.18, 1), c: c.body }); });   /* 꼬리 부채 */
-      L.push({ g: vbSph(1, 14, 10), m: M(0, 1.02, -0.06, -0.28, 0, 0, 0.6, 0.76, 0.6), c: c.body },   /* 가슴 (등딱지) — 두툼하게 */
+      L.push({ g: vbSph(1, 14, 10), m: M(0, 1.02, -0.06, -0.28, 0, 0, 0.66, 0.74, 0.64), c: c.body },   /* 가슴 (등딱지) — 두툼하게 (12-11: 초상처럼 둥글게) */
         { g: vbSph(1, 12, 6), m: M(0, 1.12, 0.06, -0.28, 0, 0, 0.62, 0.05, 0.62), c: c.dark },   /* 등딱지 이음 줄 */
         { g: new T.ConeGeometry(0.1, 0.36, 6), m: M(0, 1.82, 0.2, 0.55, 0, 0), c: c.body });   /* 이마뿔 */
       [-1, 1].forEach(function (sx) {
-        vbLimb(L, [sx * 0.13, 1.62, 0.22], [sx * 0.26, 1.78, 0.32], 0.05, 0.045, c.body, 5);   /* 자루 눈 */
-        vbEye(L, 'bead', [sx * 0.27, 1.82, 0.33], sx * 0.5, 0.2, 0.95, c, sleep);
-        vbChain(L, [[sx * 0.08, 1.68, 0.34], [sx * 0.38, 2.14, 0.32], [sx * 0.66, 2.38, -0.12], [sx * 0.86, 2.28, -0.62]], [0.04, 0.035, 0.028, 0.022], c.dark, 4);   /* 긴 더듬이 */
-        vbChain(L, [[sx * 0.05, 1.64, 0.38], [sx * 0.17, 1.92, 0.64]], [0.028, 0.022], c.dark, 4);   /* 짧은 더듬이 */
+        vbLimb(L, [sx * 0.12, 1.60, 0.30], [sx * 0.26, 1.94, 0.56], 0.055, 0.05, c.body, 5);   /* 자루 눈 — 12-12: 앞 · 위로 내밀어 등딱지 무늬와 겹치지 않게 */
+        vbEye(L, 'bead', [sx * 0.27, 2.00, 0.60], sx * 0.35, 0.12, 1.25, c, sleep);   /* 12-11: 초상 비율로 키우고 자루를 조금 높였다 · 12-12: 자루 끝을 앞 · 위로 (눈이 더듬이 그늘에서 나온다) */
+        vbChain(L, [[sx * 0.16, 1.58, 0.06], [sx * 0.46, 2.06, -0.16], [sx * 0.66, 2.28, -0.64], [sx * 0.86, 2.14, -1.04]], [0.04, 0.035, 0.028, 0.022], c.dark, 4);   /* 긴 더듬이 — 12-12: 뿌리를 눈 뒤로 물리고 (0.34 → 0.06) 뒤로 크게 휘게: 예전엔 눈 바로 앞을 지나 두 눈을 한 줄로 가로질렀다 */
+        vbChain(L, [[sx * 0.06, 1.54, 0.44], [sx * 0.21, 1.72, 0.72]], [0.028, 0.022], c.dark, 4);   /* 짧은 더듬이 — 눈 *아래* · 앞으로 (예전엔 눈 사이를 비스듬히 가로질렀다) */
         vbChain(L, [[sx * 0.46, 1.14, 0.14], [sx * 0.92, 0.98, 0.38], [sx * 0.78, 1.2, 0.66]], [0.13, 0.12, 0.12], c.body, 7);   /* 집게 팔 (가슴 높이로 든다) */
         L.push({ g: vbSph(0.42, 12, 9), m: M(sx * 0.66, 1.36, 0.96, -0.4, sx * -0.2, 0, 0.78, 0.64, 1.25), c: c.body },   /* 큰 집게 */
           { g: vbSph(0.18, 8, 6), m: M(sx * 0.6, 1.66, 1.32, -0.5, sx * -0.2, 0, 0.75, 0.6, 1.4), c: c.dark }, { g: vbSph(0.15, 8, 6), m: M(sx * 0.7, 1.4, 1.42, -0.2, sx * -0.2, 0, 0.75, 0.6, 1.4), c: c.dark });   /* 집게 손가락 위 · 아래 */
@@ -7715,9 +7715,9 @@ var SCENE3D = (function () {
         { g: vbSph(1, 14, 6), m: M(0, 0.62, 0.02, 0, 0, 0, 0.95, 0.22, 0.7), c: c.pale });   /* 배 */
       for (var i = 0; i < 5; i++) { var x = -0.6 + i * 0.3; L.push({ g: vbSph(0.09, 6, 4), m: M(x, 0.9, 0.74 - Math.abs(x) * 0.25), c: c.body }); }   /* 앞 가장자리 톱니 */
       [-1, 1].forEach(function (sx) {
-        var top = sleep ? [sx * 0.32, 1.3, 0.62] : [sx * 0.34, 1.56, 0.6];   /* 자면 자루 눈을 눕힌다 */
+        var top = sleep ? [sx * 0.32, 1.3, 0.62] : [sx * 0.34, 1.62, 0.68];   /* 자면 자루 눈을 눕힌다 (12-11: 선 자루를 등딱지 위로 — 초상은 눈이 껍데기 위 허공에 뜬다. 1.78 은 게가 '낮고 넓다' 는 몸 틀 시험 (높이 < 1.9) 을 넘어 1.62) */
         vbLimb(L, [sx * 0.28, 1.14, 0.5], top, 0.06, 0.05, c.body, 5);
-        vbEye(L, 'bead', [top[0], top[1] + 0.07, top[2] + 0.01], sx * 0.3, 0.1, 1.05, c, sleep);
+        vbEye(L, 'bead', [top[0], top[1] + 0.09, top[2] + 0.02], sx * 0.35, 0.1, 1.2, c, sleep);   /* 12-11: 초상 비율로 키운 구슬 눈 */
         vbChain(L, [[sx * 0.72, 0.72, 0.42], [sx * 0.95, 0.78, 0.76], [sx * 0.72, 0.92, 1.0]], [0.12, 0.11, 0.11], c.body, 7);   /* 집게 팔 */
         L.push({ g: vbSph(0.32, 10, 8), m: M(sx * 0.6, 1.02, 1.1, -0.3, 0, 0, 0.85, 0.72, 1.1), c: c.body },
           { g: box(0.1, 0.07, 0.3), m: M(sx * 0.5, 1.26, 1.26, -0.5, 0, 0), c: c.dark }, { g: box(0.09, 0.06, 0.24), m: M(sx * 0.56, 1.02, 1.36, -0.1, 0, 0), c: c.dark });
@@ -7735,10 +7735,10 @@ var SCENE3D = (function () {
       L.push({ g: new T.ConeGeometry(0.13, 0.3, 7), m: M(0.13, 2.42, -0.7), c: sh },   /* 꼭대기 */
         { g: vbSph(0.52, 12, 8), m: M(0, 0.82, 0.22, 0, 0, 0, 1, 0.78, 0.4), c: c.dark });   /* 입구 */
       if (sleep) { L.push({ g: vbSph(0.5, 12, 8), m: M(0, 0.82, 0.3, 0, 0, 0, 1, 0.76, 0.22), c: c.body }); return F; }   /* 자면 껍데기 속으로 — 입구를 막는다 */
-      L.push({ g: vbSph(0.3, 10, 8), m: M(0, 0.86, 0.55, 0, 0, 0, 1, 0.85, 1), c: c.body });   /* 머리 */
+      L.push({ g: vbSph(0.33, 10, 8), m: M(0, 0.88, 0.55, 0, 0, 0, 1, 0.85, 1), c: c.body });   /* 머리 (12-11: 조금 크게 — 초상처럼 동글동글) */
       [-1, 1].forEach(function (sx) {
-        vbLimb(L, [sx * 0.1, 0.98, 0.62], [sx * 0.22, 1.42, 0.72], 0.045, 0.04, c.body, 5);   /* 긴 자루 눈 */
-        vbEye(L, 'bead', [sx * 0.23, 1.48, 0.73], sx * 0.3, 0.1, 0.95, c, false);
+        vbLimb(L, [sx * 0.1, 0.98, 0.62], [sx * 0.23, 1.48, 0.76], 0.045, 0.04, c.body, 5);   /* 긴 자루 눈 */
+        vbEye(L, 'bead', [sx * 0.24, 1.56, 0.78], sx * 0.35, 0.1, 1.15, c, false);   /* 12-11: 초상 비율로 키운 구슬 눈 */
         vbChain(L, [[sx * 0.06, 0.92, 0.78], [sx * 0.26, 1.3, 1.02], [sx * 0.46, 1.48, 0.96]], [0.02, 0.018, 0.014], c.dark, 4);   /* 더듬이 */
       });
       vbChain(L, [[0.3, 0.66, 0.56], [0.56, 0.56, 0.86]], [0.1, 0.09], c.body, 6);   /* 큰 집게 (오른쪽) */
@@ -7770,7 +7770,7 @@ var SCENE3D = (function () {
         L.push({ g: box(0.22, 0.86, 0.42), m: M(-0.38, 2.02, 0.12, 0, 0, 0.35), c: VC.cream }, { g: box(0.22, 0.94, 0.42), m: M(0, 2.14, -0.04), c: VC.sky }, { g: box(0.22, 0.86, 0.42), m: M(0.38, 2.02, -0.2, 0, 0, -0.35), c: '#8fd0a4' });
       }
     }
-    function vilOctGeo(hex, hat, sleep, body) {   /* 마을 사람 하나의 메시 = 몸 틀 (body — 모르면 basic) + 머리 (hat) */
+    function vilOctGeo(hex, hat, sleep, body, probe) {   /* 마을 사람 하나의 메시 = 몸 틀 (body — 모르면 basic) + 머리 (hat). probe 를 주면 메시를 굽지 않고 눈 덩이 (좌 · 우) 와 나머지의 상자만 채운다 (시험용 — mergeParts 가 부품 기하를 버리므로 겹쳐 굽지 않는다) */
       /* 밝은 몸 색은 한 톤 가라앉혀 굽는다 (밝기 0.45 아래는 그대로 · 0.8 위는 40 %): 바깥 한낮 햇빛 (다락 안보다 훨씬 밝다) 에서 하얗게 뜨지 않게 */
       var c = octDerived(mixHex(hex, '#1b1522', clamp((hexToOklab(hex)[0] - 0.45) / 0.35, 0, 1) * 0.4)), L = [];
       c.dark = mixHex(c.body, '#1b1522', 0.42); c.pin = mixHex(c.body, '#9aa3ad', 0.55);   /* 줄무늬 · 집게 끝 · 더듬이 / 바늘구멍 눈의 둘레 */
@@ -7781,9 +7781,23 @@ var SCENE3D = (function () {
         vilHatParts(H, hat, c); H.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(Mf, q.m || new T.Matrix4()); L.push(q); });
       }
       if (sleep && F.lie) L.forEach(function (q) { q.m = new T.Matrix4().multiplyMatrices(F.lie, q.m); });   /* 자는 자세가 따로 있는 몸 틀 (오징어: 뒤로 기댐) */
+      if (probe) { var pb = { l: [], r: [] }; L.forEach(function (q) { var x = q.m ? q.m.elements[12] : 0; (q.eye ? (x < 0 ? pb.l : pb.r).push(q) : probe.rest.push(q)); });
+        probe.nAll = L.length; probe.nEye = pb.l.length + pb.r.length; probe.left = vbBox(pb.l); probe.right = vbBox(pb.r); probe.rest = vbBox(probe.rest); return null; }
       var g = mergeParts(L); g.computeBoundingBox(); g.userData.top = g.boundingBox.max.y; return g;   /* top = 머리 위 표시 · 단추 높이에 */
     }
     /* 시험 · 그림용: 머리 하나의 꼴 (몸 뒤에 붙는 꼭짓점들의 수와 상자 — 머리 반지름 1 의 단위) · 문어를 줄 세워 그려 보기 (list = [{ color, hat, s, t, face }] — 빈 목록이면 치운다) */
+    function vbBox(parts) {   /* 부품들의 상자 (몸 틀 단위) — mergeParts 가 부품 기하를 버리므로 여기서 한 번만 굽는다 */
+      if (!parts.length) return null;
+      var g = mergeParts(parts); g.computeBoundingBox(); var b = g.boundingBox, o = { min: [b.min.x, b.min.y, b.min.z], max: [b.max.x, b.max.y, b.max.z], n: g.attributes.position.count }; g.dispose(); return o;
+    }
+    function vilBodyEyes(body) {   /* 시험: 한 몸 틀의 눈 덩이 (좌 · 우) 와 나머지 상자 — 몸 틀 단위 (얼굴 +z · 발 y 0 · 머리 없이)
+      마을 사람의 눈은 둘 · 좌우만 다르다 · 얼굴 앞 (+z) — 24×24 대사창 초상과 같은 잣대로 재라고 둔다 (느루의 눈이 두건 밑에 묻혀 안 보이던 것을 12-12 에 고쳤다) */
+      var probe = { rest: [] };
+      vilOctGeo('#8898b0', 'none', false, body, probe);
+      var L = probe.left, R = probe.right, B = probe.rest;
+      var w = (R && L) ? Math.max(R.max[0], B ? B.max[0] : -1e9) - Math.min(L.min[0], B ? B.min[0] : 1e9) : 0;
+      return { left: L, right: R, rest: B, w: w, top: B ? B.max[1] : 0, nAll: probe.nAll, nEye: probe.nEye };
+    }
     function vilHatInfo(hat, body) {   /* body 를 주면 그 몸 틀로 (n = 몸 + 머리 · top = 꼭대기 · size = 몸 + 머리의 상자 크기) */
       var g0 = vilOctGeo('#8898b0', 'none', false, body), n0 = g0.attributes.position.count; g0.dispose();
       var g = vilOctGeo('#8898b0', VILLAGE.HATS.indexOf(hat) >= 0 ? hat : 'none', false, body), p = g.attributes.position, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -10109,7 +10123,7 @@ var SCENE3D = (function () {
       npcSpots: vilNpcSpots, npcSet: vilNpcSet, npcMark: vilNpcMark, cafeSit: vilCafeSit, cafeCup: vilCafeCup, cafeSeated: function () { vilSeatSync(); return VIL.cafe.seated && !!PL.sit; },
       stage: vilStageInfo, stageDress: vilStageDress, npcPlace: vilNpcPlace, npcPose: vilNpcPoseSet,
       cafeRecord: vilCafeRecord, debugVillageRoom: vilRoomDebug, villageRooms: function () { var o = {}, nv = function (m) { return m && m.geometry ? m.geometry.attributes.position.count : 0; }, hn = Object.keys(VR.hallNpc).map(function (id) { var q = VR.hallNpc[id]; return { id: id, pose: q.pose, at: [q.m.position.x, q.y, q.m.position.z], verts: nv(q.m), my: +q.m.position.y.toFixed(4), bob: +(q.m.position.y - (vilHallNpcY(q.m.position.x, q.m.position.z) - (q.sit || 0))).toFixed(4), roll: +q.m.rotation.z.toFixed(4) }; }); Object.keys(VR.rooms).forEach(function (k) { var RM = VR.rooms[k]; o[k] = { keeper: !!VR.npc[k], keeperVerts: VR.npc[k] ? nv(VR.npc[k].m) : 0, guests: Object.keys(RM.guests || {}), guestVerts: Object.keys(RM.guests || {}).reduce(function (a, id) { a[id] = nv(RM.guests[id].m); return a; }, {}), lamps: !!(RM.lamp && RM.lamp.visible), cup: !!(RM.cup && RM.cup.visible), record: !!(RM.rec && RM.rec.on), look: RM.look || null, frontHigh: RM.frontHigh || 0, shelf: RM.shelfGoods ? RM.shelfGoods.geometry.attributes.position.count : 0 }; }); return { cur: vilRoomKey(), rooms: o, hallNpcs: hn, lift: +plG.position.y.toFixed(3), reg: typeof ROOM_REG !== 'undefined' && !!ROOM_REG }; },
-      villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageHat: vilHatInfo, debugVillageLineup: vilLineup, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },
+      villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageHat: vilHatInfo, debugBodyEyes: vilBodyEyes, debugVillageLineup: vilLineup, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },
       villageInfo: function () { var c = {}; (CUTS.yard || []).forEach(function (e) { if (/^vil/.test(e.key)) c[e.key] = e.cut; }); return { on: VIL.on, built: VIL.built, stub: VIL.stub, npcs: Object.keys(VIL.npcs).map(function (id) { var o = VIL.npcs[id]; return { id: id, pose: o.pose, at: [o.m.position.x, o.m.position.y, o.m.position.z], visible: o.m.visible, verts: o.m.geometry.attributes.position.count, body: o.body, top: o.top }; }), marks: Object.keys(VIL.marks).filter(function (id) { return VIL.marks[id].visible; }), cut: c, cup: !!(VIL.cup && VIL.cup.visible), seated: VIL.cafe.seated, lamps: !!(VIL.lampGlow && VIL.lampGlow.visible), snow: !!VIL.snowOn && VIL.snow.length > 0, snowN: VIL.snowOn ? VIL.snow.filter(function (o) { return o.m.geometry.attributes.position.count > o.n; }).length : 0, calls: callsBy.yard || 0, reg: { builders: WIDE_REG.builders.length, spots: WIDE_REG.spots.length, boxes: WIDE_REG.boxes.length, circles: WIDE_REG.circles.length, segments: WIDE_REG.segments.length, frame: WIDE_REG.frame.length } }; },
 
       /* [7-N] */
