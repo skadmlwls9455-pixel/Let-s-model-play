@@ -4847,7 +4847,7 @@ var APP = (function () {
     if (!allowed && !pass) { stk.keys = {}; stickRelease(el); }
     var was = stk.allowed; stk.allowed = allowed;
     if (el && el.hidden !== !allowed) el.hidden = !allowed;
-    var zh = !allowed && !(pass && stk.pid != null); if (zn && zn.hidden !== zh) zn.hidden = zh;
+    var zh = !allowed && !(pass && stk.pid != null); if (zn && zn.hidden !== zh) { zn.hidden = zh; var nb = $('npc-box'); if (npcNow && nb && !nb.hidden) npcPlace(nb); }   /* 12-12: 스틱 칸이 나타나거나 숨을 때 대사창 자리를 다시 (칸이 나타난 뒤에 예전 자리에 남아 걷기를 덮지 않게) */
     if (sc && sc.classList.contains('stick-on') !== allowed) sc.classList.toggle('stick-on', allowed);
     if (allowed && !was) {   /* 다시 받는다: 쥐고 있던 값을 새로 보낸다 (장면은 막힌 동안 입력을 지웠다) */
       if (busyRoomWalk()) { stk.keys = {}; stickRelease(el); }   /* 그사이 창 (살림 등) 이 열렸으면 놓는다 — 창 뒤에서 걷지 않게 (검증 11-18) */
@@ -7574,6 +7574,14 @@ var APP = (function () {
     c.imageSmoothingEnabled = false; c.clearRect(0, 0, cv.width, cv.height);
     L.forEach(function (rows) { for (y = 0; y < rows.length; y++) for (x = 0; x < rows[y].length; x++) { ch = rows[y].charAt(x); if (ch === '.' || !P[ch]) continue; c.fillStyle = P[ch]; c.fillRect(x * k, y * k, k, k); } });
   }
+  /* 12-12 (마감): 발자국 손잡이의 '누르는 곳' — 보이는 그림 (#stick · 72px) 이 아니라 장면 왼쪽 아래를 넓게 덮는 #stick-zone (가로 62 % · 세로 30 %) 이 진짜 손가락 대상이다.
+     예전엔 #stick 만 비켰다: 대사창이 그 둘레를 덮어도 겹친 것으로 안 셌고, 공연장에서 심사 문어가 말할 때 대사창이 스틱 칸 위에 앉아 걷기 끌기가 말 넘기기로 먹혔다 (11-23 점검 ③).
+     구역이 숨었으면 (걷기 막힘) 그림으로, 둘 다 없으면 null */
+  function stickArea() {
+    var z = $('stick-zone'), e = z && !z.hidden && z.offsetWidth ? z : $('stick');
+    if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]')) return null;
+    var r = e.getBoundingClientRect(); return r && r.height ? r : null;
+  }
   function npcPlace(box) {   /* 장면 아래 가장자리 안쪽 8px · 모달 안이면 그 창 바로 위 (자리가 없으면 화면 위쪽). 기기 px 에 맞춘다 */
     var dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, sc = $('scene'), r = sc ? sc.getBoundingClientRect() : { left: 0, right: vw, bottom: vh };
     var inDlg = box.parentNode !== document.body, w, left, top, hh;
@@ -7603,12 +7611,15 @@ var APP = (function () {
     else {
       box.style.width = w + 'px'; hh = box.offsetHeight;   /* 12-02 (점검 N4): 말풍선을 재 보다 물러선 대사창은 너비를 잃었다 (가운데에서 비켜 · 화면 끝까지) — 다시 맞추고 높이도 다시 잰다 */
       top = Math.max(floor, Math.min(vh, r.bottom) - hh - 12);
-      /* 11-24 (넷째 점검): 발자국 손잡이 (#stick) · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것) */
-      ['stick', 'btn-go'].forEach(function (id) {
-        var e = $(id); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]') || (id === 'btn-go' && !goRect())) return;   /* [7-U] 11-28 P0-2: 대사창이 뜬 동안 숨은 큰 단추는 비키지 않는다 */
+      /* 11-24 (넷째 점검): 발자국 손잡이 · 큰 단추 (#btn-go) 를 덮지 않는다 — 덮으면 그 위로 (엄지 끌기가 말 닫기로 먹히던 것)
+         12-12: 손잡이는 누르는 곳 (#stick-zone — 그림보다 훨씬 넓다) 으로 잰다 (stickArea) */
+      var sa = stickArea();
+      if (sa && sa.right > left && sa.left < left + w && sa.bottom > top - 28 && sa.top < top + hh && sa.top - hh - 8 >= floor) top = sa.top - hh - 8;
+      (function () {
+        var e = $('btn-go'); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]') || !goRect()) return;   /* [7-U] 11-28 P0-2: 대사창이 뜬 동안 숨은 큰 단추는 비키지 않는다 */
         var k = e.getBoundingClientRect(); if (!k.height || !(k.right > left && k.left < left + w && k.bottom > top - 28 && k.top < top + hh)) return;
         if (k.top - hh - 8 >= floor) top = k.top - hh - 8;
-      });
+      })();
       /* 떠 있는 알림과 겹치면 그 위로 — 아래 알림만. 12-09 (점검 N2): 위 알림 (.top — 문어 이야기) 은 말상자를 피해 제가 비킨다 (topClear).
          말상자도 위 알림을 피하면 둘이 서로 밀었다 (0.25 s 마다 말풍선 ↔ 대사창 · 알림 위 ↔ 아래). 피하는 쪽은 위 알림 하나 */
       var t = $('toast'), tr = t && t.classList.contains('show') && !t.classList.contains('top') && t.parentNode === document.body ? t.getBoundingClientRect() : null;
@@ -7638,7 +7649,7 @@ var APP = (function () {
       /* 12-01 (갈래 S 넘겨받음): 위아래 어디도 비지 않으면 (가로 화면에서 미용실 목록 같은 카드가 세로를 다 채울 때) 카드 옆으로 비켜 선다 — 좁혀서 (180px 까지) 왼쪽 · 오른쪽 넓은 쪽부터 */
       if (cards.length && hit(top)) {
         var keep = [w, left, hh, top], L0 = Math.max(0, r.left) + 8, R0 = Math.min(vw, r.right) - 8, near = cards.filter(function (c) { return c.right > keep[1] && c.left < keep[1] + keep[0]; });
-        var blk = cards.slice(); ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]') && !(id === 'btn-go' && !goRect())) blk.push(e.getBoundingClientRect()); });   /* [7-U] 숨은 큰 단추는 비키지 않는다 */
+        var blk = cards.slice(), sa2 = stickArea(), gb = $('btn-go'); if (sa2) blk.push(sa2); if (gb && !gb.hidden && gb.offsetWidth && !gb.closest('[hidden]') && goRect()) blk.push(gb.getBoundingClientRect());   /* [7-U] 숨은 큰 단추는 비키지 않는다 · 손잡이는 누르는 곳으로 (12-12) */
         var bl = Math.min.apply(null, near.map(function (c) { return c.left; })), br = Math.max.apply(null, near.map(function (c) { return c.right; }));
         var sides = [[L0, bl - 8], [br + 8, R0]].filter(function (q) { return q[1] - q[0] >= 180; }).sort(function (a, b2) { return (b2[1] - b2[0]) - (a[1] - a[0]); }), placed = false;
         sides.some(function (q) {
@@ -7670,7 +7681,7 @@ var APP = (function () {
     var covered = rects.some(function (c) { return me.sx > c.left && me.sx < c.right && me.sy > c.top && me.sy < c.bottom; });   /* 문어가 카드에 가려 있다 */
     /* 12-09 (점검 N3): 공연장 심사 팻말 (점수판 · .ct-wplac) 은 심사 문어 머리 위에 선다 — 말풍선이 그 자리에 뜨면 팻말을 가렸다. 팻말에 닿으면 대사창으로 (대사창도 팻말을 피한다) */
     [].forEach.call(document.querySelectorAll('#ct-world .ct-wplac'), function (c) { if (!c.hidden && c.offsetWidth > 0) rects.push(c.getBoundingClientRect()); });
-    ['stick', 'btn-go'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]') && !(id === 'btn-go' && !goRect())) rects.push(e.getBoundingClientRect()); });   /* [7-U] 숨은 큰 단추는 비키지 않는다 */
+    var sa3 = stickArea(), gb3 = $('btn-go'); if (sa3) rects.push(sa3); if (gb3 && !gb3.hidden && gb3.offsetWidth && !gb3.closest('[hidden]') && goRect()) rects.push(gb3.getBoundingClientRect());   /* [7-U] 숨은 큰 단추는 비키지 않는다 · 손잡이는 누르는 곳으로 (12-12) */
     var t = $('toast'); if (t && t.classList.contains('show') && !t.classList.contains('top') && t.parentNode === document.body) rects.push(t.getBoundingClientRect());   /* 아래 알림만 — 위 알림은 말풍선을 피해 제가 비킨다 (12-09 점검 N2, npcPlace 와 같은 규칙) */
     var hitAny = rects.some(function (c) { return c.width && c.right > left && c.left < left + bw && c.bottom > top - 28 && c.top < top + bh + 10; });
     if (covered || hitAny) return no();

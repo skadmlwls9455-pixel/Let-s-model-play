@@ -169,17 +169,24 @@ function box(p) {
     await p.keyboard.press('Escape');
     await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
-    /* 11-24 (넷째 점검): 발자국 손잡이 · 큰 단추를 덮지 않는다 */
+    /* 11-24 (넷째 점검): 발자국 손잡이 · 큰 단추를 덮지 않는다
+       12-12 (마감 ③): 손잡이는 보이는 그림 (#stick · 72px) 이 아니라 손가락이 닿는 #stick-zone (가로 62 % · 세로 30 %) 으로 잰다 —
+       공연장에서 심사 문어가 말할 때 대사창이 그 칸 위에 앉아 걷기 끌기가 말 넘기기로 먹혔다 */
     var stk = await p.evaluate(function () {
       [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
-      var s = document.getElementById('stick'), was = s.hidden; s.hidden = false; s.style.setProperty('display', 'block', 'important');
+      var s = document.getElementById('stick'), z = document.getElementById('stick-zone'), was = s.hidden, zw = z.hidden;
+      s.hidden = false; s.style.setProperty('display', 'block', 'important');
+      z.hidden = false; z.style.setProperty('display', 'block', 'important');
       APP.npcSay('clothes', 'shop.enter');
       var hit = function (a, k) { return a.right > k.left && a.left < k.right && a.bottom > k.top && a.top < k.bottom; };
       var b = document.getElementById('npc-box').getBoundingClientRect(), out = [];
-      ['stick', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden' && hit(b, e.getBoundingClientRect())) out.push(id); });   /* 11-28 P0-2: 대사창이 뜬 동안 큰 단추는 숨는다 (html.card-up) — 숨은 단추는 비키지 않는다 */
-      s.hidden = was; s.style.removeProperty('display'); return out;
+      ['stick', 'stick-zone', 'btn-go'].forEach(function (id) { var e = document.getElementById(id); if (e && e.offsetWidth && getComputedStyle(e).visibility !== 'hidden' && hit(b, e.getBoundingClientRect())) out.push(id); });   /* 11-28 P0-2: 대사창이 뜬 동안 큰 단추는 숨는다 (html.card-up) — 숨은 단추는 비키지 않는다 */
+      var zr = z.getBoundingClientRect();
+      s.hidden = was; s.style.removeProperty('display'); z.hidden = zw; z.style.removeProperty('display');
+      return { over: out, zone: { w: Math.round(zr.width), h: Math.round(zr.height), top: Math.round(zr.top) }, boxTop: Math.round(b.top), boxBottom: Math.round(b.bottom) };
     });
-    ok(stk.length === 0, '대사창이 발자국 손잡이 · (보이는) 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
+    ok(stk.zone.w > 180 && stk.zone.h > 150, '스틱 칸 (#stick-zone · 누르는 곳) 이 그림보다 넓다: ' + JSON.stringify(stk.zone));
+    ok(stk.over.length === 0, '대사창이 발자국 손잡이 (누르는 칸 포함) · (보이는) 큰 단추를 덮지 않는다: ' + JSON.stringify(stk));
     await p.keyboard.press('Escape');
     /* 시트 위의 대사 글자도 16px 이상 (픽셀 글꼴을 끈 설정) */
     var sf = await p.evaluate(function () {
