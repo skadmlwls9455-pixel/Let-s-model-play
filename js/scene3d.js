@@ -3386,7 +3386,7 @@ var SCENE3D = (function () {
        스틱이 들어오면 가던 길(쉬는 자리 등)은 취소되고 PL.pending 도 지운다. 막는 때 = playerInputAllowed() false: 입장 연출 · 문 작업(DQ.active/pending — 문 앞까지 걷는 동안 포함) · 전환 · 캐릭터가 보이는 방에 없을 때 · 놀이 kit.
        범위·장애물: 방 안쪽 0.35 m · 장애물 AABB(코드의 실제 좌표)를 캐릭터 반지름 0.25 만큼 키움 · 문어는 r 0.6 둥근 장애물 — 전체 → x 만 → z 만 순서로 시도해 벽을 따라 미끄러진다.
        이미 겹쳐 있으면(다락 쉬는 자리가 상자 둘레 0.25 안에 4 cm 들어 있다) 더 파고드는 움직임만 막는다. 문 앞 앵커 자리(놀이방 문 x −1.35 = 안쪽 경계)는 갈 수 있다. 스틱으로 간 자리는 저장하지 않는다 */
-    var PL_IN = { v: null, held: false, allowed: null, dir: new T.Vector3(0, 0, 1), rh: new T.Vector3(), fh: new T.Vector3() }, PL_RAD = 0.25, PL_MARGIN = 0.35, PL_OCT_R = 0.6;
+    var PL_IN = { v: null, held: false, allowed: null, lock: false, dir: new T.Vector3(0, 0, 1), rh: new T.Vector3(), fh: new T.Vector3() }, PL_RAD = 0.25, PL_MARGIN = 0.35, PL_OCT_R = 0.6;
     function setPlayerInput(v) {   /* v = 객체면 '잡고 있다'(held — 데드존 { 0, 0 } 도 잡고만 있는 것: 멈추되 카메라 쪽으로 돌지 않고 도착 눌림은 놓을 때 한 번) · null = 놓음. 막힌 때(playerInputAllowed false)는 받지 않는다 */
       if (!v || !isFinite(+v.x) || !isFinite(+v.y) || !playerInputAllowed()) { PL_IN.v = null; PL_IN.held = false; return; }
       var x = +v.x, y = +v.y, l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; }
@@ -3395,8 +3395,21 @@ var SCENE3D = (function () {
     }
     function playerInputPause() { return !!ready && !INTRO.on && !PLAY && !(FM && FM.on) && (DQ.active || DQ.pending); }   /* 11-18: 입력이 막힌 까닭이 '내가 방을 옮기는 중' (문까지 걷기 · 문 작업 · 전환) 뿐인가 — 앱이 그동안 스틱을 놓지 않고 쥐고 있다가 도착하면 이어 걷게 한다 */
     function playerInputAllowed() {   /* '보이는 때' 규칙: 캐릭터가 지금 그려지는 방(다락·놀이방)에 있고, 연출·문 작업·전환·놀이 kit 이 아니다 */
-      return ready && !INTRO.on && !DQ.active && !DQ.pending && !PLACE.trans && !PLAY && !(FM && FM.on) && (PLACE.vis === 'attic' || isRoomP(PLACE.vis)) && PL.place === PLACE.vis && plG.parent === groupOf(PLACE.vis) && plG.parent.visible;
+      return ready && !INTRO.on && !DQ.active && !DQ.pending && !PLACE.trans && !PLAY && !(FM && FM.on) && !PL_IN.lock && (PLACE.vis === 'attic' || isRoomP(PLACE.vis)) && PL.place === PLACE.vis && plG.parent === groupOf(PLACE.vis) && plG.parent.visible;
     }
+    /* 12-12: 앱이 거는 조종 잠금 (콘테스트 쇼처럼 장면이 내 캐릭터를 몰고 가는 동안). 켜면 스틱 · 방향키 · 탭이 다 막히고
+       (playerInputAllowed false — on.playerInput 이 나가 앱이 스틱을 숨긴다 · 쥐고 있던 손가락 · 키도 놓는다), 장면이 부르는 걷기 · 몸짓 · 자리 옮기기는 그대로 돈다.
+       문 · 계단처럼 앱이 거는 다른 막힘과 달리 스스로 풀리지 않는다 — 거는 쪽 (콘테스트) 이 끈다 */
+    function playerLock(on) {
+      var v = on !== false;
+      PL_IN.lock = v;
+      if (v) { PL_IN.v = null; PL_IN.held = false; }
+      var allowed = playerInputAllowed();
+      if (allowed !== PL_IN.allowed) { PL_IN.allowed = allowed; emit('playerInput', allowed); }
+      dither.still = 0;
+      return v;
+    }
+    function playerLocked() { return !!PL_IN.lock; }
     function plLim() { return PL.place === 'inside' && ROOM_REG[IN.key] ? [-(Math.max(ROOM_REG[IN.key].half[0], ROOM_REG[IN.key].half[1]) - PL_MARGIN), Math.max(ROOM_REG[IN.key].half[0], ROOM_REG[IN.key].half[1]) - PL_MARGIN] : PL.place === 'play' ? [-(PLAY_R - PL_MARGIN), PLAY_R - PL_MARGIN] : PL.place === 'yard' ? [-(YARD_L - 0.3 - PL_MARGIN), YARD_WIDE ? 60 : YARD_L - 0.3 - PL_MARGIN] : PL.place === 'loft' ? [-(LOFT_R - PL_MARGIN), LOFT_R - PL_MARGIN] : [-(R - PL_MARGIN), RF - PL_MARGIN]; }   /* 걸을 수 있는 범위 [낮은 쪽, 높은 쪽] (x · z 같은 값 — 다락은 앞쪽이 RF 까지) */
     function plInRoom(x, z) { if (PL.place === 'inside' && ROOM_REG[IN.key]) { var Rh = ROOM_REG[IN.key].half; return Math.abs(x) <= Rh[0] - PL_MARGIN + 1e-6 && Math.abs(z) <= Rh[1] - PL_MARGIN + 1e-6; }   /* 11-22 방 안: 네모 바닥 (가로 · 세로 따로) */
       var l = plLim(); return x >= l[0] && x <= l[1] && z >= l[0] && z <= l[1]; }
@@ -8033,7 +8046,7 @@ var SCENE3D = (function () {
       if (YARD_WIDE && !VIL.stub) { WIDE_REG.circles.forEach(function (c) { cs.push(c); }); WIDE_REG.boxes.forEach(function (b) { bs.push(b); }); }   /* 스텁은 등록부를 마당 목록에 이미 부었다 */
       return { circles: cs, boxes: bs };
     }
-    function vilWalk(to, face, skip) {   /* 마을 안 혼자 걷기: VILLAGE.route 의 점들을 차례로 → Promise<끝까지 갔나>. 스틱으로 끊기면 false 로 푼다 (plWalkTo 는 끊긴 걸음을 풀지 않는다) */
+    function vilWalk(to, face, skip, o) {   /* 마을 안 혼자 걷기: VILLAGE.route 의 점들을 차례로 → Promise<끝까지 갔나>. 스틱으로 끊기면 false 로 푼다 (plWalkTo 는 끊긴 걸음을 풀지 않는다) · o.walk = 먼 데서도 뛰지 않는다 (문어에게 말 걸러 갈 때 — 12-12) */
       var k = Math.SQRT1_2, here = PL.place, s0 = (PL.pos.x + PL.pos.z) * k, t0 = (PL.pos.x - PL.pos.z) * k, pts, gate = null;
       if (here === 'inside') pts = [[0, 0]];   /* 방 안에선 곧장 (그 안의 길 찾기는 갈래 W 의 걷기가 한다) */
       else {   /* 바깥은 등록부의 것까지 돌아서 (11-28 검증: 마을 것만 돌아가 숲길 벤치 · 해변 바위 옆에서 섰다) */
@@ -8058,7 +8071,7 @@ var SCENE3D = (function () {
       };
       var len = 0; for (var j = 1; j < pts.length; j++) len += Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
       len += pts.length ? Math.hypot(PL.pos.x - wideXZ(pts[0][0], pts[0][1])[0], PL.pos.z - wideXZ(pts[0][0], pts[0][1])[1]) : 0;
-      if (here !== 'inside') vspd = len > PL_DASH_AUTO ? PL_DASH : PL_SPEED;   /* 방 안의 걸음은 갈래 W 의 걷기가 정하는 대로 */
+      if (here !== 'inside') vspd = (o && o.walk) ? PL_SPEED : len > PL_DASH_AUTO ? PL_DASH : PL_SPEED;   /* 방 안의 걸음은 갈래 W 의 걷기가 정하는 대로 */
       var due = VIL.walkDue = VIL.t + len / 1.8 * 1.6 + 2.5; VIL.walkEnd = ''; VIL.walkLate = false;   /* 11-22 리드 검토: 걷기가 가로등 둘레 같은 데 걸려 끝나지 않으면 (15 s 넘게 'walking') 이 시간에 끊는다 — vilFrameStep */
       PL.camGap = Math.max(1.4, S.rw / 2 / S.N - 0.8);   /* 이 걸음 동안 화면이 따라온다 (plFollow 의 혼자 걷기 몫): 스틱으로 걸을 때처럼 캐릭터를 화면 가운데 0.8 m 안에 둔다 — 1.4 m 만 주면 화면 가장자리에 붙어서야 따라와 먼 자리로 걸을 때 캐릭터가 화면 밖에 있었다 */
       return leg(0).then(function (ok) { if (VIL.walkDue === due) VIL.walkDue = 0; if (!PL.walking) PL.camGap = 0; return ok; });   /* 제 시간 제한만 지운다 (걷는 중에 다른 단추를 누르면 새 걸음의 것이 지워졌다 — 11-28 재검토) */
@@ -8067,7 +8080,7 @@ var SCENE3D = (function () {
       if (PL.place === 'inside') return true;   /* 방 안의 자리는 갈래 W 의 방 배관이 걸어가서 누른다 — 여기선 막지 않는다 (같은 단추를 방 안팎에서 쓴다) */
       var p = vilSpotPts(key); if (!p || !VIL.built || PL.place !== 'yard') return false;
       if (VIL.cafe.seated && /^(cafe|npcCafe)/.test(p.sp.key)) return true;   /* 카페에 앉은 채로는 카페 것을 그 자리에서 */
-      return Math.hypot(PL.pos.x - p.x, PL.pos.z - p.z) <= 1.5 || Math.hypot(PL.pos.x - p.ax, PL.pos.z - p.az) <= 0.45;
+      return Math.hypot(PL.pos.x - p.x, PL.pos.z - p.z) <= (+p.sp.reach || 1.5) || Math.hypot(PL.pos.x - p.ax, PL.pos.z - p.az) <= 0.45;   /* 12-12: 문어마다 말 거리 (sp.reach — 마루 위 문어는 제자리에서 닿는다) */
     }
     function vilGo(key) {   /* → Promise<가까이 섰나> (걷다가 스틱을 밀어 끊으면 풀리지 않거나 false) */
       var p = vilSpotPts(key); vilSeatSync();
@@ -8077,7 +8090,7 @@ var SCENE3D = (function () {
       var go = function (again) {
         if (PL.place !== 'yard' || PL.sit || PL.hop) return false;
         var x0 = PL.pos.x, z0 = PL.pos.z;
-        return vilWalk(new T.Vector3(p.ax, 0, p.az), Math.atan2(p.x - p.ax, p.z - p.az)).then(function (ok) {
+        return vilWalk(new T.Vector3(p.ax, 0, p.az), Math.atan2(p.x - p.ax, p.z - p.az), null, { walk: !!p.sp.npc }).then(function (ok) {
           if (ok || VIL.walkEnd === 'cut' || PL.place !== 'yard') return ok;
           if (vilNear(key)) return true;   /* 조금 모자라게 섰어도 누를 수 있는 거리 (1.5 m) 면 누른다 */
           if (!again && Math.hypot(PL.pos.x - x0, PL.pos.z - z0) > 0.3 && playerInputAllowed() && !PL.sit && !PL.hop) { VIL.walkAgain = (VIL.walkAgain || 0) + 1; return go(true); }   /* 11-28 검증: 걸려서 섰으면 선 자리에서 길을 한 번 다시 잡는다 (다시 누르면 가던 자리 — 한 번 누른 것으로 가게) */
@@ -10051,7 +10064,7 @@ var SCENE3D = (function () {
       furnMode: furnMode, furnSelect: furnSelect, furnRotate: furnRotate, furnScale: furnScale, furnNudge: furnNudge, furnSave: furnSave, furnCancel: furnCancel, furnEditing: furnState, furnSelRect: furnSelRect, furnRectOf: furnRectOf, octSpot: function (k) { var a = ANCHORS[k]; return a ? [a[0], a[2]] : null; }, furnFoot: function (id) { var f = FURN[id]; return f ? { x: f.m.position.x, z: f.m.position.z, hw: f.hw, hd: f.hd, rot: f.rot, sc: f.sc, flat: !!f.flat } : null; }, furnCandle: function () { return { x: candleG.position.x, y: candleG.position.y, z: candleG.position.z, ry: candleG.rotation.y, sc: candleG.scale.x, lx: candleLight.position.x, ly: candleLight.position.y, lz: candleLight.position.z }; }, furnDragTest: function (id, x, z) { return FURN[id] ? furnOk(id, x, z) : false; }, furnLook: function () { return { oct: octG.visible, pl: plG.visible, yaw: yawDelta(), yawDrag: yawDrag, zoom: st.zoomF, sel: selG.visible, nope: selG.visible && selG.children[0].scale.y > SEL_T && selMat.color.getHexString() === C(PAL.white).getHexString() }; },   /* 11-15 가구 모드 시험용 */ furnItems: furnItems, seasonFurn: seasonFurn,   /* 12-11 계절 상자 가구 */   /* 11-10 인테리어 v0: 가구 자리 되살리기 · 지금 자리 · 소파에 앉기 */
       /* 움직이기 (brief MOVE.md · docs/SCENE.md '내 캐릭터 · 움직이기'): setPlayerInput({ x, y } | null) 화면 축 벡터(오른쪽 +x · 위 +y · 길이 0..1) → 매 프레임 1.2 m/s · playerInputAllowed() 보이는 때 규칙 ·
          on.playerInput(allowed) 바뀔 때만 · on.playerStep() 걸음마다 · player().input / footprints · debugPlayerAt(x, z) 자리 옮김 (검사용) */
-      setPlayerInput: setPlayerInput, playerInputAllowed: playerInputAllowed, playerInputPause: playerInputPause,
+      setPlayerInput: setPlayerInput, playerInputAllowed: playerInputAllowed, playerInputPause: playerInputPause, playerLock: playerLock, playerLocked: playerLocked,
       /* 디버그 (시험): n 프레임을 dt 초씩 **그리지 않고** 민다 — 걷기 · 몸짓 · 따라오는 화면 · 단추 자리는 다 돌고 렌더 패스만 건너뛴다 (dt 는 debugStep 처럼 아무 값 — 1/60 도 된다). 그린 화면이 필요하면 뒤에 debugStep 한 번.
          소프트웨어 렌더 (시험 · CI) 에선 debugStep 을 한 호출 안에서 백 번쯤 이어 부르면 그릴 것이 밀려, 바로 뒤의 캡처 · 누름이 30 s 제한을 넘긴다 (11-18 CI: '저녁 빛 · 계단' L8 · 스모크 T 의 '톡마다 몸이 작게 톡' 이 그렇게 멈췄다 — CPU 한 코어에 묶으면 로컬에서도 재현) */
       debugSim: function (dt, n) { st.paused = true; cancelAnimationFrame(raf); st.force = true; st.simOnly = true; try { for (var i = 0, m = Math.max(1, n | 0); i < m; i++) frame((lastDraw || 0) + Math.max(0.001, +dt || 1 / 12) * 1000); } finally { st.simOnly = false; st.force = false; } },
