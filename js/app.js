@@ -759,9 +759,16 @@ var APP = (function () {
   function toastPlace(t) {
     if (t.classList.contains('top')) { t.style.removeProperty('--toast-b'); toastTopPlace(t); return; }   /* 11-24: 위 알림은 위 띠 밑에 */
     t.style.removeProperty('--toast-b');
-    if (!layoutOne() || t.parentNode !== document.body) return;
+    if (!layoutOne()) return;
     var vw = window.innerWidth, vh = window.innerHeight, w = t.offsetWidth, hh = t.offsetHeight, i, pass;
+    /* 12-13: 시트 (설정 · 살림 · 앨범 · 오늘 · 옷장 · 미용실) 가 열려 있으면 시트 위쪽 끝 바로 위로 — 시트 바닥에 두면 닫기 단추를 덮었다 (390×844 설정: 알림이 '닫기' 위에 앉았다).
+       시트 안으로 옮겨 간 알림 (raiseToast) 도 같은 자리 — fixed 라 시트 바깥 좌표도 그대로 먹는다 */
+    var sh = topSheet();
+    if (sh) { var sr = sh.getBoundingClientRect(); if (sr.top > hh + 16) { t.style.setProperty('--toast-b', Math.round(vh - sr.top + 8) + 'px'); return; } }
+    if (t.parentNode !== document.body) return;
     var obs = [$('dlg-host'), $('back-note')].filter(function (el) { return el && !el.hidden && (el.id !== 'dlg-host' || el.classList.contains('show')); }).map(restRect);
+    /* 12-13: 아래 줄 (오늘의 산책 · 살림) 도 비킨다 — 알림이 두 단추를 덮어 톡이 막혔다 */
+    ['btn-today', 'btn-bag'].forEach(function (id) { var e = $(id); if (e && !e.hidden && e.offsetWidth && !e.closest('[hidden]')) obs.push(e.getBoundingClientRect()); });
     for (pass = 0; pass < 2; pass++) {
       var b = parseFloat(getComputedStyle(t).bottom) || 0, top = vh - b - hh, left = (vw - w) / 2, up = 0;
       for (i = 0; i < obs.length; i++) if (obs[i].right > left && obs[i].left < left + w && obs[i].bottom > top - 4 && obs[i].top < vh - b + 4) up = Math.max(up, vh - obs[i].top + 8);
@@ -770,6 +777,9 @@ var APP = (function () {
     }
   }
   function toastRefit() { var t = $('toast'); if (t && t.classList.contains('show')) toastPlace(t); }
+  function topSheet() {   /* 열려 있는 시트 중 맨 위 (마지막에 연 것) — 없으면 null */
+    var l = document.querySelectorAll('dialog.sheet[open]'); return l.length ? l[l.length - 1] : null;
+  }
   /* 대사 자리 (이번 물결은 자리만 — 실제 대사 흐름은 대사창 v1 물결에서 붙인다. docs/DIALOGUE_UI.md §3.2).
      스텁(js/dialogue-stub.js)은 처음 쓸 때 만든다. APP.dlgDemo 는 개발 모드에서만: 증거 사진 · 자리 점검용 */
   var dlgN = 0, dlgReady = false;
@@ -3245,7 +3255,7 @@ var APP = (function () {
       if (top) { try { top.focus({ preventScroll: true }); } catch (e) { top.focus(); } }
       dlg.scrollTop = 0;
     }
-    var t = $('toast'); if (t && t.classList.contains('show')) raiseToast(t);   /* 떠 있던 토스트는 새 대화상자 위로 */
+    var t = $('toast'); if (t && t.classList.contains('show')) { raiseToast(t); toastRefit(); }   /* 떠 있던 토스트는 새 대화상자 위로 (12-13: 시트 뚜껑 위로 자리도 다시) */
   }
   /* 대화상자 바깥(백드롭) 클릭만 닫기: 대화상자 자신의 안쪽 여백을 눌러도 target 이 dialog 라 → 좌표가 상자 밖일 때만 */
   function clickedOutside(d, e) {
@@ -3276,7 +3286,7 @@ var APP = (function () {
       var t = $('toast'), d = e.target;
       if (t && d && d.tagName === 'DIALOG' && d.contains(t)) raiseToast(t);
       if (!window.MutationObserver && d && d.tagName === 'DIALOG') sheetShutAt = performance.now();
-      if (d && d.tagName === 'DIALOG') annClosed();   /* [7-U] 11-28 P0-3: 창 안에서 못 읽힌 한 줄 · 미룬 포스터 알림 */
+      if (d && d.tagName === 'DIALOG') { annClosed(); setTimeout(toastRefit, 0); }   /* 12-13: 시트가 닫히면 알림도 바닥으로 돌아온다 (열려 있는 동안은 시트 위) */
     }, true);
     /* 대화상자가 닫힌 때를 적는다 (큰 버튼의 SHEET_SETTLE — goTap). close 이벤트는 닫힌 뒤 따로 오는 일(task)이라 바쁜 기기에선 둘째 톡의 click 보다 늦을 수 있다
        → open 속성이 빠지는 것을 지켜본다 (닫은 그 일이 끝나자마자 · 닫기 단추 · 바깥 톡 · Esc · 끌어 닫기 · 코드가 닫음 모두). 나중에 생기는 대화상자(달리기 창)도 본다 */
@@ -7622,6 +7632,14 @@ var APP = (function () {
         var e = $('btn-go'); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]') || !goRect()) return;   /* [7-U] 11-28 P0-2: 대사창이 뜬 동안 숨은 큰 단추는 비키지 않는다 */
         var k = e.getBoundingClientRect(); if (!k.height || !(k.right > left && k.left < left + w && k.bottom > top - 28 && k.top < top + hh)) return;
         if (k.top - hh - 8 >= floor) top = k.top - hh - 8;
+      })();
+      /* 12-13: 자주 누르는 줄 (오늘의 산책 · 살림) 도 덮지 않는다 — 큰 단추와 같이 그 위로 (그 줄은 장면 위 z 10 이라 대사창 글자 위에 앉았다) */
+      (function () {
+        ['btn-today', 'btn-bag'].forEach(function (id) {
+          var e = $(id); if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]')) return;
+          var k = e.getBoundingClientRect(); if (!k.height || !(k.right > left && k.left < left + w && k.bottom > top - 28 && k.top < top + hh)) return;
+          if (k.top - hh - 8 >= floor) top = k.top - hh - 8;
+        });
       })();
       /* 떠 있는 알림과 겹치면 그 위로 — 아래 알림만. 12-09 (점검 N2): 위 알림 (.top — 문어 이야기) 은 말상자를 피해 제가 비킨다 (topClear).
          말상자도 위 알림을 피하면 둘이 서로 밀었다 (0.25 s 마다 말풍선 ↔ 대사창 · 알림 위 ↔ 아래). 피하는 쪽은 위 알림 하나 */
