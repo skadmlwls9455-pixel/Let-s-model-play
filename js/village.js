@@ -65,7 +65,11 @@ var VILLAGE = (function () {
     { key: 'plazaBoard', btn: 'btn-plaza-board', label: '마을 게시판', s: PLAZA.board[0], t: PLAZA.board[1], y: 1.0, r: 0.6, stand: [PLAZA.board[0] + 0.9, PLAZA.board[1]] },
     { key: 'npcClothes', btn: 'btn-npc-clothes', label: '가게 문어', npc: 'clothes', s: kc[0], t: kc[1], y: 0.5, r: 0.45, stand: [kc[0] + 1.45, -2.15] },
     { key: 'npcGoods', btn: 'btn-npc-goods', label: '가게 문어', npc: 'goods', s: kg[0], t: kg[1], y: 0.5, r: 0.45, stand: [kg[0] + 1.45, 2.15] },
-    { key: 'npcCafe', btn: 'btn-npc-cafe', label: '가게 문어', npc: 'cafe', s: 33.45, t: 7.45, y: 0.5, r: 0.45, stand: [33.45, 5.85] }
+    { key: 'npcCafe', btn: 'btn-npc-cafe', label: '가게 문어', npc: 'cafe', s: 33.45, t: 7.45, y: 0.5, r: 0.45, stand: [33.45, 5.85] },
+    /* 12-14 동숲식 2단계 채집: 부두 끝 낚시 · 숲길 풀숲 곤충 · 광장 나무 열매 (서는 자리는 걷는 곳 안 — 반지름 0.5 m 안에 선다) */
+    { key: 'gatherFish', btn: 'btn-gather-fish', label: '낚시', s: 64.2, t: 7.05, y: 0.5, r: 0.5, stand: [63.0, 7.0] },
+    { key: 'gatherBug', btn: 'btn-gather-bug', label: '곤충 채집', s: 8.3, t: -2.3, y: 0.5, r: 0.5, stand: [9.3, -1.9] },
+    { key: 'gatherFruit', btn: 'btn-gather-fruit', label: '열매 따기', s: 39.3, t: -6.3, y: 0.9, r: 0.6, stand: [40.2, -5.8] }
   ];
   function spot(key) { for (var i = 0; i < SPOTS.length; i++) if (SPOTS[i].key === key || SPOTS[i].btn === key) return SPOTS[i]; return null; }
 
@@ -112,6 +116,7 @@ var VILLAGE = (function () {
     CIRCLES.push([36.95, 3.95, 0.08], [36.95, 4.85, 0.08]);   /* 카페 입구 기둥 둘 */
     CIRCLES.push([STAGE.c[0] + (-2.0 + 0.6) * K, STAGE.c[1] + (-2.0 - 0.6) * K, 0.2]);   /* 콘테스트 포스터 판 */
     CIRCLES.push([STAGE.c[0] + (1.75 + 0.25) * K, STAGE.c[1] + (1.75 - 0.25) * K, 0.12], [STAGE.c[0] + (2.55 + 0.25) * K, STAGE.c[1] + (2.55 - 0.25) * K, 0.12]);   /* 공연장 문의 기둥 둘 */                        /* 그물 · 부표 더미 */
+    CIRCLES.push([39.3, -6.3, 0.3]);   /* 12-14 채집: 광장 왼쪽 열매나무 줄기 — 길 찾기가 돌아간다 */
     LAMPS.forEach(function (l) { if (inWalk(l[0], l[1], -0.3)) CIRCLES.push([l[0], l[1], 0.06]); });
     NPCS.forEach(function (n) { CIRCLES.push([n.s, n.t, n.r]); });   /* 문어마다 원 하나 (걷는 곳 밖이어도 등록 — 가장자리에서 몸이 겹치지 않게) */
   })();

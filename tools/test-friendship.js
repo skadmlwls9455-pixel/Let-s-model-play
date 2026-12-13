@@ -87,17 +87,17 @@ ok(F.IDS.every(function (id) { return F.LETTERS[id] && F.LETTERS[id].length === 
 ok(F.IDS.every(function (id) { return F.SEEDS[id] && F.SEEDS[id][2] && F.SEEDS[id][3]; }), '여덟 모두 씨앗 줄 (아는 사이 · 단짝)');
 
 /* ── 6. 오늘의 부탁 ── */
-var Q = { user: {} }, can = { talk: true, gift: true, run: true, water: true, beach: true, read: true };
+var Q = { user: {} }, can = { talk: true, gift: true, run: true, water: true, beach: true, read: true, catch: true };
 var f1 = F.fav(Q, TODAY, can);
 ok(f1 && F.IDS.indexOf(f1.id) >= 0 && f1.need >= 1 && f1.done === false && f1.paid === false && f1.line.length >= 1, '오늘의 부탁 하나 (아직 안 함)');
 ok(F.fav(Q, TODAY, can).id === f1.id, '같은 날은 같은 부탁 (무작위 없음)');
 var days = {}, i;
 for (i = 1; i <= 30; i++) { var d = '2026-12-' + (i < 10 ? '0' + i : i); var fv = F.fav({ user: {} }, d, can); days[fv.id] = 1; }
 ok(Object.keys(days).length >= 6, '날이 바뀌면 부탁하는 이웃도 돈다 (' + Object.keys(days).length + '명)');
-var noBeach = { talk: true, gift: true, run: true, water: true, beach: false, read: true }, seenB = 0;
+var noBeach = { talk: true, gift: true, run: true, water: true, beach: false, read: true, catch: true }, seenB = 0;
 for (i = 1; i <= 40; i++) { var dd = '2026-11-' + (i < 10 ? '0' + i : i); var fv2 = F.fav({ user: {} }, dd, noBeach); if (fv2.act === 'beach') seenB++; }
 ok(seenB === 0, '지금 할 수 없는 일 (바닷가) 은 부탁하지 않는다');
-ok(F.fav({ user: {} }, TODAY, { talk: false, gift: false, run: false, water: false, beach: false, read: false }) === null, '할 수 있는 부탁이 없으면 오늘은 없다');
+ok(F.fav({ user: {} }, TODAY, { talk: false, gift: false, run: false, water: false, beach: false, read: false, catch: false }) === null, '할 수 있는 부탁이 없으면 오늘은 없다');
 /* 부탁 들어주기 → done → claim */
 var R = { user: {} };
 var fo = F.fav(R, TODAY, can), spec = F.FAV[fo.id];

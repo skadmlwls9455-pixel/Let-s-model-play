@@ -448,6 +448,7 @@ var APP = (function () {
     if (window.SEASON_BOX) SEASON_BOX.normalize(s);   /* 12-11 계절 상자: S.user.seasonBox (추가만 하는 줄 · 모르는 가구 id 는 그대로 — js/season-box.js) */
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     if (window.FRIENDSHIP) FRIENDSHIP.normalize(s);   /* 12-12 이웃과의 사이 v0: S.user.story.friends (제자리에서 채운다 · 모르는 칸은 그대로 — js/friendship.js) */
+    if (window.GATHERING) GATHERING.normalize(s);   /* 12-14 동숲식 2단계 채집: S.user.gather (하루 횟수 · 잡은 것 · 처음 본 날 — js/gathering.js) */
     if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
     return s;
   }
@@ -5634,6 +5635,7 @@ var APP = (function () {
     frag.appendChild(h('h3', { text: '염료' }));
     var have = DYES.filter(function (d) { return (u.dyes[d[0]] | 0) > 0; });
     frag.appendChild(h('p', { class: 'set-note', text: (have.length ? have.map(function (d) { return d[1] + ' ' + (u.dyes[d[0]] | 0); }).join(' · ') + '. ' : '아직 없어. 꽃을 길러 거두면 생겨. ') + '물들이기는 위층 재봉틀에서 해.' }));
+    gatherSection(frag);   /* 12-14 동숲식 2단계 채집 (아래 [12-G]) — 염료 아래, 계절 상자 · 배지보다 위 */
     sbSection(frag);   /* 12-11 계절 상자 (아래 [12-S]) */
     badgeSection(frag);   /* 12-11 배지 v0 (아래 [12-B]) */
     body.textContent = ''; body.appendChild(frag); renderBagChip();
@@ -6315,7 +6317,7 @@ var APP = (function () {
   /* [7-V] 마을 건물 · NPC 그리기 */
   /* 11-21 마을 단추 (docs/VILLAGE.md): 먼 데서 누르면 (1.5 m 밖) 내 캐릭터가 그 앞까지 걸어간 뒤에 눌린다. 단추의 일 (가게 창 · 대화 · 카페) 은 다른 갈래가 단추에 직접 건다 —
      여기선 document 캡처 단계에서 click 을 먼저 잡아, 멀면 막고 걷게 한 뒤 같은 단추를 다시 누른다 (다시 누른 click 은 _vilGo 표시로 그대로 통과). 2D 장면엔 마을이 없어 아무 일도 없다 */
-  var VIL_BTNS = ['btn-shop-clothes', 'btn-shop-goods', 'btn-cafe-counter', 'btn-cafe-seat', 'btn-cafe-lp', 'btn-plaza-stage', 'btn-plaza-board', 'btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-in-clothes', 'btn-in-goods', 'btn-in-cafe', 'btn-in-hall', 'btn-in-home-1', 'btn-in-home-2', 'btn-in-home-3', 'btn-in-home-4', 'btn-in-salon', 'btn-npc-sleep-1', 'btn-npc-sleep-2', 'btn-npc-sleep-3', 'btn-npc-sleep-4'];   /* 11-24 집 문어 넷도 가게 문어처럼 (N 의 물음) — 방 안에선 villageNear 가 true 라 W 의 roomSpotGo 가 걷는다 */
+  var VIL_BTNS = ['btn-shop-clothes', 'btn-shop-goods', 'btn-cafe-counter', 'btn-cafe-seat', 'btn-cafe-lp', 'btn-plaza-stage', 'btn-plaza-board', 'btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-in-clothes', 'btn-in-goods', 'btn-in-cafe', 'btn-in-hall', 'btn-in-home-1', 'btn-in-home-2', 'btn-in-home-3', 'btn-in-home-4', 'btn-in-salon', 'btn-npc-sleep-1', 'btn-npc-sleep-2', 'btn-npc-sleep-3', 'btn-npc-sleep-4', 'btn-gather-fish', 'btn-gather-bug', 'btn-gather-fruit'];   /* 11-24 집 문어 넷도 가게 문어처럼 (N 의 물음) — 방 안에선 villageNear 가 true 라 W 의 roomSpotGo 가 걷는다 · 12-14 채집 자리 셋도 */
   document.addEventListener('click', function (e) {
     var b = e.target && e.target.closest ? e.target.closest('button.scene-spot') : null;
     if (!b || VIL_BTNS.indexOf(b.id) < 0 || !scene || typeof scene.villageGo !== 'function' || typeof scene.villageNear !== 'function') return;
@@ -8589,6 +8591,7 @@ var APP = (function () {
      · 저장: S.user.story.friends — 채우는 것은 js/friendship.js, 이 칸은 그리고 부르기만 한다.
      · v0 에서 안 하는 것: 씨앗 3 (고리 — 다른 이웃의 장면 · 겉모습까지 바뀌는 물결), 사이에 따른 문어 표정 · 소품 변화, 두 탭 합치기. */
   var FS = window.FRIENDSHIP || null, frOpen = null, frGift = null, frLetter = null;
+  var GA = window.GATHERING || null;   /* 12-14 채집 (아래 [12-G]) — 선물 칸도 잡은 것을 본다 */
   function frDay() { return todayKey(); }
   /* 선물 칸에 필요한 가진 것 (조개 · 씨앗 · 염료 · 식탁 요리 · 기념품) */
   function frInv() {
@@ -8598,6 +8601,7 @@ var APP = (function () {
     return {
       shells: u.shells | 0, seeds: u.seeds | 0, dyes: isObj(u.dyes) ? u.dyes : {}, dyeNames: names,
       dish: t ? { id: t.id, name: MEALR && MEALR.dishName ? MEALR.dishName(t.recipe) : '요리' } : null,
+      catches: GA ? GA.giftables(S) : [],
       souvenirs: souv
     };
   }
@@ -8612,6 +8616,7 @@ var APP = (function () {
       run: true,
       water: water,
       beach: sceneMode === '3d',
+      catch: sceneMode === '3d' && !!window.GATHERING,
       read: !!(FS && FS.unreadAll(S) > 0)
     };
   }
@@ -8657,12 +8662,14 @@ var APP = (function () {
     var u = userState(), it = info || {}, c = it.color;
     /* 가진 것을 먼저 보고 (없으면 장부에도 안 적는다) */
     if (kind === 'seed' && (u.seeds | 0) < 1) return null;
+    if (kind === 'catch' && (!GA || GA.count(S, it.id) < 1)) return null;
     if (kind === 'dye' && (!isObj(u.dyes) || (u.dyes[c] | 0) < 1)) return null;
     if (kind === 'shell' && (u.shells | 0) < 3) return null;
     if (kind === 'dish' && !mealTable()) return null;
     var r = FS.gift(S, id, kind, it, frDay());
     if (!r.ok) { toast(kind === 'souvenir' && r.why === 'shown' ? '이 기념품은 이미 보여 줬어' : r.why === 'day' ? '선물은 하루에 한 번이야' : '그건 선물할 수 없어'); return null; }
     if (kind === 'seed') u.seeds -= 1;
+    else if (kind === 'catch') { if (GA) GA.give(S, it.id); }
     else if (kind === 'dye') u.dyes[c] = (u.dyes[c] | 0) - 1;
     else if (kind === 'shell') u.shells -= 3;
     else if (kind === 'dish') { u.table = null; try { mealRefresh(); } catch (e) { console.warn('[app] mealRefresh', e); } }
@@ -8824,6 +8831,176 @@ var APP = (function () {
     if (S.octopus.name) FS.fav(S, frDay(), frCan());   /* 오늘의 부탁을 부팅 때 정해 둔다 (그 뒤의 일이 그 부탁으로 세어지게) */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', friendInit); else friendInit();
+
+  /* ───────────────────────── [12-G] 동숲식 2단계 채집 v1 (12-14 · js/gathering.js) ─────────────────────────
+     · 무엇: 마을 세 자리에서 하는 놀이 — 부두 낚시 · 숲길 곤충 채집 · 광장 열매 따기. 하루에 몇 번씩 (낚시 3 · 곤충 3 · 열매 2).
+       무엇이 걸릴지는 날짜로 정해진다 (js/gathering.js — 난수 없음 · 철과 때로 나오는 것이 다르다). 입질 때 [잡기]를 누르면 잡고, 놓치면 놓친다 (잡은 것으로 치지 않는다).
+     · 처음 잡은 것은 도감에 적고 조개 2 (한 번만). 그 뒤에 잡은 것은 이웃에게 선물할 수 있다 (이웃 수첩의 선물 칸 — friendship 의 'catch').
+     · 잡으면 오늘 장부에 'catch' 가 적힌다 (모아의 부탁 '잡은 것 하나, 하나' 가 이것을 센다).
+     · 저장: S.user.gather — 채우는 것은 js/gathering.js, 이 칸은 그리고 부르기만 한다.
+     · 그림: 부두 · 숲길 · 광장의 보이는 것 (js/scene3d.js vilGatherParts) 을 누른다. 살림 시트에도 남은 횟수 · 도감 칸. */
+  var gAct = 'fish', gStep = 'main', gRes = null, gTimer = 0, gHoldWin = 0;
+  function gatherHold(ms) { gHoldWin = Math.max(0, ms | 0); return gHoldWin; }   /* 시험 · 도구: 다음 한 번의 입질 창을 길게 (그림을 찍는 사이에 지나지 않게) */
+  var gFast = /[?&]gather=fast(?:&|$)/.test(String((typeof location !== 'undefined' && location.search) || ''));   /* 시험 · 느린 기계: 기다림을 줄인다 */
+  function gDay() { return todayKey(); }
+  function gSeason() { try { if (scene && typeof scene.season === 'function') { var s = scene.season(); if (s) return s; } } catch (e) { console.warn('[app] season', e); } return GA ? GA.seasonOfMonth(new Date().getMonth() + 1) : 'winter'; }
+  function gFastOn() { return gFast || reduced(); }
+  function gClearTimer() { if (gTimer) { clearTimeout(gTimer); gTimer = 0; } }
+  function gatherArt(act) {   /* 16×16 픽셀 그림 (이모지 · 기호 없이) — 낚시 · 곤충 · 열매 */
+    var cv = h('canvas', { class: 'gather-cv', width: 16, height: 16, 'aria-hidden': 'true' });
+    var g = cv.getContext && cv.getContext('2d'); if (!g) return cv;
+    function px(x, y, w, hh, c) { g.fillStyle = c; g.fillRect(x, y, w, hh); }
+    if (act === 'fish') { px(1, 8, 2, 2, '#6f93b4'); px(3, 7, 8, 4, '#6f93b4'); px(11, 5, 3, 3, '#6f93b4'); px(11, 10, 3, 3, '#6f93b4'); px(14, 7, 2, 4, '#5c7d9c'); px(4, 7, 1, 1, '#f2f4f6'); px(8, 6, 2, 1, '#8fb0cc'); }
+    else if (act === 'bug') { px(6, 4, 4, 2, '#e8a93a'); px(4, 5, 3, 2, '#e8a93a'); px(9, 5, 3, 2, '#e8a93a'); px(6, 6, 4, 7, '#3c3340'); px(7, 7, 2, 1, '#d8552e'); px(7, 9, 2, 1, '#d8552e'); px(6, 13, 1, 2, '#3c3340'); px(9, 13, 1, 2, '#3c3340'); }
+    else { px(5, 6, 7, 7, '#d8552e'); px(7, 4, 3, 2, '#5f8a3a'); px(6, 7, 2, 2, '#f2b0a0'); px(10, 8, 1, 1, '#f8d0c0'); }
+    return cv;
+  }
+  function openGather(act, step) {
+    if (!GA || !S.octopus.name) return false;
+    var sh = $('gather-sheet'); if (!sh) return false;
+    if (act && GA.ACT[act]) gAct = act;
+    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gClearTimer();
+    var bag = $('bag-sheet'), fr = $('friend-sheet'); if (bag && bag.open) bag.close(); if (fr && fr.open) fr.close();
+    renderGather(); showDialog(sh); return true;
+  }
+  function gatherCast() {
+    if (!GA || gStep !== 'main' || GA.left(S, gAct, gDay()) <= 0) return false;
+    gStep = 'cast'; gRes = null; gClearTimer(); renderGather();
+    var wait = gFastOn() ? 40 : 700 + (GA.hash('cast|' + gDay() + '|' + gAct) % 700);
+    gTimer = setTimeout(function () { gTimer = 0; gatherBite(); }, wait);
+    return true;
+  }
+  function gatherBite() {
+    if (gStep !== 'cast') return false;
+    gStep = 'bite'; renderGather();
+    var win = gHoldWin || (gFast ? 3000 : reduced() ? 2400 : 1100);   /* 입질 창 — 동작 줄이기면 길게 (누를 시간을 준다) */
+    gHoldWin = 0;
+    gTimer = setTimeout(function () { gTimer = 0; if (gStep === 'bite') gatherTake(false); }, win);
+    var b = $('gather-tap'); if (b && b.focus) b.focus();
+    return true;
+  }
+  function gatherTake(got) {
+    if (!GA || gStep !== 'bite') return false;
+    gClearTimer();
+    gRes = GA.took(S, gAct, { day: gDay(), season: gSeason(), hour: hourNow(), got: !!got });
+    if (gRes && gRes.ok) {
+      var u = userState(); if (gRes.shells) u.shells += gRes.shells;
+      save(); renderBagChip(); friendMark('catch');   /* 오늘 장부 — 모아의 부탁이 이것을 센다 */
+      toast(gRes.first ? '새로 도감에 적었어 · ' + gRes.name : gRes.name + ' 잡았어');
+    } else if (gRes && gRes.miss) { save(); }   /* 놓친 것은 창이 말한다 (따로 토스트하지 않는다) */
+    gStep = 'result'; renderGather(); return true;
+  }
+  function gRow(act) {   /* 놀이 한 줄 — 그림 · 이름 · 하는 자리 · 오늘 남은 횟수 */
+    var left = GA.left(S, act, gDay());
+    return h('p', { class: 'gather-at' }, [gatherArt(act), h('span', { class: 'gather-at-t', text: GA.ACT[act].at + ' · ' + GA.TEXT.left(left) })]);
+  }
+  function renderCodex(frag) {   /* 도감 — 처음 본 날 · 잡은 수. 모르는 것은 이름을 지어내지 않는다 */
+    var T = GA.TEXT, cd = GA.codex(S), sum = GA.summary(S);
+    frag.appendChild(h('p', { class: 'set-note gather-sum', id: 'gather-sum', text: sum.seen ? '처음 본 것 ' + sum.seen + '가지 · 잡은 것 ' + sum.all + '개' : T.codexQuiet }));
+    GA.IDS.forEach(function (a) {
+      frag.appendChild(h('h4', { class: 'gather-kind-h', text: GA.ACT[a].name }));
+      var ul = h('ul', { class: 'gather-codex' });
+      cd.filter(function (x) { return x.act === a; }).forEach(function (x) {
+        var li = h('li', { class: 'gather-row' + (x.seen ? ' seen' : '') }, [
+          gatherArt(a),
+          h('span', { class: 'gather-name', text: x.seen ? x.name : '?' }),
+          h('span', { class: 'gather-meta', text: x.seen ? (x.n + GA.ACT[a].unit + (x.first ? ' · ' + fmtDate(x.first) : '')) : T.unseen })
+        ]);
+        if (x.seen && x.say) li.appendChild(h('p', { class: 'gather-fact', text: x.say }));
+        ul.appendChild(li);
+      });
+      frag.appendChild(ul);
+    });
+  }
+  function renderGather() {
+    var body = $('gather-body'); if (!body || !GA) return;
+    var T = GA.TEXT, frag = document.createDocumentFragment(), left = GA.left(S, gAct, gDay());
+    var tabs = h('div', { class: 'gather-tabs', role: 'group', 'aria-label': T.head });
+    GA.IDS.forEach(function (a) {
+      var on = a === gAct, b = h('button', { type: 'button', class: 'fchip gather-tab pressable' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: GA.ACT[a].name });
+      if (gStep === 'cast' || gStep === 'bite') b.disabled = true;   /* 기다리는 동안 놀이를 바꾸지 않는다 */
+      b.addEventListener('click', function () { gAct = a; gRes = null; gStep = gStep === 'codex' ? 'codex' : 'main'; gClearTimer(); renderGather(); });
+      tabs.appendChild(b);
+    });
+    frag.appendChild(tabs);
+    if (gStep === 'codex') {
+      renderCodex(frag);
+      var back = h('button', { type: 'button', class: 'btn wide pressable', id: 'gather-back', text: T.codexClose });
+      back.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
+      frag.appendChild(back);
+      body.textContent = ''; body.appendChild(frag); return;
+    }
+    frag.appendChild(gRow(gAct));
+    if (gStep === 'main') {
+      var go = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-go', text: (GA.ACT[gAct].verb || T.cast) });
+      if (left <= 0) { go.disabled = true; go.setAttribute('aria-disabled', 'true'); }
+      go.addEventListener('click', function () { gatherCast(); });
+      frag.appendChild(go);
+      frag.appendChild(h('p', { class: 'set-note', id: 'gather-note', text: left > 0 ? GA.ACT[gAct].wait + ' 입질이 오면 [잡기]를 눌러.' : T.left(0) + ' ' + T.gift + '.' }));
+    } else if (gStep === 'cast') {
+      frag.appendChild(h('p', { class: 'gather-say', id: 'gather-say', text: GA.ACT[gAct].wait }));
+      frag.appendChild(h('p', { class: 'set-note', text: '손을 놓고 기다려.' }));
+    } else if (gStep === 'bite') {
+      frag.appendChild(h('p', { class: 'gather-say on', id: 'gather-say', text: '입질이 왔어!' }));
+      var tap = h('button', { type: 'button', class: 'btn wide pressable gather-bite', id: 'gather-tap', text: T.tap });
+      tap.addEventListener('click', function () { gatherTake(true); });
+      frag.appendChild(tap);
+    } else if (gStep === 'result') {
+      var r = gRes || {};
+      frag.appendChild(h('p', { class: 'gather-say' + (r.ok ? ' on' : ''), id: 'gather-say', text: r.ok ? r.name : (r.miss ? T.missed : T.nothing) }));
+      if (r.ok) {
+        frag.appendChild(h('p', { class: 'set-note', id: 'gather-first', text: r.first ? T.first(r.shells) : '' }));
+        frag.appendChild(h('p', { class: 'set-note', id: 'gather-fact', text: r.say }));
+        frag.appendChild(h('p', { class: 'set-note', text: T.left(r.left) + ' · ' + T.gift + '.' }));
+      } else if (r.miss) frag.appendChild(h('p', { class: 'set-note', text: T.left(r.left) }));
+      if (r.left > 0) {
+        var again = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-again', text: T.again });
+        again.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); gatherCast(); });
+        frag.appendChild(again);
+      }
+      var stop = h('button', { type: 'button', class: 'btn wide pressable', id: 'gather-stop', text: T.stop });
+      stop.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
+      frag.appendChild(stop);
+    }
+    var cb = h('button', { type: 'button', class: 'btn wide pressable gather-codex-btn', id: 'gather-codex', text: T.codexOpen });
+    cb.addEventListener('click', function () { gStep = 'codex'; gRes = null; gClearTimer(); renderGather(); });
+    if (gStep !== 'cast' && gStep !== 'bite') frag.appendChild(cb);
+    body.textContent = ''; body.appendChild(frag);
+    gLive(gSay());
+  }
+  function gSay() {   /* 화면 낭독기가 읽을 한 줄 (창 안의 live 영역은 지우지 않고 글자만 바뀐다) */
+    if (gStep === 'cast') return GA.ACT[gAct].wait;
+    if (gStep === 'bite') return '입질이 왔어';
+    if (gStep === 'result') { var r = gRes || {}; return r.ok ? r.name + ' 잡았어' + (r.first ? ' · 도감에 적었어' : '') : (r.miss ? GA.TEXT.missed : GA.TEXT.nothing); }
+    if (gStep === 'codex') return GA.TEXT.codex;
+    return GA.ACT[gAct].name + ' · ' + GA.TEXT.left(GA.left(S, gAct, gDay()));
+  }
+  function gLive(t) { var el = $('gather-live'); if (el) el.textContent = t; }
+  /* 살림 시트의 채집 칸 (남은 횟수 · 도감) */
+  function gatherSection(frag) {
+    if (!GA || !S.octopus.name) return;
+    var T = GA.TEXT, v = GA.view(S, gDay()), sum = GA.summary(S), bits = [];
+    GA.IDS.forEach(function (a) { bits.push(GA.ACT[a].name + ' ' + v[a].left + '번'); });
+    frag.appendChild(h('h3', { id: 'bag-gather-h', text: T.head }));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-gather-n', text: bits.join(' · ') + (sum.seen ? ' · 처음 본 것 ' + sum.seen + '가지' : '') }));
+    var row = h('div', { class: 'btn-row' });
+    var b1 = h('button', { type: 'button', class: 'btn sm pressable', id: 'gather-open', text: T.open });
+    b1.addEventListener('click', function () { openGather(gAct, 'main'); });
+    var b2 = h('button', { type: 'button', class: 'btn sm pressable', id: 'codex-open', text: T.codexOpen });
+    b2.addEventListener('click', function () { openGather(gAct, 'codex'); });
+    row.appendChild(b1); row.appendChild(b2); frag.appendChild(row);
+  }
+  function gatherInit() {
+    if (!GA) return;
+    var sh = $('gather-sheet'); if (!sh) return;
+    var cl = $('gather-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
+    sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+    sh.addEventListener('close', function () { gClearTimer(); gStep = 'main'; gRes = null; });
+    [['btn-gather-fish', 'fish'], ['btn-gather-bug', 'bug'], ['btn-gather-fruit', 'fruit']].forEach(function (q) {
+      var b = $(q[0]); if (b) b.addEventListener('click', function () { openGather(q[1], 'main'); });
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', gatherInit); else gatherInit();
 
   /* ───────────────────────── [12-T] 돌아와서 대화 v0 (docs/DIALOGUE_UI.md §4.5 · 결정 18) ─────────────────────────
      산책에서 돌아온 뒤 (이 탭에서 끝난 그 차례만 — 새로고침한 옛 차례엔 다시 묻지 않는다) 문어가 다락에서 한가해지면 큰 단추 위에 칩 셋.
@@ -9148,6 +9325,11 @@ var APP = (function () {
     /* [12-F] 이웃과의 사이 (12-12) */
     friendOpen: openFriend, friendRender: renderFriend, friendCan: frCan, friendGive: frGive, friendClaim: frClaim, friendRead: frRead,
     get friend() { return FS ? { fav: FS.fav(S, todayKey(), frCan()), view: FS.view(S, todayKey()), unread: FS.unreadAll(S), summary: FS.summary(S) } : null; },
+
+    /* [12-G] 채집 (12-14) */
+    gatherOpen: openGather, gatherCast: gatherCast, gatherTake: gatherTake, gatherRender: renderGather, gatherHold: gatherHold,
+    villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
+    get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */

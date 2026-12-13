@@ -2482,3 +2482,37 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips) { visibility: hi
 .pa-cap { text-align: center; color: var(--muted); }
 .pa-note { display: flex; align-items: center; gap: 8px; }
 .photo-album #pa-close { margin-top: 12px; }
+
+/* 12-14 동숲식 2단계 채집 (#gather-sheet · 살림 시트의 채집 칸): 놀이 셋 칩 · 하는 자리와 오늘 남은 횟수 · 큰 [던지기]/[잡기] · 도감
+   손가락 자리: 놀이 칩은 시트 위, 큰 단추는 시트 아래 (390×844 에서 엄지가 닿는 곳). 기다리는 동안은 단추 없이 한 줄만 (두 번 눌러 두 번 세지 않게) */
+.gather-sheet h4 { font-size: 13px; font-weight: 700; color: var(--fg); margin: 12px 0 4px; }
+:root[data-font="pixel"] .gather-sheet h4 { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 22px; }
+.gather-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 10px; }
+.gather-tab { min-height: 40px; }
+.gather-tab[disabled] { opacity: .6; }
+.gather-at { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--fg); }
+.gather-at-t { min-width: 0; word-break: keep-all; }
+.gather-cv { display: block; width: 32px; height: 32px; image-rendering: pixelated; flex: 0 0 auto; background: var(--panel2); border: 1px solid var(--rim); }
+:root[data-font="pixel"] .gather-cv { border: 2px solid var(--line); border-radius: 0; }
+.gather-go, .gather-bite { margin: 4px 0 8px; }
+.gather-bite { min-height: 64px; font-size: 20px; font-weight: 700; }
+:root[data-font="pixel"] .gather-bite { font-family: var(--f-ui); font-size: var(--fs-h20, 20px); line-height: 28px; }
+.gather-say { margin: 8px 0; padding: 10px 12px; background: var(--panel2); border: 1px solid var(--rim); border-radius: 10px; color: var(--fg);
+  text-align: center; word-break: keep-all; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+.gather-say.on { border-color: var(--amber); }
+:root[data-font="pixel"] .gather-say { border: 2px solid var(--line); border-radius: 0; font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
+/* 기다리는 동안 한 줄이 살짝 숨 쉰다 (모션 줄이기는 그대로) — 다시 해 보라는 재촉이 아니라 기다림의 표시 */
+@media (prefers-reduced-motion: no-preference) { :root:not([data-motion="reduce"]) .gather-say:not(.on) { animation: gather-wait 1.6s ease-in-out 3; } }
+@keyframes gather-wait { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+:root[data-motion="reduce"] .gather-say { animation: none; }
+.gather-sum { margin: 2px 0 8px; }
+.gather-codex { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.gather-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border: 1px solid var(--rim); border-radius: 10px; background: var(--panel2); }
+:root[data-font="pixel"] .gather-row { border: 2px solid var(--line); border-radius: 0; }
+.gather-row .gather-cv { width: 24px; height: 24px; }
+.gather-row:not(.seen) .gather-cv { opacity: .35; }
+.gather-name { font-weight: 700; color: var(--fg); }
+.gather-row:not(.seen) .gather-name { color: var(--muted); }
+.gather-meta { margin-left: auto; font-size: 12px; color: var(--muted); text-align: right; }
+.gather-fact { flex: 1 0 100%; margin: 2px 0 0; color: var(--fg); line-height: 1.45; word-break: keep-all; }
+:root[data-font="pixel"] .gather-meta { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); }
