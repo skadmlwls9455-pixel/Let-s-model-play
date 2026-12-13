@@ -143,9 +143,11 @@ var FESTIVAL = (function () {
     return mk(year, p[1], p[2]);
   }
   function bdOf(S, day) {   /* { year, on, met, days (오늘이 생일에서 며칠째), open } | null */
-    var met = bornDay(S); if (!met || !valid(day)) return null;
+    var met = bornDay(S); if (!met || !good(day)) return null;
     var y = yearOf(day), on = bdOn(y, S), n = dayNo(day) - dayNo(on);
-    return { year: y, on: on, met: met, days: n, open: n >= 0 && n < BIRTHDAY.days };
+    /* 처음 만난 해에는 생일이 아니다 — 그날은 '만난 날'이고, 해가 바뀐 뒤부터 해마다 지킨다
+       (새 문어를 그날 만들었다고 그날 케이크가 뜨면 안 된다 — 스모크가 새 기록을 오늘 born 으로 만든다) */
+    return { year: y, on: on, met: met, days: n, open: n >= 0 && n < BIRTHDAY.days && y > yearOf(met) };
   }
 
   /* ── 저장 ── */
@@ -231,18 +233,22 @@ var FESTIVAL = (function () {
   }
 
   /* ── 알리기 (그날 한 번) ── */
+  /* 알릴 것이 없으면 **저장을 건드리지 않는다** (톡 한 번에 기록이 바뀌면 안 된다 — 스모크 T 가 잰다).
+     날이 바뀌었으면 그날 몫으로 비운 뒤, 알릴 것이 있을 때만 seen 을 적는다 */
   function announce(S, today) {
-    var b = book(S); if (!b || !valid(today)) return [];
-    if (b.seen.day !== today) { b.seen.day = today; b.seen.kinds = []; }
+    var b = book(S); if (!b || !good(today)) return [];
+    var kinds = b.seen.day === today ? b.seen.kinds.slice() : [];
     var out = [], ev = eventOf(today), bd = bdOf(S, today);
-    if (ev && b.seen.kinds.indexOf('festival:' + ev.id) < 0) {
-      b.seen.kinds.push('festival:' + ev.id);
+    if (ev && kinds.indexOf('festival:' + ev.id) < 0) {
+      kinds.push('festival:' + ev.id);
       out.push({ kind: 'festival', id: ev.id, text: ev.name + '이야', line: ev.line });
     }
-    if (bd && bd.days === 0 && b.seen.kinds.indexOf('birthday:' + bd.year) < 0) {
-      b.seen.kinds.push('birthday:' + bd.year);
+    if (bd && bd.days === 0 && bd.open && kinds.indexOf('birthday:' + bd.year) < 0) {
+      kinds.push('birthday:' + bd.year);
       out.push({ kind: 'birthday', id: 'birthday-' + bd.year, text: TEXT.bdToday, line: BIRTHDAY.line });
     }
+    if (!out.length) return out;
+    b.seen.day = today; b.seen.kinds = kinds;
     return out;
   }
 

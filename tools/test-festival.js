@@ -88,7 +88,7 @@ function bornAt(y, m, d) { return new Date(y, m - 1, d, 10, 0, 0).getTime(); }
 var SB = state(bornAt(2026, 12, 14));
 ok(F.bornDay(SB) === '2026-12-14', '생일 = 처음 만난 날');
 var b1 = F.bdOf(SB, '2026-12-14');
-ok(b1 && b1.days === 0 && b1.open === true && b1.on === '2026-12-14', '만난 날이 첫 생일');
+ok(b1 && b1.days === 0 && b1.open === false && b1.on === '2026-12-14', '처음 만난 날은 아직 생일이 아니다 (그날은 만난 날)');
 var b2 = F.bdOf(SB, '2027-12-14');
 ok(b2 && b2.year === 2027 && b2.days === 0 && b2.open, '해마다 같은 달·날');
 ok(F.bdOf(SB, '2027-12-13').days === -1 && F.bdOf(SB, '2027-12-13').open === false, '생일 전날은 아직');
@@ -96,23 +96,24 @@ ok(F.bdOf(SB, '2027-12-20').open === true && F.bdOf(SB, '2027-12-21').open === f
 var S29 = state(bornAt(2028, 2, 29));
 ok(F.bornDay(S29) === '2028-02-29', '2월 29일 생일');
 ok(F.bdOn(2028, S29) === '2028-02-29' && F.bdOn(2029, S29) === '2029-02-28' && F.bdOn(2032, S29) === '2032-02-29', '2월 29일 생일은 윤년엔 29일 · 다른 해엔 28일');
-ok(F.bdOf(S29, '2029-02-28').days === 0, '평년엔 28일에 생일');
+ok(F.bdOf(S29, '2029-02-28').days === 0 && F.bdOf(S29, '2029-02-28').open === true, '평년엔 28일에 생일 (해가 바뀐 뒤부터)');
 var noBorn = { user: {}, octopus: { name: '뽈뽈' } };
 ok(F.bornDay(noBorn) === null && F.bdOf(noBorn, '2026-12-14') === null && F.giftState(noBorn, '2026-12-14').born === false, '만난 날이 없으면 생일도 없다');
 ok(F.bornDay({ octopus: { born: 'x' } }) === null && F.bornDay(null) === null, '깨진 값은 null');
 
 /* ── 5. 생일 선물 (조개 3 · 해마다 한 번) ── */
 var SG = state(bornAt(2026, 12, 14));
-var gs = F.giftState(SG, '2026-12-14');
-ok(gs.open && !gs.gave && gs.cost === 3 && gs.keeps.name === '생일 엽서', '생일날 선물할 수 있다 (조개 3)');
-ok(F.gift(SG, '2026-12-13').ok === false, '생일 전엔 선물 못 한다');
-ok(F.gift(SG, '2026-12-25').ok === false, '생일 주가 지나면 못 한다');
-var g1 = F.gift(SG, '2026-12-16');
-ok(g1.ok && g1.year === 2026 && g1.keeps.id === 'fk_letter' && g1.line.length >= 1, '생일 주 안이면 받는다');
-ok(F.book(SG).bd['2026'] && F.book(SG).bd['2026'].from === '2026-12-14', '장부에 그해 하나');
-ok(F.gift(SG, '2026-12-17').ok === false && F.giftState(SG, '2026-12-17').gave === true, '그해에는 한 번만');
-ok(F.gift(SG, '2027-12-14').ok === true, '이듬해 생일엔 또 한 번');
-ok(F.letters(SG).length === 2 && F.letters(SG)[0].year === 2026, '생일 엽서는 해마다 한 장');
+ok(F.giftState(SG, '2026-12-14').open === false, '처음 만난 해에는 선물 창이 없다');
+var gs = F.giftState(SG, '2027-12-14');
+ok(gs.open && !gs.gave && gs.cost === 3 && gs.keeps.name === '생일 엽서', '해가 바뀐 생일날 선물할 수 있다 (조개 3)');
+ok(F.gift(SG, '2027-12-13').ok === false, '생일 전엔 선물 못 한다');
+ok(F.gift(SG, '2027-12-25').ok === false, '생일 주가 지나면 못 한다');
+var g1 = F.gift(SG, '2027-12-16');
+ok(g1.ok && g1.year === 2027 && g1.keeps.id === 'fk_letter' && g1.line.length >= 1, '생일 주 안이면 받는다');
+ok(F.book(SG).bd['2027'] && F.book(SG).bd['2027'].from === '2027-12-14', '장부에 그해 하나');
+ok(F.gift(SG, '2027-12-17').ok === false && F.giftState(SG, '2027-12-17').gave === true, '그해에는 한 번만');
+ok(F.gift(SG, '2028-12-14').ok === true, '이듬해 생일엔 또 한 번');
+ok(F.letters(SG).length === 2 && F.letters(SG)[0].year === 2027, '생일 엽서는 해마다 한 장');
 
 /* ── 6. 알리기 (그날 한 번) ── */
 var SA = { user: {} }; F.stamp(SA, '2026-04-01');
@@ -120,11 +121,18 @@ var a1 = F.announce(SA, '2026-04-05');
 ok(a1.length === 1 && a1[0].kind === 'festival' && a1[0].line.length === 2, '축제날 한 번 알린다 (두 줄)');
 ok(F.announce(SA, '2026-04-05').length === 0, '같은 날 다시 안 알린다');
 ok(F.announce(SA, '2026-04-06').length === 0, '축제 다음 날은 조용');
-var SX = state(bornAt(2026, 12, 21)); F.stamp(SX, '2026-12-01');
+ok(F.announce(state(bornAt(2026, 12, 14)), '2026-12-14').length === 0, '처음 만난 날은 생일 알림이 없다 (해가 바뀐 뒤부터)');
+var SX = state(bornAt(2025, 12, 21)); F.stamp(SX, '2026-12-01');
 var a2 = F.announce(SX, '2026-12-21');
 ok(a2.length === 2 && a2[0].kind === 'festival' && a2[1].kind === 'birthday', '축제와 생일이 같은 날이면 둘 다');
 ok(F.announce(SX, '2027-12-21').length === 2, '이듬해엔 다시 알린다');
-ok(F.book(SA).seen.day === '2026-04-06' && F.book(SX).seen.kinds.length === 2, '본 표시는 날이 바뀌면 비운다');
+ok(F.book(SX).seen.kinds.length === 2, '본 표시는 그날 알린 것 둘');
+var SZ0 = { user: {} }; F.stamp(SZ0, '2026-04-01');
+var snap = JSON.stringify(F.book(SZ0));
+F.announce(SZ0, '2026-04-02');
+ok(JSON.stringify(F.book(SZ0)) === snap, '알릴 것이 없으면 저장을 건드리지 않는다 (톡 한 번에 기록이 바뀌면 안 된다)');
+F.announce(SZ0, '2026-04-05');
+ok(F.book(SZ0).seen.day === '2026-04-05' && F.book(SZ0).seen.kinds.length === 1, '알릴 때만 그날 몫을 적는다');
 
 /* ── 7. 저장 (추가만 · 모르는 칸은 그대로) ── */
 var SZ = { user: { festival: { v: 9, got: [null, { id: '' }, { id: 'flower-2026', on: 'nope' }, { id: 'ghost-2020', on: '2020-01-01' }], bd: { 2026: { on: '2026-12-14' }, x: 1, 2027: 'no' }, seen: { day: 5, kinds: ['a', 3] }, future: { keep: 1 } }, shells: 9 }, octopus: { born: 1 } };
