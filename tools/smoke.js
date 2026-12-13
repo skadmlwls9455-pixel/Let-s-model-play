@@ -9164,7 +9164,12 @@ async function scenarioSeasonBox(browser) {
   ok(d.items.indexOf('sb_snowman') >= 0 && d.snow && d.snow.x === b.snow.x && d.snow.z === b.snow.z, '다시 켜면 아까 자리에 (' + JSON.stringify(d.snow) + ')');
   await closeBag();
 
-  await page.evaluate(function () { localStorage.setItem('__today', '2026-12-12'); });
+  /* 12-13 (CI 흔들림): «다음 날» 을 storage 에 적어 다시 여는 길은 바쁜 러너에서 새지 않는다 —
+     적은 값이 다음 쪽에 닿기 전에 다시 열려, 새 쪽이 아직 12-11 을 오늘로 알고 상자를 «오늘 몫은 꺼냈어» 로 그렸다
+     (스모크 SB 가 12-13 CI 에서 빨강: 16 검사 중 «다음 날엔 다시 하나 꺼낼 수 있다» · #sb-open 없음 → 누르기 30 s 초과).
+     쪽을 열 때마다 앱보다 먼저 도는 init 스크립트로 «오늘» 을 못박는다 (다른 시나리오가 쓰는 꼴 그대로 — 저장소를 거치지 않는다) */
+  await ctx.addInitScript({ content: "window.__ppolTest = Object.assign(window.__ppolTest || {}, { today: '2026-12-12' });" });
+  await page.evaluate(function () { localStorage.setItem('__today', '2026-12-12'); });   /* 적어 두는 길도 그대로 (앱이 저장소를 읽는 자리는 없다) */
   await boot();
   var e = await now();
   ok(e.items.indexOf('sb_snowman') >= 0 && e.snow && e.snow.x === b.snow.x && e.snow.z === b.snow.z, '새로 열어도 다락에 그 자리 그대로');
