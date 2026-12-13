@@ -446,6 +446,7 @@ var APP = (function () {
     }
     s.settings.player = normalizePlayer(isObj(pl0) ? pl0 : s.octopus.born ? playerLegacy() : null);   /* 옛 기록(player 없음) · 손으로 고친 id 는 기본값으로 */
     if (window.SEASON_BOX) SEASON_BOX.normalize(s);   /* 12-11 계절 상자: S.user.seasonBox (추가만 하는 줄 · 모르는 가구 id 는 그대로 — js/season-box.js) */
+    if (window.FESTIVAL) FESTIVAL.normalize(s);   /* 12-14 철 · 축제 · 생일: S.user.festival (추가만 하는 줄 — js/festival.js) */
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     if (window.FRIENDSHIP) FRIENDSHIP.normalize(s);   /* 12-12 이웃과의 사이 v0: S.user.story.friends (제자리에서 채운다 · 모르는 칸은 그대로 — js/friendship.js) */
     if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
@@ -5634,6 +5635,7 @@ var APP = (function () {
     frag.appendChild(h('h3', { text: '염료' }));
     var have = DYES.filter(function (d) { return (u.dyes[d[0]] | 0) > 0; });
     frag.appendChild(h('p', { class: 'set-note', text: (have.length ? have.map(function (d) { return d[1] + ' ' + (u.dyes[d[0]] | 0); }).join(' · ') + '. ' : '아직 없어. 꽃을 길러 거두면 생겨. ') + '물들이기는 위층 재봉틀에서 해.' }));
+    festSection(frag);   /* 12-14 철 · 축제 · 생일 (아래 [12-FS]) */
     sbSection(frag);   /* 12-11 계절 상자 (아래 [12-S]) */
     badgeSection(frag);   /* 12-11 배지 v0 (아래 [12-B]) */
     body.textContent = ''; body.appendChild(frag); renderBagChip();
@@ -8485,6 +8487,109 @@ var APP = (function () {
     frag.appendChild(grp);
     frag.appendChild(can ? h('p', { class: 'set-note', id: 'bag-sb-how', text: T.how }) : h('p', { class: 'set-note', id: 'bag-sb-2d', text: T.only3d }));
   }
+
+  /* [12-FS] 철 · 축제 · 문어 생일 (12-14 — js/festival.js · docs/FESTIVAL.md)
+     · 철 (봄 3~5 · 여름 6~8 · 가을 9~11 · 겨울 12~2): 다락 왼벽 창 위에 깃발 줄 — 색만 철마다 다르다.
+     · 축제 (철마다 하루: 04-05 꽃 드는 날 · 07-20 파도 드는 날 · 10-10 거두는 날 · 12-21 등불 드는 날): 뒷벽 천 · 등 둘 · 바닥 소품 셋.
+       기념 보상 = 그 축제의 기념품. **놓쳐도 잃지 않는다** (계절 상자와 같은 규칙) — 지난 축제 것은 아무 날이나 받는다. 받을 것이 있으면 살림 › 축제 에 단추.
+     · 생일 = 문어와 처음 만난 날 (S.octopus.born), 해마다 같은 달·날 (2월 29일 생은 윤년에만 29일). 그날은 케이크 상이 놓이고,
+       생일 7일 안에 조개 3을 선물하면 엽서를 받는다 (해마다 한 번). 조개 빼기는 이 칸이 한다 (js/festival.js 는 세기만).
+     · 알림은 그날 한 번뿐 (화면이 조용할 때) — 토스트 한 줄 + 데모 꼬리표가 보일 때만 문어 말풍선 (코드가 지은 줄 — 배지와 같은 규칙).
+     · 저장: S.user.festival — 채우는 것은 js/festival.js, 이 칸은 그리고 부르기만 한다. 두 탭 합치기는 v0 에 없다 (마지막에 쓴 쪽). */
+  var FV = window.FESTIVAL || null;
+  function festDay() { return FV ? FV.now(todayKey()) || todayKey() : todayKey(); }   /* FV.setToday 는 시험 · 개발용 오버라이드 */
+  function festSync() {
+    if (!FV || !S.octopus.name || !scene || typeof scene.festivalSet !== 'function') return null;
+    var v = FV.scene(S, festDay());
+    try { scene.festivalSet(v); } catch (e) { console.warn('[app] festivalSet', e); return null; }
+    return v;
+  }
+  function festClaim() {
+    if (!FV || trial || !S.octopus.name) return null;
+    var r = FV.claim(S, festDay());
+    if (!r || !r.ok) return null;
+    save(); toast(r.keep.name + ' ' + FV.TEXT.got); renderBag();
+    var f = $('fest-claim') || $('bag-fest-h'); if (f && f.focus) f.focus();
+    return r;
+  }
+  function festGift() {
+    if (!FV || trial || !S.octopus.name) return null;
+    var dk = festDay(), st = FV.giftState(S, dk);
+    if (!st.born || !st.open || st.gave) return null;
+    var u = userState();
+    if ((u.shells | 0) < st.cost) { toast(FV.TEXT.bdNeed); return null; }
+    var r = FV.gift(S, dk);
+    if (!r || !r.ok) return null;
+    u.shells = Math.max(0, (u.shells | 0) - r.cost);
+    save(); renderBagChip(); renderBag();
+    toast(r.keeps.name + ' ' + FV.TEXT.got);
+    if (demoTagShown() && !busy && !oct.busy) bubble(r.line[0], 2800);
+    var f = $('bag-fest-h'); if (f && f.focus) f.focus();
+    return r;
+  }
+  function festSection(frag) {
+    if (!FV || !S.octopus.name) return;
+    var dk = festDay(), T = FV.TEXT, s = FV.seasonOf(dk);
+    if (!s) return;
+    var ev = FV.eventOf(dk), bd = FV.bdOf(S, dk), st = FV.giftState(S, dk), pend = FV.pending(S, dk), keep = FV.keeps(S);
+    frag.appendChild(h('h3', { id: 'bag-fest-h', text: T.head }));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-season', text: T.season(s.name) + (ev ? ' · ' + T.festivalToday(ev.name) : '') }));
+    if (bd && bd.open) {
+      frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-bd', text: bd.days === 0 ? T.bdToday : T.bdWeek }));
+      if (st.gave) frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-gave', text: T.bdGave }));
+      else {
+        var gb = h('button', { type: 'button', class: 'btn wide pressable', id: 'fest-gift', text: T.bdGift });
+        if ((userState().shells | 0) < st.cost) { gb.disabled = true; gb.setAttribute('aria-describedby', 'bag-fest-need'); }
+        gb.addEventListener('click', function () { festGift(); });
+        frag.appendChild(gb);
+        if ((userState().shells | 0) < st.cost) frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-need', text: T.bdNeed }));
+      }
+    }
+    if (pend.length) {
+      frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-kept', text: T.kept + ' · ' + pend[0].name }));
+      var cb = h('button', { type: 'button', class: 'btn wide pressable', id: 'fest-claim', text: T.claim });
+      cb.addEventListener('click', function () { festClaim(); });
+      frag.appendChild(cb);
+      if (pend.length > 1) frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-more', text: T.claimMore(pend.length - 1) }));
+    } else if (keep.length) frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-none', text: T.none }));
+    if (keep.length) {
+      frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-keeps', text: T.keepsHead + ' · ' + keep.map(function (k) { return k.keep.name; }).join(' · ') + ' (' + keep.length + ')' }));
+    }
+  }
+  var festN = 0;
+  function festQuiet() {   /* 화면이 조용할 때만 (열린 창 · 놀이방 · 입장 · 가구 모드 · 사진 모드 · 윤슬 쪽지 · 다른 일 없음) */
+    return !document.hidden && !document.querySelector('dialog[open]') && !inPlay() && !introUp() && !furnMode && !photoOn && !busy && !(window.GUIDE && GUIDE.up());
+  }
+  function festTick() {
+    if (!FV || trial || !S.octopus.name) return false;
+    if (!festQuiet()) return false;
+    var list = FV.announce(S, festDay());
+    if (!list.length) return false;
+    save();
+    var octQuiet = function () { return !busy && !oct.busy; };
+    list.forEach(function (it, i) {
+      var show = function () {
+        if (i && !festQuiet()) return;
+        toast(it.text);
+        if (demoTagShown() && octQuiet()) bubble(it.line[0], 2800);
+      };
+      if (i) setTimeout(show, 3200); else show();
+    });
+    return true;
+  }
+  function festInit() {
+    if (!FV) return;
+    var had = FV.book(S).from;
+    FV.stamp(S, festDay());
+    if (!had) save();   /* 처음 보는 기록에 '이 날부터' 를 적는다 (그 전에 지나간 축제는 기념품을 주지 않는다) */
+    setTimeout(festSync, 0); setTimeout(festSync, 800);
+    setTimeout(festTick, 9000);   /* 첫 인사 · 오늘 선물 뒤에 (다른 알림을 밀지 않게) */
+    setInterval(function () { if (document.hidden) return; festSync(); if (++festN % 3 === 0) festTick(); }, 20000);
+    document.addEventListener('visibilitychange', function () { if (document.hidden) return; setTimeout(festSync, 400); });
+    document.addEventListener('ppol:room', function () { setTimeout(festSync, 0); });
+    window.addEventListener('storage', function (e) { if (e.key !== KEY) return; setTimeout(festSync, 0); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', festInit); else festInit();
 
   /* [12-B] 배지 v0 (12-11 — js/badges.js · docs/ACHIEVEMENTS.md §9.1 · 점검 J8: 사실만 세는 장부 + 살림 시트 아래 배지 칸)
      · 세기: 1 초마다 (탭이 보일 때) 사실에서 다시 센다 — 이름 짓기 · 산책 · 달리기 · 내 모습 · 가구 옮기기 어디서 생겨도 같은 길. 새 배지는 got 에 적고 저장.
