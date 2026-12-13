@@ -396,12 +396,30 @@ var FRIENDSHIP = (function () {
     return out;
   }
   function giftCap(S, id) { return rec(S, id).gk || ''; }
+  /* 12-13 (트랙2): 사이가 깊어지면 말 걸기에 그 이웃의 '친밀도 씨앗' 줄이 섞인다 — 지금 칸까지 열린 씨앗 줄 전부.
+     씨앗 줄은 docs/NPC_BIBLE.md 4절 그대로라 지어낸 말이 아니고, 칸이 오를 때 한 번만 말하던 걸 말 걸기에서 다시 말할 수 있게 한다 (말풀이 5줄 → 8줄) */
+  function seedsFor(id, stage) {
+    var out = [], s = SEEDS[id];
+    if (!s) return out;
+    var st = typeof stage === 'number' ? stage : 0;
+    [2, 3].forEach(function (k) { if (st >= k && Array.isArray(s[k])) s[k].forEach(function (v) { out.push(v.slice()); }); });
+    return out;
+  }
+  /* 12-13 (트랙2): 오늘의 부탁을 말 걸기에서 — 그 이웃이 오늘 부탁한 이웃이고 아직 답례 전이면 부탁을 꺼낸다.
+     { kind: 'ask', line } = 아직 안 함 (이웃이 부탁하는 말 그대로) · { kind: 'pay' } = 다 함 (받기는 claim — 앱이 부른다) · null = 할 말 없음 */
+  function favTalk(S, id, today, can) {
+    if (IDS.indexOf(id) < 0) return null;
+    var f = fav(S, today, can);
+    if (!f || f.id !== id || f.paid) return null;
+    if (f.done) return { kind: 'pay', id: id, name: f.name, act: f.act, need: f.need, have: f.have, shells: f.reward | 0, p: f.p | 0 };
+    return { kind: 'ask', id: id, name: f.name, act: f.act, need: f.need, have: f.have, shells: f.reward | 0, p: f.p | 0, line: f.line };
+  }
 
   return {
     IDS: IDS, STAGES: STAGES, GIFT: GIFT, LIKE: LIKE, FAV: FAV, SEEDS: SEEDS, LETTERS: LETTERS, GIFT_LINE: GIFT_LINE, TEXT: TEXT, POINT_MAX: POINT_MAX, ACTS: ACTS,
     normalize: normalize, book: book, stageAt: stageAt, stageInfo: stageInfo, nameOf: nameOf, tagOf: tagOf, hash: hash,
     talk: talk, gift: gift, giftPoint: giftPoint, giftList: giftList, giftCap: giftCap,
-    fav: fav, claim: claim, mark: mark, have: have, acts: acts,
+    fav: fav, claim: claim, mark: mark, have: have, acts: acts, favTalk: favTalk, seedsFor: seedsFor,
     lettersOf: lettersOf, unread: unread, unreadAll: unreadAll, read: read,
     view: view, summary: summary, add: add
   };

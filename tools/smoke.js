@@ -5029,22 +5029,29 @@ async function scenarioTapLine(browser) {
       function changed(a, b) { return changedAll(a, b).slice(0, 8); }
       function same(a, b) { if (a === b) return true; try { return changedAll(a, b).filter(function (k) { return !BG.test(k); }).length === 0; } catch (e) { return false; } }
       var rows = document.querySelectorAll('#log .lrow').length, st = JSON.stringify(APP.state), ls = localStorage.getItem('ppolppol_v2');
-      window.__aud = []; APP.tapOct(); APP.tapOct(); APP.tapOct();
+      var texts = [];
+      function tapOnce() { APP.tapOct(); var x = document.getElementById('oct-bubble'); texts.push(x && !x.hidden ? x.textContent : ''); }   /* 12-13: 톡마다 그 차례의 다음 사실 줄 */
+      window.__aud = []; tapOnce(); tapOnce(); tapOnce();
       var b = document.getElementById('oct-bubble'), text = b.hidden ? '' : b.textContent, sr = document.getElementById('oct-say');
-      setTimeout(function () { var srText = sr ? sr.textContent : null; APP.tapOct(); setTimeout(function () { APP.tapOct();
-        var st2 = JSON.stringify(APP.state);
-        res({ text: text, rows: document.querySelectorAll('#log .lrow').length - rows, sameState: same(st, st2), sameLS: same(ls, localStorage.getItem('ppolppol_v2')), changed: st2 === st ? [] : changed(st, st2),
-          voice: window.__aud.filter(function (a) { return a.n === 'bubble'; }).length, tag: !document.getElementById('brain-tag').hidden, tapAttr: b.getAttribute('data-tap'),
-          sr: srText, srLive: sr ? sr.getAttribute('aria-live') + '/' + sr.getAttribute('role') + '/' + sr.className : null, srLog: !!(sr && sr.closest('#log')) });
+      setTimeout(function () { tapOnce(); setTimeout(function () {
+        tapOnce();
+        setTimeout(function () {   /* 12-13: 낭독기 칸은 40 ms 뒤에 씨므로 마지막 톡의 줄이 들어갈 때까지 기다렸다 읽는다 */
+          var srText = sr ? sr.textContent : null;
+          var st2 = JSON.stringify(APP.state);
+          res({ texts: texts, text: text, rows: document.querySelectorAll('#log .lrow').length - rows, sameState: same(st, st2), sameLS: same(ls, localStorage.getItem('ppolppol_v2')), changed: st2 === st ? [] : changed(st, st2),
+            voice: window.__aud.filter(function (a) { return a.n === 'bubble'; }).length, tag: !document.getElementById('brain-tag').hidden, tapAttr: b.getAttribute('data-tap'),
+            sr: srText, srLive: sr ? sr.getAttribute('aria-live') + '/' + sr.getAttribute('role') + '/' + sr.className : null, srLog: !!(sr && sr.closest('#log')) });
+        }, 120);
       }, 120); }, 160);
     });
   });
   console.log('   톡:', JSON.stringify(r3));
-  ok(r3.text === a1.line.text && r3.tapAttr === '1', '깨어 있는 문어를 톡 → 그 차례 한 줄이 말풍선에 (' + r3.text + ')');
+  var tapUniq = r3.texts.filter(function (x, i) { return !!x && r3.texts.indexOf(x) === i; });
+  ok(r3.texts[0] === a1.line.text && r3.tapAttr === '1', '깨어 있는 문어를 톡 → 그 차례 한 줄이 말풍선에 (' + r3.texts[0] + ')');
   ok(r3.rows === 0 && r3.sameState && r3.sameLS, '톡 다섯 번: 로그 행 · 상태 · 저장 그대로 (말풍선만 — 결과물 없음 · 두뇌 입력 그대로)');
-  ok(r3.voice === 1, '같은 줄을 다시 눌러도 목소리는 한 번 (' + r3.voice + ')');
+  ok(tapUniq.length >= 2 && r3.voice === tapUniq.length, '톡을 여러 번 하면 같은 줄만 되풀이하지 않는다 (12-13 · 다른 줄 ' + tapUniq.length + ' · 목소리 ' + r3.voice + ')');
   ok(r3.tag, "데모 규칙이 지은 줄은 '데모' 꼬리표가 보이는 동안");
-  ok(r3.sr === r3.text && r3.srLive === 'polite/status/sr-only' && !r3.srLog, '화면 낭독기: 같은 한 줄을 보이지 않는 칸(role=status · aria-live polite)에 — 로그 행 아님 (' + JSON.stringify([r3.sr, r3.srLive]) + ')');
+  ok(r3.sr === r3.texts[r3.texts.length - 1] && r3.srLive === 'polite/status/sr-only' && !r3.srLog, '화면 낭독기: 마지막 톡의 한 줄을 보이지 않는 칸(role=status · aria-live polite)에 — 로그 행 아님 (' + JSON.stringify([r3.sr, r3.srLive]) + ')');
   /* 4. 틈이 끝나면 담요에서 잠 — 잠 훅 한 번 · 이 차례의 반응 */
   var slept = await page.waitForFunction(function () { return APP.oct.state === 'sleep'; }, null, { timeout: 25000 }).then(function () { return true; }, function () { return false; });
   await page.waitForTimeout(400);
