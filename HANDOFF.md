@@ -2,6 +2,18 @@
 
 다음 세션은 이 파일부터 읽는다. 지난 인계 (11-15 04:30 KST · 4차 끝 판) 는 git 기록에 있다.
 
+## 0-J. 12-14 — 동숲식 2단계: 낚시 · 곤충 채집 · 열매 따기 (설계 `docs/GATHERING.md`)
+- 갈래: `feat/animal-crossing-phase2-gathering` (바탕 `38b36ee` = #48 · 체크포인트 `checkpoint/post-merge-48-20261213`). 머지 안 함 — PR 로만.
+- **무엇**: 마을 세 자리에서 하는 놀이 셋 — 부두 낚시 (하루 3) · 숲길 곤충 채집 (3) · 광장 열매 따기 (2). 무엇이 걸릴지는 날짜가 정한다 (`hash(날|놀이|차례)` — 난수 없음 · 철과 때로 나오는 것이 다르다). 입질 때 [잡기]를 1.1 초 안에 누르면 잡는다 (놓치면 놓친 것 — 잡은 수에 안 들어간다).
+- **새 파일** `js/gathering.js` (전역 `GATHERING`, DOM · 시계 · 난수 없음 · 20가지: 물고기 6 · 곤충 7 · 열매 7). 저장은 `S.user.gather` (`normalize` 가 채운다 — 모르는 칸 그대로).
+- **이음새**: 처음 잡은 것에만 조개 2 + 도감 (`seen`). 잡은 것은 이웃 선물로 (`friendship.js` `GIFT.catch` +2 · `giftList` 가 `inv.catches`). 모아의 오늘 부탁이 '잡은 것 하나, 하나' 로 바뀜 (`FAV.goods.act = 'catch'` · `ACTS` 에 `catch`) — 잡으면 `friendMark('catch')`.
+- **화면** (`app.js` [12-G]): 마을 그림 (부두 낚싯대 · 양동이, 숲길 그물 · 꽃밭, 광장 열매나무 · 바구니 — `scene3d.js` `vilGatherParts`, 자리는 `village.js` `SPOTS` 의 `gatherFish` · `gatherBug` · `gatherFruit`, 13 → 16 자리) → `#gather-sheet`.
+  놀이 칩 · 오늘 남은 횟수 · [던지기] → 기다리는 줄 → [잡기] (64 px) → 결과 (이름 · 도감 줄 · 선물 안내) · [한 번 더]/[그만]/[도감 보기]. 살림 시트 염료 아래 '채집' 칸. 화면 낭독기는 `#gather-live`.
+  390×844: `tests/evidence/gathering/`. 전후 사진: `shots/before` · `shots/after` (저장소 밖 — `tools/export-site.js` PRIVATE 에 `shots/`).
+- 시험: 새 `tools/test-gathering.js` (144 · `npm test` · CI fast) · `tools/test-gathering-live.js` (33). 옛 코드 (`38b36ee` + 새 모듈 · 시험만) 에서 13 검사가 빨강인 것을 확인. `test-village` (16 자리) · `test-friendship` (선물 종류 · 부탁 하나) 도 고침. `npm test` · 글꼴 검사 (`stale: none`) 통과.
+- **아직**: 두 탭 합치기 (마지막 저장이 이긴다) · 나무 · 그물 그림이 남은 횟수에 따라 안 바뀜 · 철 지난 것 표시 · 모델 결정 지점 (`catch`) · 소리.
+- **Vercel**: 로컬에서 다 돌린 뒤 한 번에 push (미리보기 자동 배포는 꺼져 있음). 배포 안 함.
+
 ## 0-J. 12-13 — 대사·놀이 루프: 톡 줄 돌리기 · 눌러서 부탁 · 사이가 깊으면 말풀이 는다
 - 갈래: `feat/dialogue-play-loop-polish` (바탕 `38b36ee` = #48 머지 뒤 · 체크포인트 `checkpoint/post-merge-48-20261213`). 머지 안 함 — PR 로만.
 - **진단 (코드로 잰 것)**:

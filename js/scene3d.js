@@ -7544,6 +7544,49 @@ var SCENE3D = (function () {
         return new Promise(function (res) { PL.hop = { t: 0, a: PL.pos.clone(), b: P.seat, sit: true, salon: true, done: function () { res(VIL.salon.seated); } }; vilStylist(true); vilSalonEmit(true); });
       });
     }
+    /* ── 12-14 동숲식 2단계 채집: 마을 세 자리에 보이는 그림 (톡 자리 · 서는 자리는 VILLAGE.SPOTS 의 gatherFish · gatherBug · gatherFruit 가 쥔다 — 여기선 그림만) ──
+       부두 끝: 양동이와 기대 놓은 낚싯대 · 숲길: 꽃밭과 꽂힌 그물 · 광장: 열매나무. 몇 개 남았나는 그리지 않는다 (하루 몫은 채집 창이 사실대로 말한다) */
+    function vilGatherParts(g) {
+      var out = [], i, h;
+      /* 부두 끝 — 양동이 · 기대 놓은 낚싯대 · 물에 내린 줄과 찌 */
+      var bq = wideXZ(64.5, 7.3), by0 = wideGroundY(bq[0], bq[1]);
+      out.push({ g: new T.CylinderGeometry(0.18, 0.14, 0.26, 9), m: M(snapPos(bq[0]), by0 + 0.13, snapPos(bq[1])), c: '#a8bccc' },
+        { g: new T.TorusGeometry(0.175, 0.016, 3, 11), m: M(snapPos(bq[0]), by0 + 0.26, snapPos(bq[1]), Math.PI / 2, 0, 0), c: '#5c7186' });
+      var rq = wideXZ(64.2, 6.78), ry0 = wideGroundY(rq[0], rq[1]);
+      out.push({ g: box(0.042, 1.62, 0.042), m: M(snapPos(rq[0]), ry0 + 0.78, snapPos(rq[1]), 0.2, 0, -0.5), c: '#8a6a44' },   /* 낚싯대 (비스듬히 · 굵게) */
+        { g: box(0.014, 0.26, 0.014), m: M(snapPos(rq[0]) + 0.16, ry0 + 1.32, snapPos(rq[1])), c: '#c8b088' });   /* 손잡이 끝 */
+      var lq = wideXZ(64.95, 6.66), ly0 = wideGroundY(lq[0], lq[1]);
+      out.push({ g: box(0.016, 0.9, 0.016), m: M(snapPos(lq[0]), ly0 + 0.9, snapPos(lq[1])), c: '#e0dcc8' },   /* 줄 */
+        { g: new T.SphereGeometry(0.055, 7, 6), m: M(snapPos(lq[0]), ly0 + 0.44, snapPos(lq[1])), c: '#c8483c' });   /* 찌 */
+      /* 숲길 — 꽃밭과 꽂힌 그물 (가는 풀 · 꽃 다섯) */
+      var nq = wideXZ(7.5, -2.75), ny0 = wideGroundY(nq[0], nq[1]);
+      out.push({ g: box(0.036, 1.32, 0.036), m: M(snapPos(nq[0]), ny0 + 0.66, snapPos(nq[1]), 0.1, 0, 0.14), c: '#7a5a3c' },
+        { g: new T.TorusGeometry(0.24, 0.022, 4, 14), m: M(snapPos(nq[0]), ny0 + 1.3, snapPos(nq[1]), 0, 0.5, 0.2), c: '#c8b088' },
+        { g: new T.CylinderGeometry(0.24, 0.04, 0.4, 10, 1, true), m: M(snapPos(nq[0]), ny0 + 1.06, snapPos(nq[1]), 0, 0.5, 0.2), c: '#e0e6d8' });   /* 그물 */
+      var FC = ['#f2a6c0', '#fbf6ea', '#c8a8e8', '#ffd866', '#e86a92'];
+      for (i = 0; i < 9; i++) {
+        h = hash('gatherflower' + i); var fs = 7.2 + (h % 100) / 100 * 2.2, ft = -2.9 + ((h >>> 8) % 100) / 100 * 1.1, fq2 = wideXZ(fs, ft), fyy = wideGroundY(fq2[0], fq2[1]);
+        out.push({ g: box(0.02, 0.2, 0.02), m: M(snapPos(fq2[0]), fyy + 0.1, snapPos(fq2[1])), c: '#5f8a3a' },
+          { g: box(0.09, 0.085, 0.09), m: M(snapPos(fq2[0]), fyy + 0.24, snapPos(fq2[1])), c: FC[h % FC.length] });
+      }
+      /* 광장 — 열매나무 (줄기 · 우듬지 셋 · 열매 여섯 · 떨어진 열매 둘) */
+      var tq = wideXZ(39.3, -6.3), ty0 = wideGroundY(tq[0], tq[1]);
+      out.push({ g: new T.CylinderGeometry(0.11, 0.16, 1.5, 8), m: M(snapPos(tq[0]), ty0 + 0.75, snapPos(tq[1])), c: EXT_C.trunk });
+      [[0, 2.0, 0, 0.8], [-0.42, 1.74, 0.22, 0.56], [0.38, 1.76, -0.2, 0.54]].forEach(function (c2) {
+        out.push({ g: new T.SphereGeometry(c2[3], 10, 8), m: M(snapPos(tq[0] + c2[0]), ty0 + c2[1], snapPos(tq[1] + c2[2])), c: '#5f8a3a' });
+      });
+      var FR = ['#d8552e', '#e8a12a', '#c8403c'];
+      for (i = 0; i < 9; i++) {
+        h = hash('gatherfruit' + i); var a = (h % 360) * Math.PI / 180, rr = 0.78 + ((h >>> 9) % 100) / 100 * 0.22, fy2 = ty0 + 1.72 + ((h >>> 17) % 100) / 100 * 0.5;
+        out.push({ g: new T.SphereGeometry(0.085, 7, 6), m: M(snapPos(tq[0] + Math.cos(a) * rr), fy2, snapPos(tq[1] + Math.sin(a) * rr)), c: FR[h % FR.length] });
+      }
+      out.push({ g: new T.CylinderGeometry(0.15, 0.12, 0.14, 8), m: M(snapPos(tq[0] + 0.42), ty0 + 0.07, snapPos(tq[1] + 0.4)), c: '#a07a52' });   /* 바구니 */
+      out.push({ g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.36), ty0 + 0.16, snapPos(tq[1] + 0.36)), c: FR[0] },
+        { g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.48), ty0 + 0.16, snapPos(tq[1] + 0.43)), c: FR[1] },
+        { g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.42), ty0 + 0.16, snapPos(tq[1] + 0.3)), c: FR[2] });
+      var m = vilMesh(out); m.name = 'vilGather'; g.add(m);
+      return out.length;
+    }
     function vilBuild(g) {   /* 등록부의 builder: 갈래 W 의 buildYard 가 마당 그룹을 넘겨 부른다 (한 번만) */
       if (VIL.built || !VIL.on) return; VIL.built = true;
       var yard = g; g = VIL.root = new T.Group(); g.name = 'village'; yard.add(g);   /* 마을 것은 모두 이 그룹 아래 (시험에서 통째로 숨겨 내 드로우콜만 잰다 — debugVillageHide) */
@@ -7573,6 +7616,7 @@ var SCENE3D = (function () {
       VIL.cup = vilMesh([{ g: new T.CylinderGeometry(0.075, 0.075, 0.015, 8), m: M(0, 0.008, 0), c: VC.cream }, { g: new T.CylinderGeometry(0.05, 0.04, 0.07, 7), m: M(0, 0.05, 0), c: VC.white }, { g: new T.CylinderGeometry(0.04, 0.04, 0.01, 7), m: M(0, 0.083, 0), c: VC.dark }, { g: box(0.03, 0.035, 0.02), m: M(0.06, 0.05, 0), c: VC.white }]);
       VIL.cup.castShadow = false; VIL.cup.position.set(cq[0], ty, cq[1]); VIL.cup.visible = false; g.add(VIL.cup);
       VIL.dress = vilMesh(P.dress); VIL.dress.visible = !!VR.dressOn; VIL.grp.plaza.add(VIL.dress);   /* 바깥 무대의 주말 꾸밈 (stageDress) */
+      vilGatherParts(g);   /* 12-14 채집: 부두 · 숲길 · 광장의 그림 (톡 자리는 VILLAGE.SPOTS 가 등록부로 넣는다) */
       VIL.g = g; vilNpcApply(); vilLight(true); dither.still = 0;
     }
     function vilLight(force) {   /* 창 · 등: 시각대의 밤 정도 (em) 를 따라 — 낮엔 하늘 비친 유리 · 밤엔 따뜻한 불빛 (마당 집 1층 창과 같은 식). 겨울이면 지붕 눈 */

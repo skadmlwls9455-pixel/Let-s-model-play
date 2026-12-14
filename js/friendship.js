@@ -33,18 +33,19 @@ var FRIENDSHIP = (function () {
     dye: { name: '염료', need: 1, p: 2 },
     shell: { name: '조개', need: 3, p: 2 },
     dish: { name: '요리', need: 1, p: 3 },
-    souvenir: { name: '기념품', need: 1, p: 1 }
+    souvenir: { name: '기념품', need: 1, p: 1 },
+    catch: { name: '잡은 것', need: 1, p: 2 }   /* 12-14 동숲식 2단계: 낚시 · 곤충 · 열매 (js/gathering.js) */
   };
   /* 성격마다 받는 것 하나 (docs/NPC_BIBLE.md 4절의 일 · 버릇에서) */
   var LIKE = { clothes: 'dye', goods: 'seed', cafe: 'dish', 'sleep-1': 'souvenir', 'sleep-2': 'shell', 'sleep-3': 'dye', 'sleep-4': 'dish', stylist: 'dye' };
   var POINT_MAX = 4;   /* 선물 한 번에 오르는 사이 (좋아하는 것 +1 포함) */
-  var ACTS = ['talk', 'gift', 'run', 'water', 'beach', 'read'];
+  var ACTS = ['talk', 'gift', 'run', 'water', 'beach', 'read', 'catch'];   /* 12-14: catch = 채집 (잡은 것) — 오늘의 부탁 하나가 이것을 부른다 */
 
   /* 오늘의 부탁 — 이웃마다 제 일 하나 (하루에 한 이웃만 부탁한다: 날짜로 차례가 돈다). 지금 할 수 있는 일만 골라 준다.
      line = 이웃이 하는 말 (부탁). reward = 받는 조개. p = 오르는 사이 */
   var FAV = {
     clothes: { act: 'gift', need: 1, reward: 2, p: 2, line: [['흠. 이웃에게 줄 것을 하나 골라라.', '값은 내가 매긴다.']] },
-    goods: { act: 'beach', need: 1, reward: 2, p: 2, line: [['바닷가 조개 하나, 하나.', '세어서 들고 와.']] },
+    goods: { act: 'catch', need: 1, reward: 2, p: 2, line: [['잡은 것 하나, 하나.', '물고기든 벌레든, 세어서 들고 와.']] },   /* 12-14: 채집한 것 하나 (부두 · 숲길 · 광장) */
     cafe: { act: 'water', need: 1, reward: 2, p: 2, line: [['밭에 물 한 번…', '잔 데우듯 부어도 되고.']] },
     'sleep-1': { act: 'read', need: 1, reward: 2, p: 2, line: [['있잖아, 편지 한 통 읽어 줘.', '날라 온 편지래.']] },
     'sleep-2': { act: 'run', need: 1, reward: 2, p: 2, line: [['달리기 한 판 해 줘.', '발소리로 알 수 있어. 툭.']] },
@@ -388,6 +389,10 @@ var FRIENDSHIP = (function () {
     var dyes = isObj(inv.dyes) ? inv.dyes : {};
     Object.keys(dyes).forEach(function (c) { if ((dyes[c] | 0) > 0) out.push({ kind: 'dye', color: c, name: (inv.dyeNames && inv.dyeNames[c]) || c, label: ((inv.dyeNames && inv.dyeNames[c]) || c) + ' 염료 1', have: dyes[c] | 0, p: giftPoint(id, 'dye') }); });
     if ((inv.shells | 0) >= GIFT.shell.need) out.push({ kind: 'shell', label: '조개 3', have: inv.shells | 0, p: giftPoint(id, 'shell') });
+    (Array.isArray(inv.catches) ? inv.catches : []).forEach(function (c) {   /* 12-14: 채집한 것 (물고기 · 곤충 · 열매) — 하나씩 */
+      if (!c || !c.id || !(c.n | 0)) return;
+      out.push({ kind: 'catch', id: c.id, name: c.name || c.id, label: (c.name || c.id) + ' 1', have: c.n | 0, p: giftPoint(id, 'catch') });
+    });
     if (inv.dish && inv.dish.name) out.push({ kind: 'dish', label: inv.dish.name, have: 1, p: giftPoint(id, 'dish'), id: inv.dish.id });
     (Array.isArray(inv.souvenirs) ? inv.souvenirs : []).forEach(function (s) {
       if (!s || !s.id || r.shown[s.id]) return;
