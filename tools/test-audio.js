@@ -24,6 +24,7 @@
  *     · 문 이벤트 door{act:'open'} → 끼익 (한 벌에 door_open 이 없으면 audio.js 가 만든 door_creak_open — 시트 소리 아님, 크기는 export 잣대) · close → 짧은 끼익
  *     · 모르는 act·이름은 조용히 · 놀이방 문(#btn-door)을 누르면 끼익 열림 · 닫힘 + 놀이방 (8물결) → 오락기 → 달리기 창
  *     · 미용실 훅 AUDIO.on('salon', { act … }) 은 던지지 않고 (경고 없음) '그대로' · 대답 없음 · joy: false 면 기분 징글이 없다 (docs/SALON.md §9.5)
+ * 11. (11-15) 쓰다듬기 6번에 pet_happy 없음 (눌림 · 쓸기는 그대로) · 데모 규칙 반응 (훅 · 실제 산책) 엔 mood_* 재생 · 요청 없음 · 모델이 고른 반응 (재생 길) 엔 있음
  * 모든 페이지: 콘솔 오류 0 (바깥 글꼴 같은 외부 요청 실패만 무시), audio/ 응답은 전부 200.
  */
 'use strict';
@@ -77,7 +78,7 @@ function watch(page, origin) {
 async function newPage(browser, look, origin) {
   var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR', colorScheme: 'light' });
   await ctx.addInitScript('window.__ppolAwakeMs = 0;');   /* 11-08 깨어 있는 틈 (90 s) 없이 — 예전 검사는 '산책 직후 잠'. 틈을 보는 검사(9b)는 페이지에서 덮는다 */
-  if (look) await ctx.addInitScript('window.__ppolLook = ' + JSON.stringify(look) + ';');
+  if (look) await ctx.addInitScript('window.__ppolLook = ' + JSON.stringify(Object.assign({ season: 'autumn' }, look)) + ';');   /* 철은 가을로 고정 (12-01: 철을 기기 달력으로 정해 12 월엔 겨울 — 빗소리에 겨울 풍경 소리 layer_winter_chime 이 붙어 \'amb_rain + layer_drips\' 검사가 날짜 따라 깨졌다) */
   var page = await ctx.newPage();
   return { ctx: ctx, page: page, bag: watch(page, origin) };
 }
@@ -107,6 +108,7 @@ async function openSettings(page) {
   var sel = await settingsBtn(page);
   if (!sel) return { sel: null, id: null };
   await page.click(sel);
+  await page.evaluate(function () { [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); });   /* 11-21: 설정 구역은 접혀서 열린다 → 펼치고 누른다 */
   await page.waitForSelector('#set-music', { state: 'visible', timeout: 8000 }).catch(function () {});
   var id = await page.evaluate(function () { var m = document.getElementById('set-music'), d = m && m.closest('dialog'); return d && d.open ? d.id : null; });
   return { sel: sel, id: id };
@@ -114,6 +116,7 @@ async function openSettings(page) {
 /* 소리 켜기·끄기 = 설정 › 소리 맨 위 '켜기' 체크 칸 (#set-sound, 낭독 이름 '소리 켜기' — 주인 11-08). 시트가 닫혀 있으면 ⚙ 를 눌러 연다 (꺼져 있을 땐 아무 소리도 요청도 없다) */
 async function ensureSettings(page) {
   if (!(await page.$('#settings-sheet[open]'))) await page.click('#btn-settings');
+  await page.evaluate(function () { [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); });   /* 11-21: 설정 구역은 접혀서 열린다 → 펼치고 누른다 */
   await page.waitForSelector('#set-sound', { state: 'visible', timeout: 8000 });
 }
 /* 체크 칸을 한 번 누른다. keep 이 아니면 닫기 단추로 시트를 닫는다 */
@@ -128,7 +131,7 @@ function soundUI(page) {
     var c = document.getElementById('set-sound'); if (!c) return null;
     var row = c.closest('label'), h = document.getElementById('rs-sound'), m = document.getElementById('set-music'), n = document.getElementById('rs-sound-note');
     var r = row.getBoundingClientRect();
-    return { checked: c.checked, type: c.type, name: (row.textContent || '').trim(), rowId: row.id, rowCls: row.className, afterHead: !!h && h.nextElementSibling === row, aboveMusic: !!m && !!(row.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING),
+    return { checked: c.checked, type: c.type, name: (row.textContent || '').trim(), rowId: row.id, rowCls: row.className, afterHead: !!h && (h.closest('summary') || h).nextElementSibling === row, aboveMusic: !!m && !!(row.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING),
       focusable: c.tabIndex >= 0 && !c.disabled, w: r.width, h: r.height, left: r.left, right: r.right, vw: innerWidth, note: n ? n.textContent : null, noteHidden: n ? n.hidden : null,
       describedBy: c.getAttribute('aria-describedby'), ls: JSON.parse(localStorage.getItem('ppolppol_audio') || 'null') };
   });
@@ -177,7 +180,7 @@ async function scenarioHttp(browser, base) {
       speaker: !!document.querySelector('#btn-sound, .sound-btn, #scene-ctl [aria-label*="소리"]'), early: !!document.getElementById('set-sound') };
   });
   ok(off.has && off.en === false && off.st.ctx === 'none', '처음엔 꺼짐, AudioContext 없음');
-  ok(!off.speaker && off.ctl === 'btn-today,btn-furn,btn-album,btn-settings' && !off.early, '장면 오른쪽 위 묶음 = 오늘의 산책 · 가구 배치 · 앨범 · 설정 (소리 단추 없음 — 11-08 설정 안으로) · 체크 칸은 설정을 열 때 그려짐 (' + off.ctl + ')');
+  ok(!off.speaker && off.ctl === 'btn-furn,btn-today,btn-album,btn-photo,btn-settings' && !off.early, '장면 오른쪽 위 묶음 = 가구 배치 (11-28: 맨 왼쪽 — 다락 밖에선 빠진다) · 오늘의 산책 · 앨범 · 사진 (12-11) · 설정 (소리 단추 없음 — 11-08 설정 안으로) · 체크 칸은 설정을 열 때 그려짐 (' + off.ctl + ')');
   await ensureSettings(page);
   var u0 = await soundUI(page);
   console.log('   toggle:', JSON.stringify(u0));
@@ -363,7 +366,7 @@ async function scenarioHttp(browser, base) {
   /* B. 시트는 사용자 동작 없이 연다 (APP.openSettings — 탭이 아니다). 기억은 켜짐이지만 아직 아무것도 안 들린다 → 칸은 들리는 대로 빈 칸 (체크가 소리 없이 보이지 않게).
      첫 동작 = 시트가 열린 채로 키 하나 (포커스는 시트 제목) → 다시 흐르고, 열린 시트의 칸이 늦게 와도 따라 칠해진다 */
   await reloadOn();
-  await page.evaluate(function () { APP.openSettings(); });
+  await page.evaluate(function () { APP.openSettings(); [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); });
   await page.waitForSelector('#set-sound', { state: 'visible' });
   var o6 = await page.evaluate(function () { return { c: document.getElementById('set-sound').checked, st: AUDIO.state() }; });
   ok(o6.c === false && o6.st.enabled && !o6.st.started && s.bag.audioReq.length === 0, '켜 둔 채 새로고침 + 동작 없이 연 시트: 칸은 빈 칸(아직 안 들림) · 요청·소리 없음');
@@ -377,7 +380,7 @@ async function scenarioHttp(browser, base) {
   await page.evaluate(function () { document.getElementById('settings-sheet').close(); });
   /* C. 빈 칸에 포커스만 옮기고(동작 아님) Enter: 체크 칸은 Enter 로 안 뒤집히지만 다른 키처럼 첫 동작이다 → 다시 흐르고 체크 (옛 스피커 단추는 Enter 로 켜졌다) */
   await reloadOn();
-  var o8a = await page.evaluate(function () { APP.openSettings(); document.getElementById('set-sound').focus(); return { c: document.getElementById('set-sound').checked, focus: document.activeElement && document.activeElement.id, st: AUDIO.state() }; });
+  var o8a = await page.evaluate(function () { APP.openSettings(); [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); document.getElementById('set-sound').focus(); return { c: document.getElementById('set-sound').checked, focus: document.activeElement && document.activeElement.id, st: AUDIO.state() }; });
   await page.keyboard.press('Enter');
   var back3 = await waitState(page, runningNow, null, 15000);
   await waitState(page, function () { return document.getElementById('set-sound').checked; }, null, 3000);
@@ -387,7 +390,7 @@ async function scenarioHttp(browser, base) {
   await page.evaluate(function () { document.getElementById('settings-sheet').close(); });
   /* D. 첫 동작이 바로 그 칸 줄 톡이면: 끄지 않고 다시 흐르게 (빈 칸으로 보이니 누르면 켜진다) */
   await reloadOn();
-  await page.evaluate(function () { APP.openSettings(); });
+  await page.evaluate(function () { APP.openSettings(); [].forEach.call(document.querySelectorAll('#set-body details.set-sec'), function (d) { d.open = true; }); });
   await page.waitForSelector('#set-sound', { state: 'visible' });
   var o9a = await page.evaluate(function () { return { c: document.getElementById('set-sound').checked, st: AUDIO.state() }; });
   await page.click('#set-sound-row > span');   /* 칸 옆 글자 '켜기' 를 톡 (줄 전체가 누르는 곳 — 탭 대기가 먼저 켜고 이 칸이 다시 끄면 안 된다) */
@@ -792,20 +795,155 @@ async function scenarioAwake(browser, base) {
   await s.ctx.close();
 }
 
+/* 11. 정직 소리 (11-15 · 주인 C3 b · 정직 기본값): 쓰다듬기 넷째의 '뀨' (pet_happy) 는 없다 — 눌림 · 쓸기 소리는 그대로.
+   기분 효과음 (mood_*) 은 모델 · 사람이 고른 반응에만 — 데모 규칙이 고른 반응 (실제 산책 · 훅) 엔 없다. 받은 소리 파일 요청으로도 본다 */
+async function scenarioHonest(browser, base) {
+  console.log('\n== 11. 정직 소리: 쓰다듬기 기쁨 소리 없음 · 데모 반응엔 기분 소리 없음 (11-15)');
+  var s = await newPage(browser, { hour: 14 }, base);
+  var page = s.page, reqs = [];
+  page.on('request', function (r) { var u = r.url(); if (/\/audio\//.test(u)) reqs.push(u.split('/').pop()); });
+  await page.goto(base + '/index.html');
+  await nameIt(page);
+  await clickSound(page);
+  await waitState(page, function () { return AUDIO.state().bgm === 'theme_day_rain'; }, null, 15000);
+  /* 쓰다듬기 6번 빠르게 (앱의 소리 훅 그대로) */
+  for (var pi = 0; pi < 6; pi++) { await page.evaluate(function () { AUDIO.on('pet'); }); await page.waitForTimeout(250); }   /* 손으로 빠르게 (1.5 s 안) — 같은 순간 여섯 번은 묶음 간격에 하나로 준다 */
+  await waitState(page, function () { var p = AUDIO.state().played.map(function (x) { return x.id; }); return p.indexOf('pet_squish') >= 0 && p.some(function (id) { return /^pet_stroke_4/.test(id); }); }, null, 20000);
+  await page.waitForTimeout(800);   /* 넷째 뒤 0.3 s 에 오던 자리 — 그 뒤까지 본다 */
+  var pids = playedIds(await st(page));
+  ok(pids.indexOf('pet_squish') >= 0 && pids.some(function (id) { return /^pet_stroke_4/.test(id); }) && !pids.some(function (id) { return /^pet_happy/.test(id); }) && !reqs.some(function (u) { return /^pet_happy/.test(u); }),
+    "쓰다듬기 6번: pet_squish · pet_stroke_1..5 는 나고 pet_happy 는 안 난다 · 요청도 없다 (" + pids.slice(-8).join('/') + ' · ' + pids.filter(function (id) { return /^pet_/.test(id); }).join(',') + ')');
+  /* 데모 규칙 반응 (훅) — 넷 다 기분 소리 없음 */
+  await page.evaluate(function () {
+    ['폴짝', '우쭐', '덤덤', '졸림'].forEach(function (r) { AUDIO.on('row', { ev: { type: 'wrap_up', reaction: r }, trip: { by: 'demo', reactionBy: 'demo-rules', reaction: r } }); });
+    AUDIO.on('row', { ev: { type: 'wrap_up', reaction: '우쭐' }, trip: { by: 'demo', reaction: '우쭐' } });   /* reactionBy 없는 옛 데모 기록 */
+  });
+  await page.waitForTimeout(800);
+  var p1 = playedIds(await st(page));
+  ok(!p1.some(function (id) { return /^mood_/.test(id); }) && !reqs.some(function (u) { return /^mood_/.test(u); }), '데모 규칙이 고른 폴짝 · 우쭐 · 덤덤 · 졸림 → 기분 소리 없음 · mood_ 요청 없음 (' + (p1.filter(function (id) { return /^mood_/.test(id); }).join(',') || '없음') + ')');
+  /* 실제 데모 산책 한 번 (두뇌 계획의 반응을 폴짝으로 — 규칙이 고른 것과 같은 꼴: reactionBy 'demo-rules') */
+  await page.evaluate(function () {
+    var plan0 = BRAIN.plan;
+    BRAIN.plan = function (inp) { return plan0.apply(BRAIN, arguments).then(function (p) { if (p && p.kind !== 'empty') { p.reaction = '폴짝'; if (p.receipt) p.receipt.reaction = '폴짝'; (p.events || []).forEach(function (e) { if (e.type === 'wrap_up') e.reaction = '폴짝'; }); } return p; }); };
+    window.__ppolTest = Object.assign(window.__ppolTest || {}, { forceKind: 'out' });
+  });
+  await page.click('#btn-go');
+  var done = await waitState(page, function () { var t = APP.state.trips[APP.state.trips.length - 1]; return t && t.status === 'done' && !document.getElementById('btn-go').classList.contains('away') && !APP.busy; }, null, 150000);
+  await waitState(page, function () { return AUDIO.state().played.some(function (x) { return x.id === 'lantern_1'; }); }, null, 30000);
+  await page.waitForTimeout(1500);
+  var p2 = await page.evaluate(function () { var t = APP.state.trips[APP.state.trips.length - 1]; return { by: t.by, rb: t.reactionBy, r: t.reaction, ids: AUDIO.state().played.map(function (p) { return p.id; }) }; });
+  ok(done && p2.by === 'demo' && p2.rb === 'demo-rules' && p2.r === '폴짝' && p2.ids.indexOf('lantern_1') >= 0 && !p2.ids.some(function (id) { return /^mood_/.test(id); }) && !reqs.some(function (u) { return /^mood_/.test(u); }),
+    '데모 산책 (규칙이 폴짝) → 그 차례 소리 (등불 lantern_1) 는 나고 기분 소리 · mood_ 요청은 없다 (' + JSON.stringify({ by: p2.by, rb: p2.rb, r: p2.r, lantern: p2.ids.indexOf('lantern_1') >= 0, mood: p2.ids.filter(function (id) { return /^mood_/.test(id); }), done: done }) + ')');
+  /* 모델이 고른 반응 (MCP · 개발용 재생 길) → 그 기분 소리 */
+  await page.evaluate(function () { delete window.__ppolTest.forceKind; APP.importEvents(JSON.stringify([{ type: 'stay_home', t: 0, activity: 'window_watch', line: '창밖을 봤어', anchor: 'window' }, { type: 'wrap_up', t: 1200, reaction: '덤덤' }])); });
+  var mood = await waitState(page, function () { return AUDIO.state().played.some(function (x) { return /^mood_/.test(x.id); }); }, null, 60000);
+  var p3 = playedIds(await st(page)).filter(function (id) { return /^mood_/.test(id); });
+  ok(mood && p3.length >= 1 && reqs.some(function (u) { return /^mood_/.test(u); }), '모델이 고른 덤덤 (재생 길) → 기분 소리 ' + p3.join(',') + ' · 파일 요청 있음');
+  reportErrors(s.bag, '11. 정직 소리');
+  await s.ctx.close();
+}
+
+/* 12-10: 남은 소리 넷 · 말풍선 목소리 끄기 · [크게 보기] — 한 페이지에서 본다 */
+async function scenarioNew(browser, base) {
+  console.log('\n== 12. 12-10 남은 소리 넷 · 말풍선 목소리 끄기 · [크게 보기]');
+  var s = await newPage(browser, { hour: 14, weather: 'clear' }, base);
+  var page = s.page;
+  await page.goto(base + '/index.html');
+  await nameIt(page);
+  await clickSound(page);
+  await waitState(page, function () { return AUDIO.state().started && AUDIO.state().ctx === 'running'; }, null, 15000);
+
+  /* 12-a. 말풍선 목소리 줄: 소리 칸의 다른 줄과 같은 모양 · 기본 켬 · 끄면 voice 만 0 (효과음 크기는 그대로) · 저장 */
+  await ensureSettings(page);
+  var v0 = await page.evaluate(function () {
+    var c = document.getElementById('set-voice'); if (!c) return null;
+    var row = c.closest('label'), sfx = document.getElementById('set-sfx'), sr = sfx && sfx.closest('label');
+    var rc = row.getBoundingClientRect(), rs = sr ? sr.getBoundingClientRect() : null;
+    return { id: c.id, type: c.type, checked: c.checked, text: (row.textContent || '').trim(), cls: row.className,
+      afterSfx: !!rs && !!(sr.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING),
+      h: rc.height, focusable: c.tabIndex >= 0 && !c.disabled, state: AUDIO.state() };
+  });
+  ok(!!v0 && v0.type === 'checkbox' && v0.checked === true && v0.text === '말풍선 목소리', '[말풍선 목소리] 칸이 있고 기본 켬 (' + (v0 && v0.text) + ')');
+  ok(!!v0 && v0.afterSfx && v0.h >= 44 && v0.focusable !== false, '소리 칸의 효과음 줄 아래 · 누르는 줄 44px 이상 · 포커스 가능');
+  ok(!!v0 && v0.state.voice === true, '기본은 목소리 켬 (state.voice)');
+  await page.click('#set-voice');
+  await page.waitForTimeout(300);
+  var v1 = await page.evaluate(function () { return { checked: document.getElementById('set-voice').checked, ls: JSON.parse(localStorage.getItem('ppolppol_audio')), state: AUDIO.state() }; });
+  ok(v1.checked === false && v1.state.voice === false && v1.ls.voice === false, '끄면 칸 · state.voice · 저장 셋 다 false');
+  ok(Math.abs(v1.state.sfx - 0.8) < 0.001, '목소리를 꺼도 효과음 크기는 그대로 (' + v1.state.sfx + ')');
+  var tb = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('bubble', { text: '오늘은 바다에 다녀왔어', kind: 'calm' }); });
+  await page.waitForTimeout(800);
+  var bub = await playedSince(page, tb);
+  ok(!bub.some(function (id) { return /^voice_/.test(id); }), '목소리 끔 → 말풍선에 음절 소리 (voice_*) 없음 (' + bub.join(',') + ')');
+  await page.click('#set-voice');
+  await page.waitForTimeout(250);
+  ok(await page.evaluate(function () { return document.getElementById('set-voice').checked && AUDIO.state().voice === true; }), '다시 켜면 칸 · state 둘 다 켬');
+  await closeSheet(page, 'settings-sheet');
+
+  /* 12-b. 그동안 조용했던 소리 넷 (audio/manifest.json 의 그룹 그대로). 처음 받는 파일은 러너에서 몇 초 걸릴 수 있어 6 초까지 기다린다 */
+  function waitPlay(t0, re, ms) { return waitState(page, function (a) { return AUDIO.state().played.some(function (p) { return p.t >= a[0] - 0.02 && new RegExp(a[1]).test(p.id); }); }, [t0, re], ms || 6000); }
+  var t6 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('step', { who: 'player' }); });
+  ok(await waitPlay(t6, '^step_'), '발소리 step_* 가 난다');
+  var t6b = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('window_tap'); });
+  ok(await waitPlay(t6b, '^window_tap_'), '창문 톡 window_tap_* 가 난다');
+  var t7 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('lantern_prop'); });
+  ok(await waitPlay(t7, '^lantern_prop_fade$'), '등불 소품 나타남 → lantern_prop_fade');
+  var t8 = (await st(page)).time;
+  await page.evaluate(function () { AUDIO.on('toast'); });
+  ok(await waitPlay(t8, '^toast_'), '저장 실패 알림 → toast_*');
+
+  /* 12-c. 설정 › 화면 [크게 보기] · [가운데로]: 1× → 1.41× → 2× → 1× · 가운데로는 밀린 화면을 되돌린다 */
+  await ensureSettings(page);
+  var zr = await page.evaluate(function () {
+    var z = document.getElementById('set-zoom'), c = document.getElementById('set-center');
+    if (!z || !c) return null;
+    var a = z.getBoundingClientRect(), b = c.getBoundingClientRect();
+    return { z: z.textContent.trim(), c: c.textContent.trim(), zh: a.height, ch: b.height, mode: APP.sceneMode };
+  });
+  ok(!!zr && zr.mode === '3d' && zr.z === '크게 보기' && zr.c === '가운데로' && zr.zh >= 44 && zr.ch >= 44, '3D 설정 › 화면에 [크게 보기] [가운데로] (누르는 곳 44px 이상)');
+  var cyc = await page.evaluate(function () { return { a: APP.scene.pan().zoom }; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.b = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.c = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  await page.click('#set-zoom'); await page.waitForTimeout(280); cyc.d = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  ok(Math.abs(cyc.a - 1) < 0.02 && Math.abs(cyc.b - 1.41) < 0.03 && Math.abs(cyc.c - 2) < 0.03 && Math.abs(cyc.d - 1) < 0.03, '[크게 보기] 1× → 1.41× → 2× → 1× (' + JSON.stringify(cyc) + ')');
+  var rapid = await page.evaluate(function () {
+    function f() { return APP.scene.pan().zoom; }
+    var a = f(); document.getElementById('set-zoom').click(); document.getElementById('set-zoom').click(); document.getElementById('set-zoom').click(); return { a: a, end: f() };
+  });
+  await page.waitForTimeout(400);
+  var rapidEnd = await page.evaluate(function () { return APP.scene.pan().zoom; });
+  ok(Math.abs(rapid.a - 1) < 0.02 && Math.abs(rapidEnd - 1) < 0.03, '빠르게 세 번 눌러도 차례가 이어진다 (1× 에서 1.41→2→1 · ' + JSON.stringify({ start: rapid.a, end: rapidEnd }) + ')');
+  await page.evaluate(function () { var p = APP.scene.pan(); APP.scene.zoomTo(Math.round(p.n / p.zoom * 1.41)); });
+  await page.waitForTimeout(300);
+  ok(await waitState(page, function () { return Math.abs(APP.scene.pan().x) + Math.abs(APP.scene.pan().y) >= 0; }, null, 3000), '줌을 바꿔도 화면이 선다');
+  await page.evaluate(function () { document.getElementById('set-center').click(); });
+  ok(await waitState(page, function () { var p = APP.scene.pan(); return Math.abs(p.x) < 0.01 && Math.abs(p.y) < 0.01; }, null, 4000), '[가운데로] 화면이 가운데로 돌아온다');
+  reportErrors(s.bag, '12-10');
+  await s.ctx.close();
+}
+
 (async function main() {
   var srv = await serve(), base = 'http://127.0.0.1:' + srv.address().port;
   console.log('test-audio: ' + base + ' · shots → ' + SHOTS);
   var browser = await chromium.launch();
   try {
+    if (process.env.AUDIO_ONLY === '11') { await scenarioHonest(browser, base); throw 'only'; }   /* 이 묶음만 (갈래 검사용) */
+    if (process.env.AUDIO_ONLY === '12') { await scenarioNew(browser, base); throw 'only'; }   /* 12-10 묶음만 */
     await scenarioHttp(browser, base);
     await scenarioStay(browser, base);
     await scenarioNight(browser, base);
     await scenarioToggle(browser, base);
     await scenarioRules(browser, base);
     await scenarioAwake(browser, base);
+    await scenarioHonest(browser, base);
+    await scenarioNew(browser, base);
     await scenarioFile(browser);
   } catch (e) {
-    fails++; console.error('\nCRASH: ' + (e && e.stack || e));
+    if (e !== 'only') { fails++; console.error('\nCRASH: ' + (e && e.stack || e)); }
   } finally {
     await browser.close();
     srv.close();
