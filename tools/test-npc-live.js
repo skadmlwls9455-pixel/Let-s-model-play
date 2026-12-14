@@ -582,6 +582,72 @@ function box(p) {
     await wctx.close();
   } catch (e) { fail++; console.log('  FAIL (예외: 걸음) ' + (e && e.stack || e)); }
 
+  /* ── 12-13 (트랙2) 대사 · 놀이 루프: 같은 줄이 반복되지 않는다 · 부탁은 눌러서 (아래 세 가지) ── */
+  try {
+    console.log('\n== 12-13 트랙2: 톡 줄 돌리기 · 눌러서 부탁 · 사이가 깊으면 줄이 늘어난다');
+    /* A. 문어 톡: 한 차례를 끝내고 세 번 톡 → 같은 줄만 나오지 않는다 */
+    var ap = await open(browser, '?intro=0', { save: SAVE });
+    await ap.evaluate(function () { window.__ppolTest.npcHold = true; window.__ppolAwakeMs = 120000; });
+    await ap.waitForTimeout(700);
+    await ap.evaluate(function () { window.__ppolTest.hint = ''; });
+    await ap.click('#btn-go');
+    await ap.waitForTimeout(400);
+    await ap.waitForSelector('#btn-go.can-skip', { timeout: 30000 }); await ap.click('#btn-go');
+    await ap.waitForFunction(function () { var b = document.getElementById('btn-go'); return b && !b.classList.contains('away') && !(window.APP && APP.goResting); }, null, { timeout: 60000 });
+    await ap.waitForTimeout(600);
+    var taps = [];
+    for (var ti = 0; ti < 3; ti++) {
+      await ap.evaluate(function () { APP.tapOct(); });
+      await ap.waitForTimeout(260);
+      taps.push(await ap.evaluate(function () { var b = document.getElementById('oct-bubble'); return b && !b.hidden ? b.textContent : ''; }));
+      await ap.evaluate(function () { var b = document.getElementById('oct-bubble'); if (b) b.hidden = true; });
+      await ap.waitForTimeout(120);
+    }
+    var tapUniq = taps.filter(function (x, i) { return x && taps.indexOf(x) === i; });
+    ok(taps.every(function (x) { return !!x; }) && tapUniq.length >= 2, '한 차례에 톡을 세 번 하면 다른 줄이 나온다 (예전엔 같은 줄 셋) — ' + JSON.stringify(taps));
+    ok(taps.filter(function (x, i) { return i && x === taps[i - 1]; }).length === 0, '연달아 같은 줄이 나오지 않는다');
+    await ap.context().close();
+
+    /* B. 오늘의 부탁 — 이웃을 누르면 부탁하는 말 · 다 하고 누르면 그 자리에서 답례 (조개 +2) */
+    var DAY = '2026-11-21';
+    var fr = { v: 1, at: '2026-11-01', n: {}, let: [], fav: { day: DAY, id: 'clothes', act: 'gift', need: 1, paid: false }, act: null };
+    var fsave = JSON.parse(JSON.stringify(SAVE)); fsave.user.story.friends = fr;
+    var bp = await open(browser, '?intro=0', { save: fsave });
+    await bp.evaluate(function () { window.__ppolTest.npcHold = true; if (typeof APP.scene.villageNear === 'function') APP.scene.villageNear = function () { return true; }; });
+    await bp.waitForTimeout(700);
+    await bp.click('#btn-npc-clothes'); await bp.waitForTimeout(350);
+    var f1 = await box(bp);
+    ok(!f1.hidden && /골라라|매긴다/.test(f1.text) && f1.npc && f1.npc.key === 'friend.fav', '그 이웃을 누르면 부탁하는 말 (대본 talk 대신): ' + f1.text);
+    await bp.keyboard.press('Escape'); await bp.waitForTimeout(250);
+    var s0 = await bp.evaluate(function () { return APP.state.user.shells | 0; });
+    await bp.evaluate(function () { FRIENDSHIP.mark(APP.state, 'gift', '2026-11-21'); APP.save(); });
+    await bp.click('#btn-npc-clothes'); await bp.waitForTimeout(450);
+    var s1 = await bp.evaluate(function () { return APP.state.user.shells | 0; });
+    var ts = await bp.evaluate(function () { var t = document.getElementById('toast'); return t && t.classList.contains('show') ? t.textContent : ''; });
+    ok(s1 === s0 + 2 && /답례/.test(ts), '다 하고 누르면 그 자리에서 답례 (조개 ' + s0 + ' → ' + s1 + ' · ' + ts + ')');
+    await bp.keyboard.press('Escape'); await bp.waitForTimeout(250);
+    await bp.click('#btn-npc-clothes'); await bp.waitForTimeout(350);
+    var f2 = await box(bp);
+    ok(!f2.hidden && !(f2.npc && f2.npc.key === 'friend.fav'), '답례를 받은 뒤엔 부탁을 다시 꺼내지 않는다');
+    await bp.context().close();
+
+    /* C. 사이가 깊으면 (아는 사이) 대본 5줄 + 그 이웃의 씨앗 줄 */
+    var fr2 = { v: 1, at: '2026-11-01', n: { clothes: { p: 9, talk: '', gift: '', gk: '', shown: {} } }, let: [], fav: null, act: null };
+    var csave = JSON.parse(JSON.stringify(SAVE)); csave.user.story.friends = fr2;
+    var cp = await open(browser, '?intro=0', { save: csave });
+    await cp.evaluate(function () { window.__ppolTest.npcHold = true; });
+    await cp.waitForTimeout(700);
+    var said = [];
+    for (var ci = 0; ci < 9; ci++) {
+      said.push(await cp.evaluate(function () { APP.npcSay('clothes', 'talk'); return document.getElementById('npc-text').textContent; }));
+      await cp.keyboard.press('Escape'); await cp.waitForTimeout(110);
+    }
+    var su = said.filter(function (x, i) { return x && said.indexOf(x) === i; });
+    ok(su.length >= 6, '아는 사이 — 말풀이 대본 5줄보다 늘어난다 (' + su.length + '줄)');
+    ok(su.some(function (x) { return /치수는 다리로|둥글어서|실 색은/.test(x); }), '늘어난 줄은 그 이웃의 씨앗 줄 (docs/NPC_BIBLE.md 4절)');
+    await cp.context().close();
+  } catch (e) { fail++; console.log('  FAIL (예외: 트랙2) ' + (e && e.stack || e)); }
+
   await browser.close();
   console.log('test-npc-live: ' + pass + ' passed, ' + fail + ' failed');
   process.exit(fail ? 1 : 0);

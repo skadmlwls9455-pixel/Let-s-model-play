@@ -200,10 +200,18 @@ var NPC = (function () {
   function usable(v, vars) {   /* 빈칸이 있는 갈래는 그 값이 올 때만 */
     return v.every(function (s) { var m = s.match(/\{(\w+)\}/g) || []; return m.every(function (t) { var k = t.slice(1, -1), x = vars[k]; return (typeof x === 'string' && x !== '') || (typeof x === 'number' && isFinite(x)); }); });
   }
-  /* line(id, key, vars, seed) → { id, key, name, tag, by: 'script', n(갈래 번호), bubbles: [글…] } | null (모르는 문어 · 그 문어에게 없는 열쇠) */
-  function line(id, key, vars, seed) {
+  /* line(id, key, vars, seed) → { id, key, name, tag, by: 'script', n(갈래 번호), bubbles: [글…] } | null (모르는 문어 · 그 문어에게 없는 열쇠)
+     12-13 (트랙2): extra.more = 그 이웃과의 사이(호감도)로 열린 줄 (docs/NPC_BIBLE.md 4절 '친밀도 씨앗' — friendship.js SEEDS).
+     talk 갈래에만 더해진다 — 사이가 깊어지면 말 걸 때 그 이웃의 속 이야기도 섞여 나온다 (5줄만 돌던 것이 줄어든다). 줄은 그대로 대본이다 (지어내지 않고 씨앗 줄 그대로) */
+  function line(id, key, vars, seed, extra) {
     var r = who(id), all = variants(id, key); if (!r || !all.length) return null;
     vars = isObj(vars) ? vars : {};
+    if (isObj(extra) && Array.isArray(extra.more) && extra.more.length) {
+      var more = extra.more.filter(function (v) {
+        return Array.isArray(v) && v.length && v.every(function (s) { return typeof s === 'string' && s.trim(); });
+      });
+      all = all.concat(more);
+    }
     var ok = [], i;
     for (i = 0; i < all.length; i++) if (usable(all[i], vars)) ok.push(i);
     if (!ok.length) return null;
