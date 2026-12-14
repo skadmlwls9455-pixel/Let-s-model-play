@@ -6764,13 +6764,27 @@ async function scenarioLoft(browser) {
     var rows = Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent; }).filter(function (x) { return /네가 없는 동안/.test(x); });
     return { app: k(APP.state), store: k(JSON.parse(localStorage.getItem('ppolppol_v2'))), rows: rows, running: APP.state.trips.some(function (x) { return x.status === 'running'; }) }; };
   await pg.evaluate(function () { window.__logTrace = []; });   /* 12-11 진단: 불러온 뒤 기록 줄을 다시 그린 길 */
-  var i64 = await pg.evaluate(function (t) { return APP.importJSON(t); }, F64); await tick(pg, 1); await tick(B64.page, 1);
+  /* 12-13 (CI 흔들림): 불러오기 · 부팅은 «지금 데려오기» 를 약속 뒤에 한다 (resumeRunning → commitTrip → renderLog · finalPose).
+     예전엔 시계만 1 초 밀고 읽어, 느린 러너에서 계획이 끝나기 전에 재서 기록 줄 0 · 틈 없음으로 빨강이 났다 (12-11 세 번: «undefined» · «집네가 없는 동안 집에 있었어»).
+     시간이 아니라 «끝난 모양» (running 없음 · 복구 한 줄 하나 · 깨어 있는 틈) 을 기다린다 — 부팅 탭이 예전부터 쓰던 꼴 그대로 */
+  function zResumed() {   /* 페이지 안: 이 탭의 차례가 부팅처럼 데려와졌나 */
+    var rows = Array.prototype.filter.call(document.querySelectorAll('#log .lrow'), function (r) { return /네가 없는 동안/.test(r.textContent); });
+    return !APP.state.trips.some(function (x) { return x.status === 'running'; }) && rows.length === 1 && !!APP.rest && APP.restPhase() === 'awake'; }
+  function zSettled() {   /* 페이지 안: 다른 탭 · 부팅 탭에 그 기록이 다 들어왔나 (복구 한 줄까지) */
+    var rows = Array.prototype.filter.call(document.querySelectorAll('#log .lrow'), function (r) { return /네가 없는 동안/.test(r.textContent); });
+    return !APP.state.trips.some(function (x) { return x.status === 'running'; }) && rows.length === 1; }
+  var i64 = await pg.evaluate(function (t) { return APP.importJSON(t); }, F64);
+  var w64 = i64 ? await tick(pg, 60, zResumed, null, 1, 0.25) : { done: false, t: 0 };   /* 60 s (가짜 시계 · 0.25 s 칸) — 계획 · commitTrip · renderLog · finalPose 가 끝난 모양 */
+  var want64 = i64 ? await pg.evaluate(function () { return localStorage.getItem('ppolppol_v2'); }) : null;   /* 이 탭이 저장한 그대로 */
+  if (i64) await B64.page.evaluate(function (w) { window.__zWant64 = w; }, want64);
+  if (i64) await tick(B64.page, 60, function () {   /* 다른 탭: 그 저장을 받아들일 때까지 (running 없음 · 저장소가 이 탭과 같은 한 줄) */
+    return !APP.state.trips.some(function (x) { return x.status === 'running'; }) && !!window.__zWant64 && localStorage.getItem('ppolppol_v2') === window.__zWant64; }, null, 1, 0.25);
   var z32 = await R5(pg), k64 = await pg.evaluate(KEY64, x64[0]), kb64 = await B64.page.evaluate(KEY64, x64[0]);
   var trace64 = await pg.evaluate(function () { var t = window.__logTrace || []; window.__logTrace = null; return t; }), rows64 = await pg.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 40); }); }), kind64 = await pg.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length }; }, x64[0]);
   var C64 = await open(Object.assign({}, CB, { rec: JSON.parse(F64) }));   /* 같은 파일로 부팅 (새로고침이 하는 그대로) */
-  await tick(C64.page, 5, function () { return !APP.state.trips.some(function (x) { return x.status === 'running'; }); }); var kc64 = await C64.page.evaluate(KEY64, x64[0]), kindC64 = await C64.page.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length, rows: Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 30); }) }; }, x64[0]); await C64.ctx.close();
+  await tick(C64.page, 60, zSettled, null, 1, 0.25); var kc64 = await C64.page.evaluate(KEY64, x64[0]), kindC64 = await C64.page.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length, rows: Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 30); }) }; }, x64[0]); await C64.ctx.close();
   console.log('   차례 동안 내보낸 파일 불러오기:', J5(z32), '줄', JSON.stringify(k64.rows), '· 부팅과 같음', k64.app === kc64.app, '· 다른 탭', kb64.app === k64.app);
-  console.log('   (12-11 진단) 5-12 조건:', JSON.stringify({ x: x64.length, e: e64.done, i: !!i64, run: k64.running, rows: k64.rows, boot: kc64.rows, store: k64.store === k64.app, bApp: kb64.app === k64.app, bStore: kb64.store === k64.app, bRun: kb64.running, z: [z32.phase, !!z32.rest, z32.an] }));
+  console.log('   (12-11 진단) 5-12 조건:', JSON.stringify({ x: x64.length, e: e64.done, i: !!i64, waited: w64.done, run: k64.running, rows: k64.rows, boot: kc64.rows, store: k64.store === k64.app, bApp: kb64.app === k64.app, bStore: kb64.store === k64.app, bRun: kb64.running, z: [z32.phase, !!z32.rest, z32.an] }));
   if (k64.rows.length !== 1) console.log('   (12-11 진단) 불러온 탭 기록 다시 그림:', JSON.stringify(trace64), '· 행', JSON.stringify(rows64), '· 차례', JSON.stringify(kind64), '· 부팅 탭', JSON.stringify(kindC64));
   ok(x64.length === 1 && e64.done && i64 && !k64.running && JSON.parse(k64.app).st === 'done' && k64.rows.length === 1 && k64.rows[0] === kc64.rows[0] && k64.app === kc64.app && k64.store === k64.app && kb64.app === k64.app && kb64.store === k64.app && !kb64.running && z32.phase === 'awake' && z32.rest && z32.an === 'blanket',
     '차례 동안 내보낸 파일을 불러오면 그 차례를 부팅처럼 지금 데려온다 (같은 한 줄 «' + k64.rows[0] + '» · 반영 한 번 — 부팅 · 저장소 · 다른 탭이 같은 수) ' + JSON.stringify(JSON.parse(k64.app), ['inv', 'days', 'lantern', 'kind', 'st']));
@@ -9150,7 +9164,12 @@ async function scenarioSeasonBox(browser) {
   ok(d.items.indexOf('sb_snowman') >= 0 && d.snow && d.snow.x === b.snow.x && d.snow.z === b.snow.z, '다시 켜면 아까 자리에 (' + JSON.stringify(d.snow) + ')');
   await closeBag();
 
-  await page.evaluate(function () { localStorage.setItem('__today', '2026-12-12'); });
+  /* 12-13 (CI 흔들림): «다음 날» 을 storage 에 적어 다시 여는 길은 바쁜 러너에서 새지 않는다 —
+     적은 값이 다음 쪽에 닿기 전에 다시 열려, 새 쪽이 아직 12-11 을 오늘로 알고 상자를 «오늘 몫은 꺼냈어» 로 그렸다
+     (스모크 SB 가 12-13 CI 에서 빨강: 16 검사 중 «다음 날엔 다시 하나 꺼낼 수 있다» · #sb-open 없음 → 누르기 30 s 초과).
+     쪽을 열 때마다 앱보다 먼저 도는 init 스크립트로 «오늘» 을 못박는다 (다른 시나리오가 쓰는 꼴 그대로 — 저장소를 거치지 않는다) */
+  await ctx.addInitScript({ content: "window.__ppolTest = Object.assign(window.__ppolTest || {}, { today: '2026-12-12' });" });
+  await page.evaluate(function () { localStorage.setItem('__today', '2026-12-12'); });   /* 적어 두는 길도 그대로 (앱이 저장소를 읽는 자리는 없다) */
   await boot();
   var e = await now();
   ok(e.items.indexOf('sb_snowman') >= 0 && e.snow && e.snow.x === b.snow.x && e.snow.z === b.snow.z, '새로 열어도 다락에 그 자리 그대로');
