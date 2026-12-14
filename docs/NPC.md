@@ -46,6 +46,8 @@
 
 **직원 말 줄이기 (12-01 · P0-6, `NPC.gate`)**: 플레이어 행동 하나에 직원 줄 하나. 같은 문어 · 같은 열쇠는 **들름마다 한 번** (방에 들고 날 때 — W 의 `ppol:room` — 새로 센다). 정보가 든 줄 (`cafe.gift` · `salon.short` · `shop.none`) 과 누른 문어의 한마디 (`talk` · 집 문어의 `home.*`) 는 세지 않는다. `cafe.hello` 는 **그날 처음** 칠판을 열 때만 (다시 들러도 그날은 한 번 — 12-09 점검 N5: 새로고침해도 한 번, 저장 칸 `S.user.story.daySaid = { day, said }` 에 덧붙여 둔다. 들름마다 한 번은 저장하지 않는다). 막힌 부름은 `APP.npcSay` 가 아무것도 안 보이고 `false` 로 풀린다.
 
+**말풀이 늘어나기 (12-13 · 트랙2)**: 누른 문어의 한마디 `talk` 은 갈래를 차례로 돈다 (`npcCount`). 사이(호감도)가 깊으면 `NPC.line(id, 'talk', vars, n, { more })` 의 `more` 로 그 이웃의 '친밀도 씨앗' 줄이 말풀에 더해진다 (`FRIENDSHIP.seedsFor` — 지어낸 줄 0). 또 오늘의 부탁을 한 이웃을 누르면 대본 대신 부탁하는 말 (`friend.fav`) 이 나가고, 다 해 두었으면 그 자리에서 답례를 받는다 (`APP.npcTap` · `FRIENDSHIP.favTalk`).
+
 | 열쇠 | 누구 | 언제 | 넘길 수 있는 값 |
 |---|---|---|---|
 | `shop.enter` | clothes | 옷가게에 들어왔을 때 (한 번) | |

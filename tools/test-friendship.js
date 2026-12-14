@@ -204,5 +204,37 @@ ok(/friendTalk\(/.test(app), '말 걸면 사이가 오른다 (npcSay)');
 ok(/FS\.gift\(/.test(app) && /FS\.claim\(/.test(app) && /FS\.read\(/.test(app), '선물 · 부탁 답례 · 편지 읽기 길');
 ok(/\.friend-list|\.friend-row|\.friend-fav/.test(css), '이웃 수첩 모양 (css)');
 
+/* ── 11. 말 걸기에서 부탁 · 답례 · 사이가 깊을 때의 줄 (12-13 트랙2) ──
+   오늘의 부탁을 한 이웃을 그 자리에서 누르면 부탁을 꺼내고 (다 하면 그 자리에서 답례) · 사이가 깊으면 그 칸까지 열린 씨앗 줄이 말풀에 섞인다 */
+(function () {
+  /* 오늘이 부탁하는 이웃을 찾는다 (날짜로 차례가 도는 규칙 그대로) */
+  var day = TODAY, can = { talk: true, gift: true, run: true, water: true, beach: true, read: true };
+  var S1 = { user: {} }, fv = F.fav(S1, day, can);
+  ok(!!fv && F.IDS.indexOf(fv.id) >= 0, '오늘의 부탁이 한 이웃에게 (기존 규칙 그대로)');
+  var t0 = F.favTalk(S1, fv.id, day, can);
+  ok(t0 && t0.kind === 'ask' && t0.id === fv.id && Array.isArray(t0.line) && t0.line.length && t0.shells === 2, '그 이웃을 누르면 부탁하는 말 (아직 안 했으면 ask · 답례 조개 2)');
+  var others = F.IDS.filter(function (id) { return id !== fv.id; });
+  ok(others.every(function (id) { return F.favTalk(S1, id, day, can) === null; }), '다른 이웃을 누르면 부탁을 꺼내지 않는다 (null)');
+  ok(F.favTalk(S1, 'ghost', day, can) === null, '모르는 이웃은 null');
+  /* 부탁을 들어준 뒤 → pay */
+  F.mark(S1, F.FAV[fv.id].act, day);
+  var t1 = F.favTalk(S1, fv.id, day, can);
+  ok(t1 && t1.kind === 'pay' && t1.shells === 2, '다 하고 누르면 그 자리에서 답례 (pay)');
+  var c1 = F.claim(S1, day);
+  ok(c1.ok && c1.shells === 2 && F.favTalk(S1, fv.id, day, can) === null, '답례를 받은 뒤엔 같은 이웃이 다시 꺼내지 않는다');
+  /* 씨앗 줄: 칸이 차면 열리고, 그 칸 미만은 빈 배열 */
+  ok(F.seedsFor('clothes', 0).length === 0 && F.seedsFor('clothes', 1).length === 0, '낯섦 · 인사하는 사이엔 씨앗 줄 없음');
+  ok(F.seedsFor('clothes', 2).length === F.SEEDS.clothes[2].length, '아는 사이엔 2칸 씨앗 줄');
+  ok(F.seedsFor('clothes', 3).length === F.SEEDS.clothes[2].length + F.SEEDS.clothes[3].length, '단짝엔 3칸 씨앗 줄까지');
+  ok(F.seedsFor('clothes', 4).length === F.seedsFor('clothes', 3).length, '오랜 이웃은 단짝과 같다 (더 지어내지 않는다)');
+  ok(F.IDS.every(function (id) { return F.seedsFor(id, 4).length >= 3 && F.seedsFor(id, 4).every(function (v) { return v.every(function (s) { return Array.from(s).length <= 28 && PLAIN_RX.test(s) && !PRESS_RX.test(s) && !CLAIM_RX.test(s) && !TAP_BAN.test(s) && !MODEL_RX.test(s); }); }); }), '여덟 이웃의 씨앗 줄 전부 — 28자 · 금지 낱말 없음 (말풀에 그대로 들어간다)');
+  /* NPC.line 에 더한 줄이 실제로 선택된다 (호감도가 말풀을 늘린다) */
+  var id0 = 'clothes', seen = {};
+  for (var n = 0; n < 40; n++) { var ln = NPC.line(id0, 'talk', {}, n, { more: F.seedsFor(id0, 4) }); if (ln) seen[ln.bubbles.join(' / ')] = 1; }
+  ok(Object.keys(seen).length >= 7, '사이가 깊으면 대본 5줄 + 씨앗 줄까지 돈다 (지금 ' + Object.keys(seen).length + '줄)');
+  var plain = {}; for (var m = 0; m < 40; m++) { var lp = NPC.line(id0, 'talk', {}, m); if (lp) plain[lp.bubbles.join(' / ')] = 1; }
+  ok(Object.keys(plain).length === 5, '예전에는 5줄만 돌았다 (그대로 — extra 없으면 같은 줄)');
+})();
+
 console.log('test-friendship: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

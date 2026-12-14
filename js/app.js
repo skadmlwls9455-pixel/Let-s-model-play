@@ -1590,14 +1590,24 @@ var APP = (function () {
     return endDay === todayKey() ? best : null;
   }
   function demoTagShown() { var tg = $('brain-tag'); return !!tg && !tg.hidden && /^데모/.test((tg.textContent || '').trim()); }
-  function tapLineNow() {
-    var t = lastTurn(); if (!t || !B || typeof B.tapLine !== 'function') return null;
-    var r = null; try { r = B.tapLine(t); } catch (e) { r = null; }
+  /* 12-13 (트랙2 · 주인 "반복 대사 줄이고 교류 재밌게"): 톡을 여러 번 하면 그 차례의 다른 사실 줄로 넘어간다 (BRAIN.tapLine 의 nth).
+     tapSeq = { id: 그 차례, n: 다음 톡이 말할 자리, shown: 지금 말풍선에 떠 있는 자리 }. 새 차례가 오면 처음으로 돌아간다.
+     읽기 (APP.tapLine — 시험 · 스모크) 는 자리를 옮기지 않는다: 떠 있는 줄이 있으면 그 줄, 없으면 다음 톡이 말할 줄을 돌려준다 (그래서 톡 뒤에 불러도 같은 줄이다) */
+  var tapSeq = { id: '', n: 0, shown: null };
+  function tapSeqOf(t) { var id = (t && t.id) || ''; if (tapSeq.id !== id) tapSeq = { id: id, n: 0, shown: null }; return tapSeq; }
+  function tapLineAt(t, nth) {
+    if (!t || !B || typeof B.tapLine !== 'function') return null;
+    var r = null; try { r = B.tapLine(t, nth || 0); } catch (e) { r = null; }
     if (!r || typeof r.text !== 'string' || !r.text.trim()) return null;
     if (r.by === 'demo-rules') { if (!demoTagShown()) return null; }   /* 규칙이 지은 말은 '데모' 꼬리표 아래에서만 */
     else if (r.by !== 'model' && r.by !== 'human') return null;
     var given = r.by !== 'demo-rules';
-    return { trip: t, text: given ? clipG(r.text, TAP_CLIP) : r.text, full: r.text, by: r.by, part: given ? null : (r.part || null), src: r.src || '' };
+    return { trip: t, text: given ? clipG(r.text, TAP_CLIP) : r.text, full: r.text, by: r.by, part: given ? null : (r.part || null), src: r.src || '', nth: nth || 0 };
+  }
+  function tapLineNow() {   /* 읽기만: 자리를 옮기지 않는다 */
+    var t = lastTurn(); if (!t) return null;
+    var seq = tapSeqOf(t);
+    return tapLineAt(t, seq.shown == null ? seq.n : seq.shown);
   }
   function tapNudge() {   /* 톡 받았다는 작은 몸짓: 3D 2px 톡 · 2D 2px · 모션 줄이기면 눈만 한 번 깜빡 (얼굴은 곧 돌아온다) */
     if (!scene) return;
@@ -1629,7 +1639,8 @@ var APP = (function () {
     if (salonActive) return;   /* 미용실 연출 중: 톡 한 줄 · 몸짓 없음 (문어가 고른 대답을 보이는 중 — 말풍선을 덮지 않는다) */
     if (oct.state === 'sleep') { bubble(SLEEP_SAY, 1500, 'sleep'); tapSR(SLEEP_SAY); return; }   /* 자는 중엔 깨우지 않는다 */
     if (oct.busy || oct.state === 'pet' || oct.state === 'away') return;
-    var L = tapLineNow();
+    var t0 = lastTurn(), seq0 = t0 ? tapSeqOf(t0) : null;
+    var L = t0 ? tapLineAt(t0, seq0.n) : null;   /* 12-13: 이번 톡의 자리 (n) — 말한 뒤에 다음 자리로 */
     if (!L) { bubble(TAP_SAY, 1600, 'curious'); tapSR(TAP_SAY); expressRow('idle'); tapNudge(); return; }   /* 11-15 (주인 C6 b): 얼굴은 평소 (말풍선 모양 · 소리 kind 는 그대로) */
     var b = $('oct-bubble'), up = !!(b && !b.hidden && b.getAttribute('data-tap') === '1' && tapShown && tapShown.text === L.text);
     var ms = clamp(2000 + 90 * Array.from(L.text).length, 2600, 4600);   /* 읽는 시간 (--speed 와 상관없이) */
@@ -1642,6 +1653,7 @@ var APP = (function () {
     if (given === 'model') { tapGivenBy = given; renderBrainTag(); clearTimeout(tapTagTimer); tapTagTimer = setTimeout(function () { tapGivenBy = null; renderBrainTag(); }, ms + 60); }
     if (!up) expressRow('idle');
     tapNudge();
+    if (L.by === 'demo-rules' && seq0 && tapSeq === seq0) { seq0.shown = seq0.n; seq0.n = seq0.n + 1; }   /* 다음 톡은 그 차례의 다른 사실 줄 (예전엔 몇 번을 톡해도 같은 줄) */
   }
   /* 2D 무대: 문 앞(무대 오른쪽 끝)에서 말풍선(최대 150px)이 장면 밖으로 잘리지 않게 옆으로 민다 (--bub-dx → css #oct-bubble left, 무대 px).
      보이는 동안 문어가 걸어가도 5 Hz 로 따라간다. 3D 픽셀 말풍선은 js/ui-art.js keepInside 가 맡는다 */
@@ -7773,7 +7785,7 @@ var APP = (function () {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
     if (typeof NPCR.gate === 'function' && !npcGatePass(id, key)) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
-    var ln = NPCR.line(id, key, vars, n); if (!ln) return Promise.resolve(false);
+    var ln = NPCR.line(id, key, vars, n, key === 'talk' ? npcMore(id) : null); if (!ln) return Promise.resolve(false);
     return npcRun(ln, friendTalk(id));   /* 12-12: 말을 걸면 사이 +1 (하루 한 번). 칸이 오르면 그 줄을 이어 말한다 */
   }
   /* 11-24 (다섯째 바퀴 · 주인 "문어 npc들은 안 보이고 창으로만 뜨는데"): 말하는 문어가 화면에 보이게.
@@ -7817,12 +7829,42 @@ var APP = (function () {
     npcHomeT = setTimeout(function () { if (npcNow || !npcLooked) return; npcLooked = false; if (scene && typeof scene.roomHome === 'function') { try { scene.roomHome(); } catch (e) { /* 장면 쪽 문제 */ } } }, 500);
   }
   /* 장면에 오늘의 문어들 (V 갈래의 scene.npcSet 이 있을 때만). 가게 문어를 가게 앞과 방 안 keeper 칸 어디에 그릴지는 장면이 정한다 (계약 C14) */
-  function npcResident(id) {   /* → 한 일 ('say' | 'sleep' | null) */
+  function npcResident(id) {   /* → 한 일 ('say' | 'sleep' | 'null') */
     if (!NPCR || sceneMode !== '3d') return null;
     if (npcNow && npcNow.ln.id === id) { npcNext(); return 'say'; }
     var key = NPCR.residentKey(userState(), id, todayKey(), hourNow());
     if (!key) { toast(NPCR.SLEEP_SAY); return 'sleep'; }
+    if (key === 'home.first') { save(); npcSay(id, key); return 'say'; }   /* 12-13: 처음 만나는 인사는 부탁보다 먼저 (한 번뿐인 순간) */
+    if (npcFavor(id)) return 'say';   /* 12-13: 깨어 있는 이웃이면 오늘의 부탁 · 답례가 먼저 (밤에 잠든 이웃은 위에서 걸린다) */
     save(); npcSay(id, key); return 'say';
+  }
+  /* 12-13 (트랙2 · 주인 "교류 재밌게"): 사이가 깊은 이웃은 대본 5줄만 돌지 않는다 — 그 칸까지 열린 '친밀도 씨앗' 줄 (docs/NPC_BIBLE.md 4절 · friendship.js SEEDS) 을 말풀에 더한다 */
+  function npcMore(id) {
+    if (!FS || trial) return null;
+    try {
+      var b = FS.book(S), p = b && b.n && b.n[id] ? (b.n[id].p | 0) : 0, st = FS.stageInfo(p).idx;
+      if (st < 2) return null;
+      var more = FS.seedsFor(id, st).filter(function (v) { return Array.isArray(v) && v.length && v.every(function (s) { return typeof s === 'string' && s.trim() && Array.from(s).length <= 28; }); });
+      return more.length ? { more: more } : null;
+    } catch (e) { return null; }
+  }
+  /* 이웃을 눌렀다 (12-13 · 트랙2): 한 길로 모은다.
+     · 오늘의 부탁을 한 이웃이면 — 아직 안 했으면 그 부탁을 꺼내고 (그 말을 읽은 뒤 말 걸기 +1 · 칸이 오르면 그 줄도), 다 했으면 그 자리에서 답례를 받는다 (조개 · 사이 — 살림을 열지 않아도 된다).
+     · 그 밖엔 대본 talk (사이는 npcMore 가 말풀을 늘린다) */
+  function npcTap(id) {
+    if (!NPCR || sceneMode !== '3d') return null;
+    if (npcNow && npcNow.ln.id === id) { npcNext(); return 'next'; }
+    if (npcFavor(id)) return 'say';
+    save(); npcSay(id, 'talk'); return 'say';
+  }
+  /* 오늘의 부탁이 이 이웃 것이면: 다 했으면 그 자리에서 답례 (frClaim) · 아직이면 부탁하는 말 (그 뒤 말 걸기 +1). 했으면 'say', 아니면 null */
+  function npcFavor(id) {
+    if (!FS || trial) return null;
+    var ft = null; try { ft = FS.favTalk(S, id, frDay(), frCan()); } catch (e) { ft = null; }
+    if (!ft) return null;
+    if (ft.kind === 'pay') { frClaim(); return 'say'; }
+    if (ft.kind === 'ask' && ft.line && ft.line.length && friendSpeak(id, 'friend.fav', ft.line, friendTalk(id))) return 'say';
+    return null;
   }
   function npcSync(force) {   /* force: 같은 날이어도 다시 넘긴다 (시험 · 장면이 다시 지어졌을 때) */
     if (!NPCR || !scene || typeof scene.npcSet !== 'function') return false;
@@ -7928,7 +7970,7 @@ var APP = (function () {
   function npcInit() {
     npcSync();
     ['clothes', 'goods', 'cafe', 'stylist'].forEach(function (id) {   /* 가게 문어 · 미용사 (11-24) 를 누르면 한마디 (V 갈래의 단추 — 없으면 건너뛴다). 말하는 중에 다시 누르면 다음으로 */
-      var b = $('btn-npc-' + id); if (b) { b.addEventListener('click', function () { if (npcNow && npcNow.ln.id === id) npcNext(); else npcSay(id, 'talk'); }); if (NPCR && NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 12-01: 단추 이름은 그 사람의 이름 (마을 사람은 종이 다 달라서 '가게 문어' 라 부르지 않는다) */
+      var b = $('btn-npc-' + id); if (b) { b.addEventListener('click', function () { npcTap(id); }); if (NPCR && NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 12-01: 단추 이름은 그 사람의 이름. 12-13 (트랙2): npcTap — 오늘의 부탁 · 답례 · 대본을 한 길로 */
     });
     [1, 2, 3, 4].forEach(function (i) {   /* 11-24: 집에 사는 문어 넷 — 낮 · 저녁엔 대본 한마디 (처음 · 그날 처음 · 집 안), 밤엔 자고 있다 (말하지 않는다 — 집 목소리 한 줄) */
       var id = 'sleep-' + i, b = $('btn-npc-' + id); if (b && NPCR) { b.addEventListener('click', function () { npcResident(id); }); if (NPCR.who(id)) b.setAttribute('aria-label', NPCR.who(id).name); }   /* 11-24: 단추 이름을 그 문어의 이름으로 (넷 모두 '집 문어' 였다) */
@@ -8636,7 +8678,7 @@ var APP = (function () {
   function frFav() { return FS ? FS.fav(S, frDay(), frCan()) : null; }
   function frBagRefresh() { var bs = $('bag-sheet'); if (bs && bs.open) renderBag(); }
   function frFriendRefresh() { var fs = $('friend-sheet'); if (fs && fs.open) renderFriend(); }
-  function frFavorToast(f) { if (f) toast(f.name + '의 부탁을 들어줬어 · 이웃 수첩에서 받아'); }
+  function frFavorToast(f) { if (f) toast(f.name + '의 부탁을 들어줬어 · 이웃에게 말 걸면 답례'); }   /* 12-13 (트랙2): 부탁을 꿐낸 그 이웃을 누르면 그 자리에서 답례 (살림을 안 열어도 된다 — 수첩도 그대로) */
   function frLetterToast(rows) {
     if (!rows || !rows.length) return;
     var one = rows[0], nm = FS.nameOf(one.id);
@@ -9160,7 +9202,7 @@ var APP = (function () {
     get cafe() { return { seated: cafeSeated, ask: cafeAsk, stage: cafeRoom.stage, card: cafeRoom.card, lp: cafeLp.id, sound: cafeLp.sound, music: window.CAFE_MUSIC ? CAFE_MUSIC.state() : null }; },   /* 카페 (테스트 · 도구): 앉았는가 · 묻는 메뉴 · 올린 판 · 소리가 나는가 */
 
     /* [7-N] */
-    npcSay: npcSay, npcSync: npcSync, npcResident: npcResident, openStory: openStory, storyIntro: storyIntro,
+    npcSay: npcSay, npcSync: npcSync, npcResident: npcResident, npcTap: npcTap, openStory: openStory, storyIntro: storyIntro,
     get npc() { return npcNow ? { id: npcNow.ln.id, key: npcNow.ln.key, n: npcNow.ln.n, i: npcNow.i, tag: npcNow.ln.tag, text: npcNow.ln.bubbles[npcNow.i] } : null; },   /* 지금 떠 있는 마을 문어의 말 (테스트 · 도구) */
 
     /* [12-F] 이웃과의 사이 (12-12) */

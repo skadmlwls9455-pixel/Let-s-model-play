@@ -875,8 +875,17 @@
     if (sr.raw) return { text: sr.raw, by: who, src: 'wrap_up.reaction', part: null };
     return null;
   }
-  function tapDemo(trip) {
+  /* 12-13 (트랙2 · 주인 "반복 대사 줄이고 교류 재밌게"): 톡 한 줄을 톡마다 돌린다.
+     예전엔 한 차례의 줄이 씨앗으로 하나만 정해져, 같은 차례를 몇 번 톡 해도 **꼭 같은 줄**이 떴다 (기록에 사실이 여럿 있어도 하나만 썼다).
+     이제 nth (0, 1, 2 … 그 차례에 몇 번째 톡인가) 로 그 차례가 말할 수 있는 사실 줄을 차례로 돈다 — nth 0 은 예전 그 줄 그대로 (같은 씨앗이면 같은 첫 줄).
+     고르는 차례 (드문 것 먼저 · 반 몫 가중치 · 짧은 줄 먼저) 는 예전 그대로 두고, 걸러진 줄을 모아 nth 로 집는다. 난수는 여전히 예전 그 네 번뿐이다. */
+  function tapPick(list, nth) {
+    if (!list.length) return null;
+    return list[nth % list.length];
+  }
+  function tapDemo(trip, nth) {
     var W = world();
+    var N = typeof nth === 'number' && isFinite(nth) && nth > 0 ? Math.floor(nth) : 0;
     var R = rng(((trip.seed >>> 0) ^ 0x7461704c) >>> 0), rTier = R(), rPick = R(), rVar = R(), rStop = R();   /* 늘 넷, 이 순서 (쓰지 않아도 뽑는다) */
     var rc = trip.receipt || {};
     var pl = String((trip.poster && trip.poster.line) || ''), rl = String(trip.reactionLine || rc.reactionLine || '');
@@ -889,13 +898,14 @@
       if (!list.length) return null;
       var front = String(act.line || (trip.poster && trip.poster.line) || ''), back = String(act.detail || '');
       var wet = /^(rain|drizzle)$/.test(String(trip.weather || ''));   /* 기록의 날씨 (app 이 초대 때 등불로 정해 저장 — 7 부터는 맑을 수 있다). 없으면 모른다 = 젖었다고 하지 않는다 */
-      var v0 = Math.min(list.length - 1, Math.floor(rVar * list.length));
+      var v0 = Math.min(list.length - 1, Math.floor(rVar * list.length)), hc = [];
       for (var hv = 0; hv < list.length; hv++) {
         var ht = list[(v0 + hv) % list.length];
         if (!wet && /흠뻑|젖/.test(ht)) continue;   /* '이끼가 흠뻑 젖어 있었어' 는 비 · 가랑비 날만 */
-        if (ht !== front && front.indexOf(ht) < 0 && back.indexOf(ht) < 0 && fresh(ht) && codeLen(ht) <= TAP_MAX) return { text: ht, by: 'demo-rules', src: 'home:' + act.id, part: null };
+        if (ht !== front && front.indexOf(ht) < 0 && back.indexOf(ht) < 0 && fresh(ht) && codeLen(ht) <= TAP_MAX && hc.indexOf(ht) < 0) hc.push(ht);
       }
-      return null;
+      var hp = tapPick(hc, N);
+      return hp ? { text: hp, by: 'demo-rules', src: 'home:' + act.id, part: null } : null;
     }
     if (trip.kind !== 'out' || !Array.isArray(rc.stops) || !rc.stops.length) return null;
     var st = rc.stops, n = st.length, remI = typeof rc.rememberedIdx === 'number' ? rc.rememberedIdx : -1, rem = st[remI] || null;
@@ -956,7 +966,7 @@
     if (reads.length) add(2, 'readOne', ['readOne'], { r: nm(st[reads[0]]) }, [reads[0]]);
     if (n >= 2) add(2, 'count', ['count', 'countMore'], { n: TAP_COUNT[n] || '', a: aName, m: TAP_COUNT[n - 1] || '' }, ['many'], aPart);
     /* 고르기: 드문 것이 있으면 70 % 는 드문 것부터, 아니면 길부터 · 갈래 안에서는 rPick 자리부터 ('다른 곳' 은 반 몫) · 줄은 rVar 자리부터 짧은 것 먼저 */
-    var order = tiers[0].length && rTier < 0.7 ? [0, 1, 2] : [1, 0, 2];
+    var order = tiers[0].length && rTier < 0.7 ? [0, 1, 2] : [1, 0, 2], out = [];
     for (var oi2 = 0; oi2 < order.length; oi2++) {
       var tier = tiers[order[oi2]]; if (!tier.length) continue;
       var wsum = 0; tier.forEach(function (c) { wsum += c.w; });
@@ -968,18 +978,19 @@
         var vs = Math.min(c.tpls.length - 1, Math.floor(rVar * c.tpls.length));
         for (var pass = 0; pass < 2; pass++) for (var v = 0; v < c.tpls.length; v++) {
           var text = fillTap(c.tpls[(vs + v) % c.tpls.length], c.map);
-          if (!text || codeLen(text) > (pass ? TAP_MAX : TAP_SOFT) || !fresh(text)) continue;
-          return { text: text, by: 'demo-rules', src: 'demo:' + c.key, part: c.part && text.indexOf(c.part) >= 0 ? c.part : null };
+          if (!text || codeLen(text) > (pass ? TAP_MAX : TAP_SOFT) || !fresh(text) || out.some(function (o) { return o.text === text; })) continue;
+          out.push({ text: text, by: 'demo-rules', src: 'demo:' + c.key, part: c.part && text.indexOf(c.part) >= 0 ? c.part : null });
         }
       }
     }
-    return null;
+    return tapPick(out, N);
   }
-  function tapLine(trip) {
+  /* 12-13: nth = 그 차례에 몇 번째 톡인가 (0 = 첫 줄 — 예전 그대로, 1 부터는 그 차례의 다른 사실 줄) */
+  function tapLine(trip, nth) {
     if (!trip || typeof trip !== 'object' || (trip.status != null && trip.status !== 'done')) return null;
     if (trip.by === 'mcp' || trip.by === 'human') return tapGiven(trip, trip.by === 'mcp' ? 'model' : 'human');
     if (trip.by !== 'demo' || trip.kind === 'empty') return null;
-    try { return tapDemo(trip); } catch (e) { return null; }   /* 모양이 덜 된 옛 기록: 말하지 않는다 ('응?') */
+    try { return tapDemo(trip, nth); } catch (e) { return null; }   /* 모양이 덜 된 옛 기록: 말하지 않는다 ('응?') */
   }
 
   function pickMemory(node, r) {
