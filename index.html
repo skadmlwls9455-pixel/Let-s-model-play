@@ -228,6 +228,10 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" id="btn-beach-shell-2" class="scene-spot" aria-label="조개" hidden></button>
   <button type="button" id="btn-beach-shell-3" class="scene-spot" aria-label="조개" hidden></button>
   <button type="button" id="btn-beach-shell-4" class="scene-spot" aria-label="조개" hidden></button>
+  <!-- 12-14 동숲식 2단계 채집 (js/gathering.js): 부두 끝 · 숲길 풀숲 · 광장 나무 — 그림은 장면 (vilGatherParts) 이 짓고, 자리 · hidden 은 등록부가 쥔다 -->
+  <button type="button" id="btn-gather-fish" class="scene-spot" aria-label="낚시" aria-haspopup="dialog" hidden></button>
+  <button type="button" id="btn-gather-bug" class="scene-spot" aria-label="곤충 채집" aria-haspopup="dialog" hidden></button>
+  <button type="button" id="btn-gather-fruit" class="scene-spot" aria-label="열매 따기" aria-haspopup="dialog" hidden></button>
 
   <!-- [7-V] 단추 -->
   <!-- 11-21 마을 (docs/VILLAGE.md): 그림 위의 보이지 않는 단추 — 자리 · hidden 은 장면 (등록부 WIDE_REG.spots) 이 쥔다. 이름은 aria-label 뿐 (title 없음) -->
@@ -583,6 +587,16 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" class="btn wide pressable" id="friend-close">닫기</button>
 </dialog>
 
+<!-- 12-14 동숲식 2단계 — 채집 (js/gathering.js · app.js [12-G]): 부두 · 숲길 · 광장에서 연다. 본문은 renderGather 가 채운다
+     (놀이 셋 · 오늘 남은 횟수 · 입질 때 [잡기] · 도감). 조개는 처음 잡은 것에만 -->
+<dialog id="gather-sheet" class="sheet bag-sheet gather-sheet" aria-labelledby="gather-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="gather-h" class="set-h dlg-top" tabindex="-1">채집</h2>
+  <p id="gather-live" class="sr-only" role="status" aria-live="polite"></p>
+  <div id="gather-body"></div>
+  <button type="button" class="btn wide pressable" id="gather-close">닫기</button>
+</dialog>
+
 <dialog id="look-sheet" class="sheet look-sheet" aria-labelledby="look-h">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="look-h" class="set-h dlg-top" tabindex="-1">내 모습</h2>
@@ -667,6 +681,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 <!-- [7-N] 스크립트 -->
 <script src="js/npc.js"></script><!-- 마을 문어 (전역 NPC, 11-21): 명단 · 대본 · 게시판 쪽지 · 처음 세 줄. DOM 없음 -->
 <script src="js/friendship.js"></script><!-- 12-12 이웃과의 사이 v0 (전역 FRIENDSHIP, DOM 없음): 사이 다섯 칸 · 오늘의 부탁 · 선물 · 편지 (docs/FRIENDSHIP.md) -->
+<script src="js/gathering.js"></script><!-- 12-14 동숲식 2단계 채집 v1 (전역 GATHERING, DOM 없음): 부두 낚시 · 숲길 곤충 · 광장 열매 · 도감 (하루 몇 번 · 날짜로 정해짐) -->
 
 <!-- [7-F] 스크립트 -->
 <script src="js/contest.js"></script><!-- 11-21 주말 콘테스트 규칙 (전역 CONTEST, DOM 없음): 주제 · 채점 · 경쟁자 · 하루 한 번 (docs/CONTEST.md) -->

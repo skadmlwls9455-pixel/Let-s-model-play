@@ -10,7 +10,9 @@
  *       ⑥ 윗줄 아이콘 다섯 (12-11 사진기) · 주말 콘테스트 포스터의 누르는 곳 44 이상 (::before 포함) — 320 · 360 · 412 폭
  *       ⑦ 알림 길이 — 13자까지 2.5 s, 넘으면 1 s + 글자 수 / 9 s
  *       ⑧ 글자 바닥 (12-11 트랙 C): 픽셀 글꼴을 끈 상태에서 보이는 글자는 어느 화면 · 쪽에서도 16 px 밑으로 안 간다
- *          (HUD · 설정 · 기록 · 앨범 · 옷장 · 가게 둘 · 콘테스트 · 카페 · credits.html · cook.html — 11-23 점검의 11~15 px 자리) */
+ *          (HUD · 설정 · 기록 · 앨범 · 옷장 · 가게 둘 · 콘테스트 · 카페 · credits.html · cook.html — 11-23 점검의 11~15 px 자리)
+ *       ⑨ 엄지 동선 (12-13): 390×844 · 360×740 에서 자주 누르는 둘 (오늘의 산책 · 살림) 은 화면 아래 · 사진기는 위 띠 안 ·
+ *          설정 · 살림 시트 닫기는 스크롤 없이 화면 안이고 알림이 안 덮는다 */
 'use strict';
 const path = require('path');
 const { chromium } = require('playwright');
@@ -282,9 +284,54 @@ async function fonts(browser) {
   if (seen.length) console.log('  16 px 밑: ' + seen.join(' ／ '));
 }
 
+/* ⑨ 12-13 엄지 동선 · 시트 닫기: 390×844 · 360×740 에서
+ *   (가) 자주 누르는 둘 (오늘의 산책 · 살림) 은 화면 아래 (엄지 자리) — 누르는 곳 44 이상 · 큰 단추와 안 겹침 · 화면 안
+ *   (나) 사진기는 위 띠 안 (띠 밑에 떠 있던 것을 없앴다) — 띠 높이 안, 장면 위로 안 떨어짐
+ *   (다) 설정 · 살림 시트의 닫기는 스크롤하지 않아도 화면 안 (시트 바닥에 붙어 있다) · 떠 있는 알림이 그 단추를 덮지 않는다 */
+async function thumbRow(browser) {
+  console.log('== ⑨ 엄지 동선 · 시트 닫기');
+  for (const [w, h] of [[390, 844], [360, 740]]) {
+    const { ctx, page } = await open(browser, { w, h });
+    const r = await page.evaluate(() => {
+      const hit = e => { const q = e.getBoundingClientRect(), b = getComputedStyle(e, '::before'); let L = q.left, T = q.top, R = q.right, B = q.bottom;
+        if (b.content !== 'none' && b.position === 'absolute') { L = Math.min(L, q.left + parseFloat(b.left || 0)); T = Math.min(T, q.top + parseFloat(b.top || 0)); R = Math.max(R, q.right - parseFloat(b.right || 0)); B = Math.max(B, q.bottom - parseFloat(b.bottom || 0)); }
+        return { id: e.id, L, T: Math.max(0, T), R, B, w: R - L, h: B - Math.max(0, T) }; };
+      const vw = innerWidth, vh = innerHeight, band = document.getElementById('scene-ctl').getBoundingClientRect();
+      const out = { vw, vh, band: { T: band.top, B: band.bottom } };
+      ['btn-today', 'btn-bag'].forEach(id => { const e = document.getElementById(id); if (!e || e.hidden) return; out[id] = hit(e); });
+      const ph = document.getElementById('btn-photo');
+      if (ph && !ph.hidden) { const q = ph.getBoundingClientRect(); out.photo = { T: q.top, B: q.bottom, L: q.left, R: q.right }; }
+      const go = document.getElementById('btn-go').getBoundingClientRect(); out.go = { T: go.top, L: go.left };
+      return out;
+    });
+    const near = x => !!x && x.T >= r.vh * 0.6 && x.B <= r.vh + 0.5 && x.L >= 0 && x.R <= r.vw + 0.5 && x.w >= 43.5 && x.h >= 43.5;
+    ok(near(r['btn-today']) && near(r['btn-bag']), w + '×' + h + ': 오늘의 산책 · 살림은 화면 아래 (엄지 자리) — 누르는 곳 44 이상 · 화면 안 ' + JSON.stringify([r['btn-today'], r['btn-bag']]));
+    const apart = (a, b) => !(a.L < b.R && b.L < a.R && a.T < b.B && b.T < a.B);
+    ok(apart(r['btn-today'], r.go) && apart(r['btn-bag'], r.go) && apart(r['btn-today'], r['btn-bag']), w + '×' + h + ': 아래 줄 셋 (오늘 · 살림 · 큰 단추) 이 서로 안 겹침 ' + JSON.stringify({ today: r['btn-today'], bag: r['btn-bag'], go: r.go }));
+    ok(!r.photo || (r.photo.T >= r.band.T - 0.5 && r.photo.B <= r.band.B + 0.5), w + '×' + h + ': 사진기는 위 띠 안 (장면 위에 따로 떠 있지 않다) ' + JSON.stringify({ photo: r.photo, band: r.band }));
+    /* 설정 · 살림 시트: 닫기가 스크롤 없이 화면 안 · 그 자리를 누르면 닫기 단추가 받는다 · 알림도 안 덮는다 */
+    for (const [open, id, closeId] of [[() => page.evaluate(() => APP.openSettings()), 'settings-sheet', 'set-close'], [() => page.evaluate(() => document.getElementById('btn-bag').click()), 'bag-sheet', 'bag-close']]) {
+      await open();
+      await page.waitForSelector('#' + id + '[open]', { timeout: 8000 });
+      await page.evaluate(() => APP.toast('한 줄 알림이 닫기 단추를 덮나'));
+      await page.waitForTimeout(450);
+      const s = await page.evaluate(cid => {
+        const c = document.getElementById(cid).getBoundingClientRect(), t = document.getElementById('toast').getBoundingClientRect(),
+          tc = document.getElementById('toast').classList.contains('show'),
+          x = document.elementFromPoint((c.left + c.right) / 2, (c.top + c.bottom) / 2), inView = c.top >= 0 && c.bottom <= innerHeight + 0.5;
+        return { inView, hit: !!x && !!x.closest('#' + cid), over: tc && t.left < c.right && t.right > c.left && t.top < c.bottom && t.bottom > c.top, c: [Math.round(c.top), Math.round(c.bottom)], t: [Math.round(t.top), Math.round(t.bottom)] };
+      }, closeId);
+      ok(s.inView && s.hit && !s.over, w + '×' + h + ' ' + id + ': 닫기가 스크롤 없이 화면 안 · 누르면 닫기 · 알림이 안 덮음 ' + JSON.stringify(s));
+      await page.evaluate(id => { const d = document.getElementById(id); if (d && d.open) d.close(); }, id);
+      await page.waitForTimeout(300);
+    }
+    await ctx.close();
+  }
+}
+
 (async () => {
   const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist'] });
-  for (const [k, run] of [['z', zones], ['w', walkCount], ['k', kitchenWalk], ['s', salon], ['h', hits], ['f', fonts]]) {   /* ONLY=zwkshf 로 골라 돌린다 */
+  for (const [k, run] of [['z', zones], ['w', walkCount], ['k', kitchenWalk], ['s', salon], ['h', hits], ['f', fonts], ['t', thumbRow]]) {   /* ONLY=zwkshft 로 골라 돌린다 */
     if (process.env.ONLY && process.env.ONLY.indexOf(k) < 0) continue;
     try { await run(browser); } catch (e) { fail++; console.log('  ERROR ' + String(e && e.message || e).split('\n')[0]); }
   }

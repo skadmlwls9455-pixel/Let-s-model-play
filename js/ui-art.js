@@ -137,9 +137,9 @@ var UIART = (function () {
      그래서 옆이 아니라 아래로 — 풍선이 띠의 어느 상자와 옆으로 겹치면 그 상자 밑(+pad)이 풍선의 위 한계. 안 겹치면 0 (장면 위 가장자리 규칙 그대로) */
   function topBand(r, pad) {
     if (!layoutOne()) return 0;
-    var y = 0;
-    [boxesOf($('status')), boxesOf($('scene-ctl'), '.icon-btn:not([hidden]):not(#btn-photo) .snd-box'), boxesOf($('scene-ctl'), '#btn-photo:not([hidden]) .snd-box')].forEach(   /* 12-11: 사진기는 띠 아래 따로 뜬다 (css) — 제 상자로 따로 잰다 (묶음에 섞으면 띠 전체가 사진기 밑까지 내려간 셈이 된다) */
-      function (g) { if (g && r.left < g.R + pad && r.right > g.L - pad) y = Math.max(y, g.B + pad); });
+    var y = 0, lim = window.innerHeight * 0.25;   /* 12-13: 오늘의 산책 · 살림은 장면 아래 (엄지 자리) 로 내려갔다 — 위 띠가 아니므로 빼고 잰다 (안 빼면 풍선을 아래로 밀었다) */
+    [boxesOf($('status')), boxesOf($('scene-ctl'), '.icon-btn:not([hidden]):not(#btn-photo):not(#btn-today) .snd-box'), boxesOf($('scene-ctl'), '#btn-photo:not([hidden]) .snd-box')].forEach(   /* 12-11: 사진기는 띠 아래 따로 뜬다 (css) — 제 상자로 따로 잰다 (묶음에 섞으면 띠 전체가 사진기 밑까지 내려간 셈이 된다). 12-13: 오늘의 산책은 장면 아래로 → 띠 무리에서 뺀다 (boxesOf 가 한 상자로 합쳐 B 를 772 로 만들었다) */
+      function (g) { if (!g || g.T > lim) return; if (r.left < g.R + pad && r.right > g.L - pad) y = Math.max(y, g.B + pad); });
     return y;
   }
   function avoidCtl(r, pad) {

@@ -14,6 +14,32 @@
 - 시험: 새 `tools/test-festival.js` (247 · npm test 에 넣음). **CI fast 목록에는 아직 없다** — `.github/workflows/test.yml` 고치기는 이 연결의 GitHub App 에 `workflows` 권한이 없어 push 가 막힌다 (넣을 줄: `node tools/test-festival.js` · `test-season-box.js` 바로 아래). 글꼴 검사 통과 (새 글자 없음).
 - **아직**: 축제에 마을 사람 · 같이 하는 놀이 · 케이크를 같이 먹기 · 기념품을 다락에 두기 · 두 탭 합치기 · 모델이 고르는 반응.
 
+## 0-J. 12-14 — 동숲식 2단계: 낚시 · 곤충 채집 · 열매 따기 (설계 `docs/GATHERING.md`)
+- 갈래: `feat/animal-crossing-phase2-gathering` (바탕 `38b36ee` = #48 · 체크포인트 `checkpoint/post-merge-48-20261213`). 머지 안 함 — PR 로만.
+- **무엇**: 마을 세 자리에서 하는 놀이 셋 — 부두 낚시 (하루 3) · 숲길 곤충 채집 (3) · 광장 열매 따기 (2). 무엇이 걸릴지는 날짜가 정한다 (`hash(날|놀이|차례)` — 난수 없음 · 철과 때로 나오는 것이 다르다). 입질 때 [잡기]를 1.1 초 안에 누르면 잡는다 (놓치면 놓친 것 — 잡은 수에 안 들어간다).
+- **새 파일** `js/gathering.js` (전역 `GATHERING`, DOM · 시계 · 난수 없음 · 20가지: 물고기 6 · 곤충 7 · 열매 7). 저장은 `S.user.gather` (`normalize` 가 채운다 — 모르는 칸 그대로).
+- **이음새**: 처음 잡은 것에만 조개 2 + 도감 (`seen`). 잡은 것은 이웃 선물로 (`friendship.js` `GIFT.catch` +2 · `giftList` 가 `inv.catches`). 모아의 오늘 부탁이 '잡은 것 하나, 하나' 로 바뀜 (`FAV.goods.act = 'catch'` · `ACTS` 에 `catch`) — 잡으면 `friendMark('catch')`.
+- **화면** (`app.js` [12-G]): 마을 그림 (부두 낚싯대 · 양동이, 숲길 그물 · 꽃밭, 광장 열매나무 · 바구니 — `scene3d.js` `vilGatherParts`, 자리는 `village.js` `SPOTS` 의 `gatherFish` · `gatherBug` · `gatherFruit`, 13 → 16 자리) → `#gather-sheet`.
+  놀이 칩 · 오늘 남은 횟수 · [던지기] → 기다리는 줄 → [잡기] (64 px) → 결과 (이름 · 도감 줄 · 선물 안내) · [한 번 더]/[그만]/[도감 보기]. 살림 시트 염료 아래 '채집' 칸. 화면 낭독기는 `#gather-live`.
+  390×844: `tests/evidence/gathering/`. 전후 사진: `shots/before` · `shots/after` (저장소 밖 — `tools/export-site.js` PRIVATE 에 `shots/`).
+- 시험: 새 `tools/test-gathering.js` (144 · `npm test` · CI fast) · `tools/test-gathering-live.js` (33). 옛 코드 (`38b36ee` + 새 모듈 · 시험만) 에서 13 검사가 빨강인 것을 확인. `test-village` (16 자리) · `test-friendship` (선물 종류 · 부탁 하나) 도 고침. `npm test` · 글꼴 검사 (`stale: none`) 통과.
+- **아직**: 두 탭 합치기 (마지막 저장이 이긴다) · 나무 · 그물 그림이 남은 횟수에 따라 안 바뀜 · 철 지난 것 표시 · 모델 결정 지점 (`catch`) · 소리.
+- **Vercel**: 로컬에서 다 돌린 뒤 한 번에 push (미리보기 자동 배포는 꺼져 있음). 배포 안 함.
+
+## 0-J. 12-13 — 대사·놀이 루프: 톡 줄 돌리기 · 눌러서 부탁 · 사이가 깊으면 말풀이 는다
+- 갈래: `feat/dialogue-play-loop-polish` (바탕 `38b36ee` = #48 머지 뒤 · 체크포인트 `checkpoint/post-merge-48-20261213`). 머지 안 함 — PR 로만.
+- **진단 (코드로 잰 것)**:
+  ① 문어 톡 — `BRAIN.tapLine(trip)` 이 `rng(trip.seed ^ 0x7461704c)` 로 줄 하나만 정해, **같은 차례를 몇 번을 톡해도 꼭 같은 줄**이 떴다. 기록에는 사실이 여럿인데 (가져온 것 · 들판 · 처음 · 제일 오래 · 다리 · 여러 곳 …) 첫 줄만 쓰고 나머지는 영영 안 나왔다.
+  ② 마을 이웃 — 대본 `talk` 이 다섯 줄이라, 사이가 아는 사이 · 단짝이 되어도 말풀이 그대로 5줄이었다 (호감도가 대사에 안 닿았다). 씨앗 줄은 칸이 오를 때 한 번만 말하고 다시는 안 나왔다.
+  ③ 오늘의 부탁 (#46) — 요청 → 수행 → 보상은 살림 › 이웃 수첩 안에만 있었다. 부탁을 꺼낸 이웃을 눌러도 대본 한 줄이 나올 뿐이라, 놀이 루프가 시트 뒤에 숨어 있었다.
+- **고침**
+  · `js/brain.js` `tapDemo`/`tapLine(trip, nth)` — 걸러진 줄을 (예전 고르는 차례 그대로) 모아 nth 로 집는다. **nth 0 = 예전 그 줄 그대로** (첫 톡의 느낌을 안 바꾸고, 난수도 예전 네 번뿐). `js/app.js` `tapSeq` — 그 차례에 몇 번째 톡인지 세고, APP.tapLine (읽기 훅) 은 자리를 옮기지 않는다 (떠 있는 줄 · 없으면 다음 줄).
+  · `js/friendship.js` `seedsFor(id, stage)` — 그 칸까지 열린 '친밀도 씨앗' 줄 (docs/NPC_BIBLE.md 4절 · 지어낸 줄 0). `js/npc.js` `line(id, key, vars, seed, extra)` 의 `extra.more` 로 talk 말풀에 더한다 (`npcSay` → `npcMore`). 5줄 → 아는 사이 6 · 단짝 8.
+  · `js/friendship.js` `favTalk(S, id, today, can)` → `{ kind:'ask' }` / `{ kind:'pay' }` / null. `js/app.js` `npcTap`·`npcFavor` — 이웃을 누르면 그 이웃의 오늘 부탁을 꺼내고 (그 말 뒤에 말 걸기 +1), 다 했으면 **그 자리에서 답례** (조개 2 · 사이 +2 · 지금까지의 알림 그대로). 잠든 이웃은 예전처럼 '자고 있어'.
+- **시험 (옛 코드에서 빨강인 것을 먼저 봤다)**: `test-brain` 의 새 4검사 × 두 세계 (반복 톡 → 다른 줄 · 연달아 같은 줄 없음 · nth 0 그대로 · 돌린 줄도 사실 · 22자) — 옛 코드에서 7 FAIL (1줄만 나옴). `test-friendship` 의 새 13 (ask/pay/paid · 다른 이웃 null · seedsFor 칸) — 옛 코드에서 error (favTalk 없음). `test-npc-live` 의 새 7 (톡 셋 → 다른 줄 · 눌러서 부탁 · 그 자리에서 답례 · 아는 사이 말풀 6줄) — 111 통과. `npm test` 전부 통과 · `test-friendship-live` 23 · `test-npc-live` 111.
+- 그림: `wip/track2/shots/before` · `after` (`node wip/track2/probe.js <out>` — 바탕 worktree `work/track-2-dialogue-base` 에서 돌려 before).
+- **아직**: 대사창 v1 (DLG) 은 그대로 없다 — 톡 · 이웃 말은 말풍선 · `#npc-box` 그대로. 모델 차례 톡 줄은 모델이 쓴 한 줄이라 돌리지 않는다 (정직). 마을 이름 위 칸 표시 · 이웃 표정 · 씨앗 3 (고리) 는 그대로 다음.
+
 ## 0-I. 12-12 — 이동·카메라: 뛸 때 화면 덜컹 · 앞보기 출렁 · 뛰기 반응
 - 갈래: `fix/camera-run-smooth-and-controls` (바탕 `d68add1` = #47 · #44~#47 머지 뒤). 머지 안 함 — PR 로만 (#48).
 - **뛸 때 화면 덜컹 (주인 제보)**: `camLock` 의 잠금 여유가 "매끄러운 카메라 자리에서 1 아트px 안" 이라, 뛰기 (5.6 m/s) · 30 fps · 2× 화면에서는 화면이 한 프레임에 1.6~6.7 아트px 움직여 매 프레임 잠금이 풀렸고 캐릭터가 화면에서 1~3 px 튀었다. 이제 여유가 한 프레임에 움직인 만큼 (`1 + min(3, |v| * 0.5)`, 걷는 동안만) 이고, 넘으면 가장 가까운 칸으로 툭 가지 않고 한 칸씩 따라붙는다. 잠금이 풀리는 프레임에 고른 칸을 밀기에 옮기는 자리도 따라가기 중에 옮긴다 (안 옮기면 반올림한 자리로 2~4 px 튐 — test-light L12 attic '서고 나서' 3 px).

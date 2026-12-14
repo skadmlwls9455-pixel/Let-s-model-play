@@ -1734,6 +1734,32 @@ async function tapSuite(label, W) {
   var blank = 0;
   for (sd = 1; sd <= 80; sd++) { var dt = mk({ seed: sd, receipt: { rememberedIdx: 0, returnReason: null, stops: [{ nodeId: 'door_out', name: '밖의 문', status: 'simulated', ms: 1000 }, stop(a1), stop(a2)] } }); var dr = BRAIN.tapLine(dt); if (dr && (/^ |^말고/.test(dr.text) || /  /.test(dr.text))) blank++; }
   check(blank === 0, 'no line with an empty name when the poster place is the outside door (' + blank + ')');
+  /* 12-13 (트랙2 · 주인 "반복 대사 줄이고 교류 재밌게"): 같은 차례를 여러 번 톡 하면 그 차례가 말할 수 있는 다른 사실 줄로 넘어간다.
+     예전엔 한 차례에 줄 하나만 정해져 몇 번을 톡 해도 같은 줄이었다 (line 1682 의 deterministic 검사가 그대로 지킨 i 번째 줄).
+     nth 0 은 예전 그 줄 그대로여야 하고 (첫 톡의 느낌을 바꾸지 않는다), 연달아 같은 줄이 나오면 안 되고, 돌리는 줄도 사실 · 22자 · 금지어 규칙 그대로다 */
+  (function () {
+    function uniq(a) { return a.filter(function (x, i) { return a.indexOf(x) === i; }); }
+    function walk(t, n) { var out = []; for (var q = 0; q < n; q++) { var r = BRAIN.tapLine(t, q); if (!r) break; out.push(r); } return out; }
+    var rich = mk({ seed: 4242, receipt: { rememberedIdx: 0, returnReason: 'enough', stops: [stop(a0, { ms: 4000 }), stop(a1, { ms: 9000, first: true }), stop(a2, { ms: 3000 }), stop(W.nodes[ids[3]], { ms: 2000 })] } });
+    var seq = walk(rich, 8), texts = seq.map(function (r) { return r.text; });
+    var rep = texts.filter(function (x, i) { return i && x === texts[i - 1]; }).length;
+    check(texts.length >= 4 && uniq(texts).length >= 4, 'repeated taps on one trip walk through different fact lines (' + uniq(texts).length + ' lines of ' + texts.length + ')');
+    check(rep === 0, 'no two taps in a row say the same line (' + rep + ')');
+    check(JSON.stringify(BRAIN.tapLine(rich)) === JSON.stringify(BRAIN.tapLine(rich, 0)), 'the first tap keeps the line it had before (nth 0)');
+    check(uniq(seq.map(function (r) { return r.src; })).length >= 3, 'the other lines come from other facts, not one source (' + uniq(seq.map(function (r) { return r.src; })).join(', ') + ')');
+    var badText = seq.filter(function (r) { return !r.text || Array.from(r.text).length > BRAIN.TAP_MAX || TAP_BAN.test(r.text) || r.text === '테스트 포스터 한 줄' || /테스트 반응/.test(r.text); });
+    check(badText.length === 0, 'rotated lines keep the same rules: ≤ ' + BRAIN.TAP_MAX + ' chars, no feeling words, never the poster / reaction line (' + badText.map(function (r) { return r.text; }).join(' | ') + ')');
+    var backed = seq.filter(function (r) { return tapFactOk(W, rich, r) !== ''; });
+    check(backed.length === 0, 'every rotated line is backed by the record (' + backed.map(function (r) { return r.text + ' — ' + tapFactOk(W, rich, r); }).join(' | ') + ')');
+    /* 집에 있는 날: 활동의 tap 줄을 같은 방식으로 돈다 */
+    var ha = (W.homeActivities || []).filter(function (a) { return a && Array.isArray(a.tap) && a.tap.length >= 2; })[0];
+    if (ha) {
+      var home = { by: 'demo', kind: 'home', status: 'done', seed: 77, poster: { line: '집 포스터' }, reactionLine: '집 반응', reaction: '졸림', receipt: { activity: { id: ha.id, line: '', detail: '' } } };
+      var hs = walk(home, Math.min(6, ha.tap.length + 2)), htx = hs.map(function (r) { return r.text; });
+      var hrep = htx.filter(function (x, i) { return i && x === htx[i - 1]; }).length;
+      check(htx.length >= 2 && uniq(htx).length >= Math.min(2, ha.tap.length) && hrep === 0, 'home day: repeated taps also move through the activity lines (' + uniq(htx).length + ' of ' + htx.length + ', ' + ha.id + ')');
+    }
+  })();
   /* 졸림 · 다리 반응 뒤엔 '다리가 무거워졌어' 를 하지 않는다 — 11-15 (검증 V3 M1): 그 줄은 이제 사실 꼴 ('{l}까지 여러 곳을 걷고 돌아왔어') 이라 '다리가' 는 어디서도 안 나와야 한다 */
   var legs = 0;
   for (sd = 1; sd <= 80; sd++) {
