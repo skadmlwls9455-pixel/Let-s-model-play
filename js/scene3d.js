@@ -2294,6 +2294,33 @@ var SCENE3D = (function () {
       if (changed) { octSpots(); rebuildDecals(); lampDirty = true; dither.still = 0; navWarm(); }
       return res;
     }
+    /* ── 12-14 철 · 축제 · 생일 연출 (js/festival.js · docs/FESTIVAL.md) ──
+       앱이 festivalSet({ key, parts }) 로 오늘의 소품을 넘긴다. parts 는 값만 든 목록 ([{ g: 'box'|'cyl', s, p, c, r }] — js/festival.js 가 한 곳).
+       한 메시로 합쳐 atticG 에 붙인다 (그리기 1). key 가 그대로면 아무것도 안 바꾼다 (20 초마다 불러도 일이 없다). key 가 '' 면 걷어 낸다.
+       장식이라 걷기를 막지 않고 충돌 · 고르기 · 가구 모드 목록과도 상관없다 (FURN 에 들어가지 않는다). 가구 모드 중엔 손대지 않는다. */
+    var festG = null, festKey = '', festN = 0;
+    function festParts(list) {
+      return list.map(function (q) {
+        var g = q.g === 'cyl' ? new T.CylinderGeometry(q.s[0], q.s[0], q.s[1], Math.max(3, q.s[2] | 0)) : box(q.s[0], q.s[1], q.s[2]);
+        var r = q.r || [0, 0, 0];
+        return { g: g, m: M(q.p[0], q.p[1], q.p[2], r[0], r[1], r[2]), c: q.c };
+      });
+    }
+    function festivalSet(view) {
+      var k = view && typeof view.key === 'string' && Array.isArray(view.parts) && view.parts.length ? view.key : '';
+      if (festG && festG.parent !== atticG) { festG = null; festKey = ''; }   /* 장면이 다시 지어졌으면 (다락 그룹을 갈아 끼우면) 이 메시는 남의 것이다 — 다시 짓는다 */
+      if (k === festKey && festG) return festN;
+      if (FM.on) return festN;   /* 가구를 옮기는 동안엔 그대로 (메시를 갈아 끼우지 않는다) */
+      if (festG) { atticG.remove(festG); festG.geometry.dispose(); festG = null; }
+      festKey = k; festN = 0;
+      if (!k) return 0;
+      festG = new T.Mesh(mergeParts(festParts(view.parts)), lambert);
+      festG.name = 'festival'; festG.castShadow = false; festG.receiveShadow = false;
+      atticG.add(festG); propCount++; festN = view.parts.length;
+      if (typeof dither === 'object' && dither) dither.still = 0;
+      return festN;
+    }
+    function festivalArt() { return { key: festKey, parts: festN }; }
     function layoutNow() { var out = {}; Object.keys(FURN).forEach(function (id) { var f = FURN[id]; out[id] = [+f.m.position.x.toFixed(3), +f.m.position.z.toFixed(3), f.rot, f.sc]; }); return out; }
     function sofaAx() { var a = FURN.sofa.rot * DEG; return [Math.cos(a), -Math.sin(a)]; }   /* 소파가 보는 쪽 (앉는 쪽) 단위 벡터 [x, z] */
     function stepSofaSpot() {   /* 소파 위 노란 점 자리 (CSS px, 장면 기준) — 바뀔 때만 on.sofaSpot({ x, y } | null) */
@@ -10134,7 +10161,7 @@ var SCENE3D = (function () {
          debugPlayerYaw(deg | null) 8방향 샷용 (null = 다시 카메라 쪽) · debugPlayerBlink(s) 깜빡임 강제 (tools/player-shots.js) */
       setPlayer: setPlayer, setPlayerDye: setPlayerDye, playerDye: function () { return plDyeOf('outfit', PL.look); }, setPlayerDyes: setPlayerDyes, playerDyes: function () { return JSON.parse(JSON.stringify(PL_DYES)); }, dyeable: plDyeable,   /* 11-18: 물건별 색 (옷 · 신발 · 머리 장식) · playerDye() = 지금 입은 옷의 색 */ playerPortrait: playerPortrait, playerShot: playerShot,
       setLayout: setLayout, layout: layoutNow, playerSit: playerSit, playerSitting: function () { return !!PL.sit; },
-      furnMode: furnMode, furnSelect: furnSelect, furnRotate: furnRotate, furnScale: furnScale, furnNudge: furnNudge, furnSave: furnSave, furnCancel: furnCancel, furnEditing: furnState, furnSelRect: furnSelRect, furnRectOf: furnRectOf, octSpot: function (k) { var a = ANCHORS[k]; return a ? [a[0], a[2]] : null; }, furnFoot: function (id) { var f = FURN[id]; return f ? { x: f.m.position.x, z: f.m.position.z, hw: f.hw, hd: f.hd, rot: f.rot, sc: f.sc, flat: !!f.flat } : null; }, furnCandle: function () { return { x: candleG.position.x, y: candleG.position.y, z: candleG.position.z, ry: candleG.rotation.y, sc: candleG.scale.x, lx: candleLight.position.x, ly: candleLight.position.y, lz: candleLight.position.z }; }, furnDragTest: function (id, x, z) { return FURN[id] ? furnOk(id, x, z) : false; }, furnLook: function () { return { oct: octG.visible, pl: plG.visible, yaw: yawDelta(), yawDrag: yawDrag, zoom: st.zoomF, sel: selG.visible, nope: selG.visible && selG.children[0].scale.y > SEL_T && selMat.color.getHexString() === C(PAL.white).getHexString() }; },   /* 11-15 가구 모드 시험용 */ furnItems: furnItems, seasonFurn: seasonFurn,   /* 12-11 계절 상자 가구 */   /* 11-10 인테리어 v0: 가구 자리 되살리기 · 지금 자리 · 소파에 앉기 */
+      furnMode: furnMode, furnSelect: furnSelect, furnRotate: furnRotate, furnScale: furnScale, furnNudge: furnNudge, furnSave: furnSave, furnCancel: furnCancel, furnEditing: furnState, furnSelRect: furnSelRect, furnRectOf: furnRectOf, octSpot: function (k) { var a = ANCHORS[k]; return a ? [a[0], a[2]] : null; }, furnFoot: function (id) { var f = FURN[id]; return f ? { x: f.m.position.x, z: f.m.position.z, hw: f.hw, hd: f.hd, rot: f.rot, sc: f.sc, flat: !!f.flat } : null; }, furnCandle: function () { return { x: candleG.position.x, y: candleG.position.y, z: candleG.position.z, ry: candleG.rotation.y, sc: candleG.scale.x, lx: candleLight.position.x, ly: candleLight.position.y, lz: candleLight.position.z }; }, furnDragTest: function (id, x, z) { return FURN[id] ? furnOk(id, x, z) : false; }, furnLook: function () { return { oct: octG.visible, pl: plG.visible, yaw: yawDelta(), yawDrag: yawDrag, zoom: st.zoomF, sel: selG.visible, nope: selG.visible && selG.children[0].scale.y > SEL_T && selMat.color.getHexString() === C(PAL.white).getHexString() }; },   /* 11-15 가구 모드 시험용 */ furnItems: furnItems, seasonFurn: seasonFurn, festivalSet: festivalSet, festivalArt: festivalArt,   /* 12-14 철 · 축제 · 생일 연출 */   /* 12-11 계절 상자 가구 */   /* 11-10 인테리어 v0: 가구 자리 되살리기 · 지금 자리 · 소파에 앉기 */
       /* 움직이기 (brief MOVE.md · docs/SCENE.md '내 캐릭터 · 움직이기'): setPlayerInput({ x, y } | null) 화면 축 벡터(오른쪽 +x · 위 +y · 길이 0..1) → 매 프레임 1.2 m/s · playerInputAllowed() 보이는 때 규칙 ·
          on.playerInput(allowed) 바뀔 때만 · on.playerStep() 걸음마다 · player().input / footprints · debugPlayerAt(x, z) 자리 옮김 (검사용) */
       setPlayerInput: setPlayerInput, playerInputAllowed: playerInputAllowed, playerInputPause: playerInputPause, playerLock: playerLock, playerLocked: playerLocked,
