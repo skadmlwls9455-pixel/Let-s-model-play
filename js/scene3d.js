@@ -1773,6 +1773,7 @@ var SCENE3D = (function () {
         return true;
       }
       for (var k in FURN) { o = FURN[k]; if (k === id || o.flat || !o.m.visible) continue; if (Math.abs(x - o.m.position.x) < f.hw + o.hw && Math.abs(z - o.m.position.z) < f.hd + o.hd) return false; }
+      if (festG && festBox && x + f.hw > festBox[0] && x - f.hw < festBox[1] && z + f.hd > festBox[2] && z - f.hd < festBox[3]) return false;   /* 생일 케이크 상 · 축제 바닥 소품 위엔 못 놓는다 */
       var b0 = bedSpot(); if (props.blanket.visible && boxHitsCircle(x, z, f.hw, f.hd, b0[0], b0[1], OCT_PAD)) return false;   /* 문어 잠자리 */
       if (octHere() && !(id === 'crate' && oct.anchor === 'crate') && boxHitsCircle(x, z, f.hw, f.hd, oct.pos.x, oct.pos.z, OCT_PAD + 0.08)) return false;   /* 문어 몸 + 틈 (상자 옆에 있으면 문어가 상자를 따라간다) */
       return true;
@@ -1788,7 +1789,11 @@ var SCENE3D = (function () {
     }
     /* [7-W] 다섯째 바퀴: 옮기지 못하는 바닥 것 (문어 길 · 문어 자리가 같이 쓴다) [x0, x1, z0, z1, 키, 넘지 못함] — 뒷벽에 기댄 두루마리 지도 · 먼 모서리 상자 더미 셋 · 창 아래 화분 · 위층 계단 (옆판 발까지) */
     var NAV_STATIC = [[1.235, 1.385, -2.395, -1.935, 1.05, false], [-2.5, -2.02, -2.5, -1.54, 0.93, false], [-2.45, -1.9, 1.23, 1.62, 0.94, false], [STAIR.x0, STAIR.x1 + 0.13, STAIR.z0, STAIR.z1, 0, true]];
-    function staticBoxes(pad) { return NAV_STATIC.map(function (b) { return [b[0] - pad, b[1] + pad, b[2] - pad, b[3] + pad]; }); }
+    function staticBoxes(pad) {
+      var out = NAV_STATIC.map(function (b) { return [b[0] - pad, b[1] + pad, b[2] - pad, b[3] + pad]; });
+      if (festG && festBox) out.push([festBox[0] - pad, festBox[1] + pad, festBox[2] - pad, festBox[3] + pad]);
+      return out;
+    }
     function navWarm() {   /* [7-W] 가구가 바뀌면 한가할 때 칸 지도를 미리 짓는다 (첫 걸음이 짓는 값을 치르지 않게 — 느린 폰에서 30 ~ 70 ms) */
       if (NAV.warm) return; var f = function () { NAV.warm = 0; try { navNow(); } catch (e) { /* 다음 걸음이 다시 짓는다 */ } };
       NAV.warm = typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 300);
@@ -2019,6 +2024,7 @@ var SCENE3D = (function () {
       } else if (octG.parent === atticG && PLACE.cur === 'attic') {
         furnSolid().forEach(function (id) { var f = FURN[id]; if (!f.m.visible) return; var x = f.m.position.x, z = f.m.position.z; add(x - f.hw, x + f.hw, z - f.hd, z + f.hd, (id === 'sofa' ? 0.82 : f.h) * f.sc); });   /* 키: 소파 등받이 쿠션 0.82 · 상자 더미는 양초 불꽃까지 1.2 */
         NAV_STATIC.forEach(function (b) { add(b[0], b[1], b[2], b[3], b[4], b[5]); });   /* 옮기지 못하는 바닥 것 · 계단 (문어 자리와 같은 목록) */
+        if (festG && festBox) add(festBox[0], festBox[1], festBox[2], festBox[3], festBox[4] || 0.9, true);   /* 생일 케이크 상 · 축제 바닥 소품 (위로 뛰지 않고 돌아간다) */
         lim = [-R + 0.35, RF - 0.35, -R + 0.35, RF - 0.35]; key = 'attic';
       } else return null;
       key += '|' + lim.map(function (v) { return v.toFixed(3); }).join(',') + '|' + rects.map(function (r) { return r.b.map(function (v) { return v.toFixed(3); }).join(',') + ':' + r.h.toFixed(2) + (r.hard ? 'H' : ''); }).join(';');
@@ -2342,7 +2348,23 @@ var SCENE3D = (function () {
        앱이 festivalSet({ key, parts }) 로 오늘의 소품을 넘긴다. parts 는 값만 든 목록 ([{ g: 'box'|'cyl', s, p, c, r }] — js/festival.js 가 한 곳).
        한 메시로 합쳐 atticG 에 붙인다 (그리기 1). key 가 그대로면 아무것도 안 바꾼다 (20 초마다 불러도 일이 없다). key 가 '' 면 걷어 낸다.
        장식이라 걷기를 막지 않고 충돌 · 고르기 · 가구 모드 목록과도 상관없다 (FURN 에 들어가지 않는다). 가구 모드 중엔 손대지 않는다. */
-    var festG = null, festKey = '', festN = 0;
+    var festG = null, festKey = '', festN = 0, festBox = null;
+    function festFloorBox(list) {
+      var x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, y1 = 0, any = false;
+      (list || []).forEach(function (q) {
+        if (!q || !q.p || !q.s || q.p[1] >= 1.2) return;   /* 천장 깃발·현수막(y≈2.1)은 빼고 바닥 소품(생일 케이크 상·선물 상자·축제 바닥)만 충돌 상자로 잡는다 */
+        var hx = q.g === 'cyl' ? q.s[0] : q.s[0] / 2;
+        var hz = q.g === 'cyl' ? q.s[0] : q.s[2] / 2;
+        var hy = q.s[1] / 2;
+        if (q.p[0] - hx < x0) x0 = q.p[0] - hx;
+        if (q.p[0] + hx > x1) x1 = q.p[0] + hx;
+        if (q.p[2] - hz < z0) z0 = q.p[2] - hz;
+        if (q.p[2] + hz > z1) z1 = q.p[2] + hz;
+        if (q.p[1] + hy > y1) y1 = q.p[1] + hy;
+        any = true;
+      });
+      return any ? [x0, x1, z0, z1, Math.max(0.5, y1)] : null;
+    }
     function festParts(list) {
       return list.map(function (q) {
         var g = q.g === 'cyl' ? new T.CylinderGeometry(q.s[0], q.s[0], q.s[1], Math.max(3, q.s[2] | 0)) : box(q.s[0], q.s[1], q.s[2]);
@@ -2352,19 +2374,33 @@ var SCENE3D = (function () {
     }
     function festivalSet(view) {
       var k = view && typeof view.key === 'string' && Array.isArray(view.parts) && view.parts.length ? view.key : '';
-      if (festG && festG.parent !== atticG) { festG = null; festKey = ''; }   /* 장면이 다시 지어졌으면 (다락 그룹을 갈아 끼우면) 이 메시는 남의 것이다 — 다시 짓는다 */
+      if (festG && festG.parent !== atticG) { festG = null; festKey = ''; festBox = null; }   /* 장면이 다시 지어졌으면 (다락 그룹을 갈아 끼우면) 이 메시는 남의 것이다 — 다시 짓는다 */
       if (k === festKey && festG) return festN;
       if (FM.on) return festN;   /* 가구를 옮기는 동안엔 그대로 (메시를 갈아 끼우지 않는다) */
       if (festG) { atticG.remove(festG); festG.geometry.dispose(); festG = null; }
-      festKey = k; festN = 0;
-      if (!k) return 0;
+      festKey = k; festN = 0; festBox = null;
+      if (!k) { if (typeof octSpots === 'function') octSpots(); return 0; }
       festG = new T.Mesh(mergeParts(festParts(view.parts)), lambert);
       festG.name = 'festival'; festG.castShadow = false; festG.receiveShadow = false;
       atticG.add(festG); propCount++; festN = view.parts.length;
+      festBox = festFloorBox(view.parts);
+      if (festBox) {
+        if (typeof NAV === 'object' && NAV) NAV.key = '';
+        if (typeof octSpots === 'function') octSpots();
+        if (typeof PL === 'object' && PL && PL.place === 'attic' && !PL.sit && !PL.hop) {
+          var b = [festBox[0] - PL_RAD, festBox[1] + PL_RAD, festBox[2] - PL_RAD, festBox[3] + PL_RAD];
+          if (PL.pos.x > b[0] && PL.pos.x < b[1] && PL.pos.z > b[2] && PL.pos.z < b[3]) {
+            var cand = [[b[0] - 0.04, PL.pos.z], [b[1] + 0.04, PL.pos.z], [PL.pos.x, b[2] - 0.04], [PL.pos.x, b[3] + 0.04]];
+            var best = null, bd = Infinity;
+            cand.forEach(function (c) { var d = Math.hypot(c[0] - PL.pos.x, c[1] - PL.pos.z); if (d < bd) { bd = d; best = c; } });
+            if (best) { PL.pos.x = best[0]; PL.pos.z = best[1]; if (typeof plSnap === 'function') plSnap(); }
+          }
+        }
+      }
       if (typeof dither === 'object' && dither) dither.still = 0;
       return festN;
     }
-    function festivalArt() { return { key: festKey, parts: festN }; }
+    function festivalArt() { return { key: festKey, parts: festN, box: festBox ? festBox.slice(0, 4) : null }; }
     function layoutNow() { var out = {}; Object.keys(FURN).forEach(function (id) { var f = FURN[id]; out[id] = [+f.m.position.x.toFixed(3), +f.m.position.z.toFixed(3), f.rot, f.sc]; }); return out; }
     function sofaAx() { var a = FURN.sofa.rot * DEG; return [Math.cos(a), -Math.sin(a)]; }   /* 소파가 보는 쪽 (앉는 쪽) 단위 벡터 [x, z] */
     function stepSofaSpot() {   /* 소파 위 노란 점 자리 (CSS px, 장면 기준) — 바뀔 때만 on.sofaSpot({ x, y } | null) */
@@ -3554,6 +3590,7 @@ var SCENE3D = (function () {
         if (props.moss.visible) bx(props.moss.position.x, props.moss.position.z, 0.22, 0.22);     /* 창가 화분 */
         if (props.curtain.visible) { bx(props.curtain.position.x, WIN.z0 - 0.3, 0.04, 0.25); bx(props.curtain.position.x, WIN.z1 + 0.3, 0.04, 0.25); }   /* 커튼 천 두 폭 */
         bx((STAIR.x0 + STAIR.x1) / 2, (STAIR.z0 + STAIR.z1) / 2, (STAIR.x1 - STAIR.x0) / 2, (STAIR.z1 - STAIR.z0) / 2);   /* 위층 계단 (발치에서 −x 로 밀면 올라간다) */   /* 미용실 병 선반 (뒷벽) */
+        if (festG && festBox) out.push([festBox[0] - r, festBox[1] + r, festBox[2] - r, festBox[3] + r]);   /* 생일 케이크 상 · 축제 바닥 소품 충돌 */
       } else if (PL.place === 'play' && PROOM) {
         var mb = PROOM.machineBox, cb = PROOM.counterBox;
         out.push([mb.min.x - r, mb.max.x + r, mb.min.z - r, mb.max.z + r], [cb.min.x - r, cb.max.x + r, cb.min.z - r, cb.max.z + r]); var lb = PROOM.legBox; out.push([lb.min.x - r, lb.max.x + r, lb.min.z - r, lb.max.z + r]);   /* ㄱ자 다리 */

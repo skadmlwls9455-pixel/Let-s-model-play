@@ -3647,7 +3647,7 @@ var APP = (function () {
       frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '화면 스타일' }), stSel]));
     }
     var pf = h('input', { type: 'checkbox', id: 'set-pixel' }); pf.checked = pixelFont();
-    pf.addEventListener('change', function () { S.settings.pixelFont = pf.checked; save(); applyFont(); });
+    pf.addEventListener('change', function () { S.settings.pixelFont = pf.checked; S.settings._pfSet = true; save(); applyFont(); });
     frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '픽셀 글꼴' }), pf]));
     var cb = h('input', { type: 'checkbox', id: 'set-thumbs' }); cb.checked = S.settings.thumbs !== false;
     cb.addEventListener('change', function () { S.settings.thumbs = cb.checked; save(); renderWall(); renderAlbum(); });
@@ -4027,16 +4027,15 @@ var APP = (function () {
   }
   function pixelFont() {
     var st = lookStyle();
-    if (S && S.settings && typeof S.settings.pixelFont === 'boolean') {
-      if (st === 'toy' && S.settings.style == null && S.settings.pixelFont === true) return false;
-      return S.settings.pixelFont;
-    }
-    return st === 'pixel';
+    if (S && S.settings && S.settings._pfSet && typeof S.settings.pixelFont === 'boolean') return S.settings.pixelFont;
+    if (st === 'pixel') return !(S && S.settings && S.settings.style === 'pixel' && S.settings.pixelFont === false);
+    return false;
   }
   function applyFont() {
     var root = document.documentElement, st = lookStyle();
     root.setAttribute('data-style', st);
     root.setAttribute('data-font', pixelFont() ? 'pixel' : 'system');
+    if (st !== 'pixel' && window.UI3D && typeof UI3D.hydrateIcons === 'function') UI3D.hydrateIcons();
   }
   function applyMotion() { document.documentElement.setAttribute('data-motion', S.settings.motion || 'auto'); if (scene) scene.setReducedMotion(reduced()); cookMotionSend(); }
   function hexHue(hex) {
@@ -4286,7 +4285,7 @@ var APP = (function () {
   }
   function setLookStyle(val) {
     var ns = val === 'pixel' ? 'pixel' : 'toy';
-    if (S && S.settings) { S.settings.style = ns; S.settings.pixelFont = (ns === 'pixel'); save(); }
+    if (S && S.settings) { S.settings.style = ns; S.settings.pixelFont = (ns === 'pixel'); S.settings._pfSet = false; save(); }
     applyFont();
     if (scene && typeof scene.setLook === 'function') scene.setLook({ style: ns });
     if (ns === 'pixel') closeKnapsack();
@@ -5941,33 +5940,39 @@ var APP = (function () {
         qb.hidden = !qb.textContent;
       } else qb.hidden = true;
     }
-    var ctxBtn = $('knap-ctx-btn'), ctxLbl = $('knap-ctx-lbl');
+    var ctxBtn = $('knap-ctx-btn'), ctxLbl = $('knap-ctx-lbl'), ctxImg = $('knap-ctx-img');
+    var ctxAct = 'ride';
     if (ctxBtn && ctxLbl) {
       var v = sceneView(), inR = insideNow(), outOk = (v === 'yard' && !inR);
-      var rSvg = ctxBtn.querySelector('.knap-ctx-ride'), fSvg = ctxBtn.querySelector('.knap-ctx-furn');
       if (outOk) {
         var riding = !!(scene && typeof scene.ride === 'function' && scene.ride());
+        ctxAct = 'ride';
         ctxBtn.setAttribute('data-knap', 'ride');
         ctxLbl.textContent = riding ? '보드 내리기' : '바다거북 보드';
-        if (rSvg) rSvg.hidden = false; if (fSvg) fSvg.hidden = true;
+        if (ctxImg) ctxImg.setAttribute('data-ui3d', 'board');
       } else if (v === 'attic') {
+        ctxAct = 'furn';
         ctxBtn.setAttribute('data-knap', 'furn');
         ctxLbl.textContent = '방 꾸미기';
-        if (rSvg) rSvg.hidden = true; if (fSvg) fSvg.hidden = false;
+        if (ctxImg) ctxImg.setAttribute('data-ui3d', 'mallet');
       } else {
+        ctxAct = 'look';
         ctxBtn.setAttribute('data-knap', 'look');
         ctxLbl.textContent = '내 모습';
-        if (rSvg) rSvg.hidden = true; if (fSvg) fSvg.hidden = false;
+        if (ctxImg) ctxImg.setAttribute('data-ui3d', 'mirror');
       }
+      if (ctxImg && window.UI3D && typeof UI3D.hydrateIcons === 'function') UI3D.hydrateIcons(ctxBtn);
     }
     if (b && lookStyle() !== 'pixel') {
       b.classList.toggle('has-gift', !!(gift || bc > 0 || tDot || aDot || fDot));
     }
+    return ctxAct;
   }
   var knapPaused = false, knapRaf = 0;
   function closeKnapsack(retFocus) {
     var pop = $('knapsack-pop');
     if (knapRaf) { cancelAnimationFrame(knapRaf); knapRaf = 0; }
+    if (window.UI3D && typeof UI3D.closeStage === 'function') UI3D.closeStage();
     if (!pop || pop.hidden) return;
     pop.classList.remove('open');
     document.documentElement.classList.remove('knap-on');
@@ -5979,13 +5984,19 @@ var APP = (function () {
     var pop = $('knapsack-pop');
     if (!pop) { openBagDirect(); return; }
     knapBind();
-    syncKnapsack();
+    var ctxAct = syncKnapsack() || 'ride';
     if (!knapPaused && scene && typeof scene.pause === 'function') { scene.pause(); knapPaused = true; }
     pop.hidden = false;
     document.documentElement.classList.add('knap-on');
     void pop.offsetWidth;
     pop.classList.add('open');
-    if (!reduced()) {
+    var ok3d = false;
+    if (window.UI3D && typeof UI3D.openStage === 'function') {
+      ok3d = !!UI3D.openStage($('knap-3d'), { ctx: ctxAct, reduced: reduced() });
+      if (!ok3d && typeof UI3D.hydrateIcons === 'function') UI3D.hydrateIcons(pop);
+    }
+    pop.classList.toggle('has-3d', ok3d);
+    if (!ok3d && !reduced()) {
       if (knapRaf) cancelAnimationFrame(knapRaf);
       var t0 = 0;
       var tick = function (ts) {
@@ -6016,12 +6027,29 @@ var APP = (function () {
       else if (act === 'look') openLook();
       else if (act === 'quest') openQuestSheet($('btn-bag'));
     });
+    var items = pop.querySelectorAll('.knap-item');
+    for (var i = 0; i < items.length; i++) {
+      (function (el) {
+        var idx = parseInt(el.getAttribute('data-knap-idx'), 10);
+        if (isNaN(idx)) return;
+        var enter = function () { if (window.UI3D && typeof UI3D.setHover === 'function') UI3D.setHover(idx); };
+        var leave = function () { if (window.UI3D && typeof UI3D.setHover === 'function') UI3D.setHover(-1); };
+        el.addEventListener('pointerenter', enter);
+        el.addEventListener('pointerleave', leave);
+        el.addEventListener('focus', enter);
+        el.addEventListener('blur', leave);
+      })(items[i]);
+    }
+    window.addEventListener('resize', function () {
+      if (pop && !pop.hidden && window.UI3D && typeof UI3D.resizeStage === 'function') UI3D.resizeStage();
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && pop && !pop.hidden) { e.preventDefault(); closeKnapsack(true); }
     });
   }
   function bagInit() {
     userState(); renderBagChip(); applyDye(); applyGarden(); knapBind(); syncKnapsack();
+    if (lookStyle() !== 'pixel' && window.UI3D && typeof UI3D.hydrateIcons === 'function') UI3D.hydrateIcons();
     var b = $('btn-bag'), sh = $('bag-sheet'); if (!b || !sh) return;
     if (window.ResizeObserver) new ResizeObserver(snapBagN).observe(b); window.addEventListener('resize', snapBagN);   /* 꼬리표 폭 (늦게 온 글꼴 · 자릿수 · 글자 크기) 이나 화면 폭이 바뀌면 다시 */
     b.addEventListener('click', function () {

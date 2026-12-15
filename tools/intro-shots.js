@@ -30,6 +30,28 @@
 'use strict';
 var fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
+(function () {
+  var origLaunch = chromium.launch.bind(chromium);
+  chromium.launch = async function () {
+    var br = await origLaunch.apply(chromium, arguments);
+    var origCtx = br.newContext.bind(br);
+    br.newContext = async function () {
+      var ctx = await origCtx.apply(br, arguments);
+      var origNewPage = ctx.newPage.bind(ctx);
+      ctx.newPage = async function () {
+        var pg = await origNewPage.apply(ctx, arguments);
+        var origGoto = pg.goto.bind(pg);
+        pg.goto = function (u, o) {
+          if (typeof u === 'string' && /index\.html(?:\?|$)/.test(u) && !/[?&]style=/.test(u)) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'style=pixel';
+          return origGoto(u, o);
+        };
+        return pg;
+      };
+      return ctx;
+    };
+    return br;
+  };
+})();
 var ROOT = path.resolve(__dirname, '..'), OUT = path.join(ROOT, 'tests/evidence/intro');
 var INDEX = 'file://' + path.join(ROOT, 'index.html');
 var HOUR = process.argv[2] != null ? +process.argv[2] : 22, WEATHER = process.argv[3] || 'rain';

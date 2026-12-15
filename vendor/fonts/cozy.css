@@ -1,0 +1,50 @@
+/* 뽈뽈 문어 — 부드러운 동화(toy) 수공예 한글 글꼴 (자체 호스팅 · 외부 CDN 의존 없음)
+ *  - CozyDisplay: 배민 주아체 (BM Jua, Woowa Brothers, SIL OFL 1.1 · JUA-LICENSE.txt)
+ *    따뜻한 목각 간판·동화 표지 느낌의 손글씨 디스플레이 글꼴 (제목 · HUD 라벨 · 단추 · 명패)
+ *  - CozyStory: 고운바탕 (Gowun Batang, Yanghee Ryu, SIL OFL 1.1 · GOWUN-LICENSE.txt)
+ *    편안하고 감성적인 동화책 바탕 세리프 (대화 · 산책 일지 · 시트 본문)
+ */
+
+@font-face {
+  font-family: 'CozyDisplay';
+  src: url('Jua-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CozyDisplay';
+  src: url('Jua-Regular.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CozyDisplay';
+  src: url('Jua-Regular.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'CozyStory';
+  src: url('GowunBatang-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CozyStory';
+  src: url('GowunBatang-Bold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'CozyStory';
+  src: url('GowunBatang-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
