@@ -7989,15 +7989,21 @@ var APP = (function () {
      예전엔 #stick 만 비켰다: 대사창이 그 둘레를 덮어도 겹친 것으로 안 셌고, 공연장에서 심사 문어가 말할 때 대사창이 스틱 칸 위에 앉아 걷기 끌기가 말 넘기기로 먹혔다 (11-23 점검 ③).
      구역이 숨었으면 (걷기 막힘) 그림으로, 둘 다 없으면 null */
   function stickArea() {
-    var z = $('stick-zone'), e = z && !z.hidden && z.offsetWidth ? z : $('stick');
+    var st = $('stick');
+    if (!st || st.hidden || !st.offsetWidth || st.closest('[hidden]') || getComputedStyle(st).display === 'none') return null;
+    var z = $('stick-zone'), e = z && !z.hidden && z.offsetWidth ? z : st;
     if (!e || e.hidden || !e.offsetWidth || e.closest('[hidden]')) return null;
     var r = e.getBoundingClientRect(); return r && r.height ? r : null;
+  }
+  function isCozyUi() {
+    return lookStyle() !== 'pixel' && document.documentElement.getAttribute('data-font') !== 'pixel';
   }
   function npcPlace(box) {   /* 장면 아래 가장자리 안쪽 8px · 모달 안이면 그 창 바로 위 (자리가 없으면 화면 위쪽). 기기 px 에 맞춘다 */
     var dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight, sc = $('scene'), r = sc ? sc.getBoundingClientRect() : { left: 0, right: vw, bottom: vh };
     var inDlg = box.parentNode !== document.body, w, left, top, hh;
     if (inDlg) { r = { left: 0, right: vw, bottom: vh }; box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); }   /* 12-02 (점검 N7): 열린 창 안으로 옮긴 줄은 대사창 꼴로 (말풍선 꼴이 남아 꼬리 · 초상 없음이던 것) */
-    w = Math.min(420, Math.max(200, Math.min(vw, r.right) - Math.max(0, r.left) - 16));
+    var maxW = isCozyUi() ? 472 : 420;
+    w = Math.min(maxW, Math.max(200, Math.min(vw, r.right) - Math.max(0, r.left) - 16));
     box.style.width = w + 'px'; hh = box.offsetHeight;
     left = (Math.max(0, r.left) + Math.min(vw, r.right) - w) / 2;
     /* 11-22 (점검): 위로 올라갈 때도 상태 줄 아래 (이름표 자리 30px 더) 에서 멈춘다 */
@@ -8072,7 +8078,7 @@ var APP = (function () {
         var bl = Math.min.apply(null, near.map(function (c) { return c.left; })), br = Math.max.apply(null, near.map(function (c) { return c.right; }));
         var sides = [[L0, bl - 8], [br + 8, R0]].filter(function (q) { return q[1] - q[0] >= 180; }).sort(function (a, b2) { return (b2[1] - b2[0]) - (a[1] - a[0]); }), placed = false;
         sides.some(function (q) {
-          w = Math.min(420, q[1] - q[0]); box.style.width = w + 'px'; hh = box.offsetHeight; left = q[0] + (q[1] - q[0] - w) / 2;
+          w = Math.min(maxW, q[1] - q[0]); box.style.width = w + 'px'; hh = box.offsetHeight; left = q[0] + (q[1] - q[0] - w) / 2;
           var clear = function (y) { return !blk.some(function (c) { return c.right > left && c.left < left + w && c.bottom > y - 28 && c.top < y + hh; }); };
           for (var y2 = Math.max(floor, Math.min(vh, r.bottom) - hh - 12); y2 >= floor; y2 -= 8) if (clear(y2)) { top = y2; placed = true; return true; }
           return false;
@@ -8088,6 +8094,8 @@ var APP = (function () {
      창 (시트) 이 열려 있으면 늘 대사창. 말풍선은 문어를 따라간다 (npcFollow — 걷기 · 화면 밀기) */
   function npcBubble(box, floor, dpr) {
     var run = npcNow; if (!run || box.parentNode !== document.body) { box.classList.remove('bubble'); return false; }
+    /* 동화 UI 에선 3D 초상 · 호감도 · 선물 칩이 함께 보이는 하단 스토리북 대화창을 쓴다 (레트로 도트는 기존 말풍선 그대로) */
+    if (isCozyUi()) { box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); return false; }
     var me = npcWhere(run.ln.id), vw = window.innerWidth, vh = window.innerHeight;
     var no = function () { box.classList.remove('bubble'); box.style.removeProperty('--tail-x'); return false; };
     if (!me) return no();
@@ -8138,21 +8146,120 @@ var APP = (function () {
       if (npcMarkMemo[w.id] !== want) npcMarkSet(w.id, want);
     });
   }
+  function npcSchedule(run, text) {
+    clearTimeout(npcTimer);
+    if (!run || run.giftOpen) return;
+    var th = window.__ppolTest; if (th && typeof th === 'object' && th.npcHold) return;   /* 11-22 테스트 훅: 읽을 시간이 지나도 저절로 넘기지 않는다 */
+    var baseMin = run.ln && run.ln.key === 'friend.event' ? 4600 : 3500;
+    npcTimer = setTimeout(function () { if (npcNow === run && !run.giftOpen) npcNext(); }, Math.min(8500, Math.max(baseMin, (1500 + 65 * Array.from(text || '').length) * 1.5)) * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--speed')) || 1));
+  }
+  function npcRenderActs(run) {
+    var box = $('npc-box'), acts = $('npc-acts'), tray = $('npc-gift-tray');
+    if (!box || !acts || !tray) return;
+    acts.textContent = ''; tray.textContent = '';
+    var id = run && run.ln ? run.ln.id : '';
+    var allow = isCozyUi() && FS && !trial && S.octopus && S.octopus.name
+      && FS.IDS.indexOf(id) >= 0 && box.parentNode === document.body
+      && run.ln.key !== 'friend.event' && !/^contest\./.test(run.ln.key || '');
+    if (!allow) { acts.hidden = true; tray.hidden = true; return; }
+    var stop = function (e) { e.stopPropagation(); };
+    var dk = frDay(), b = FS.book(S), rec = (b && b.n && b.n[id]) || {};
+    var ft = null; try { ft = FS.favTalk(S, id, dk, frCan()); } catch (e) { ft = null; }
+    if (ft && ft.kind === 'pay') {
+      var payBtn = h('button', { type: 'button', class: 'npc-act-btn pay pressable', text: '답례 받기 · 조개 ' + ft.shells });
+      payBtn.addEventListener('pointerdown', stop);
+      payBtn.addEventListener('click', function (e) { e.stopPropagation(); run.giftOpen = false; frClaim(); });
+      acts.appendChild(payBtn);
+    }
+    var glist = FS.giftList(S, id, frInv());
+    if (rec.gift === dk) {
+      acts.appendChild(h('span', { class: 'npc-act-done', text: '오늘 선물함' }));
+      run.giftOpen = false;
+    } else if (glist.length) {
+      var gBtn = h('button', { type: 'button', class: 'npc-act-btn gift pressable' + (run.giftOpen ? ' on' : ''), 'aria-expanded': run.giftOpen ? 'true' : 'false', text: run.giftOpen ? '선물 닫기' : '선물 건네기' });
+      gBtn.addEventListener('pointerdown', stop);
+      gBtn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        run.giftOpen = !run.giftOpen;
+        npcRenderActs(run);
+        npcPlace(box);
+        if (run.giftOpen) clearTimeout(npcTimer);
+        else npcSchedule(run, run.ln.bubbles[run.i]);
+      });
+      acts.appendChild(gBtn);
+    }
+    var bookBtn = h('button', { type: 'button', class: 'npc-act-btn sub pressable', text: '수첩' });
+    bookBtn.addEventListener('pointerdown', stop);
+    bookBtn.addEventListener('click', function (e) { e.stopPropagation(); npcEnd(false); openFriend(id); });
+    acts.appendChild(bookBtn);
+    acts.hidden = !acts.childNodes.length;
+
+    if (run.giftOpen && glist.length) {
+      glist.forEach(function (it) {
+        var lbl = it.label + (it.knownLike ? ' · 아낌' : (it.fish ? ' · 관찰' : ''));
+        var chip = h('button', { type: 'button', class: 'npc-gift-chip pressable' + (it.knownLike ? ' fav' : (it.fish ? ' fish' : '')), text: lbl });
+        chip.addEventListener('pointerdown', stop);
+        chip.addEventListener('click', function (e) {
+          e.stopPropagation();
+          run.giftOpen = false;
+          frGive(id, it.kind, it);
+        });
+        tray.appendChild(chip);
+      });
+      tray.hidden = false;
+    } else {
+      tray.hidden = true;
+    }
+  }
   function npcShow() {
     var box = $('npc-box'), run = npcNow; if (!box || !run) return;
-    var host = openDialog() || document.body, text = run.ln.bubbles[run.i];
+    var host = openDialog() || document.body, text = run.ln.bubbles[run.i], id = run.ln.id;
     if (box.parentNode !== host) host.appendChild(box);
     box.hidden = false;
     if (host !== document.body && typeof box.showPopover === 'function') { try { box.setAttribute('popover', 'manual'); if (!box.matches(':popover-open')) box.showPopover(); } catch (e) { /* popover 없음: 창 안이라 그대로 보인다 */ } }
-    npcFace($('npc-face'), NPCR.who(run.ln.id));
+    npcFace($('npc-face'), NPCR.who(id));
+    var stIdx = 0;
+    if (FS && S && S.user && FS.IDS.indexOf(id) >= 0) {
+      try { var fb = FS.book(S); stIdx = FS.stageInfo((fb && fb.n && fb.n[id] && fb.n[id].p) || 0).idx; } catch (e) { stIdx = 0; }
+    }
+    var expr = (Array.isArray(run.ln.exprs) && run.ln.exprs[run.i])
+      || run.ln.expr
+      || (FS && typeof FS.exprFor === 'function' ? FS.exprFor(id, run.ln.key, { like: run.ln.like, fish: run.ln.fish, stage: stIdx, seed: run.ln.n || 0 }) : 'base');
+    var f3 = $('npc-face-3d');
+    if (f3 && window.UI3D && typeof window.UI3D.portraitUrl === 'function') {
+      var src = window.UI3D.portraitUrl(id, expr);
+      var prevExpr = f3.getAttribute('data-expr'), prevNpc = f3.getAttribute('data-npc-id');
+      if (src && f3.getAttribute('src') !== src) f3.setAttribute('src', src);
+      f3.setAttribute('data-expr', expr);
+      f3.setAttribute('data-npc-id', id);
+      if (prevNpc === id && prevExpr && prevExpr !== expr) {
+        f3.classList.remove('pop');
+        void f3.offsetWidth;
+        f3.classList.add('pop');
+      }
+    }
+    box.setAttribute('data-expr', expr);
+    var meta = $('npc-meta'), hearts = $('npc-hearts'), stageEl = $('npc-stage'), evEl = $('npc-ev-title');
+    if (meta && hearts && stageEl && evEl) {
+      if (isCozyUi() && FS && FS.IDS.indexOf(id) >= 0) {
+        hearts.textContent = '';
+        for (var hi = 0; hi < FS.STAGES.length; hi++) hearts.appendChild(h('i', { class: hi <= stIdx ? 'on' : '' }));
+        stageEl.textContent = (FS.STAGES[stIdx] && FS.STAGES[stIdx].name) || '';
+        if (run.ln.evTitle) { evEl.textContent = '추억 · ' + run.ln.evTitle; evEl.hidden = false; }
+        else { evEl.textContent = ''; evEl.hidden = true; }
+        meta.hidden = false;
+      } else {
+        meta.hidden = true; evEl.hidden = true;
+      }
+    }
     $('npc-tag').textContent = run.ln.tag; $('npc-text').textContent = text;
     $('npc-next').setAttribute('aria-label', run.i < run.ln.bubbles.length - 1 ? '다음 말' : '말 닫기');
-    box.setAttribute('data-npc', run.ln.id); box.setAttribute('data-more', run.i < run.ln.bubbles.length - 1 ? '1' : '0');
+    box.setAttribute('data-npc', id); box.setAttribute('data-more', run.i < run.ln.bubbles.length - 1 ? '1' : '0');
+    box.classList.toggle('is-event', run.ln.key === 'friend.event');
+    npcRenderActs(run);
     npcPlace(box); npcFollow(run);
     if (host !== document.body) [200, 420].forEach(function (ms) { setTimeout(function () { if (npcNow === run && box.parentNode === host) npcPlace(box); }, ms); });   /* 11-24: 시트가 다 올라온 뒤 다시 잰다 (올라오는 동안 재면 8~24px 낮게 놓였다) */
-    clearTimeout(npcTimer);
-    var th = window.__ppolTest; if (th && typeof th === 'object' && th.npcHold) return;   /* 11-22 테스트 훅: 읽을 시간이 지나도 저절로 넘기지 않는다 (느린 기계에서 시험이 확인하는 사이 닫히지 않게) */
-    npcTimer = setTimeout(function () { if (npcNow === run) npcNext(); }, Math.min(8000, Math.max(3500, (1500 + 65 * Array.from(text).length) * 1.5)) * (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--speed')) || 1));
+    npcSchedule(run, text);
   }
   function npcNext() { if (!npcNow) return; if (npcNow.i < npcNow.ln.bubbles.length - 1) { npcNow.i++; npcShow(); } else npcEnd(true); }
   function npcEnd(done) {
@@ -8161,15 +8268,33 @@ var APP = (function () {
     if (box) {
       var had = box.contains(document.activeElement);
       try { if (box.matches(':popover-open')) box.hidePopover(); } catch (e) { /* popover 없음 */ }
-      box.removeAttribute('popover'); box.hidden = true; box.classList.remove('bubble'); $('npc-tag').textContent = ''; $('npc-text').textContent = ''; cancelAnimationFrame(npcFollowRaf);
+      box.removeAttribute('popover'); box.hidden = true; box.classList.remove('bubble', 'is-event');
+      $('npc-tag').textContent = ''; $('npc-text').textContent = '';
+      var acts = $('npc-acts'), tray = $('npc-gift-tray'), meta = $('npc-meta'), evEl = $('npc-ev-title');
+      if (acts) { acts.textContent = ''; acts.hidden = true; }
+      if (tray) { tray.textContent = ''; tray.hidden = true; }
+      if (meta) meta.hidden = true;
+      if (evEl) { evEl.textContent = ''; evEl.hidden = true; }
+      cancelAnimationFrame(npcFollowRaf);
       if (box.parentNode !== document.body) document.body.appendChild(box);
       if (had && run.opener && run.opener.focus && document.contains(run.opener)) { try { run.opener.focus({ preventScroll: true }); } catch (e) { run.opener.focus(); } }
     }
     npcSyncMarks(run.ln.id);
     npcMarkSet(run.ln.id, false);
     run.res(!!done);
-    /* 12-12: 칸이 올라 이어 말할 줄이 있으면 다 읽은 뒤에 한 마디 더 (그 사이 다른 말이 왔으면 그쪽이 이긴다 — npcRun 이 접는다) */
-    if (done && run.up && run.up.length) { var up = run.up; setTimeout(function () { friendSpeak(run.ln.id, 'friend.seed', up); }, 300); }
+    /* 12-12 · Phase 2: 칸이 올라 이어 말할 줄이나 호감도 추억 장면이 있으면 다 읽은 뒤에 이어 띄운다 */
+    if (done && run.up) {
+      var up = run.up, upId = run.ln.id;
+      if (Array.isArray(up) && up.length) {
+        setTimeout(function () { friendSpeak(upId, 'friend.seed', up, null, { expr: 'shy' }); }, 280);
+      } else if (up && up.event && Array.isArray(up.event.bubbles) && up.event.bubbles.length) {
+        var ev = up.event;
+        setTimeout(function () {
+          if (FS) toast(FS.nameOf(upId) + ' · 추억 장면: ' + ev.title);
+          friendSpeak(upId, 'friend.event', ev.bubbles, null, { exprs: ev.exprs, evTitle: ev.title });
+        }, 280);
+      }
+    }
   }
   /* 계약 C7: APP.npcSay(id, key, vars) → Promise<boolean> (줄을 끝까지 봤으면 true · 접혔거나 보일 수 없으면 false). 갈래는 차례로 돈다 (같은 줄이 연달아 안 나오게 — 난수 없음) */
   var npcGateSt = { visit: {}, day: '', daySaid: {} };   /* 12-01 P0-6: 직원 말 줄이기 (NPC.gate) — 방에 들고 나면 visit 을 비운다 */
@@ -8183,17 +8308,17 @@ var APP = (function () {
     if (npcGateSt.day + '|' + Object.keys(npcGateSt.daySaid || {}).join(',') !== before) { sv.daySaid = { day: npcGateSt.day, said: Object.assign({}, npcGateSt.daySaid) }; save(); }
     return true;
   }
-  /* 문어 한 줄을 띄운다 (12-12: 대본 줄 · 이웃의 새 말 모두 이 길로 — up = 이 줄을 다 읽은 뒤에 이어 말할 풍선들) */
+  /* 문어 한 줄을 띄운다 (12-12: 대본 줄 · 이웃의 새 말 모두 이 길로 — up = 이 줄을 다 읽은 뒤에 이어 말할 풍선들 또는 추억 장면) */
   function npcRun(ln, up) {
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
-    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now(), up: up || null }; npcReactSet(ln.id); npcMarkSet(ln.id, true); tutSync('meet'); npcShow(); npcLook(npcNow); });
+    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now(), up: up || null, giftOpen: false }; npcReactSet(ln.id); npcMarkSet(ln.id, true); tutSync('meet'); npcShow(); npcLook(npcNow); });
   }
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
     if (typeof NPCR.gate === 'function' && !npcGatePass(id, key)) return Promise.resolve(false);
     var k = id + ' ' + key, n = npcCount[k] = npcCount[k] == null ? NPCR.hash(todayKey() + k) % 60 : npcCount[k] + 1;
     var ln = NPCR.line(id, key, vars, n, key === 'talk' ? npcMore(id) : null); if (!ln) return Promise.resolve(false);
-    return npcRun(ln, friendTalk(id));   /* 12-12: 말을 걸면 사이 +1 (하루 한 번). 칸이 오르면 그 줄을 이어 말한다 */
+    return npcRun(ln, friendTalk(id));   /* 12-12: 말을 걸면 사이 +1 (하루 한 번). 칸이 오르면 그 줄/추억을 이어 말한다 */
   }
   /* 11-24 (다섯째 바퀴 · 주인 "문어 npc들은 안 보이고 창으로만 뜨는데"): 말하는 문어가 화면에 보이게.
      · npcWhere(id): 장면이 그 문어를 지금 보이는 장소에 그려 두었으면 그 자리 (scene.npcWhere — [7-N] 장면 블록). 공연장의 심사 문어는 judge0..2 (콘테스트 갈래의 순서 clothes · goods · cafe).
@@ -8245,13 +8370,19 @@ var APP = (function () {
     if (npcFavor(id)) return 'say';   /* 12-13: 깨어 있는 이웃이면 오늘의 부탁 · 답례가 먼저 (밤에 잠든 이웃은 위에서 걸린다) */
     save(); npcSay(id, key); return 'say';
   }
-  /* 12-13 (트랙2 · 주인 "교류 재밌게"): 사이가 깊은 이웃은 대본 5줄만 돌지 않는다 — 그 칸까지 열린 '친밀도 씨앗' 줄 (docs/NPC_BIBLE.md 4절 · friendship.js SEEDS) 을 말풀에 더한다 */
+  /* 12-13 · Phase 2: 계절 · 날씨 · 시간대 생활 대사 + 사이가 깊을 때의 친밀도 씨앗 줄을 말풀에 자연스럽게 더한다 */
   function npcMore(id) {
     if (!FS || trial) return null;
     try {
       var b = FS.book(S), p = b && b.n && b.n[id] ? (b.n[id].p | 0) : 0, st = FS.stageInfo(p).idx;
-      if (st < 2) return null;
-      var more = FS.seedsFor(id, st).filter(function (v) { return Array.isArray(v) && v.length && v.every(function (s) { return typeof s === 'string' && s.trim() && Array.from(s).length <= 28; }); });
+      var more = [];
+      if (st >= 2) FS.seedsFor(id, st).forEach(function (v) { more.push(v); });
+      if (typeof FS.worldTalk === 'function') {
+        var sea = (scene && typeof scene.season === 'function' ? scene.season() : null) || (GA ? GA.seasonOfMonth(new Date().getMonth() + 1) : 'spring');
+        var wx = weatherFor(S.room.lantern);
+        FS.worldTalk(id, { season: sea, weather: wx, hour: hourNow() }).forEach(function (v) { more.push(v); });
+      }
+      more = more.filter(function (v) { return Array.isArray(v) && v.length && v.every(function (s) { return typeof s === 'string' && s.trim() && Array.from(s).length <= 28; }); });
       return more.length ? { more: more } : null;
     } catch (e) { return null; }
   }
@@ -9229,7 +9360,7 @@ var APP = (function () {
     if (Array.isArray(u.garden)) { var n = gardenOpen(); for (var i = 0; i < n; i++) { var g = u.garden[i]; if (g && (g.water | 0) < 2 && g.wateredDay !== dk) { water = true; break; } } }
     return {
       talk: true,
-      gift: (inv.seeds > 0 || inv.shells >= 3 || inv.dish || inv.souvenirs.length > 0 || Object.keys(inv.dyes).some(function (c) { return (inv.dyes[c] | 0) > 0; })),
+      gift: (inv.seeds > 0 || inv.shells >= 3 || inv.dish || inv.souvenirs.length > 0 || (inv.catches && inv.catches.length > 0) || Object.keys(inv.dyes).some(function (c) { return (inv.dyes[c] | 0) > 0; })),
       run: true,
       water: water,
       beach: sceneMode === '3d',
@@ -9246,13 +9377,14 @@ var APP = (function () {
     var one = rows[0], nm = FS.nameOf(one.id);
     toast(nm + '에게서 편지가 왔어 · 살림 › 이웃');
   }
-  /* 말 걸기 (npcSay 가 부른다) → 이어 말할 씨앗 줄이 있으면 그 풍선들 */
+  /* 말 걸기 (npcSay 가 부른다) → 이어 말할 추억 장면 또는 씨앗 줄 */
   function friendTalk(id) {
     if (!FS || trial || !S.octopus.name) return null;
     var r = FS.talk(S, id, frDay());
     if (!r || r.already) return null;
     save(); frBagRefresh();
     frLetterToast(r.letters); frFavorToast(r.favor);
+    if (r.event) return { event: r.event };
     return r.line ? r.line.slice() : null;
   }
   /* 한 일을 오늘 장부에 (달리기 · 물 주기 · 조개 줍기 · 편지 읽기). 부탁이 끝났으면 알린다 */
@@ -9264,12 +9396,18 @@ var APP = (function () {
     if (m.favors) { frFavorToast(m.favors); frBagRefresh(); }
     return m.favors;
   }
-  /* 그 이웃이 한 줄 말한다 (선물 반응 · 씨앗 줄). 열린 창 위에 — 대사창과 같은 길 (npcRun) */
-  function friendSpeak(id, key, bubbles, up) {
+  /* 그 이웃이 한 줄 말한다 (선물 반응 · 씨앗 줄 · 추억 장면). 열린 창 위에 — 대사창과 같은 길 (npcRun) */
+  function friendSpeak(id, key, bubbles, up, opts) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box') || !bubbles || !bubbles.length) return false;
     var who = NPCR.who(id); if (!who) return false;
-    var ln = { id: id, key: key, name: who.name, tag: NPCR.tag(id), by: 'script', n: 0, bubbles: bubbles.slice() };
-    var p = npcRun(ln, up && up.length ? up.slice() : null);
+    opts = isObj(opts) ? opts : {};
+    var ln = {
+      id: id, key: key, name: who.name, tag: NPCR.tag(id), by: 'script', n: 0, bubbles: bubbles.slice(),
+      expr: opts.expr || null, exprs: Array.isArray(opts.exprs) ? opts.exprs.slice() : null,
+      like: !!opts.like, fish: !!opts.fish, evTitle: opts.evTitle || ''
+    };
+    var nextUp = Array.isArray(up) ? (up.length ? up.slice() : null) : (up && up.event ? up : null);
+    var p = npcRun(ln, nextUp);
     if (p && typeof p.catch === 'function') p.catch(function () { /* 접혀도 그만 */ });
     return true;
   }
@@ -9291,8 +9429,8 @@ var APP = (function () {
     else if (kind === 'shell') u.shells -= 3;
     else if (kind === 'dish') { u.table = null; try { mealRefresh(); } catch (e) { console.warn('[app] mealRefresh', e); } }
     save(); renderBagChip(); frBagRefresh(); frFriendRefresh();
-    toast(FS.nameOf(id) + '에게 ' + (r.what || '선물') + ' · 사이 +' + r.added);
-    friendSpeak(id, 'friend.gift', r.giftLine, r.line);
+    toast(FS.nameOf(id) + '에게 ' + (r.what || '선물') + (r.like ? ' · 아주 아끼는 것!' : (r.fish ? ' · 바다로 놓아줌' : '')) + ' · 사이 +' + r.added);
+    friendSpeak(id, 'friend.gift', r.giftLine, r.event ? { event: r.event } : r.line, { expr: r.expr, like: r.like, fish: r.fish });
     frLetterToast(r.letters); frFavorToast(r.favor);
     return r;
   }
@@ -9303,7 +9441,12 @@ var APP = (function () {
     if (!r.ok) return null;
     var u = userState(); u.shells += r.shells; save(); renderBagChip(); frBagRefresh(); frFriendRefresh();
     toast(r.name + '의 답례 · 조개 ' + r.shells + ' · 사이 +' + r.p);
-    if (r.line) friendSpeak(r.id, 'friend.seed', r.line);   /* 칸이 올랐으면 그 줄은 다 읽은 뒤에 (npcRun 의 up) */
+    if (r.event) {
+      toast(r.name + ' · 추억 장면: ' + r.event.title);
+      friendSpeak(r.id, 'friend.event', r.event.bubbles, null, { exprs: r.event.exprs, evTitle: r.event.title });
+    } else if (r.line) {
+      friendSpeak(r.id, 'friend.seed', r.line, null, { expr: 'happy' });
+    }
     frLetterToast(r.letters);
     return r;
   }
@@ -9325,16 +9468,21 @@ var APP = (function () {
     for (var i = 0; i < FS.STAGES.length; i++) w.appendChild(h('i', { class: i <= stage ? 'on' : '' }));
     return w;
   }
-  function frFace(id, cls) {
-    var cv = h('canvas', { class: 'friend-face' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' });
+  function frFace(id, cls, expr) {
+    var wrap = h('span', { class: 'fr-avatar' + (cls ? ' ' + cls : ''), 'data-npc': id, 'aria-hidden': 'true' });
+    var cv = h('canvas', { class: 'friend-face ico-px' + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' });
     try { if (NPCR && typeof npcFace === 'function') npcFace(cv, NPCR.who(id)); } catch (e) { console.warn('[app] npcFace', e); }
-    return cv;
+    wrap.appendChild(cv);
+    var src = window.UI3D && typeof window.UI3D.portraitUrl === 'function' ? window.UI3D.portraitUrl(id, expr || 'base') : '';
+    if (src) wrap.appendChild(h('img', { class: 'friend-face-3d ico-3d' + (cls ? ' ' + cls : ''), src: src, alt: '', draggable: 'false' }));
+    return wrap;
   }
-  /* 이웃 한 줄 — 누르면 아래에 사이 · 선물 · 편지 */
+  /* 이웃 한 줄 — 누르면 아래에 사이 · 알아낸 것 · 선물 · 추억 장면 · 편지 */
   function frRow(x) {
     var T = FS.TEXT, on = frOpen === x.id, li = h('li', { class: 'friend-row' + (on ? ' on' : '') });
+    var faceExpr = x.stage >= 3 ? 'happy' : (x.gifted ? 'happy' : 'base');
     var head = h('button', { type: 'button', class: 'friend-head pressable', 'aria-expanded': on ? 'true' : 'false', 'aria-controls': 'fr-d-' + x.id }, [
-      frFace(x.id, 'sm'),
+      frFace(x.id, 'sm', faceExpr),
       h('span', { class: 'friend-id' }, [
         h('span', { class: 'friend-name' }, [h('span', { text: x.name }), x.unread ? h('span', { class: 'friend-new', text: ' · ' + T.letterNew }) : null]),
         h('span', { class: 'friend-stage', text: x.stageName })
@@ -9347,6 +9495,19 @@ var APP = (function () {
     var d = h('div', { class: 'friend-detail', id: 'fr-d-' + x.id });
     d.appendChild(h('p', { class: 'set-note fr-line', text: T.points(x.p, x.nextAt == null ? null : x.left) }));
     d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
+    if (x.tasteHint) d.appendChild(h('p', { class: 'fr-hint', text: '아끼는 편 · ' + x.tasteHint }));
+    /* 알아낸 것 (취향 기록) */
+    d.appendChild(h('h4', { text: T.knownHead }));
+    var known = Array.isArray(x.known) ? x.known : [];
+    if (!known.length) d.appendChild(h('p', { class: 'set-note', text: T.knownNone }));
+    else {
+      var krow = h('div', { class: 'fr-known' });
+      known.forEach(function (k) {
+        var tagTxt = k.name + (k.like ? ' · 아낌' : (k.fish ? ' · 놓아줌' : ''));
+        krow.appendChild(h('span', { class: 'fr-ktag' + (k.like ? ' fav' : (k.fish ? ' fish' : '')), text: tagTxt }));
+      });
+      d.appendChild(krow);
+    }
     /* 선물 */
     d.appendChild(h('h4', { text: T.giftHead }));
     var list = FS.giftList(S, x.id, frInv());
@@ -9355,7 +9516,8 @@ var APP = (function () {
       var grid = h('div', { class: 'fr-gifts', role: 'group', 'aria-label': x.name + ' ' + T.giftHead });
       list.forEach(function (it) {
         var sel = frGift && frGift.id === x.id && frGift.key === frGiftKey(it);
-        var b = h('button', { type: 'button', class: 'fchip fr-gift pressable' + (sel ? ' on' : ''), 'aria-pressed': sel ? 'true' : 'false', text: it.label });
+        var lbl = it.label + (it.knownLike ? ' · 아낌' : (it.fish ? ' · 관찰' : ''));
+        var b = h('button', { type: 'button', class: 'fchip fr-gift pressable' + (sel ? ' on' : '') + (it.knownLike ? ' fav' : ''), 'aria-pressed': sel ? 'true' : 'false', text: lbl });
         b.addEventListener('click', function () { frGift = sel ? null : { id: x.id, key: frGiftKey(it), item: it }; renderFriend(); var nb = document.querySelector('.fr-gift[aria-pressed="true"]') || $('fr-d-' + x.id).querySelector('h4'); if (nb && nb.focus) { nb.setAttribute('tabindex', '-1'); nb.focus(); } });
         grid.appendChild(b);
       });
@@ -9367,6 +9529,25 @@ var APP = (function () {
       yes.addEventListener('click', function () { var g = frGift; frGift = null; frGive(g.id, g.item.kind, g.item); renderFriend(); });
       no.addEventListener('click', function () { frGift = null; renderFriend(); });
       d.appendChild(h('div', { class: 'fr-ask', role: 'group', 'aria-label': T.giftAsk(x.name, what) }, [h('p', { class: 'fr-ask-line', text: T.giftAsk(x.name, what) }), h('div', { class: 'btn-row' }, [no, yes])]));
+    }
+    /* 추억 장면 (호감도 단계 이벤트 다시 보기) */
+    var evs = Array.isArray(x.events) ? x.events : [];
+    if (evs.length) {
+      d.appendChild(h('h4', { text: T.eventsHead }));
+      var evWrap = h('div', { class: 'fr-events' });
+      evs.forEach(function (ev) {
+        var eb = h('button', { type: 'button', class: 'fchip fr-event pressable' }, [
+          h('span', { class: 'fr-ev-st', text: ev.stageName }),
+          h('span', { class: 'fr-ev-ti', text: ev.title }),
+          h('span', { class: 'fr-ev-go', text: T.eventReplay })
+        ]);
+        eb.addEventListener('click', function () {
+          var sh = $('friend-sheet'); if (sh && sh.open) sh.close();
+          friendSpeak(x.id, 'friend.event', ev.bubbles, null, { exprs: ev.exprs, evTitle: ev.title });
+        });
+        evWrap.appendChild(eb);
+      });
+      d.appendChild(evWrap);
     }
     /* 편지함 */
     d.appendChild(h('h4', { text: T.lettersHead }));
@@ -9395,7 +9576,7 @@ var APP = (function () {
     var fav = FS.fav(S, today, frCan());
     if (fav) {
       frag.appendChild(h('h3', { id: 'fr-fav-h', text: T.favHead }));
-      var row = h('div', { class: 'friend-fav' }, [frFace(fav.id)]);
+      var row = h('div', { class: 'friend-fav' }, [frFace(fav.id, 'lg', fav.done ? 'happy' : 'base')]);
       var info = h('div', { class: 'friend-fav-txt' });
       info.appendChild(h('p', { class: 'friend-fav-name', text: fav.name }));
       info.appendChild(h('p', { class: 'friend-fav-line', text: fav.line.join(' ') }));
@@ -9418,11 +9599,13 @@ var APP = (function () {
     frag.appendChild(list);
     body.textContent = ''; body.appendChild(frag);
   }
-  function openFriend() {
+  function openFriend(focusId) {
     if (!FS || !S.octopus.name) return false;
     var sh = $('friend-sheet'); if (!sh) return false;
+    npcEnd(false);
     var bag = $('bag-sheet'); if (bag && bag.open) bag.close();   /* 창을 겹치지 않게 (포커스 · 팝오버) */
-    frOpen = null; frGift = null; frLetter = null;
+    frOpen = (typeof focusId === 'string' && FS.IDS.indexOf(focusId) >= 0) ? focusId : null;
+    frGift = null; frLetter = null;
     renderFriend(); showDialog(sh); return true;
   }
   /* 살림 시트의 이웃 칸 (요약 + [이웃 수첩]) */

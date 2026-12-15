@@ -1383,6 +1383,23 @@ var UI3D = (function () {
     walk:     'assets/ui/cozy/ico_walk.png'
   };
 
+  /* tools/bake-portraits.py 가 tools/portraits3d.js 의 주민 8명 × 4표정 3D 흉상 32종을 사전 베이크한 투명 PNG */
+  var STATIC_PORTRAITS = {
+    'clothes:base':  'assets/ui/cozy/port_clothes_base.png',  'clothes:happy':  'assets/ui/cozy/port_clothes_happy.png',  'clothes:shy':  'assets/ui/cozy/port_clothes_shy.png',  'clothes:wow':  'assets/ui/cozy/port_clothes_wow.png',
+    'goods:base':    'assets/ui/cozy/port_goods_base.png',    'goods:happy':    'assets/ui/cozy/port_goods_happy.png',    'goods:shy':    'assets/ui/cozy/port_goods_shy.png',    'goods:wow':    'assets/ui/cozy/port_goods_wow.png',
+    'cafe:base':     'assets/ui/cozy/port_cafe_base.png',     'cafe:happy':     'assets/ui/cozy/port_cafe_happy.png',     'cafe:shy':     'assets/ui/cozy/port_cafe_shy.png',     'cafe:wow':     'assets/ui/cozy/port_cafe_wow.png',
+    'sleep-1:base':  'assets/ui/cozy/port_sleep-1_base.png',  'sleep-1:happy':  'assets/ui/cozy/port_sleep-1_happy.png',  'sleep-1:shy':  'assets/ui/cozy/port_sleep-1_shy.png',  'sleep-1:wow':  'assets/ui/cozy/port_sleep-1_wow.png',
+    'sleep-2:base':  'assets/ui/cozy/port_sleep-2_base.png',  'sleep-2:happy':  'assets/ui/cozy/port_sleep-2_happy.png',  'sleep-2:shy':  'assets/ui/cozy/port_sleep-2_shy.png',  'sleep-2:wow':  'assets/ui/cozy/port_sleep-2_wow.png',
+    'sleep-3:base':  'assets/ui/cozy/port_sleep-3_base.png',  'sleep-3:happy':  'assets/ui/cozy/port_sleep-3_happy.png',  'sleep-3:shy':  'assets/ui/cozy/port_sleep-3_shy.png',  'sleep-3:wow':  'assets/ui/cozy/port_sleep-3_wow.png',
+    'sleep-4:base':  'assets/ui/cozy/port_sleep-4_base.png',  'sleep-4:happy':  'assets/ui/cozy/port_sleep-4_happy.png',  'sleep-4:shy':  'assets/ui/cozy/port_sleep-4_shy.png',  'sleep-4:wow':  'assets/ui/cozy/port_sleep-4_wow.png',
+    'stylist:base':  'assets/ui/cozy/port_stylist_base.png',  'stylist:happy':  'assets/ui/cozy/port_stylist_happy.png',  'stylist:shy':  'assets/ui/cozy/port_stylist_shy.png',  'stylist:wow':  'assets/ui/cozy/port_stylist_wow.png'
+  };
+
+  function portraitUrl(id, expr) {
+    var ex = (expr === 'happy' || expr === 'shy' || expr === 'wow') ? expr : 'base';
+    return STATIC_PORTRAITS[id + ':' + ex] || STATIC_PORTRAITS[id + ':base'] || '';
+  }
+
   function iconUrl(key) {
     if (CACHE[key]) return CACHE[key];
     if (STATIC_ICONS[key]) return STATIC_ICONS[key];
@@ -1745,6 +1762,7 @@ var UI3D = (function () {
   return {
     bakeAll: bakeAll,
     iconUrl: iconUrl,
+    portraitUrl: portraitUrl,
     hydrateIcons: hydrateIcons,
     openStage: openStage,
     closeStage: closeStage,
