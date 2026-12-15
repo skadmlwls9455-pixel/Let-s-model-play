@@ -60,6 +60,9 @@ jobs:
       - run: node tools/test-photo.js   # 12-11 사진 모드 v0 (js/photo.js)
       - run: node tools/test-guide.js   # 12-11 윤슬 안내 v0 (js/guide.js)
       - run: node tools/test-season-box.js   # 12-11 계절 상자 (js/season-box.js)
+      - run: node tools/test-festival.js   # 12-14 철 · 축제 · 생일 (js/festival.js)
+      - run: node tools/test-gathering.js   # 12-14 낚시 · 곤충 · 열매 (js/gathering.js)
+      - run: node tools/test-zoom-step.js   # 12-10 설정 › 화면 › 크게 보기 (js/zoom-step.js)
       # 진동 도우미 (js/haptics.js, 11-15 5차): 켬/끔 · 정직한 supported() · 활성화 전 · 숨은 쪽 · 파이어폭스엔 안 부름 · 부엌 무늬. 노드만 쓴다
       - run: node tools/test-haptics.js
       - run: node tools/test-play-stickers.js
@@ -77,6 +80,7 @@ jobs:
       - run: node tools/build-cafe-music.js --check
       # 7차 (11-21) 마을 문어 (js/npc.js): 명단 · 대본 갈래 · 마음 낱말 없음 · 이름표 '대본' · 처음 세 줄 · 게시판 쪽지. 노드만 쓴다
       - run: node tools/test-npc.js
+      - run: node tools/test-friendship.js   # 12-12 이웃과의 사이 v0 (js/friendship.js)
       # 7차 (11-21) 주말 콘테스트 규칙 (js/contest.js): 주 · 주제 열둘 · 채점 · 경쟁자 · 하루 한 번 · 두 탭. 노드만 쓴다
       - run: node tools/test-contest.js
       # 7차 (11-21) 부엌 새 단계 (js/cook-steps.js · js/cook-steps-art.js): 다섯 요리 · 여섯 손짓 · 끝 단추 · 결과 꼴. 노드만 쓴다
