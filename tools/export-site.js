@@ -70,6 +70,7 @@ var MUST = [
       적어 두는 까닭: 맨 위에 새 폴더 · 파일이 생기면 tools/test-export.js 가 TAKE 인지 PRIVATE 인지 정해 달라고 멈춘다 ── */
 var PRIVATE = [
   ['docs/',             '설계 문서 · 주인 결정 기록 · 조사 · 증거 사진'],
+  ['HANDOFF.md',        '개발 세션 인계 기록. 플레이어에게 공개하지 않는다'],
   ['.claude/',          '스킬'],
   ['.github/',          'CI 설정'],
   ['tools/',            '만드는 · 재는 · 시험하는 도구 (이 스크립트도)'],
