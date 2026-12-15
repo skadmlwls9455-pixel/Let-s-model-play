@@ -49,8 +49,10 @@ function quiet(p) {
     ok(spots.every(function (s) { return !!s; }), '마을 표에 채집 자리 셋');
     ok(await p.evaluate(function () { return document.querySelectorAll('#gather-sheet, #gather-body, #gather-close').length === 3; }), '채집 창 (#gather-sheet · #gather-body · #gather-close)');
 
-    /* 살림 시트의 채집 칸 */
+    /* 살림 시트의 채집 칸 (기본 부드러운 동화 UI: 가방 팝아웃 → 살림 · 씨앗) */
     await p.click('#btn-bag');
+    await p.waitForSelector('#knapsack-pop.open');
+    await p.click('.knap-item[data-knap="bag"]');
     await p.waitForSelector('#bag-sheet[open]');
     var bag = await p.evaluate(function () {
       var n = document.getElementById('bag-gather-n'), o = document.getElementById('gather-open'), c = document.getElementById('codex-open');

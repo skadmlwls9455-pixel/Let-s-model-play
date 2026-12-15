@@ -24,7 +24,7 @@ function rec() {
   return { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 3, days: ['2026-11-06', '2026-11-07', '2026-11-08'], affinity: {}, visits: {}, state: 'idle', color: RED,
     colors: [{ at: BORN, date: '2026-11-06', color: RED, how: 'first', by: 'player' }] },
     room: { lantern: 3, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] },
-    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 },
+    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, style: 'pixel', pixelFont: true, albumSeen: 0 },
     user: { shells: 10, seeds: 1, dyes: {}, days: [DAY], giftDay: DAY } };
 }
 /* 알림 기록: #toast 가 새 글로 뜰 때마다 { row, txt, inDlg } — 같은 글이 계속 떠 있는 동안은 한 번 */

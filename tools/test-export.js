@@ -538,13 +538,14 @@ async function partD() {
     await page.waitForTimeout(1500);
     var st = await page.evaluate(function () { return { mode: APP.sceneMode, trips: APP.state.trips.length, cards: document.querySelectorAll('#album .pcard').length }; });
     ok(st.trips >= 1 && st.cards >= 1, '산책 한 번 → 앨범 카드 ' + st.cards + '장 (장면 ' + st.mode + ')');
-    await page.click('#btn-album'); await page.waitForSelector('#album-sheet[open]');
+    await page.click('#btn-bag'); await page.waitForSelector('#knapsack-pop.open');
+    await page.click('.knap-item[data-knap="album"]'); await page.waitForSelector('#album-sheet[open]');
     await page.click('#album .pcard'); await page.waitForSelector('#poster-dialog[open]');
     await page.click('#pd-flip'); await page.waitForTimeout(500);
     await page.click('#pd-close'); await page.waitForSelector('#poster-dialog[open]', { state: 'hidden' });
     if (await page.$('#album-sheet[open]')) { await page.click('#al-close'); await page.waitForSelector('#album-sheet[open]', { state: 'hidden' }); }
     ok(sound && got(/^\/audio\/manifest\.json$/) === 1 && got(/^\/audio\/.+\.(ogg|m4a)$/) >= 3, '소리: 켜짐 · audio/ 목록과 소리 ' + got(/^\/audio\/.+\.(ogg|m4a)$/) + '개를 받았다');
-    ok(got(/^\/assets\/manifest\.json$/) === 1 && got(/^\/assets\/icons\//) >= 5 && got(/^\/vendor\/fonts\/.+\.woff2$/) >= 3 && got(/^\/vendor\/three\.min\.js$/) === 1, '그림 목록 · 아이콘 · 글꼴 · three.js 를 받았다');
+    ok(got(/^\/assets\/manifest\.json$/) === 1 && got(/^\/assets\/icons\//) >= 5 && got(/^\/vendor\/three\.min\.js$/) === 1, '그림 목록 · 아이콘 · three.js 를 받았다');
 
     /* 만든 것들: 플레이어가 가는 길 그대로 — 설정 맨 아래 링크 → 크레딧 → 돌아가기 */
     await page.click('#btn-settings'); await page.waitForSelector('#settings-sheet[open]');

@@ -122,6 +122,11 @@ async function newPage(browser, wikiMode, initScripts) {
   /* 11-08 깨어 있는 틈: 돌아온 뒤 90 s 깨어 있다가 잔다 — 예전 시나리오는 '산책 직후 잠' 을 보므로 훅 0 으로 (이 문맥의 모든 탭. 새 시나리오 T · K 는 페이지 init 으로 덮는다) */
   await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
   var page = await ctx.newPage();
+  var origGoto = page.goto.bind(page);
+  page.goto = function (u, o) {
+    if (typeof u === 'string' && /index\.html(?:\?|$)/.test(u) && !/[?&]style=/.test(u)) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'style=pixel';
+    return origGoto(u, o);
+  };
   if (THROTTLE > 1) { try { await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: THROTTLE }); } catch (e) { console.log('   (CPU 늦추기 실패: ' + e.message + ')'); } }
   var bag = []; bag.ignored = [];
   watchErrors(page, bag);

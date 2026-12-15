@@ -189,13 +189,21 @@ var SCENE3D = (function () {
     '  vec3 bl = srgbToLinear(texture2D(tBloom, vUv).rgb) * uBloom;',
     '  float blk = dot(bl, vec3(0.299, 0.587, 0.114));',
     '  vec3 ok = linToOklab(srgbToLinear(c) + bl);',
+    '  float d0 = depthM(vUv); vec3 n0 = nrm(vUv); float l0 = luma(vUv); float dd = 0.0, nn = 0.0, mk = om;',
+    '  float bgVoid = step(uFar - 0.5, d0) * (1.0 - om);',
     '  if (uSoft > 0.5) {',
-    '    ok.x = mix(ok.x, pow(clamp(ok.x, 0.0, 1.0), 0.93), 0.52);',
-    '    ok.x = (ok.x - 0.5) * 1.02 + 0.51; ok.y += 0.004; ok.z += 0.011; ok.yz *= 1.08;',
+    '    float lum = clamp(ok.x, 0.0, 1.25);',
+    '    float hi = max(0.0, lum - 0.55);',
+    '    vec3 okG = ok;',
+    '    okG.x = lum - (hi * hi) / (hi + 0.40) * 0.60;',
+    '    okG.x = mix(okG.x, 0.48 + (okG.x - 0.48) * 0.91, 0.38);',
+    '    okG.x = min(okG.x, 0.88);',
+    '    okG.yz *= mix(0.95, 0.82, smoothstep(0.54, 0.86, okG.x));',
+    '    okG.y += 0.0025; okG.z += 0.009;',
+    '    ok = mix(okG, ok, bgVoid);',
     '  } else {',
     '    ok.x = (ok.x - 0.5) * 1.03 + 0.5; ok.yz *= 1.07;',                               /* grade: 대비 1.03, 채도 1.07 */
     '  }',
-    '  float d0 = depthM(vUv); vec3 n0 = nrm(vUv); float l0 = luma(vUv); float dd = 0.0, nn = 0.0, mk = om;',
     '  float lR = tap(vUv, vec2(px.x, 0.0), d0, n0, dd, nn, mk), lL = tap(vUv, vec2(-px.x, 0.0), d0, n0, dd, nn, mk);',
     '  float lU = tap(vUv, vec2(0.0, px.y), d0, n0, dd, nn, mk), lD = tap(vUv, vec2(0.0, -px.y), d0, n0, dd, nn, mk);',
     '  float dei = (uSoft > 0.5 ? smoothstep(0.08, 0.55, dd) : floor(smoothstep(0.06, 0.5, dd) * 2.0) / 2.0) * uOutline * (1.0 - smoothstep(0.01, 0.08, blk)) * (1.0 - om);',
@@ -468,7 +476,7 @@ var SCENE3D = (function () {
       canvas.style.imageRendering = toy ? 'auto' : 'pixelated';
       var f = toy ? T.LinearFilter : T.NearestFilter;
       [rt, rtE, rtB].forEach(function (t) { t.texture.minFilter = t.texture.magFilter = f; t.texture.needsUpdate = true; });
-      if (typeof VST !== 'undefined' && VST && VST.tex) { VST.tex.minFilter = VST.tex.magFilter = f; VST.tex.needsUpdate = true; }
+      if (typeof VST !== 'undefined' && VST) { VST.key = ''; if (VST.tex) { VST.tex.minFilter = VST.tex.magFilter = f; VST.tex.needsUpdate = true; } }
     }
     renderer.autoClear = false;   /* 패스마다 명시적으로 클리어 (발광 패스는 색만 지우고 뷰티 깊이를 쓴다) */
     var quadGeo = keep(new T.BufferGeometry());
@@ -4499,15 +4507,15 @@ var SCENE3D = (function () {
     var SEASONS = ['spring', 'summer', 'autumn', 'winter'];
     /* 계절 색 (팔레트 스냅 전 기본색): 땅 · 풀 포기 · 흙길 · 둥근 나무 잎 3단 · 꽃 점 · 원뿔 나무 3단 · 눈 모자(겨울 흰색, 다른 계절엔 잎 윗톤과 같아 안 보인다) */
     var SEASON_C = {
-      spring: { ground: '#8bb356', tuft: '#b2d26e', path: '#8e6b4c', leaf: ['#98ca64', '#bcda7c', '#74a64a'], bloom: '#f6b2ca', cone: ['#487842', '#588a4a', '#689c52'], cap: '#bcda7c' },
+      spring: { ground: '#7fa852', tuft: '#9fc06a', path: '#8e6b4c', leaf: ['#8fbf5e', '#b0ce74', '#6d9b46'], bloom: '#f2adc6', cone: ['#487842', '#588a4a', '#689c52'], cap: '#b0ce74' },
       summer: { ground: '#5c9142', tuft: '#4a7a36', path: '#846042', leaf: ['#487d36', '#669e46', '#35642c'], bloom: '#7eb24e', cone: ['#366438', '#447640', '#548648'], cap: '#669e46' },
       autumn: { ground: '#a6963e', tuft: '#ba8442', path: '#734b34', leaf: ['#de8434', '#f0b248', '#b45232'], bloom: '#cc4c34', cone: ['#446a3a', '#527844', '#60844a'], cap: '#f0b248' },
-      winter: { ground: '#f2ece1', tuft: '#dcd2c2', path: '#a8927c', leaf: ['#5d7262', '#738774', '#4a5c50'], bloom: '#fbf4ea', cone: ['#3b6346', '#4a7652', '#57855c'], cap: '#f7f1e5' }
+      winter: { ground: '#e5ded1', tuft: '#d2c7b7', path: '#a8927c', leaf: ['#5d7262', '#738774', '#4a5c50'], bloom: '#efe8dc', cone: ['#3b6346', '#4a7652', '#57855c'], cap: '#ebe4d7' }
     };
     var EXT_WATER = { spring: '#6294b8', summer: '#5089ad', autumn: '#6285a0', winter: '#a6cad9' };   /* 물웅덩이 (겨울 = 얼음, 잔물결 없음) */
     var EXT_C = { wallA: '#cbbba6', wallB: '#bba993', seam: '#6a5a4a', post: W[1], plinth: '#7c6e68', plinthLine: '#5a4e48', roof: '#b85642', roofLine: '#7a342a', ridge: '#7a342a',
       chim: '#8c766c', chimRim: '#5c4c48', door: '#a8704a', frame: '#f5ebd4', step: ['#966444', '#855638'], rail: '#734d34', stone: ['#b4aca2', '#989088'], rock: ['#847e88', '#a8a2ac'],
-      mail: '#c25646', mailFlag: '#efb954', fence: '#b0885c', snow: '#f7f1e5', trunk: '#734d34' };
+      mail: '#c25646', mailFlag: '#efb954', fence: '#b0885c', snow: '#ebe4d7', trunk: '#734d34' };
     var ep = [], extPropN = 0, EXT_MARK = {};   /* 11-15: EXT_MARK = ep 안 조각 경계 (마당이 집 · 덤불 · 돌 · 우체통 조각을 다시 합쳐 쓴다 — buildYard) */
     function E(g, m, c, tag) { ep.push({ g: g, m: m, c: c, tag: tag || 0 }); }
     function nearPath(x, z, r) { for (var i = 0; i < EXT_PATH.length - 1; i++) { var a = EXT_PATH[i], b = EXT_PATH[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r) return true; } return false; }
@@ -8209,7 +8217,7 @@ var SCENE3D = (function () {
         var key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep') + '|' + w.body, o = VIL.npcs[w.id];
         if (o && o.key === key) { o.pose = w.pose; o.y = sp.y; o.bx = sp.x; o.bz = sp.z; o.face = sp.face; o.body = w.body; o.id = w.id; o.rx = 0; o.rz = 0; o.m.position.set(sp.x, sp.y, sp.z); o.m.rotation.set(0, sp.face, 0); o.f = -1; return; }   /* 같은 몸: 자리 · 자세만 다시 */
         if (o) { VIL.g.remove(o.m); o.m.geometry.dispose(); }
-        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), lambert), q = [sp.x, sp.z], R = VIL.R; m.receiveShadow = true; m.castShadow = true; m.add(makeBlobShadow(0.36 / R));
+        var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), lambert), q = [sp.x, sp.z], R = VIL.R; m.receiveShadow = true; m.castShadow = true;
         var gy = sp.y; m.position.set(q[0], gy, q[1]); m.rotation.y = sp.face; m.scale.set(R, R, R); m.name = 'npc-' + w.id; VIL.g.add(m);
         VIL.npcs[w.id] = { id: w.id, m: m, key: key, pose: w.pose, y: gy, bx: q[0], bz: q[1], rx: 0, rz: 0, face: sp.face, ph: hash('npc' + w.id) % 100 / 100, f: -1, body: w.body, reactT: 0, top: m.geometry.userData.top || 1.8 };
       });
@@ -8959,10 +8967,10 @@ var SCENE3D = (function () {
       var u = post.uniforms;
       if (!vistaShown()) { u.uVista.value = 0; return; }
       var toy = st.look.style !== 'pixel';
-      var vsc = toy ? Math.max(1, Math.ceil(Math.max(S.rw, S.rh) / 400)) : 1;
-      var w = Math.ceil(S.rw / vsc) + 2 * VST.M, h = Math.ceil(S.rh / vsc), f = st.reduced ? 0 : VISTA.frame(time), key = w + '|' + h + '|' + VISTA.phase(st.hour) + '|' + st.weather + '|' + SEASON.cur;
+      var vsc = toy ? Math.max(1, Math.ceil(Math.max(S.rw, S.rh) / 440)) : 1;
+      var w = Math.ceil(S.rw / vsc) + 2 * VST.M, h = Math.ceil(S.rh / vsc), f = st.reduced ? 0 : VISTA.frame(time), key = (toy ? 'S|' : 'P|') + w + '|' + h + '|' + VISTA.phase(st.hour) + '|' + st.weather + '|' + SEASON.cur;
       if (key !== VST.key || f !== VST.frame) {
-        var v = VISTA.paint(w, h, { hour: st.hour, weather: st.weather, season: SEASON.cur, seed: 'attic', t: st.reduced ? 0 : time }), bytes = new Uint8Array(v.d.buffer);
+        var v = VISTA.paint(w, h, { hour: st.hour, weather: st.weather, season: SEASON.cur, seed: 'attic', t: st.reduced ? 0 : time, soft: toy }), bytes = new Uint8Array(v.d.buffer);
         if (!VST.tex || VST.w !== w || VST.h !== h) {
           if (VST.tex) VST.tex.dispose();
           VST.tex = new T.DataTexture(bytes, w, h, T.RGBAFormat); VST.tex.magFilter = VST.tex.minFilter = toy ? T.LinearFilter : T.NearestFilter; VST.tex.generateMipmaps = false; VST.w = w; VST.h = h; u.tVista.value = VST.tex;

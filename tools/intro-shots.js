@@ -101,7 +101,7 @@ function fail(msg) { console.error('✗ ' + msg); process.exitCode = 1; }
         requestAnimationFrame(tick);
       })();
     }, !!sky);
-    await bp.goto(INDEX + (sky ? '?intro=1' : '?intro=0'));
+    await bp.goto(INDEX + (sky ? '?intro=1&style=pixel' : '?intro=0&style=pixel'));
     await bp.waitForFunction(function (sky) { return !!window.__boot && (!sky || document.documentElement.classList.contains('intro-live')); }, !!sky, { timeout: 60000 });   /* intro-live = 그 뒤로 세 프레임 → 첫 ResizeObserver 도 이미 왔다 */
     if (!sky) await raf2(bp);   /* 연출이 없을 땐 두 프레임 기다려 첫 ResizeObserver 를 받는다 */
     return bp;

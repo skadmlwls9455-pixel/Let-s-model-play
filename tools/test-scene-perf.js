@@ -47,7 +47,7 @@ function harness() {
     var init = await page.evaluate(function () {
       if (!window.SCENE3D || !SCENE3D.supported()) return 'no webgl';
       window.__pi = []; window.__steps = 0;   /* T7: on.playerInput(allowed) 바뀔 때만 · on.playerStep() 걸음마다 */
-      window.SC = SCENE3D.init(document.getElementById('scene'), { lantern: 4, items: ['moss', 'crate', 'candle', 'board', 'shelf'], weather: 'rain', hour: 14, season: 'autumn', look: { pixelSize: 3 },
+      window.SC = SCENE3D.init(document.getElementById('scene'), { lantern: 4, items: ['moss', 'crate', 'candle', 'board', 'shelf'], weather: 'rain', hour: 14, season: 'autumn', look: { style: 'pixel', pixelSize: 3 },
         on: { playerInput: function (a) { __pi.push(a); }, playerStep: function () { __steps++; } } });
       return 'ok';
     });

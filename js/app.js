@@ -283,7 +283,7 @@ var APP = (function () {
       curiosityNotes: [],   /* 호기심 메모 (docs/CURIOSITY_NOTES.md): [{ id:'cn_…', text, about, by, model?, session(여행 id), at, status:'active'|'set_down', setDownAt }] — 오래된 것부터 */
       salon: { asks: [] },   /* 미용실 물음 (js/salon.js 머리말의 모양) — 하루 한 번, 오래된 것부터 */
       /* octColor 는 octopus.color 의 사본 (옛 코드 · 낡은 탭이 없는 값을 빨강으로 읽어 모두의 문어를 몰래 빨갛게 만들지 않게). 앱은 읽지 않는다 */
-      settings: { motion: 'auto', thumbs: true, lastSeen: null, octColor: DEFAULT_COLOR, flipped: false, palette: paletteDefault(), pixelFont: true, albumSeen: 0, player: playerDefault() }   /* albumSeen: 앨범 점 기준 (renderAlbumBtn). 새 기록은 0 = 아직 본 포스터 없음 */
+      settings: { motion: 'auto', thumbs: true, lastSeen: null, octColor: DEFAULT_COLOR, flipped: false, palette: paletteDefault(), style: 'toy', pixelFont: false, albumSeen: 0, player: playerDefault() }   /* 기본: 부드러운 동화 3D + 둥근 UI */
     };
   }
   var S = defaults();
@@ -699,6 +699,7 @@ var APP = (function () {
     var b = $('btn-today'), dot = b && b.querySelector('.ib-dot'), sr = $('today-new');
     if (dot) dot.hidden = !on;
     if (sr) sr.textContent = on ? '새 줄이 있어' : '';
+    syncKnapsack();
   }
   function openLog() {
     var d = $('log-sheet'), log = $('log'), t = $('toast'); if (!d || !layoutOne()) return;
@@ -3037,6 +3038,7 @@ var APP = (function () {
     var on = !flyingPoster && !albumOpen() && albumNew(), dot = b.querySelector('.ib-dot'), d = $('album-new');
     if (dot) dot.hidden = !on;
     if (d) d.textContent = on ? '새로 붙은 포스터가 있어' : '';
+    syncKnapsack();
   }
   function markAlbumSeen() { var m = posterEnds(); if (m > (S.settings.albumSeen || 0)) { S.settings.albumSeen = m; save(); } renderAlbumBtn(); }
   function openAlbum() {
@@ -3637,12 +3639,12 @@ var APP = (function () {
     }
     if (sceneMode === '3d' && scene && typeof scene.setLook === 'function') {
       var stSel = h('select', { id: 'set-style' }, [
-        h('option', { value: 'toy', text: '부드러운 3D' }),
+        h('option', { value: 'toy', text: '부드러운 동화' }),
         h('option', { value: 'pixel', text: '레트로 도트' })
       ]);
-      stSel.value = (S.settings.style === 'pixel') ? 'pixel' : 'toy';
-      stSel.addEventListener('change', function () { setLookStyle(stSel.value); });
-      frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '화면 느낌' }), stSel]));
+      stSel.value = lookStyle();
+      stSel.addEventListener('change', function () { setLookStyle(stSel.value); var pfEl = $('set-pixel'); if (pfEl) pfEl.checked = pixelFont(); });
+      frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '화면 스타일' }), stSel]));
     }
     var pf = h('input', { type: 'checkbox', id: 'set-pixel' }); pf.checked = pixelFont();
     pf.addEventListener('change', function () { S.settings.pixelFont = pf.checked; save(); applyFont(); });
@@ -4017,8 +4019,25 @@ var APP = (function () {
     showDialog(d);   /* 포커스는 맨 위 제목 (.dlg-top) */
     if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) setTimeout(function () { if (d.open) $('name-in').focus(); }, 50);   /* 마우스 · 트랙패드: 바로 칠 수 있게 이름 칸 */
   }
-  function pixelFont() { return !(S && S.settings && S.settings.pixelFont === false); }
-  function applyFont() { document.documentElement.setAttribute('data-font', pixelFont() ? 'pixel' : 'system'); }
+  function lookStyle() {
+    var qs = ''; try { qs = location.search || ''; } catch (e) { qs = ''; }
+    if (/[?&]style=pixel(&|$)/.test(qs)) return 'pixel';
+    if (/[?&]style=toy(&|$)/.test(qs)) return 'toy';
+    return (S && S.settings && S.settings.style === 'pixel') ? 'pixel' : 'toy';
+  }
+  function pixelFont() {
+    var st = lookStyle();
+    if (S && S.settings && typeof S.settings.pixelFont === 'boolean') {
+      if (st === 'toy' && S.settings.style == null && S.settings.pixelFont === true) return false;
+      return S.settings.pixelFont;
+    }
+    return st === 'pixel';
+  }
+  function applyFont() {
+    var root = document.documentElement, st = lookStyle();
+    root.setAttribute('data-style', st);
+    root.setAttribute('data-font', pixelFont() ? 'pixel' : 'system');
+  }
   function applyMotion() { document.documentElement.setAttribute('data-motion', S.settings.motion || 'auto'); if (scene) scene.setReducedMotion(reduced()); cookMotionSend(); }
   function hexHue(hex) {
     var n = parseInt(String(hex).slice(1), 16), r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
@@ -4267,8 +4286,11 @@ var APP = (function () {
   }
   function setLookStyle(val) {
     var ns = val === 'pixel' ? 'pixel' : 'toy';
-    if (S && S.settings) { S.settings.style = ns; save(); }
+    if (S && S.settings) { S.settings.style = ns; S.settings.pixelFont = (ns === 'pixel'); save(); }
+    applyFont();
     if (scene && typeof scene.setLook === 'function') scene.setLook({ style: ns });
+    if (ns === 'pixel') closeKnapsack();
+    syncKnapsack();
     return ns;
   }
   var rideBound = false;
@@ -5501,6 +5523,7 @@ var APP = (function () {
     if (w) b.classList.toggle('has-gift', gift || bc > 0); b.setAttribute('aria-label', '살림, 조개 ' + u.shells + (gift ? ', 주간 선물이 있어' : '') + (bc ? ', 배지 조개를 받을 수 있어' : ''));   /* 12-11: 배지 조개도 같은 금빛 점 (움직임 · 숫자 없음) */
     plotLabels();   /* 11-13: 바깥 밭 단추 이름도 — 씨앗 · 밭 · 날이 바뀌는 길(오늘 선물 · 주간 선물 · 다른 탭 · 불러오기 · 초기화)이 다 여기를 지난다 (포커스 없이 훑는 화면 낭독기) */
     tutSync();
+    syncKnapsack();
   }
   /* ── [12-T] 첫날 안내 · 하루 마을 일거리 (js/tutorial.js) ── */
   var TUT_ACT_LABEL = { beach: '바닷가 조개 줍기', catch: '자연 채집하기', water: '텃밭 물주기', walk: '산책 1번', run: '달리기 한 판', cafe: '카페 들르기', cook: '요리 만들기' };
@@ -5885,14 +5908,125 @@ var APP = (function () {
     body.textContent = ''; body.appendChild(frag); renderBagChip();
   }
   function snapBagN() { var n = $('bag-n'); if (n && window.UIART && UIART.snapLeft) UIART.snapLeft(n); }   /* 11-15 (검증 T-5): 꼬리표 수의 시작을 기기 px 에 (오른쪽에 붙은 꼬리표라 2.625 배율에서 0.2px 어긋나 번졌다) */
+  var knapBound = false;
+  function openBagDirect() {
+    var sh = $('bag-sheet'); if (!sh) return;
+    renderBag(); showDialog(sh);
+    var c = $('week-claim'); if (!c) return;
+    var over = c.getBoundingClientRect().bottom + 8 - (sh.getBoundingClientRect().top + sh.clientTop + sh.clientHeight);
+    if (over > 0) sh.scrollTop += over;
+  }
+  function syncKnapsack() {
+    var pop = $('knapsack-pop'), b = $('btn-bag');
+    if (!pop) return;
+    var u = S && S.user ? userState() : { shells: 0 };
+    var w = S && S.octopus && S.octopus.name ? weekState() : null;
+    var gift = !!w && !w.claimed && weekDoneN(w) >= WEEK_NEED;
+    var bc = typeof badgeClaimN === 'function' ? badgeClaimN() : 0;
+    var tDot = $('btn-today') && $('btn-today').querySelector('.ib-dot') && !$('btn-today').querySelector('.ib-dot').hidden;
+    var aDot = $('btn-album') && $('btn-album').querySelector('.ib-dot') && !$('btn-album').querySelector('.ib-dot').hidden;
+    var fCtx = typeof tutFavorCtx === 'function' ? tutFavorCtx() : {};
+    var fDot = fCtx && (fCtx.state === 'pay' || fCtx.state === 'ask');
+    var sn = $('knap-shell-n'), bb = $('knap-bag-b'), bd = $('knap-bag-dot'), tn = $('knap-today-new'), an = $('knap-album-new'), fd = $('knap-friend-dot'), qb = $('knap-quest-b');
+    if (sn) sn.textContent = String(u.shells);
+    if (bb) bb.textContent = String(u.shells);
+    if (bd) bd.hidden = !(gift || bc > 0);
+    if (tn) tn.hidden = !tDot;
+    if (an) an.hidden = !aDot;
+    if (fd) fd.hidden = !fDot;
+    if (qb) {
+      if (window.TUTORIAL && S && S.octopus && S.octopus.name && !trial) {
+        var tv = TUTORIAL.view(S, tutCtx(null));
+        qb.textContent = tv.mode === 'tutorial' ? (tv.doneCount + '/' + tv.totalCount) : (tv.plan ? tv.plan.doneCount + '/' + tv.plan.total : '');
+        qb.hidden = !qb.textContent;
+      } else qb.hidden = true;
+    }
+    var ctxBtn = $('knap-ctx-btn'), ctxLbl = $('knap-ctx-lbl');
+    if (ctxBtn && ctxLbl) {
+      var v = sceneView(), inR = insideNow(), outOk = (v === 'yard' && !inR);
+      var rSvg = ctxBtn.querySelector('.knap-ctx-ride'), fSvg = ctxBtn.querySelector('.knap-ctx-furn');
+      if (outOk) {
+        var riding = !!(scene && typeof scene.ride === 'function' && scene.ride());
+        ctxBtn.setAttribute('data-knap', 'ride');
+        ctxLbl.textContent = riding ? '보드 내리기' : '바다거북 보드';
+        if (rSvg) rSvg.hidden = false; if (fSvg) fSvg.hidden = true;
+      } else if (v === 'attic') {
+        ctxBtn.setAttribute('data-knap', 'furn');
+        ctxLbl.textContent = '방 꾸미기';
+        if (rSvg) rSvg.hidden = true; if (fSvg) fSvg.hidden = false;
+      } else {
+        ctxBtn.setAttribute('data-knap', 'look');
+        ctxLbl.textContent = '내 모습';
+        if (rSvg) rSvg.hidden = true; if (fSvg) fSvg.hidden = false;
+      }
+    }
+    if (b && lookStyle() !== 'pixel') {
+      b.classList.toggle('has-gift', !!(gift || bc > 0 || tDot || aDot || fDot));
+    }
+  }
+  var knapPaused = false, knapRaf = 0;
+  function closeKnapsack(retFocus) {
+    var pop = $('knapsack-pop');
+    if (knapRaf) { cancelAnimationFrame(knapRaf); knapRaf = 0; }
+    if (!pop || pop.hidden) return;
+    pop.classList.remove('open');
+    document.documentElement.classList.remove('knap-on');
+    if (knapPaused) { knapPaused = false; if (scene && typeof scene.resume === 'function') scene.resume(); }
+    setTimeout(function () { if (!pop.classList.contains('open')) pop.hidden = true; }, reduced() ? 0 : 180);
+    if (retFocus) { var b = $('btn-bag'); if (b && !b.hidden) b.focus(); }
+  }
+  function openKnapsack() {
+    var pop = $('knapsack-pop');
+    if (!pop) { openBagDirect(); return; }
+    knapBind();
+    syncKnapsack();
+    if (!knapPaused && scene && typeof scene.pause === 'function') { scene.pause(); knapPaused = true; }
+    pop.hidden = false;
+    document.documentElement.classList.add('knap-on');
+    void pop.offsetWidth;
+    pop.classList.add('open');
+    if (!reduced()) {
+      if (knapRaf) cancelAnimationFrame(knapRaf);
+      var t0 = 0;
+      var tick = function (ts) {
+        if (!t0) t0 = ts;
+        if (!pop.hidden && pop.classList.contains('open') && ts - t0 < 620) knapRaf = requestAnimationFrame(tick);
+        else knapRaf = 0;
+      };
+      knapRaf = requestAnimationFrame(tick);
+    }
+    var cl = $('knap-close'); if (cl) setTimeout(function () { if (!pop.hidden) cl.focus(); }, 40);
+  }
+  function knapBind() {
+    if (knapBound) return; knapBound = true;
+    var pop = $('knapsack-pop'); if (!pop) return;
+    var cl = $('knap-close'); if (cl) cl.addEventListener('click', function () { closeKnapsack(true); });
+    pop.addEventListener('click', function (e) {
+      if (e.target && e.target.hasAttribute('data-knap-close')) { closeKnapsack(true); return; }
+      var btn = e.target && e.target.closest ? e.target.closest('.knap-item') : null;
+      if (!btn) return;
+      var act = btn.getAttribute('data-knap');
+      closeKnapsack(false);
+      if (act === 'bag') openBagDirect();
+      else if (act === 'today') openLog();
+      else if (act === 'friend') openFriend($('btn-bag'));
+      else if (act === 'album') openAlbum();
+      else if (act === 'ride') toggleRide();
+      else if (act === 'furn') furnOpen(!furnMode);
+      else if (act === 'look') openLook();
+      else if (act === 'quest') openQuestSheet($('btn-bag'));
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && pop && !pop.hidden) { e.preventDefault(); closeKnapsack(true); }
+    });
+  }
   function bagInit() {
-    userState(); renderBagChip(); applyDye(); applyGarden();
+    userState(); renderBagChip(); applyDye(); applyGarden(); knapBind(); syncKnapsack();
     var b = $('btn-bag'), sh = $('bag-sheet'); if (!b || !sh) return;
     if (window.ResizeObserver) new ResizeObserver(snapBagN).observe(b); window.addEventListener('resize', snapBagN);   /* 꼬리표 폭 (늦게 온 글꼴 · 자릿수 · 글자 크기) 이나 화면 폭이 바뀌면 다시 */
     b.addEventListener('click', function () {
-      renderBag(); showDialog(sh);
-      /* 11-13 (재검증 V3 · P6): 받을 선물이 있으면 받기 단추가 다 보이게 시트만 조금 굴린다 (320x568 픽셀 글꼴에서 반쯤 밖이었다 — 다 보이면 그대로). 여는 움직임 중이라 시트와 단추의 차이로 잰다 */
-      var c = $('week-claim'); if (!c) return; var over = c.getBoundingClientRect().bottom + 8 - (sh.getBoundingClientRect().top + sh.clientTop + sh.clientHeight); if (over > 0) sh.scrollTop += over;
+      if (lookStyle() !== 'pixel' && $('knapsack-pop')) openKnapsack();
+      else openBagDirect();
     });
     $('bag-close').addEventListener('click', function () { sh.close(); });
     sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
@@ -9785,7 +9919,7 @@ var APP = (function () {
     gatherOpen: openGather, gatherCast: gatherCast, gatherTake: gatherTake, gatherRender: renderGather, gatherHold: gatherHold,
     villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
     get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
-    questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle,
+    questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle, openKnapsack: openKnapsack, closeKnapsack: closeKnapsack, openBag: openBagDirect,
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */
