@@ -134,7 +134,7 @@ function box(p) {
     var fs = await p.evaluate(function () {
       APP.npcSay('goods', 'talk'); APP.openStory();
       var el = document.getElementById('story-intro'); el.hidden = false; document.getElementById('story-line').textContent = '가';
-      var sel = ['.npc-tag', '.npc-text', '.story-note p', '.story-h', '.story-line', '.story-skip', '#story-close'], out = {}, root = document.documentElement, was = root.getAttribute('data-font');
+      var sel = ['.npc-tag', '.npc-text', '.story-note p', '.story-h', '.story-line', '.story-fast', '#story-close'], out = {}, root = document.documentElement, was = root.getAttribute('data-font');
       ['pixel', 'plain'].forEach(function (f) { root.setAttribute('data-font', f); sel.forEach(function (q) { var n = document.querySelector(q); out[f + ' ' + q] = n ? parseFloat(getComputedStyle(n).fontSize) : -1; }); });
       if (was == null) root.removeAttribute('data-font'); else root.setAttribute('data-font', was);
       el.hidden = true; document.getElementById('story-line').textContent = ''; document.getElementById('story-sheet').close(); return out;
@@ -485,16 +485,26 @@ function box(p) {
 
     /* ── 4. 처음 세 줄 ── */
     var LINES = ['도시의 회사에 다녔어. 나만 빼고 다 똑똑한 문어였고, 다들 아주 열심히 일했어.', '나는 지쳐서, 조용한 바닷가 마을로 왔어.', '다락에 올라가 보니, 문어 하나가 깨어 있었어.'];
-    function story(pg) { return pg.evaluate(function () { var e = document.getElementById('story-intro'); return { hidden: e.hidden, text: document.getElementById('story-line').textContent, name: document.getElementById('name-dialog').open, phase: INTRO.phase }; }); }
+    function story(pg) { return pg.evaluate(function () { var e = document.getElementById('story-intro'), l = document.getElementById('story-line'), f = document.getElementById('story-fast'); return { hidden: e.hidden, text: l.textContent, name: document.getElementById('name-dialog').open, phase: INTRO.phase, n: e.getAttribute('data-n'), state: e.getAttribute('data-state'), on: l.querySelectorAll('span.on').length, len: l.querySelectorAll('span').length, fast: !!f && !f.hidden && e.getAttribute('data-fast') === '1' }; }); }
+    /* 12-15: 글자가 차례로 찍힌다 — 짧게 누르기는 페이지 안에서 한 번에 (찍는 중인지 · 다 찍혔는지가 검사 사이에 바뀌지 않게). 손가락 하나의 pointerdown → pointerup → click */
+    function taps(pg, times, ifTyping) { return pg.evaluate(function (a) { var k = a[0], e = document.getElementById('story-intro'), l = document.getElementById('story-line'), nx = document.getElementById('story-next'), out = [];
+      function st() { return { n: e.getAttribute('data-n'), state: e.getAttribute('data-state'), on: l.querySelectorAll('span.on').length, len: l.querySelectorAll('span').length, text: l.textContent }; }
+      out.push(st()); if (a[1] && out[0].state !== 'typing') return out;   /* ifTyping: 찍는 중일 때만 누른다 (이미 다 찍혔으면 그대로) */
+      for (var j = 0; j < k; j++) { nx.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); nx.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); nx.click(); out.push(st()); } return out; }, [times, !!ifTyping]); }
     async function toTitle(pg) { await pg.waitForFunction(function () { return INTRO.phase === 'title'; }, null, { timeout: 15000 }); }
     p = await open(browser, '?intro=1&story=1');
     await toTitle(p);
     var s0 = await story(p); ok(s0.hidden && !s0.name, '타이틀까지는 세 줄이 안 보인다');
     await p.mouse.click(180, 400);
     var s1 = await story(p); ok(!s1.hidden && s1.text === LINES[0] && !s1.name && s1.phase === 'title', '타이틀을 누르면 첫 줄 (이름 창보다 먼저)');
-    ok(await p.evaluate(function () { return document.getElementById('story-line').getAttribute('aria-live') === 'polite' && !!document.getElementById('story-skip').offsetWidth; }), '낭독 · 건너뛰기 단추');
-    await p.mouse.click(180, 300); ok((await story(p)).text === LINES[1], '누르면 둘째 줄');
-    await p.keyboard.press('Enter'); ok((await story(p)).text === LINES[2], 'Enter 로 셋째 줄');
+    ok(await p.evaluate(function () { var f = document.getElementById('story-fast'); return document.getElementById('story-line').getAttribute('aria-live') === 'polite' && !document.getElementById('story-skip') && !!f && f.hidden && f.textContent === '>> x 2'; }), '낭독 · 건너뛰기 단추는 없다 · 2배속 표시는 숨어 있다');
+    ok(s1.len === LINES[0].length, '줄 글자는 처음부터 다 들어 있다 (보이기만 차례로): ' + s1.on + '/' + s1.len);
+    var t1 = await taps(p, 1, true); ok(t1.length === 1 || (t1[0].on < t1[0].len && t1[1].n === '1' && t1[1].state === 'rest' && t1[1].on === t1[1].len && t1[1].text === LINES[0]), '찍는 중에 누르면 그 줄이 마저 보인다 (넘어가지 않는다): ' + JSON.stringify(t1));
+    var t2 = await taps(p, 2);   /* 다 보인 첫 줄에서: 누르면 둘째 줄이 처음부터 찍히고, 또 누르면 마저 */
+    ok(t2[0].state === 'rest' && t2[1].n === '2' && t2[1].text === LINES[1] && t2[1].state === 'typing' && t2[1].on === 0 && t2[2].n === '2' && t2[2].state === 'rest' && t2[2].on === t2[2].len, '다 보인 줄에서 누르면 둘째 줄 (처음부터 찍는다) · 또 누르면 마저: ' + JSON.stringify(t2));
+    await p.keyboard.press('Enter'); var s2 = await story(p); ok(s2.text === LINES[2] && s2.n === '3', 'Enter 로 셋째 줄');
+    await taps(p, 1, true);
+    ok((await story(p)).state === 'rest' && !(await story(p)).name, '셋째 줄이 다 보여도 누르기 전엔 넘어가지 않는다');
     await p.mouse.click(180, 300);
     await p.waitForFunction(function () { return document.getElementById('name-dialog').open; }, null, { timeout: 8000 });
     var s3 = await story(p); ok(s3.name, '세 줄 뒤에 이름 짓기');
@@ -504,21 +514,44 @@ function box(p) {
     ok(p.errs.length === 0, '세 줄 오류 없음: ' + p.errs.join(' | '));
     await p.context().close();
 
-    /* 건너뛰기 · Esc · 모션 감소 */
+    /* 꾹 누르면 2배속 (12-15 — 건너뛰기 단추 대신) · Esc · 모션 감소 */
     p = await open(browser, '?intro=1&story=1'); await toTitle(p);
-    var ghost = await p.evaluate(function () { INTRO.dismiss(); document.getElementById('story-next').click(); return [document.getElementById('story-intro').hidden, document.getElementById('story-line').textContent]; });
-    ok(ghost[0] === false && ghost[1] === LINES[0], '타이틀을 누른 그 손가락의 click 은 첫 줄을 넘기지 않는다');
+    var ghost = await p.evaluate(function () { INTRO.dismiss(); document.getElementById('story-next').click(); var e = document.getElementById('story-intro'); return [e.hidden, document.getElementById('story-line').textContent, e.getAttribute('data-state')]; });
+    ok(ghost[0] === false && ghost[1] === LINES[0] && ghost[2] === 'typing', '타이틀을 누른 그 손가락의 click 은 첫 줄을 넘기지도 마저 보이지도 않는다: ' + ghost[2]);
+    var hold = await p.evaluate(async function () {   /* 꾹 눌렀다 떼기: 0.25초 뒤부터 2배속 표시, 떼면 꺼지고 그 손가락의 click 은 '누르기' 가 아니다 */
+      var e = document.getElementById('story-intro'), l = document.getElementById('story-line'), nx = document.getElementById('story-next'), f = document.getElementById('story-fast'), r = {};
+      function st() { return { n: e.getAttribute('data-n'), state: e.getAttribute('data-state'), on: l.querySelectorAll('span.on').length, len: l.querySelectorAll('span').length, fast: !f.hidden && e.getAttribute('data-fast') === '1' }; }
+      nx.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 })); r.down = st();
+      await new Promise(function (res) { setTimeout(res, 330); });
+      r.held = st(); r.box = f.getBoundingClientRect().width; r.fs = parseFloat(getComputedStyle(f).fontSize);
+      nx.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 })); nx.click(); r.up = st();
+      return r;
+    });
+    ok(hold.down.fast === false && hold.held.fast === true && hold.box > 0 && hold.fs >= 16, '꾹 누르면 (0.25초 뒤) >> x 2 가 뜬다: ' + JSON.stringify(hold));
+    ok(hold.up.fast === false && hold.up.n === '1' && hold.up.state === 'typing' && hold.up.on < hold.up.len && hold.up.on > 0, '떼면 표시가 꺼지고, 뗀 손가락은 줄을 넘기지도 마저 보이지도 않는다: ' + JSON.stringify(hold.up));
+    await p.mouse.move(180, 300); await p.mouse.down();   /* 진짜 누름을 떼지 않고 끝까지: 줄이 스스로 넘어가 이름 짓기까지 */
+    await p.waitForFunction(function () { return document.getElementById('story-intro').getAttribute('data-fast') === '1' && !document.getElementById('story-fast').hidden; }, null, { timeout: 5000 });
+    await p.waitForFunction(function () { return document.getElementById('name-dialog').open && document.getElementById('story-intro').hidden; }, null, { timeout: 20000 });
+    await p.mouse.up();
+    ok(await p.evaluate(function () { return !!APP.state.user.story.intro && document.getElementById('name-dialog').open && document.getElementById('story-fast').hidden && !APP.state.octopus.name; }), '꾹 누른 채 끝까지 가면 이름 짓기 · 본 것으로 적는다 · 손을 떼도 이름 창은 그대로');
+    ok(p.errs.length === 0, '꾹 누르기 오류 없음: ' + p.errs.join(' | '));
+    await p.context().close();
+    p = await open(browser, '?intro=1&story=1'); await toTitle(p); await p.keyboard.press('Enter');   /* 자판: Enter 를 누르고 있으면 2배속 */
     ok(!(await story(p)).hidden, '첫 줄');
-    await p.focus('#story-skip'); await p.keyboard.press('Enter');   /* 자판으로 건너뛰기 */
-    await p.waitForFunction(function () { return document.getElementById('name-dialog').open && document.getElementById('story-intro').hidden; }, null, { timeout: 8000 });
-    ok(await p.evaluate(function () { return !!APP.state.user.story.intro; }), '건너뛰어도 본 것으로 적는다');
+    await p.keyboard.down('Enter');
+    await p.waitForFunction(function () { return document.getElementById('story-intro').getAttribute('data-fast') === '1'; }, null, { timeout: 5000 });
+    await p.waitForFunction(function () { return document.getElementById('name-dialog').open && document.getElementById('story-intro').hidden; }, null, { timeout: 20000 });
+    await p.keyboard.down('Enter');   /* 누르고 있는 자판의 되풀이 keydown — 막 뜬 이름 창이 이 Enter 를 받으면 안 된다 */
+    ok(await p.evaluate(function () { return document.getElementById('name-dialog').open && !APP.state.octopus.name; }), '누르고 있던 Enter 가 이름 창을 닫지 않는다');
+    await p.keyboard.up('Enter');
+    ok(await p.evaluate(function () { return !!APP.state.user.story.intro && document.getElementById('name-dialog').open; }), '자판으로 꾹 눌러 끝까지 가도 본 것으로 적는다');
     await p.context().close();
     p = await open(browser, '?intro=1&story=1', { reduced: true }); await toTitle(p); await p.keyboard.press('Enter');
-    var sr = await story(p); ok(!sr.hidden && sr.text === LINES[0], '모션 감소 · 자판: 첫 줄이 그냥 나타난다');
+    var sr = await story(p); ok(!sr.hidden && sr.text === LINES[0] && sr.state === 'rest' && sr.on === sr.len, '모션 감소 · 자판: 첫 줄이 한꺼번에 나타난다 (찍지 않는다)');
     ok(await p.evaluate(function () { return getComputedStyle(document.getElementById('story-intro')).animationName === 'none'; }), '모션 감소면 나타나는 움직임이 없다');
     await p.keyboard.press('Escape');
     await p.waitForFunction(function () { return document.getElementById('name-dialog').open && document.getElementById('story-intro').hidden; }, null, { timeout: 8000 });
-    ok(true, 'Esc 로 건너뛴다');
+    ok(await p.evaluate(function () { return !!APP.state.user.story.intro; }), 'Esc 로 나간다 (자판 · 본 것으로 적는다)');
     await p.context().close();
 
     /* 이름이 있는 사람 · 자동화 기본값: 안 보인다 (기존 입장 검사 그대로) */

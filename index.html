@@ -553,12 +553,12 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <div class="story-board"><ol id="story-notes" class="story-notes"></ol></div>
   <div class="story-btns"><button type="button" class="btn pressable" id="story-close">닫기</button></div>
 </dialog>
-<!-- 11-21 처음 한 번 보는 세 줄 (app.js storyIntro · js/intro.js 가 타이틀 뒤에 부른다) -->
+<!-- 11-21 처음 한 번 보는 세 줄 (app.js storyIntro · js/intro.js 가 타이틀 뒤에 부른다). 12-15: 건너뛰기 단추 대신 꾹 누르면 2배속 — 누르는 동안 #story-fast 가 뜬다 -->
 <div id="story-intro" class="story-intro" role="group" aria-label="이야기" hidden>
   <button type="button" id="story-next" class="story-next" aria-label="다음 줄"></button>
   <canvas id="story-vig" class="story-vig" width="80" height="60" aria-hidden="true"></canvas>
   <p id="story-line" class="story-line" aria-live="polite"></p>
-  <button type="button" id="story-skip" class="story-skip pressable">건너뛰기</button>
+  <span id="story-fast" class="story-fast" aria-hidden="true" hidden><span class="story-fast-a">&gt;&gt;</span> x 2</span>
 </div>
 
 <!-- [7-F] 창 -->

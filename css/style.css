@@ -2310,18 +2310,23 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 .story-vig { position: relative; z-index: 1; pointer-events: none; display: block; flex: 0 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; box-shadow: 0 0 0 2px #2a1d16, 0 0 0 4px #5a4636; }
 .story-vig.in { animation: story-in .2s steps(4) both; }
 .story-line { position: relative; z-index: 1; pointer-events: none; margin: 0; padding: 0 24px; max-width: 348px; min-height: 90px; box-sizing: border-box; text-align: center; font-size: 17px; line-height: 28px; word-break: keep-all; overflow-wrap: anywhere; }
-.story-next { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.story-next { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 .story-next:focus-visible { outline: 2px solid #d8a062; outline-offset: -6px; }
 .story-intro::after { content: ''; position: absolute; left: 24px; bottom: max(30px, calc(env(safe-area-inset-bottom, 0px) + 18px)); width: 8px; height: 8px; background: #d8a062; box-shadow: 14px 0 0 #5a4636, 28px 0 0 #5a4636; }   /* 세 줄 가운데 몇째인가 */
 .story-intro[data-n="2"]::after { background: #5a4636; box-shadow: 14px 0 0 #d8a062, 28px 0 0 #5a4636; }
 .story-intro[data-n="3"]::after { background: #5a4636; box-shadow: 14px 0 0 #5a4636, 28px 0 0 #d8a062; }
-.story-skip { position: absolute; z-index: 2; right: 12px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); min-width: 88px; min-height: 44px; padding: 6px 12px; background: #1b2444; color: #f3ead6; border: 2px solid #f3ead6; box-shadow: 4px 4px 0 #05070f; font-size: 16px; cursor: pointer; }
-.story-skip:active { transform: translateY(2px); }
+/* 12-15: 건너뛰기 단추를 없앴다 (다음을 누르다 잘못 눌렸다) — 화면을 꾹 누르면 2배속, 누르는 동안만 오른쪽 위에 >> x 2. 글자는 span 하나씩, .on 이 붙으면 보인다 (app.js storyIntro) */
+.story-line span { opacity: 0; }
+.story-line span.on { opacity: 1; }
+.story-fast { position: absolute; z-index: 2; pointer-events: none; right: 16px; top: max(16px, calc(env(safe-area-inset-top, 0px) + 12px)); padding: 4px 10px; background: #1b2444; color: #f3ead6; border: 2px solid #f3ead6; box-shadow: 4px 4px 0 #05070f; font-size: 16px; line-height: 24px; white-space: pre; }
+.story-fast[hidden] { display: none; }
+.story-fast-a { display: inline-block; animation: story-fast .4s step-end infinite; }
+@keyframes story-fast { 0% { transform: translateX(-2px); } 50% { transform: translateX(2px); } }
 :root[data-font="pixel"] .story-line { font-family: var(--f-body); font-size: var(--fs-b20, 20px); line-height: 30px; }
-:root[data-font="pixel"] .story-skip { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
-:root[data-motion="reduce"] :is(.story-intro, .story-vig.in, .story-sheet[open] .story-note), :root[data-motion="reduce"] .npc-next::after { animation: none; }
+:root[data-font="pixel"] .story-fast { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 24px; }
+:root[data-motion="reduce"] :is(.story-intro, .story-vig.in, .story-fast-a, .story-sheet[open] .story-note), :root[data-motion="reduce"] .npc-next::after { animation: none; }
 :root[data-motion="reduce"] .story-intro.leaving { transition: none; }
-@media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) :is(.story-intro, .story-vig.in, .story-sheet[open] .story-note), :root:is([data-motion="auto"], :not([data-motion])) .npc-next::after { animation: none; } }
+@media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) :is(.story-intro, .story-vig.in, .story-fast-a, .story-sheet[open] .story-note), :root:is([data-motion="auto"], :not([data-motion])) .npc-next::after { animation: none; } }
 
 
 /* [7-F] 주말 콘테스트 */

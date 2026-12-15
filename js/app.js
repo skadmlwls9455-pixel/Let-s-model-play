@@ -7942,33 +7942,82 @@ var APP = (function () {
     storyState(); if (NPCR.seeNotices(S.user, todayKey())) save();
     showDialog(d); return true;
   }
-  /* 처음 한 번 보는 세 줄 (js/intro.js 의 go 가 타이틀을 누른 직후 부른다 — 이름 짓기 앞). 하늘 위에 한 줄씩 · 누르면 다음 · 건너뛰기 · Esc. 본 날짜는 S.user.story.intro 에
-     (이름을 저장할 때 함께 남는다). 이름이 이미 있거나 본 적이 있으면 바로 done. 자동화 브라우저는 ?story=1 일 때만 (입장 연출과 같은 규칙 — 기존 검사는 그대로) */
+  /* 처음 한 번 보는 세 줄 (js/intro.js 의 go 가 타이틀을 누른 직후 부른다 — 이름 짓기 앞). 하늘 위에 한 줄씩, 글자가 차례로 찍힌다. 본 날짜는 S.user.story.intro 에
+     (이름을 저장할 때 함께 남는다). 이름이 이미 있거나 본 적이 있으면 바로 done. 자동화 브라우저는 ?story=1 일 때만 (입장 연출과 같은 규칙 — 기존 검사는 그대로).
+     12-15 (주인: "다음 보려다가 건너뛰기가 되어버려 … 건너뛰기 대신에 꾹 눌러서 2배속 … 꾹 누르는 동안에는 >> x 2"): 건너뛰기 단추를 없앴다.
+       · 짧게 누르면 (화면 어디든 · Enter · Space): 찍는 중이면 그 줄을 마저 보이고, 다 보였으면 다음 줄 (셋째 줄 뒤엔 이름 짓기)
+       · 꾹 누르면 (0.25초 넘게): 누르는 동안 2배속 — 글자가 두 배로 찍히고, 줄이 끝나면 잠깐 쉬었다 스스로 다음 줄로. #story-fast (>> x 2) 가 뜬다. 떼면 그 자리에서 다시 기다린다 (뗀 손가락의 click 은 '다음' 이 아니다)
+       · Esc 는 자판으로 나가는 길 (화면에 단추는 없다)
+     줄 글자는 처음부터 다 들어 있고 (낭독은 한 번 · 줄바꿈이 찍는 동안 안 흔들린다) 글자마다 span.on 으로 보이기만 한다. 모션 감소면 줄이 한꺼번에 나타난다.
+     검사용 표시: #story-intro 의 data-state (typing | rest) · data-fast */
   function storyIntro(done) {
     var el = $('story-intro'), force = /[?&]story=1(&|$)/.test(location.search);
     if (typeof done !== 'function') done = function () {};
     if (!NPCR || !el || S.octopus.name || storyState().intro || (navigator.webdriver && !force) || !el.hidden) { done(); return false; }
-    var p = $('story-line'), i = 0, over = false, t0 = Date.now(), armed = false;   /* 타이틀을 누른 그 손가락의 click 이 첫 줄을 넘기지 않게: 이 화면을 새로 누른 click 이거나 (armed) 0.4초가 지난 뒤에만 넘긴다 */
-    function show() { p.textContent = NPCR.intro[i]; el.setAttribute('data-n', String(i + 1)); var vg = $('story-vig'); if (vg) { storyVig(vg, i); vg.classList.remove('in'); void vg.offsetWidth; vg.classList.add('in'); } }
+    var p = $('story-line'), nx = $('story-next'), ff = $('story-fast'), i = 0, over = false, t0 = Date.now(), armed = false;   /* 타이틀을 누른 그 손가락의 click 이 첫 줄을 넘기지 않게: 이 화면을 새로 누른 것이거나 (armed) 0.4초가 지난 뒤에만 받는다 */
+    var CH = 55, HOLD = 250, REST = 900;   /* 한 글자 (ms) · 이만큼 누르고 있으면 '꾹' · 다 찍힌 줄에서 쉬는 시간 (2배속이라 실제로는 절반) */
+    var chars = [], n = 0, acc = 0, rest = 0, last = 0, raf = 0, fast = false, held = false, holdT = 0, ateAt = 0, kHeld = null, kOff = 0;
+    function mark() { el.setAttribute('data-state', n < chars.length ? 'typing' : 'rest'); }
+    function reveal(k) { for (; n < k && n < chars.length; n++) chars[n].className = 'on'; mark(); }
+    function cost(j) {   /* j 째 글자가 찍히기까지 (ms): 빈칸은 시간을 안 쓴다, 쉼표 · 마침표 뒤엔 숨 한 번 */
+      if (chars[j].textContent === ' ') return 0;
+      var q = j - 1; while (q >= 0 && chars[q].textContent === ' ') q--;
+      var prev = q >= 0 ? chars[q].textContent : '';
+      return CH + (prev === '.' ? 260 : prev === ',' ? 160 : 0);
+    }
+    function show() {
+      var line = NPCR.intro[i], fr = document.createDocumentFragment(), j, sp;
+      p.textContent = ''; chars = []; n = 0; acc = 0; rest = 0;
+      for (j = 0; j < line.length; j++) { sp = document.createElement('span'); sp.textContent = line.charAt(j); fr.appendChild(sp); chars.push(sp); }
+      p.appendChild(fr);
+      el.setAttribute('data-n', String(i + 1));
+      if (reduced()) reveal(chars.length); else mark();
+      var vg = $('story-vig'); if (vg) { storyVig(vg, i); vg.classList.remove('in'); void vg.offsetWidth; vg.classList.add('in'); }
+    }
+    function setFast(on) { fast = !!on; rest = 0; if (ff) ff.hidden = !fast; if (fast) el.setAttribute('data-fast', '1'); else el.removeAttribute('data-fast'); }
+    function press() { held = true; clearTimeout(holdT); holdT = setTimeout(function () { if (held && !over) setFast(true); }, HOLD); }
+    function release() { var was = fast; held = false; clearTimeout(holdT); if (fast) setFast(false); return was; }   /* true = 꾹 누르던 것을 뗐다 (다음으로 치지 않는다) */
+    function unkey() { clearTimeout(kOff); document.removeEventListener('keydown', key, true); document.removeEventListener('keyup', keyUp, true); window.removeEventListener('blur', onBlur); }
     function end() {
       if (over) return; over = true;
-      document.removeEventListener('keydown', key, true);
+      cancelAnimationFrame(raf); release();
+      if (kHeld === null) unkey(); else kOff = setTimeout(unkey, 10000);   /* Enter 를 누른 채 끝났으면: 손을 뗄 때까지 되풀이 keydown 을 여기서 먹는다 (바로 뜨는 이름 창이 그 Enter 로 닫히지 않게) */
       storyState().intro = todayKey();
       el.classList.add('leaving');
-      setTimeout(function () { el.hidden = true; el.classList.remove('leaving'); p.textContent = ''; }, reduced() ? 0 : 260);
+      setTimeout(function () { el.hidden = true; el.classList.remove('leaving'); p.textContent = ''; el.removeAttribute('data-state'); }, reduced() ? 0 : 260);
       done();
     }
-    function next() { if (over || (!armed && Date.now() - t0 < 400)) return; if (i < NPCR.intro.length - 1) { i++; show(); } else end(); }
-    function key(e) {
+    function advance() { if (i < NPCR.intro.length - 1) { i++; show(); } else end(); }
+    function tap() { if (over || (!armed && Date.now() - t0 < 400)) return; if (n < chars.length) reveal(chars.length); else advance(); }
+    function tick(now) {
       if (over) return;
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (e.repeat) return; armed = true; if (e.target === $('story-skip')) end(); else next(); }   /* 입장 레이어가 Enter · Space 의 기본 동작을 막는다 → 건너뛰기 단추도 여기서 받는다 */
+      var dt = last ? Math.min(100, now - last) : 0, c; last = now;
+      if (n < chars.length) { acc += dt * (fast ? 2 : 1); while (n < chars.length && acc >= (c = cost(n))) { acc -= c; reveal(n + 1); } }
+      else if (fast) { rest += dt * 2; if (rest >= REST) { rest = 0; advance(); } }
+      if (!over) raf = requestAnimationFrame(tick);
     }
-    $('story-next').onpointerdown = function () { armed = true; }; $('story-next').onclick = next; $('story-skip').onclick = end;
-    document.addEventListener('keydown', key, true);
+    function key(e) {
+      var go = e.key === 'Enter' || e.key === ' ';
+      if (over) { if (go && kHeld !== null) { e.preventDefault(); e.stopPropagation(); } return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); }
+      else if (go) { e.preventDefault(); e.stopPropagation(); if (e.repeat) return; armed = true; kHeld = e.key; press(); }   /* 입장 레이어가 Enter · Space 의 기본 동작을 막는다 → 여기서 받는다. 뗄 때 (keyUp) 짧게 눌렀으면 다음 */
+    }
+    function keyUp(e) {
+      if (kHeld === null || e.key !== kHeld) return;
+      kHeld = null; e.preventDefault(); e.stopPropagation();
+      if (over) { unkey(); return; }
+      if (!release()) tap();
+    }
+    function onBlur() { release(); kHeld = null; if (over) unkey(); }   /* 창을 벗어나면 뗀 것으로 (keyup · pointerup 이 안 올 수 있다) */
+    nx.onpointerdown = function (e) { if (over) return; armed = true; press(); try { nx.setPointerCapture(e.pointerId); } catch (er) { /* 잡기 없음 */ } };
+    nx.onpointerup = nx.onpointercancel = nx.onlostpointercapture = function () { if (release()) ateAt = Date.now(); };
+    nx.onclick = function () { if (ateAt && Date.now() - ateAt < 350) { ateAt = 0; return; } ateAt = 0; tap(); };
+    nx.oncontextmenu = function (e) { e.preventDefault(); };   /* 꾹 누르기가 길게 누르기 메뉴를 부르지 않게 */
+    document.addEventListener('keydown', key, true); document.addEventListener('keyup', keyUp, true); window.addEventListener('blur', onBlur);
     el.inert = false;   /* 입장 연출은 제 레이어 밖을 inert 로 묶는다 — 이 줄들은 눌려야 한다 */
-    el.hidden = false; show();
-    try { $('story-next').focus({ preventScroll: true }); } catch (e) { /* 포커스 없음 */ }
+    setFast(false); el.hidden = false; show();
+    raf = requestAnimationFrame(tick);
+    try { nx.focus({ preventScroll: true }); } catch (e) { /* 포커스 없음 */ }
     return true;
   }
   function npcInit() {
