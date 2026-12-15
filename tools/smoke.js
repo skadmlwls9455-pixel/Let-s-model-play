@@ -5008,7 +5008,10 @@ async function scenarioTapLine(browser) {
   });
   ok(hp && hp.oct === 'idle' && hp.tap - hp.base >= 0.02 && hp.after - hp.base < 0.02, '톡마다 몸이 작게 톡 (산책 전 가만히 · 3D 2px 위로 90 ms → 제자리: hop ' + JSON.stringify(hp) + ')');
   /* 2. 산책 → 큰 버튼으로 데려옴 → 깨어 있는 틈 */
+  var tripsBefore = await page.evaluate(function () { return APP.state.trips.length; });
   await page.click('#btn-go'); await skipAway(page); await waitIdle(page);
+  /* 큰 버튼이 돌아온 것과 여행 기록의 저장 완료는 같은 순간이 아닐 수 있다. 다음 단계는 저장된 여행을 검사한다. */
+  await page.waitForFunction(function (n) { return APP.state.trips.length > n && APP.state.trips[APP.state.trips.length - 1].status === 'done'; }, tripsBefore, { timeout: 20000 });
   await page.waitForTimeout(250);
   var a1 = await page.evaluate(function () { var t = APP.state.trips[APP.state.trips.length - 1]; return { phase: APP.restPhase(), oct: APP.oct.state, anchor: APP.oct.anchor, saved: APP.state.octopus.state, line: APP.tapLine(), reaction: t.reaction, poster: t.poster && t.poster.line, sleeps: window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length }; });
   console.log('   돌아온 뒤:', JSON.stringify(a1));
