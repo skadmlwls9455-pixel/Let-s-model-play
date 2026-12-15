@@ -307,9 +307,9 @@ var SCENE3D = (function () {
   /* 시각대별 조명 (룩 패스 4 · pixel-look-references 5·7: 키 하나(창으로만 들어오는 태양, 보이지 않는 지붕·앞벽 차폐로 바닥에 창 모양 빛 조각) + 차가운 헤미 + 카메라 쪽 약한 필 + 등불 점광, 밤 = 새 비율)
      sun/sunI/elev/az = 키 색·세기·고도·방위(창 법선 −x 에서 +z 쪽으로; 창턱이 낮은 광선을 자르므로 낮 30°/방위 30° 에서 빛 조각 = 문어 뒤 바닥 x −0.2~1.5 · z −0.5~−2.5 + 뒷벽 아래 — 문어(center)가 조각 어귀에 서면 그림자가 조각 안으로 떨어지므로 방위를 돌려 조각을 문어 뒤로 보냈다) · sky/gnd/hemiI = 헤미 · fill/fillI = 필 방향광(그림자 없음, 카메라 쪽 낮은 각 (6,3,8): 벽을 들고 바닥은 덜) · out = 창밖 · lamp = 등불 점광 세기(8칸) · lampD = 점광 거리(바닥 웅덩이 크기) · glow = 글로우 원판 불투명도(8칸) · pool = 웅덩이 데칼 계수 · candle = 양초 점광 계수 */
   var LIGHTS = {
-    day: { sun: '#dfe9ff', sunI: 3.0, elev: 30, az: 30, sky: '#d6ecf6', gnd: '#4a4030', hemiI: 0.36, fill: '#a9cbe2', fillI: 1.3, out: '#9fc7e8', lamp: 0.25, lampD: 5, glow: 0.4, pool: 0.3, candle: 0.4, em: 0.25, winEm: '#78a0c0', bg: '#1b1522' },
-    dawn: { sun: '#f6b4a6', sunI: 2.0, elev: 20, az: 30, sky: '#e0c0c8', gnd: '#4a3a38', hemiI: 0.28, fill: '#c9b0bc', fillI: 0.8, out: '#e8b0b8', lamp: 0.5, lampD: 5.5, glow: 0.55, pool: 0.6, candle: 0.7, em: 0.6, winEm: '#a88090', bg: '#1b1522' },
-    dusk: { sun: '#ffb070', sunI: 1.8, elev: 16, az: 30, sky: '#d08860', gnd: '#3a2e30', hemiI: 0.26, fill: '#b89a90', fillI: 0.7, out: '#e39a8c', lamp: 0.8, lampD: 6, glow: 0.6, pool: 0.75, candle: 0.85, em: 0.8, winEm: '#a87060', bg: '#1b1522' },
+    day: { sun: '#fff0d4', sunI: 3.0, elev: 30, az: 30, sky: '#fdebd0', gnd: '#6b523b', hemiI: 0.36, fill: '#ebd5b8', fillI: 1.35, out: '#b8ddf0', lamp: 0.4, lampD: 5.5, glow: 0.45, pool: 0.35, candle: 0.58, em: 0.25, winEm: '#b4c6cf', bg: '#221925' },
+    dawn: { sun: '#ffd2b4', sunI: 2.0, elev: 20, az: 30, sky: '#f6d8d0', gnd: '#5e453e', hemiI: 0.28, fill: '#dfc0ba', fillI: 0.85, out: '#f0bec0', lamp: 0.65, lampD: 5.8, glow: 0.6, pool: 0.65, candle: 0.8, em: 0.6, winEm: '#b88e96', bg: '#251a27' },
+    dusk: { sun: '#ffb876', sunI: 1.8, elev: 16, az: 30, sky: '#e8ae80', gnd: '#503936', hemiI: 0.26, fill: '#d6a894', fillI: 0.75, out: '#efaa92', lamp: 0.9, lampD: 6.2, glow: 0.65, pool: 0.8, candle: 0.9, em: 0.8, winEm: '#ba806c', bg: '#211625' },
     night: { sun: '#93a7c4', sunI: 0.5, elev: 30, az: 30, sky: '#1b2740', gnd: '#090b12', hemiI: 0.16, fill: '#4a5a80', fillI: 0.06, out: '#141c33', lamp: 1.5, lampD: 7.5, glow: 0.7, pool: 1.0, candle: 1.0, em: 1.0, winEm: '#3c507a', bg: '#0b1020' }
   };
   /* 11-15 밤 등불 1.2 → 1.5 · 닿는 거리 6 → 7.5 (주인 11-14 "저녁이라 해도 너무 어두워서 조금 더 밝게") — 웅덩이 데칼도 lampD/6 만큼 넓어진다 */
@@ -3540,32 +3540,84 @@ var SCENE3D = (function () {
       if (PL.place === 'inside') return inMove(dx, dz);   /* 11-22: 걸어 들어가는 방 (네모 바닥 · 등록부의 부딪힘) */
       return plMove0(dx, dz);
     }
-    function plMove0(dx, dz) {   /* → 실제로 움직였나. 방 안쪽 범위로 자르고 장애물은 전체 → x 만 → z 만 (미끄러짐). 이미 겹쳐 있으면 더 파고들지 않는 쪽만 */
-      var lm = plLim(), boxes = plBoxes(), circ = plCircles();
-      var x0 = PL.pos.x, z0 = PL.pos.z, p0 = plPen(x0, z0, boxes, circ) + 1e-6;
-      var nx = clamp(x0 + dx, lm[0], lm[1]), nz = clamp(z0 + dz, lm[0], lm[1]);
-      if (YARD_WIDE && PL.place === 'yard') {   /* 넓은 바깥: 세 후보 (전체 → x 만 → z 만) 를 저마다 걷는 곳 안으로 맞춘 뒤 장애물을 본다 */
-        var cands = [[nx, nz], [nx, z0], [x0, nz]];
-        var slid = false;
-        var stick = !!PL_IN.v && !PL.walking;
-        for (var ci = 0; ci < 3; ci++) { var q = yardClamp(x0, z0, cands[ci][0], cands[ci][1]); if (plPen(q[0], q[1], boxes, circ) <= p0 && (!stick || (Math.abs(q[0] - x0) + Math.abs(q[1] - z0) > 1e-6 && (q[0] - x0) * dx + (q[1] - z0) * dz > 1e-3 * (dx * dx + dz * dz)))) { PL.pos.set(q[0], PL.pos.y, q[1]); slid = true; break; } }   /* 스틱: 걷는 곳 가장자리에 도로 맞춰져 제자리인 후보는 넘긴다 (둥근 것과 가장자리 사이에 끼어 섰다 — 독립 검증).
-           11-24 (갈래 P · 걸음 1.5 배 검증): 미는 쪽으로 나아가지 않는 후보도 넘긴다 — 가장자리 (45° 띠 끝 · 바닷가 · 잔교 끝) 를 똑바로 밀면 x 만 · z 만 후보가 가장자리에 도로 맞춰지며 옆으로 미끄러지다 두 점을 프레임마다 오갔다. 예전부터 있던 일이지만 한 걸음이 커지며 그려진 캐릭터가 1 아트px 씩 떨었다 (예전엔 반 칸 아래) */
-        if (!slid && stick) {   /* 11-21 7차: 스틱으로 둥근 것 (바위 · 표지판 · 그루터기 · 나무) 에 걸리면 둘레를 따라 돌아간다 — x 만 · z 만으로는 한가운데로 걸어 들 때 멈춰 섰다. 혼자 걷는 길 (plWalkTo) 은 예전 그대로 (막히면 다음 점으로) */
-          var stp = Math.hypot(dx, dz);
-          for (var cj = 0; cj < circ.length && !slid; cj++) {
-            var cc = circ[cj], rx = x0 - cc[0], rz = z0 - cc[1], rd = Math.hypot(rx, rz); if (rd < 1e-6 || Math.hypot(nx - cc[0], nz - cc[1]) >= cc[2]) continue;
-            var tx = -rz / rd, tz = rx / rd, sg = dx * tx + dz * tz < 0 ? -1 : 1, wx = x0 + tx * stp * sg - cc[0], wz = z0 + tz * stp * sg - cc[1], wk = Math.max(1, (cc[2] + 1e-4) / Math.hypot(wx, wz));
-            var q2 = yardClamp(x0, z0, cc[0] + wx * wk, cc[1] + wz * wk);
-            if (plPen(q2[0], q2[1], boxes, circ) <= p0 && Math.abs(q2[0] - x0) + Math.abs(q2[1] - z0) > 1e-6) { PL.pos.set(q2[0], PL.pos.y, q2[1]); slid = true; }
-            else { wx = x0 - tx * stp * sg - cc[0]; wz = z0 - tz * stp * sg - cc[1]; wk = Math.max(1, (cc[2] + 1e-4) / Math.hypot(wx, wz)); q2 = yardClamp(x0, z0, cc[0] + wx * wk, cc[1] + wz * wk);   /* 그쪽이 막혔으면 반대쪽으로 */
-              if (plPen(q2[0], q2[1], boxes, circ) <= p0 && Math.abs(q2[0] - x0) + Math.abs(q2[1] - z0) > 1e-6) { PL.pos.set(q2[0], PL.pos.y, q2[1]); slid = true; } }
+    function plSlideStep(x0, z0, dx, dz, boxes, circ, clampFn, stick) {
+      var p0 = plPen(x0, z0, boxes, circ) + 1e-6, nx = x0 + dx, nz = z0 + dz;
+      if (!stick) {
+        var q0 = clampFn ? clampFn(x0, z0, nx, nz) : [nx, nz];
+        if (plPen(q0[0], q0[1], boxes, circ) <= p0 && (!clampFn || Math.abs(q0[0] - x0) + Math.abs(q0[1] - z0) > 1e-6)) return q0;
+        var c1 = clampFn ? clampFn(x0, z0, nx, z0) : [nx, z0];
+        if (plPen(c1[0], c1[1], boxes, circ) <= p0 && (!clampFn || (Math.abs(c1[0] - x0) + Math.abs(c1[1] - z0) > 1e-6 && (c1[0] - x0) * dx + (c1[1] - z0) * dz > 1e-3 * (dx * dx + dz * dz)))) return c1;
+        var c2 = clampFn ? clampFn(x0, z0, x0, nz) : [x0, nz];
+        if (plPen(c2[0], c2[1], boxes, circ) <= p0 && (!clampFn || (Math.abs(c2[0] - x0) + Math.abs(c2[1] - z0) > 1e-6 && (c2[0] - x0) * dx + (c2[1] - z0) * dz > 1e-3 * (dx * dx + dz * dz)))) return c2;
+        return null;
+      }
+      /* 12-15 수동 스틱 · 방향키 조작감: 직선 → 축 분리 → 45° 대각 길 / 부채꼴(±22°..±72°) 미끄러짐 → 둥근 장애물 접선 → 네모 모서리 부드럽게 비켜 가기 */
+      var stp = Math.hypot(dx, dz), d2 = dx * dx + dz * dz;
+      if (stp < 1e-9) return null;
+      function accept(qx, qz, minFrac, minCos) {
+        var q = clampFn ? clampFn(x0, z0, qx, qz) : [qx, qz];
+        var mx = q[0] - x0, mz = q[1] - z0, ml = Math.hypot(mx, mz);
+        if (ml < stp * (minFrac || 0.05)) return null;
+        if (minCos != null && (mx * dx + mz * dz) < stp * ml * minCos) return null;
+        if (plPen(q[0], q[1], boxes, circ) > p0) return null;
+        return { x: q[0], z: q[1], sc: (mx * dx + mz * dz) / d2, len: ml };
+      }
+      var r0 = accept(nx, nz, 0.92, 0.5);
+      if (r0) return [r0.x, r0.z];
+      var best = null;
+      function consider(r) { if (r && (!best || r.sc > best.sc + 1e-3 || (Math.abs(r.sc - best.sc) <= 1e-3 && r.len > best.len + 1e-4))) best = r; }
+      consider(accept(nx, nz, 0.25, 0.25));
+      consider(accept(nx, z0, 0.18, 0.22));
+      consider(accept(x0, nz, 0.18, 0.22));
+      var ds = (dx + dz) * 0.5, dt = (dx - dz) * 0.5;
+      consider(accept(x0 + ds, z0 + ds, 0.18, 0.25));
+      consider(accept(x0 + dt, z0 - dt, 0.18, 0.25));
+      var angs = [0.38, -0.38, 0.78, -0.78, 1.18, -1.18, 1.38, -1.38];
+      for (var ai = 0; ai < angs.length; ai++) {
+        var ca = Math.cos(angs[ai]), sa = Math.sin(angs[ai]);
+        consider(accept(x0 + dx * ca - dz * sa, z0 + dx * sa + dz * ca, 0.15, 0.14));
+      }
+      for (var cj = 0; cj < circ.length; cj++) {
+        var cc = circ[cj], rx = x0 - cc[0], rz = z0 - cc[1], rd = Math.hypot(rx, rz);
+        if (rd < 1e-6 || Math.hypot(nx - cc[0], nz - cc[1]) >= cc[2] + 0.02) continue;
+        var tx = -rz / rd, tz = rx / rd, sg = dx * tx + dz * tz < 0 ? -1 : 1;
+        [-sg, sg].forEach(function (dir) {
+          var wx = x0 + tx * stp * dir - cc[0], wz = z0 + tz * stp * dir - cc[1], wl = Math.hypot(wx, wz) || 1;
+          var wk = Math.max(1, (cc[2] + 1e-4) / wl);
+          consider(accept(cc[0] + wx * wk, cc[1] + wz * wk, 0.15, -0.05));
+        });
+      }
+      if (best && best.len >= stp * 0.18) return [best.x, best.z];
+      /* 네모 장애물 (가구 · 울타리 · 진열대 · 문설주) 끝에서 0.65 m 안이면 트인 모서리 쪽으로 자연스럽게 비켜 준다 */
+      for (var bi = 0; bi < boxes.length; bi++) {
+        var b = boxes[bi];
+        if (nx <= b[0] || nx >= b[1] || nz <= b[2] || nz >= b[3]) continue;
+        if (x0 >= b[0] && x0 <= b[1] && Math.abs(dz) > Math.abs(dx) * 1.15) {
+          var dL = x0 - b[0], dR = b[1] - x0;
+          if (Math.min(dL, dR) <= 0.65) {
+            var sideX = dL <= dR ? -1 : 1;
+            consider(accept(x0 + sideX * stp * 0.88, z0, 0.15, -0.25));
           }
         }
-        return Math.abs(PL.pos.x - x0) + Math.abs(PL.pos.z - z0) > 1e-9;
+        if (z0 >= b[2] && z0 <= b[3] && Math.abs(dx) > Math.abs(dz) * 1.15) {
+          var dT = z0 - b[2], dB = b[3] - z0;
+          if (Math.min(dT, dB) <= 0.65) {
+            var sideZ = dT <= dB ? -1 : 1;
+            consider(accept(x0, z0 + sideZ * stp * 0.88, 0.15, -0.25));
+          }
+        }
       }
-      if (plPen(nx, nz, boxes, circ) <= p0) PL.pos.set(nx, 0, nz);
-      else if (plPen(nx, z0, boxes, circ) <= p0) PL.pos.x = nx;
-      else if (plPen(x0, nz, boxes, circ) <= p0) PL.pos.z = nz;
+      if (!best) consider(accept(nx, nz, 1e-4, 0.01));
+      return best ? [best.x, best.z] : null;
+    }
+    function plMove0(dx, dz) {   /* → 실제로 움직였나. 방 안쪽 · 넓은 바깥 범위로 자르고 장애물을 부드럽게 비켜 간다 */
+      var lm = plLim(), boxes = plBoxes(), circ = plCircles();
+      var x0 = PL.pos.x, z0 = PL.pos.z, stick = !!PL_IN.v && !PL.walking;
+      var clampFn = YARD_WIDE && PL.place === 'yard'
+        ? yardClamp
+        : function (_x0, _z0, x, z) { return [clamp(x, lm[0], lm[1]), clamp(z, lm[0], lm[1])]; };
+      var q = plSlideStep(x0, z0, dx, dz, boxes, circ, clampFn, stick);
+      if (q) PL.pos.set(q[0], PL.place === 'yard' ? PL.pos.y : 0, q[1]);
       return Math.abs(PL.pos.x - x0) + Math.abs(PL.pos.z - z0) > 1e-9;
     }
     /* 발자국: InstancedMesh 하나(최대 16) · 작은 평면 0.16 × 0.21 m(1× 에서 4×5 px) 에 6×8 캔버스 알파 발 모양(둥근 앞 + 작은 뒤꿈치, NearestFilter) · 재질은 불투명 널 틈 색 #394a50(depthWrite false · renderOrder 1 · 바닥 위 0.011 — 담요 위 0.13 · 깔개 위 0.021, plFloorY).
@@ -4349,15 +4401,15 @@ var SCENE3D = (function () {
     var SEASONS = ['spring', 'summer', 'autumn', 'winter'];
     /* 계절 색 (팔레트 스냅 전 기본색): 땅 · 풀 포기 · 흙길 · 둥근 나무 잎 3단 · 꽃 점 · 원뿔 나무 3단 · 눈 모자(겨울 흰색, 다른 계절엔 잎 윗톤과 같아 안 보인다) */
     var SEASON_C = {
-      spring: { ground: '#7aa04c', tuft: '#a6c45e', path: '#7a5a40', leaf: ['#8cc05a', '#b2d273', '#6a9a42'], bloom: '#f2a6c0', cone: ['#3f6a3a', '#4e7c40', '#5f8c48'], cap: '#b2d273' },
-      summer: { ground: '#4c7a36', tuft: '#3a6630', path: '#6e5038', leaf: ['#3c6a2e', '#558a3a', '#2a5226'], bloom: '#558a3a', cone: ['#2e5230', '#3a6236', '#46703c'], cap: '#558a3a' },
-      autumn: { ground: '#948a34', tuft: '#a8763a', path: '#5e3c2a', leaf: ['#d4782c', '#e8a63e', '#a4482a'], bloom: '#b8402c', cone: ['#3a5a34', '#46663a', '#52703e'], cap: '#e8a63e' },
-      winter: { ground: '#e6ecf0', tuft: '#c4d0da', path: '#8c949c', leaf: ['#4e5e58', '#62726a', '#3e4c48'], bloom: '#f4f6f8', cone: ['#2e4a3a', '#3a5844', '#46644c'], cap: '#f4f6f8' }
+      spring: { ground: '#8bb356', tuft: '#b2d26e', path: '#8e6b4c', leaf: ['#98ca64', '#bcda7c', '#74a64a'], bloom: '#f6b2ca', cone: ['#487842', '#588a4a', '#689c52'], cap: '#bcda7c' },
+      summer: { ground: '#5c9142', tuft: '#4a7a36', path: '#846042', leaf: ['#487d36', '#669e46', '#35642c'], bloom: '#7eb24e', cone: ['#366438', '#447640', '#548648'], cap: '#669e46' },
+      autumn: { ground: '#a6963e', tuft: '#ba8442', path: '#734b34', leaf: ['#de8434', '#f0b248', '#b45232'], bloom: '#cc4c34', cone: ['#446a3a', '#527844', '#60844a'], cap: '#f0b248' },
+      winter: { ground: '#f2ece1', tuft: '#dcd2c2', path: '#a8927c', leaf: ['#5d7262', '#738774', '#4a5c50'], bloom: '#fbf4ea', cone: ['#3b6346', '#4a7652', '#57855c'], cap: '#f7f1e5' }
     };
-    var EXT_WATER = { spring: '#5a86a8', summer: '#4a7c9c', autumn: '#5a7890', winter: '#b4cede' };   /* 물웅덩이 (겨울 = 얼음, 잔물결 없음) */
-    var EXT_C = { wallA: '#56606a', wallB: '#606a74', seam: '#2a2e38', post: W[1], plinth: '#6e6872', plinthLine: '#4a4650', roof: '#a04838', roofLine: '#6a2c2c', ridge: '#6a2c2c',
-      chim: '#7a6a66', chimRim: '#4e4448', door: '#996643', frame: '#efe3c8', step: ['#8a5a3c', '#7b4f35'], rail: '#6a4630', stone: ['#a8a29a', '#8a8580'], rock: ['#77737f', '#9b97a3'],
-      mail: '#b04a3c', mailFlag: '#e8b04a', fence: '#a07a52', snow: '#f2f4f6', trunk: '#6a4630' };
+    var EXT_WATER = { spring: '#6294b8', summer: '#5089ad', autumn: '#6285a0', winter: '#a6cad9' };   /* 물웅덩이 (겨울 = 얼음, 잔물결 없음) */
+    var EXT_C = { wallA: '#cbbba6', wallB: '#bba993', seam: '#6a5a4a', post: W[1], plinth: '#7c6e68', plinthLine: '#5a4e48', roof: '#b85642', roofLine: '#7a342a', ridge: '#7a342a',
+      chim: '#8c766c', chimRim: '#5c4c48', door: '#a8704a', frame: '#f5ebd4', step: ['#966444', '#855638'], rail: '#734d34', stone: ['#b4aca2', '#989088'], rock: ['#847e88', '#a8a2ac'],
+      mail: '#c25646', mailFlag: '#efb954', fence: '#b0885c', snow: '#f7f1e5', trunk: '#734d34' };
     var ep = [], extPropN = 0, EXT_MARK = {};   /* 11-15: EXT_MARK = ep 안 조각 경계 (마당이 집 · 덤불 · 돌 · 우체통 조각을 다시 합쳐 쓴다 — buildYard) */
     function E(g, m, c, tag) { ep.push({ g: g, m: m, c: c, tag: tag || 0 }); }
     function nearPath(x, z, r) { for (var i = 0; i < EXT_PATH.length - 1; i++) { var a = EXT_PATH[i], b = EXT_PATH[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz), 0, 1); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r) return true; } return false; }
@@ -4573,22 +4625,22 @@ var SCENE3D = (function () {
 
     /* 창 유리·발광·1층 불빛 = 시각대(LIGHTS out/winEm/em) × 등불 칸 수(다락 창) — 서리(겨울)는 낮 유리를 흰빛 쪽으로 */
     function extApplyLight() {
-      var em = light.em == null ? 1 : light.em, night = Math.max(0, (em - 0.25) / 0.75), n = st.lantern, k = n > 0 ? 0.4 + 0.6 * n / 8 : 0, out = light.out || C(LIGHTS.night.out), frost = SEASON.cur === 'winter';
-      var sky = tmpB.copy(out); if (frost) sky.lerp(C('#dde8f0'), 0.35);
+      var em = light.em == null ? 1 : light.em, night = Math.max(0, (em - 0.25) / 0.75), n = st.lantern, k = n > 0 ? 0.4 + 0.6 * n / 8 : 0, out = light.out || C(LIGHTS.night.out), frost = SEASON.cur === 'winter', hearth = frost ? Math.max(night, 0.24) : night;
+      var sky = tmpB.copy(out); if (frost) sky.lerp(C('#f3ede0'), 0.35);
       winA.material.color.copy(sky).lerp(C(n > 0 ? PAL.amber[2] : '#141c33'), night);
       winAEm.material.color.copy(light.winEm || C('#3c507a')).multiplyScalar(1 - night).add(tmpA.copy(C(EM.lamp)).multiplyScalar(em * k * night));
-      winG.material.color.copy(sky).lerp(C(PAL.amber[3]), night);
-      winGEm.material.color.copy(light.winEm || C('#3c507a')).multiplyScalar(1 - night).add(tmpA.copy(C(EM.lamp)).multiplyScalar(em * 0.85 * night));
+      winG.material.color.copy(sky).lerp(C(PAL.amber[3]), hearth);
+      winGEm.material.color.copy(light.winEm || C('#3c507a')).multiplyScalar(1 - hearth).add(tmpA.copy(C(EM.lamp)).multiplyScalar(em * 0.85 * hearth));
       extLamp.intensity = 1.1 * night;
       extApplyWeather();
     }
 
-    /* ── 바깥 입자 (12 fps 스텝 · 픽셀 중심 스냅, 종류당 1 드로우콜): 비(1px 줄기) · 눈 · 봄 꽃잎 · 가을 낙엽(2px, 2프레임 뒹굴기) · 여름 밤 반딧불(+발광 쌍둥이) ──
+    /* ── 바깥 입자 (12 fps 스텝 · 픽셀 중심 스냅, 종류당 1 드로우콜): 비(1px 줄기) · 눈 · 봄 꽃잎 · 가을 낙엽(2px, 2프레임 뒹굴기) · 여름 밤 반딧불 · 굴뚝 연기 · 낮 나비/햇빛 티끌 ──
        입자 = 땅 위 기둥(gx, gz) 의 픽셀 중심 P + 세로 m 행(m·pxUp) + 가로 c 열(c·pw). 낙하는 스텝당 정수 행 → 늘 아트 픽셀 위. 지붕·벽 속을 지나는 건 깊이로 가려진다 */
-    function extPoints(n, hex, vcols) {
+    function extPoints(n, hex, vcols, sz) {
       var g = keep(new T.BufferGeometry()); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3));
       if (vcols) { var ca = new Float32Array(n * 3); for (var i = 0; i < n; i++) { var c = C(vcols[i % vcols.length]); ca[i * 3] = c.r; ca[i * 3 + 1] = c.g; ca[i * 3 + 2] = c.b; } g.setAttribute('color', new T.BufferAttribute(ca, 3)); }
-      var p = new T.Points(g, keep(new T.PointsMaterial({ color: vcols ? 0xffffff : C(hex), vertexColors: !!vcols, size: 1, sizeAttenuation: false, depthWrite: false }))); p.frustumCulled = false; p.visible = false; extG.add(p); return p;   /* depthWrite 끔: 허공 위 1px 입자가 깊이 외곽선(×0.66)으로 어두운 점이 되지 않게 */
+      var p = new T.Points(g, keep(new T.PointsMaterial({ color: vcols ? 0xffffff : C(hex), vertexColors: !!vcols, size: sz || 1, sizeAttenuation: false, depthWrite: false }))); p.frustumCulled = false; p.visible = false; extG.add(p); return p;   /* depthWrite 끔: 허공 위 1px 입자가 깊이 외곽선(×0.66)으로 어두운 점이 되지 않게 */
     }
     function extLines(n, hex, vcols) {
       var g = keep(new T.BufferGeometry()); g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 6), 3));
@@ -4600,7 +4652,9 @@ var SCENE3D = (function () {
       snow: { n: 72, obj: extPoints(72, EXT_C.snow), s: [] },
       petal: { n: 24, obj: extPoints(24, null, ['#f2a6c0', '#df84a5', '#fbe0ea']), s: [] },
       leaf: { n: 16, obj: extLines(16, null, ['#d4782c', '#a4482a', '#e8a63e', '#7a4a2c']), s: [] },
-      fly: { n: 6, obj: extPoints(6, '#e8f0a0'), s: [] }
+      fly: { n: 6, obj: extPoints(6, '#e8f0a0'), s: [] },
+      smoke: { n: 20, obj: extPoints(20, null, ['#f5eee4', '#e5dacd', '#d3c5b8'], 2), s: [] },
+      mote: { n: 18, obj: extPoints(18, null, ['#fff2aa', '#f8bad4', '#d8f0f6', '#ffd98a'], 1), s: [] }
     };
     XP.flyEm = new T.Points(XP.fly.obj.geometry, keep(new T.PointsMaterial({ color: C('#f0ff90'), size: 3, sizeAttenuation: false, depthWrite: false }))); XP.flyEm.layers.set(1); XP.flyEm.frustumCulled = false; XP.fly.obj.add(XP.flyEm);   /* 반딧불 발광 쌍둥이 (3px 발광원 → 블러 뒤 1px 심 둘레에 1~2px 고리) */
     var xanim = { acc: 0, step: 0 }, XTOP = 3.6;
@@ -4615,6 +4669,16 @@ var SCENE3D = (function () {
       } else if (kind === 'fly') {
         var hosts = [[1.0, 0.95], [-0.7, 0.9], [0.3, 1.95], [2.3, -0.95], [-2.0, 0.55], [1.4, 1.9]], h = hosts[i % hosts.length];   /* 열린 마당 (덤불·나무 앞, 우듬지 속이 아니라) */
         s.gx = h[0] + (((r >> 4) % 100) / 100 - 0.5) * 0.8; s.gz = h[1] + (((r >> 12) % 100) / 100 - 0.5) * 0.8; s.m = xRows(0.35 + ((r >> 20) % 100) / 100 * 0.9); s.c = 0; s.dm = 0;
+      } else if (kind === 'smoke') {
+        var useCafe = i >= 10 && YARD_WIDE && PLACE.vis === 'yard' && typeof VILLAGE !== 'undefined' && VILLAGE && typeof VILLAGE.lot === 'function';
+        var cl = useCafe ? VILLAGE.lot('cafe') : null, cq = cl ? wideXZ(cl.c[0] + 0.35, cl.c[1] + 0.15) : null;
+        s.gx = cq ? cq[0] : snapPos(-1.5); s.gz = cq ? cq[1] : snapPos(EXT.HZC - 0.42);
+        var baseRow = xRows(cq ? 2.85 : EXT.TOP + 0.5);
+        s.m = baseRow + (init ? (r % 18) : (r % 3)); s.maxM = baseRow + 22; s.c = 0; s.dm = 0;
+      } else if (kind === 'mote') {
+        s.gx = -L + (r % 1000) / 1000 * 2 * L; s.gz = -L + ((r >> 10) % 1000) / 1000 * 2 * L;
+        if (YARD_WIDE && PLACE.vis === 'yard') { var mq = wideXZ(-5.5 + (r % 1000) / 1000 * 11, -3.6 + ((r >> 10) % 1000) / 1000 * 7.2); s.gx = WSTATE.xoff[0] + mq[0]; s.gz = WSTATE.xoff[1] + mq[1]; }
+        s.m = xRows(0.35 + ((r >> 20) % 100) / 100 * 1.45); s.c = 0; s.dm = 0;
       } else {
         s.gx = -L + (r % 1000) / 1000 * 2 * L; s.gz = -L + ((r >> 10) % 1000) / 1000 * 2 * L;
         if (YARD_WIDE && PLACE.vis === 'yard') { var wq = wideXZ(-7 + (r % 1000) / 1000 * 14, -3.6 + ((r >> 10) % 1000) / 1000 * 7.2); s.gx = WSTATE.xoff[0] + wq[0]; s.gz = WSTATE.xoff[1] + wq[1]; }   /* 11-21 7차 넓은 바깥: 비 · 눈은 화면 가운데 둘레 (가로 7.2 m · 세로 14 m 땅) 에 — 길을 따라 멀리 가도 내린다. 꽃잎 · 낙엽은 집 둘레 나무에서 그대로 */
@@ -4622,7 +4686,7 @@ var SCENE3D = (function () {
       }
       s.len = kind === 'rain' ? 3 + ((r >> 26) & 1) * 2 : 1;
     }
-    function xInit() { xanim.init = true; ['rain', 'snow', 'petal', 'leaf', 'fly'].forEach(function (k) { for (var i = 0; i < XP[k].n; i++) xSpawn(k, i, true); }); }   /* 첫 extApplyWeather 때 (카메라 축·pxUp 이 정해진 뒤) */
+    function xInit() { xanim.init = true; ['rain', 'snow', 'petal', 'leaf', 'fly', 'smoke', 'mote'].forEach(function (k) { for (var i = 0; i < XP[k].n; i++) xSpawn(k, i, true); }); }   /* 첫 extApplyWeather 때 (카메라 축·pxUp 이 정해진 뒤) */
     function xBase(s) { _wp.set(s.gx, 0, s.gz); snapC(_wp); return _wp.addScaledVector(_r, s.c * S.pw); }
     function xHide(a, o, two) { a[o] = 0; a[o + 1] = -50; a[o + 2] = 0; if (two) { a[o + 3] = 0; a[o + 4] = -50; a[o + 5] = 0; } }
     function xLayout(kind, active, advance) {
@@ -4636,7 +4700,12 @@ var SCENE3D = (function () {
           else if (kind === 'petal') { if (hash('xpf' + i + '_' + st2) % 3) s.m--; if (st2 % 3 === i % 3) s.c += (hash('xpd' + i + '_' + st2) % 4 === 0) ? -1 : 1; }
           else if (kind === 'leaf') { s.m--; if (st2 % 4 === i % 4) s.c += ((st2 >> 3) + i) % 3 === 0 ? -1 : 1; }
           else if (kind === 'fly') { if (st2 % 3 === i % 3) { var w = hash('xfw' + i + '_' + st2); s.c = clamp(s.c + (w % 3) - 1, -4, 4); s.dm = clamp(s.dm + ((w >> 4) % 3) - 1, -3, 3); } }
-          if (kind !== 'fly' && s.m < 0) xSpawn(kind, i, false);
+          else if (kind === 'smoke') { if ((st2 + i) % 3 === 0) s.m++; if ((st2 + i) % 4 === 0) s.c = clamp(s.c + ((hash('xsm' + i + '_' + st2) % 3 === 0) ? 0 : 1), -2, 5); if (s.m > (s.maxM || 70)) xSpawn('smoke', i, false); }
+          else if (kind === 'mote') {
+            if ((st2 + i * 7) % 48 === 0) xSpawn('mote', i, false);
+            else if (st2 % 2 === i % 2) { var mw = hash('xmw' + i + '_' + st2); s.c = clamp(s.c + (mw % 3) - 1, -5, 5); s.dm = clamp(s.dm + ((mw >> 4) % 3) - 1, -2, 3); }
+          }
+          if (kind !== 'fly' && kind !== 'smoke' && kind !== 'mote' && s.m < 0) xSpawn(kind, i, false);
         }
         var P = xBase(s);
         if (kind === 'rain') { a[o] = P.x; a[o + 1] = P.y + (s.m + s.len - 1) * k; a[o + 2] = P.z; a[o + 3] = P.x; a[o + 4] = P.y + (s.m - 1) * k; a[o + 5] = P.z; }
@@ -4648,11 +4717,15 @@ var SCENE3D = (function () {
           var on = st.reduced || hash('xfb' + i + '_' + (st2 / 6 | 0)) % 4 !== 0;
           if (!on) { xHide(a, o); continue; }
           a[o] = P.x; a[o + 1] = P.y + (s.m + s.dm) * k; a[o + 2] = P.z;
+        } else if (kind === 'mote') {
+          var mon = st.reduced || (SEASON.cur === 'winter' ? hash('xmb' + i + '_' + (st2 / 4 | 0)) % 3 !== 0 : hash('xmb' + i + '_' + (st2 / 8 | 0)) % 5 !== 0);
+          if (!mon) { xHide(a, o); continue; }
+          a[o] = P.x; a[o + 1] = P.y + (s.m + s.dm) * k; a[o + 2] = P.z;
         } else { a[o] = P.x; a[o + 1] = P.y + s.m * k; a[o + 2] = P.z; }
       }
       p.obj.geometry.attributes.position.needsUpdate = true;
     }
-    var XCOUNT = { rain: 0, snow: 0, petal: 0, leaf: 0, fly: 0 };
+    var XCOUNT = { rain: 0, snow: 0, petal: 0, leaf: 0, fly: 0, smoke: 0, mote: 0 };
     function extApplyWeather() {
       if (!XP || !S.rw || _u.lengthSq() < 0.5) return;
       if (!xanim.init) xInit();
@@ -4662,6 +4735,8 @@ var SCENE3D = (function () {
       XCOUNT.petal = sea === 'spring' ? 24 : 0;
       XCOUNT.leaf = sea === 'autumn' ? 16 : 0;
       XCOUNT.fly = sea === 'summer' && night && !wet ? 3 + hash('flyday' + new Date().getDate()) % 4 : 0;   /* 3~6 마리 (날짜 시드) */
+      XCOUNT.smoke = YARD_WIDE && PLACE.vis === 'yard' ? 20 : 10;
+      XCOUNT.mote = !night && !wet ? (sea === 'winter' ? 14 : 18) : 0;
       Object.keys(XCOUNT).forEach(function (k) { XP[k].obj.visible = XCOUNT[k] > 0; if (XCOUNT[k]) xLayout(k, XCOUNT[k], false); });
     }
     function stepExt(dt) {
@@ -6688,8 +6763,8 @@ var SCENE3D = (function () {
     var WIDE_PARTS = { village: [], beach: [] }, WIDE_SPOT = {}, WIDE_SPOT_KEYS = [];
     var WSTATE = { own: false, spotN: 0, cols: null, colKey: '', beach: null, wave: null, waveF: -1, shells: null, shellOn: [], jump: null, vmax: 3, lastX: 0, lastZ: 0, xoff: [0, 0], la: [0, 0] };
     var WIDE_C = { pave: ['#a39c90', '#a8a195', '#ada69a'], joint: '#8d867b', edge: '#8f8a86', wallTop: '#989185', wall: '#746d63',
-      sand: { spring: '#d0ac88', summer: '#d4b08a', autumn: '#caa684', winter: '#c8c6c0' }, wet: { spring: '#ac8a6a', summer: '#b08e6c', autumn: '#a68466', winter: '#a6a8aa' }, grain: { spring: '#be9c7a', summer: '#c2a07c', autumn: '#b89676', winter: '#b6b6b2' },
-      sea: { spring: ['#78b4c8', '#4a8cae', '#3a6f9a'], summer: ['#6cb8c8', '#3f8fb0', '#2f6c9c'], autumn: ['#76a8ba', '#4a7f9e', '#3a658c'], winter: ['#8ab0c0', '#5a849c', '#46687f'] },
+      sand: { spring: '#d0ac88', summer: '#d4b08a', autumn: '#caa684', winter: '#dad1c1' }, wet: { spring: '#ac8a6a', summer: '#b08e6c', autumn: '#a68466', winter: '#b4aaa0' }, grain: { spring: '#be9c7a', summer: '#c2a07c', autumn: '#b89676', winter: '#cac0b0' },
+      sea: { spring: ['#78b4c8', '#4a8cae', '#3a6f9a'], summer: ['#6cb8c8', '#3f8fb0', '#2f6c9c'], autumn: ['#76a8ba', '#4a7f9e', '#3a658c'], winter: ['#8cb8c8', '#5c8ca6', '#466f88'] },
       dune: { spring: '#b8c070', summer: '#a8b860', autumn: '#c8a858', winter: '#c8cdc0' } };
     var WAVE_F = [0, 0.11, 0.22, 0.33, 0.22, 0.11];   /* 물가 거품 줄이 모래 위로 올라오는 거리 (m) — 초당 5 칸, 여섯 칸 한 바퀴. 모션 감소면 첫 칸에 선다 */
     /* 대각 좌표의 납작한 판 · 상자 (s = 집에서 바다 쪽 · t = 화면 오른쪽). 판은 s 가 가로 · t 가 세로가 되게 −45° 돌린다 */
@@ -7058,16 +7133,14 @@ var SCENE3D = (function () {
       });
     }
     function inCols() { var R = ROOM_REG[IN.key] || {}; return { boxes: (R.boxes || []).map(function (b) { return [Math.min(b[0], b[2]) - PL_RAD, Math.max(b[0], b[2]) + PL_RAD, Math.min(b[1], b[3]) - PL_RAD, Math.max(b[1], b[3]) + PL_RAD]; }), circles: (R.circles || []).map(function (c) { return [c[0], c[1], c[2] + PL_RAD]; }) }; }
-    function inMove(dx, dz) {   /* 방 안 걸음: 네모 바닥 안 · 전체 → x 만 → z 만 (다락과 같은 미끄러짐) */
+    function inMove(dx, dz) {   /* 방 안 걸음: 네모 바닥 안 · 원/모서리 부드럽게 비켜 가기 (plSlideStep) */
       var R = ROOM_REG[IN.key]; if (!R) return false;
-      var hx = R.half[0] - PL_MARGIN, hz = R.half[1] - PL_MARGIN, co = inCols(), x0 = PL.pos.x, z0 = PL.pos.z, p0 = plPen(x0, z0, co.boxes, co.circles) + 1e-6;
-      var nx = clamp(x0 + dx, -hx, hx), nz = clamp(z0 + dz, -hz, hz);
+      var hx = R.half[0] - PL_MARGIN, hz = R.half[1] - PL_MARGIN, co = inCols(), x0 = PL.pos.x, z0 = PL.pos.z;
       var dr = R.door || [R.half[0] - 0.4, 0];
       var dOnX = Math.abs(dr[0]) / R.half[0] >= Math.abs(dr[1]) / R.half[1];   /* 문이 +x 벽인가 (아니면 +z 벽) — 그 벽으로 밀 때만 나간다 (검증: 잡화점 옆벽으로 새어 나갔다) */
       if (R.pushOut !== false && PL_IN.v && !PL.walking && !IN.busy && !WSTATE.jump && ((!dOnX && z0 + dz > hz + 1e-4 && z0 > hz - 0.05 && dr[1] > 0 && Math.abs(x0 - dr[0]) < 0.8) || (dOnX && x0 + dx > hx + 1e-4 && x0 > hx - 0.05 && dr[0] > 0 && Math.abs(z0 - dr[1]) < 0.8))) leaveRoom(true);   /* 11-22 (검증): 문 자리에서 스틱으로 문 밖 쪽으로 밀면 나간다 — '밖으로' 단추가 스틱 칸 밑에 깔리는 방 (공연장) 에서도 나갈 수 있게 */
-      if (plPen(nx, nz, co.boxes, co.circles) <= p0) PL.pos.set(nx, 0, nz);
-      else if (plPen(nx, z0, co.boxes, co.circles) <= p0) PL.pos.x = nx;
-      else if (plPen(x0, nz, co.boxes, co.circles) <= p0) PL.pos.z = nz;
+      var q = plSlideStep(x0, z0, dx, dz, co.boxes, co.circles, function (_x0, _z0, x, z) { return [clamp(x, -hx, hx), clamp(z, -hz, hz)]; }, !!PL_IN.v && !PL.walking);
+      if (q) PL.pos.set(q[0], 0, q[1]);
       return Math.abs(PL.pos.x - x0) + Math.abs(PL.pos.z - z0) > 1e-9;
     }
     function inSpotWalk(id, el) {   /* 방 안의 자리를 톡: 설 자리 (stand) 에서 0.25 m 넘게 떨어져 있으면 걸어간 뒤 누른다 → 걷기 시작했나 */
@@ -7650,8 +7723,8 @@ var SCENE3D = (function () {
       if (!VIL.built) return;
       var em = light.em == null ? 1 : light.em, night = Math.max(0, (em - 0.25) / 0.75), winter = SEASON.cur === 'winter', key = Math.round(night * 100) + (winter ? 1000 : 0) + (light.out ? light.out.getHex() % 997 : 0) * 2000;
       if (!force && key === VIL.lightKey) return; VIL.lightKey = key;
-      var out = light.out || C(LIGHTS.night.out), sky = tmpB.copy(out); if (winter) sky.lerp(C('#dde8f0'), 0.35);
-      VIL.win.forEach(function (w) { w.m.material.color.copy(sky).lerp(C(PAL.amber[3]), night); w.em.material.color.copy(light.winEm || C('#3c507a')).multiplyScalar(1 - night).add(tmpA.copy(C(EM.lamp)).multiplyScalar(em * 0.85 * night)); });
+      var out = light.out || C(LIGHTS.night.out), sky = tmpB.copy(out), hearth = winter ? Math.max(night, 0.24) : night; if (winter) sky.lerp(C('#f3ede0'), 0.35);
+      VIL.win.forEach(function (w) { w.m.material.color.copy(sky).lerp(C(PAL.amber[3]), hearth); w.em.material.color.copy(light.winEm || C('#3c507a')).multiplyScalar(1 - hearth).add(tmpA.copy(C(EM.lamp)).multiplyScalar(em * 0.85 * hearth)); });
       var on = night > 0.3; VIL.lampGlow.visible = on; VIL.pools.visible = on;
       if (on) { VIL.lampGlow.material.color.copy(C(PAL.amber[3])).lerp(C(VC.white), 0.25 * night); VIL.lampEm.material.color.copy(C(EM.lamp)).multiplyScalar(em * night); VIL.pools.material.opacity = 0.42 * night; }
       VIL.snowOn = winter; VIL.snow.forEach(function (o) { o.m.geometry.setDrawRange(0, winter ? Infinity : o.n); });   /* 지붕 눈 = 온 것의 꼭짓점 끝 토막 (vilBuild) */
@@ -8023,11 +8096,11 @@ var SCENE3D = (function () {
         if (vilIsExtra(w.id) || (w.room && w.room !== 'hall' && VILLAGE.ROOMS[w.room].slots[w.slot])) { if (!seen['x' + w.id]) { seen['x' + w.id] = true; n++; } return; }   /* 심사 · 경쟁 문어는 공연장 방 안 (vilHallNpc) · room / slot 을 준 문어는 그 방 안 (vilRoomGuests) */
         var sp = vilNpcSpot(w.id); if (!sp || seen[w.id]) return; seen[w.id] = true; n++;
         var key = w.color + '|' + w.hat + '|' + (w.pose === 'sleep') + '|' + w.body, o = VIL.npcs[w.id];
-        if (o && o.key === key) { o.pose = w.pose; o.y = sp.y; o.m.position.set(sp.x, sp.y, sp.z); o.m.rotation.y = sp.face; o.f = -1; return; }   /* 같은 몸: 자리 · 자세만 다시 */
+        if (o && o.key === key) { o.pose = w.pose; o.y = sp.y; o.bx = sp.x; o.bz = sp.z; o.face = sp.face; o.body = w.body; o.id = w.id; o.rx = 0; o.rz = 0; o.m.position.set(sp.x, sp.y, sp.z); o.m.rotation.set(0, sp.face, 0); o.f = -1; return; }   /* 같은 몸: 자리 · 자세만 다시 */
         if (o) { VIL.g.remove(o.m); o.m.geometry.dispose(); }
         var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), lambert), q = [sp.x, sp.z], R = VIL.R; m.receiveShadow = true;
         var gy = sp.y; m.position.set(q[0], gy, q[1]); m.rotation.y = sp.face; m.scale.set(R, R, R); m.name = 'npc-' + w.id; VIL.g.add(m);
-        VIL.npcs[w.id] = { m: m, key: key, pose: w.pose, y: gy, ph: hash('npc' + w.id) % 100 / 100, f: -1, body: w.body, top: m.geometry.userData.top || 1.8 };
+        VIL.npcs[w.id] = { id: w.id, m: m, key: key, pose: w.pose, y: gy, bx: q[0], bz: q[1], rx: 0, rz: 0, face: sp.face, ph: hash('npc' + w.id) % 100 / 100, f: -1, body: w.body, reactT: 0, top: m.geometry.userData.top || 1.8 };
       });
       Object.keys(VIL.npcs).forEach(function (id) { if (!seen[id]) { var o = VIL.npcs[id]; VIL.g.remove(o.m); o.m.geometry.dispose(); delete VIL.npcs[id]; if (VIL.marks[id]) VIL.marks[id].visible = false; } });
       Object.keys(VIL.spotRef || {}).forEach(function (id) { var o = VIL.npcs[id], r = VIL.spotRef[id]; r.on = !!o; if (o) { r.x = o.m.position.x; r.z = o.m.position.z; r.y = o.y + 0.35; } });   /* 집 문어 단추: 밖에 있을 때만 · 그려진 자리 위 (바닷가는 모래가 0.6 m 낮다 — 11-28 검토: 단추가 문어보다 22 px 위에 떠 있었다) */
@@ -8071,17 +8144,93 @@ var SCENE3D = (function () {
       if (!xOnly) VIL.rawList = vs.slice();
       return vilNpcResched();
     }
-    function vilNpcPose(force) {   /* 두 프레임 몸짓 (아트 픽셀 한 칸씩만): 선 문어 = 0.8 s 마다 한 칸 까딱 · 잠든 문어 = 납작하게 누워 1.6 s 마다 숨. 모션 감소면 멈춘 채 */
-      var R = VIL.R;
+    function vilNpcReact(id) {   /* 말을 걸거나 눌렀을 때 반가운 몸짓 */
+      var hit = false;
+      if (VIL.npcs && VIL.npcs[id]) { VIL.npcs[id].reactT = 0.6; VIL.npcs[id].poseKey = ''; hit = true; }
+      var rk = id === 'stylist' ? 'salon' : id;
+      if (VR.npc && VR.npc[rk]) { VR.npc[rk].reactT = 0.6; VR.npc[rk].poseKey = ''; hit = true; }
+      Object.keys(VR.rooms || {}).forEach(function (k) { var g = VR.rooms[k].guests && VR.rooms[k].guests[id]; if (g) { g.reactT = 0.6; g.poseKey = ''; hit = true; } });
+      dither.still = 0; return hit;
+    }
+    function vilApplyBodyPose(o, t, baseYaw, yBase, canGreet, gx, gz, isSalonSeated) {
+      var R = VIL.R, red = !!st.reduced;
+      if (o.pose === 'sleep') {
+        var sf = red ? 0 : Math.floor(t / 1.6 + (o.ph || 0)) % 2;
+        var sk = 'S|' + sf; if (sk === o.poseKey) return false; o.poseKey = sk;
+        o.m.scale.set(R * 1.08, R * (sf ? 0.8 : 0.76), R * 1.08);
+        o.m.position.set(gx, yBase, gz); o.m.rotation.set(0, baseYaw, 0); return true;
+      }
+      if (o.pose === 'sit') {
+        var sik = 'T|' + baseYaw.toFixed(2); if (sik === o.poseKey) return false; o.poseKey = sik;
+        o.m.scale.set(R, R * 0.9, R); o.m.position.set(gx, yBase - 0.06, gz); o.m.rotation.set(0, baseYaw, 0); return true;
+      }
+      var dy = 0, sx = 1, sy = 1, rx = 0, rz = 0, yaw = baseYaw, react = !red && o.reactT > 0;
+      if (canGreet && !isSalonSeated && PL && PL.pos) {
+        var pd = Math.hypot(PL.pos.x - gx, PL.pos.z - gz);
+        if (pd < 2.6 && pd > 0.15) yaw = Math.atan2(PL.pos.x - gx, PL.pos.z - gz);
+      }
+      var f2 = red ? 0 : Math.floor(t / 0.8 + (o.ph || 0)) % 2;
+      if (!red && (t > 0.05 || react)) {
+        var b = o.body || 'basic', ph = o.ph || 0;
+        if (b === 'cuttle') { var cf = Math.floor(t / 1.2 + ph) % 2; rz = cf ? 0.07 : -0.07; dy = cf ? PX * 0.5 : 0; }
+        else if (b === 'lobster') { var lm = (t + ph * 3.2) % 3.2, nod = lm > 2.15 && (lm < 2.45 || (lm > 2.65 && lm < 2.95)); rx = nod ? 0.14 : 0; sy = nod ? 0.95 : 1; }
+        else if (b === 'octopus') { var om = Math.floor(t / 0.47 + ph * 3) % 3; rz = om === 0 ? -0.08 : om === 2 ? 0.08 : 0; rx = om === 1 ? 0.04 : 0; dy = om === 1 ? PX : 0; }
+        else if (b === 'nautilus') { var nm = (t + ph * 3.0) % 3.0, gaze = nm > 1.65; rx = gaze ? -0.11 : 0; yaw += gaze ? 0.12 : -0.05; }
+        else if (b === 'crab') { var cm = (t + ph * 2.2) % 2.2, ham = cm > 1.45; sy = ham ? 0.91 : 1.03; sx = ham ? 1.06 : 1; rz = ham ? -0.08 : 0.03; dy = ham ? 0 : PX; }
+        else if (b === 'dumbo') { var dm = (t + ph * 4.0) % 4.0, pk = dm > 2.55; sy = pk ? 1.04 : 0.96; dy = pk ? PX : 0; yaw += pk ? 0.12 : -0.05; }
+        else if (b === 'squid') { var sm = (t + ph * 1.8) % 1.8, hp = sm < 0.34, ld = sm >= 0.34 && sm < 0.52; dy = hp ? 2 * PX : 0; sy = hp ? 1.07 : ld ? 0.93 : 1; }
+        else if (b === 'hermit') { var hf = Math.floor(t / 1.5 + ph * 2) % 3; yaw += hf === 0 ? -0.16 : hf === 1 ? 0.16 : 0; sy = hf === 2 ? 0.95 : 1; }
+        else { dy = f2 ? PX : 0; }
+        if (o._walkStep) dy = Math.max(dy, ((Math.floor(t / 0.22) % 2) ? PX : 0));
+        if (react) {
+          var rp = 1 - o.reactT / 0.6, sp = Math.abs(Math.sin(rp * Math.PI * 2));
+          dy += Math.round(sp * 2.5) * PX; sy *= 0.94 + sp * 0.12; sx *= 1.04 - sp * 0.06; rx -= 0.11 * sp;
+        }
+      }
+      if (!isSalonSeated) {
+        var dYaw = Math.atan2(Math.sin(yaw - o.m.rotation.y), Math.cos(yaw - o.m.rotation.y));
+        yaw = (red || t <= 0.05) ? yaw : o.m.rotation.y + dYaw * (react ? 0.45 : 0.18);
+      }
+      var k = [gx.toFixed(3), (yBase + dy).toFixed(4), gz.toFixed(3), yaw.toFixed(2), rx.toFixed(2), rz.toFixed(2), sy.toFixed(2)].join('|');
+      o.f = f2;
+      if (k === o.poseKey) return false;
+      o.poseKey = k;
+      o.m.scale.set(R * sx, R * sy, R * sx);
+      if (!isSalonSeated) o.m.position.set(gx, yBase + dy, gz);
+      o.m.rotation.set(rx, isSalonSeated ? o.m.rotation.y : yaw, rz);
+      return true;
+    }
+    function vilNpcPose(force, dt) {   /* 종별 몸짓 + 평지 산책(토리) + 가까이 가면 인사 바라보기 + 톡 반응. 모션 감소/초기 프레임(VIL.t <= 1.2)은 기준 자리 그대로 */
+      var t = VIL.t || 0, canRoam = t > 1.2 && !st.reduced && !(typeof window !== 'undefined' && window.__ppolTest), chg = false;
       Object.keys(VIL.npcs).forEach(function (id) {
-        var o = VIL.npcs[id], per = o.pose === 'sleep' ? 1.6 : 0.8, f = st.reduced ? 0 : Math.floor(VIL.t / per + o.ph) % 2;
-        if (!force && f === o.f) return; o.f = f;
-        if (o.pose === 'sleep') { o.m.scale.set(R * 1.08, R * (f ? 0.8 : 0.76), R * 1.08); o.m.position.y = o.y; }
-        else if (o.pose === 'sit') { o.m.scale.set(R, R * 0.9, R); o.m.position.y = o.y - 0.06; }   /* 앉음 (심사석): 조금 낮게 · 가만히 */
-        else { o.m.scale.set(R, R, R); o.m.position.y = o.y + (f ? PX : 0); }
-        var mk = VIL.marks[id]; if (mk && mk.visible) mk.position.y = vilMarkY(o) + (f ? PX : 0);
-        dither.still = 0;
+        var o = VIL.npcs[id]; if (force) o.poseKey = '';
+        if (dt && o.reactT > 0) o.reactT = Math.max(0, o.reactT - dt);
+        var gx = o.bx != null ? o.bx : o.m.position.x, gz = o.bz != null ? o.bz : o.m.position.z, yaw = o.face != null ? o.face : o.m.rotation.y;
+        o._walkStep = false;
+        /* 토리(sleep-4) 는 평평한 모래 해변에서 가볍게 오간다 (플레이어가 가까이 오면 멈춰 인사) */
+        if (id === 'sleep-4' && o.pose === 'stand' && canRoam && !(o.reactT > 0)) {
+          var pd = PL && PL.place === 'yard' && PL.pos ? Math.hypot(PL.pos.x - o.m.position.x, PL.pos.z - o.m.position.z) : 9;
+          if (pd >= 2.6) {
+            var rt = (t - 1.2) * 0.35, prog = 0.5 - 0.5 * Math.cos(rt), dir = Math.sin(rt);
+            var nq = wideXZ(-0.9 * prog, -1.1 * prog);
+            gx = o.bx + nq[0]; gz = o.bz + nq[1];
+            var vq = wideXZ(-0.45 * dir, -0.55 * dir);
+            if (Math.hypot(vq[0], vq[1]) > 0.05) { yaw = Math.atan2(vq[0], vq[1]); o._walkStep = Math.abs(dir) > 0.25; }
+          } else { gx = o.m.position.x; gz = o.m.position.z; }
+        }
+        var greet = PL && PL.place === 'yard' && PLACE.vis === 'yard';
+        var did = vilApplyBodyPose(o, t, yaw, o.y, greet, gx, gz, false);
+        if (did) chg = true;
+        var sr = VIL.spotRef && VIL.spotRef[id];
+        if (sr && o.pose === 'stand') { sr.x = o.m.position.x; sr.z = o.m.position.z; sr.y = o.y + 0.35; }
+        var mk = VIL.marks[id];
+        if (mk && mk.visible) {
+          var mdy = o.m.position.y - o.y;
+          mk.position.set(o.m.position.x, vilMarkY(o) + mdy + (st.reduced ? 0 : Math.sin(t * 3.2 + (o.ph || 0) * 6) * 0.03), o.m.position.z);
+          if (!st.reduced) { mk.rotation.y = (t * 1.4 + (o.ph || 0) * 3) % (Math.PI * 2); chg = true; }
+        }
       });
+      if (chg || force) dither.still = 0;
     }
     function vilNpcMark(id, on) {   /* 문어 머리 위 작은 표시 (노란 마름모 하나 — 글자 · 기분 그림 아님) */
       if (!VIL.built) return false;
@@ -8091,7 +8240,7 @@ var SCENE3D = (function () {
         if (!VIL.markMat) VIL.markMat = keep(new T.MeshBasicMaterial({ color: C(VC.yellow), depthTest: false, depthWrite: false }));
         mk = VIL.marks[id] = vilMesh([{ g: box(0.12, 0.12, 0.12), m: M(0, 0, 0, K_MARK, 0, K_MARK), c: VC.yellow }], VIL.markMat); mk.renderOrder = 5; VIL.g.add(mk);
       }
-      mk.position.set(o.m.position.x, vilMarkY(o), o.m.position.z); mk.visible = true; o.f = -1; vilNpcPose(false); dither.still = 0; return true;
+      mk.position.set(o.m.position.x, vilMarkY(o), o.m.position.z); mk.visible = true; o.poseKey = ''; vilNpcPose(true, 0); dither.still = 0; return true;
     }
     var K_MARK = Math.PI / 4;
     function vilMarkY(o) { return o.y + (o.top || 1.8) * VIL.R * (o.pose === 'sleep' ? 0.78 : 1) + 0.3; }   /* 머리 위 표시 = 그 몸의 꼭대기 (모자 포함) 위 0.3 m — 12-01: 몸 틀마다 키가 다르다 (예전 문어면 1.02 m 그대로) */
@@ -8204,7 +8353,7 @@ var SCENE3D = (function () {
       };
       return VIL.cafe.seated ? vilCafeSit(false).then(function () { return go(false); }) : Promise.resolve(go(false));
     }
-    function vilFrameStep(dt) { if (!VIL.built) return; VIL.t += dt; if (VIL.rawList && VIL.schedKey !== vilSchedKey()) vilNpcResched(); if (VIL.walkDue && VIL.t > VIL.walkDue && PL.walking) { VIL.walkDue = 0; VIL.walkLate = true; var w = PL.walking; plStop(); if (PL.walking === w) w.cancel(); } vilSeatSync(); vilSalonSync(); vilLight(false); vilNpcPose(false); }
+    function vilFrameStep(dt) { if (!VIL.built) return; VIL.t += dt; if (VIL.rawList && VIL.schedKey !== vilSchedKey()) vilNpcResched(); if (VIL.walkDue && VIL.t > VIL.walkDue && PL.walking) { VIL.walkDue = 0; VIL.walkLate = true; var w = PL.walking; plStop(); if (PL.walking === w) w.cancel(); } vilSeatSync(); vilSalonSync(); vilLight(false); vilNpcPose(false, dt); }
 
     /* ── 시험 스텁 (갈래 W 가 합쳐지기 전에만 쓴다): 걷는 띠와 땅을 광장까지 늘리고, 마당 그룹에 builders 를 부르고, 부딪힘을 마당 목록에 더한다. W 의 배관이 이미 지었으면 아무것도 하지 않는다.
        debugVillageFrame(dt) = frame 콜백 + 단추를 자리 위에 놓기 (W 의 배관이 하는 일의 가장 작은 흉내) ── */
@@ -8550,7 +8699,7 @@ var SCENE3D = (function () {
       if (old) { RM.g.remove(old.m); old.m.geometry.dispose(); delete VR.npc[key]; }
       if (!w) { dither.still = 0; return; }
       var s = VILLAGE.ROOMS[key].slots.keeper, m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), vilRoomMat()); m.receiveShadow = false; m.position.set(s[0], s[1], s[2]); m.rotation.y = s[3]; m.scale.setScalar(VIL.R); m.name = 'npc-in-' + key; RM.g.add(m);
-      VR.npc[key] = { m: m, key: k, y: s[1], f: -1, pose: w.pose }; dither.still = 0;
+      VR.npc[key] = { m: m, key: k, y: s[1], bx: s[0], bz: s[2], face: s[3], f: -1, pose: w.pose, body: w.body, ph: hash('npc' + w.id) % 100 / 100, reactT: 0 }; dither.still = 0;
       if (key === 'salon' && VIL.salon && VIL.salon.seated) vilStylist(true);   /* 앉아 있는 동안 다시 지어졌으면 (색 · 모자가 바뀜) 의자 옆 그대로 */
     }
     function vilRoomGuests(key) {   /* npcSet 에 { room: key, slot } 로 온 문어 (예: 카페 구석 식탁에서 자는 sleep-1) → 그 방의 그 자리에 */
@@ -8561,7 +8710,7 @@ var SCENE3D = (function () {
         if (o) { RM.g.remove(o.m); o.m.geometry.dispose(); }
         var m = new T.Mesh(vilOctGeo(w.color, w.hat, w.pose === 'sleep', w.body), vilRoomMat()), R = VIL.R, sl = w.pose === 'sleep'; m.receiveShadow = false;
         m.position.set(s[0], s[1], s[2]); m.rotation.y = s[3]; m.scale.set(R * (sl ? 1.08 : 1), R * (sl ? 0.78 : 1), R * (sl ? 1.08 : 1)); m.name = 'npc-guest-' + w.id; RM.g.add(m);
-        RM.guests[w.id] = { m: m, key: k };
+        RM.guests[w.id] = { m: m, key: k, y: s[1], bx: s[0], bz: s[2], face: s[3], f: -1, pose: w.pose, body: w.body, ph: hash('npc' + w.id) % 100 / 100, reactT: 0 };
       });
       Object.keys(RM.guests).forEach(function (id) { if (!seen[id]) { RM.g.remove(RM.guests[id].m); RM.guests[id].m.geometry.dispose(); delete RM.guests[id]; } });
       var rs = VR.resSpot && VR.resSpot[key], who = VILLAGE.homeOf(key);   /* 집 문어 단추: 사는 문어가 집에 있으면 그 자리 (식탁 · 침대) 위로, 없으면 끈다 */
@@ -8623,7 +8772,8 @@ var SCENE3D = (function () {
       vilExitPushSync(key, dt);   /* 맨 먼저 — 아래에서 일찍 돌아가거나 던져도 스틱 문 밀기가 들어온 동안 잠기지 않게 (늦출 뿐) */
       var RM = VR.rooms[key]; if (!RM) return; VR.cur = key; VIL.t += dt;
       vilRoomLight(RM, false); vilSeatSync();
-      var o = VR.npc[key]; if (o) { var f = st.reduced ? 0 : Math.floor(VIL.t / 0.8) % 2; if (f !== o.f) { o.f = f; o.m.position.y = o.y + (f ? PX : 0); dither.still = 0; } }
+      var o = VR.npc[key]; if (o) { if (o.reactT > 0) o.reactT = Math.max(0, o.reactT - dt); var isSat = key === 'salon' && !!(VIL.salon && VIL.salon.seated); if (vilApplyBodyPose(o, VIL.t, o.face, o.y, PLACE.vis === 'inside', o.bx, o.bz, isSat)) dither.still = 0; }
+      Object.keys(RM.guests || {}).forEach(function (gid) { var go = RM.guests[gid]; if (go.reactT > 0) go.reactT = Math.max(0, go.reactT - dt); if (vilApplyBodyPose(go, VIL.t, go.face, go.y, PLACE.vis === 'inside', go.bx, go.bz, false)) dither.still = 0; });
       if (key === 'cafe') vilRecordStep();
       if (key === 'salon') vilSalonSync();
       vilLeaveWatch(key);
@@ -10223,7 +10373,7 @@ var SCENE3D = (function () {
       /* [7-V] */
       /* 11-21 마을 (docs/VILLAGE.md): npcSpots() → [{ id, x, y, z, face }] · npcSet([{ id, color, hat, pose }]) → 그린 수 · npcMark(id, on) · cafeSit(on) → Promise<bool> · cafeCup(on) · cafeSeated() ·
          villageGo(단추 id | 자리 key) → Promise<가까이 섰나> · villageNear(…) · villageInfo() (시험) · debugVillageStub() / debugVillageFrame(dt) (갈래 W 가 합쳐지기 전의 시험 스텁) */
-      npcSpots: vilNpcSpots, npcSet: vilNpcSet, npcMark: vilNpcMark, cafeSit: vilCafeSit, cafeCup: vilCafeCup, cafeSeated: function () { vilSeatSync(); return VIL.cafe.seated && !!PL.sit; },
+      npcSpots: vilNpcSpots, npcSet: vilNpcSet, npcMark: vilNpcMark, npcReact: vilNpcReact, cafeSit: vilCafeSit, cafeCup: vilCafeCup, cafeSeated: function () { vilSeatSync(); return VIL.cafe.seated && !!PL.sit; },
       stage: vilStageInfo, stageDress: vilStageDress, npcPlace: vilNpcPlace, npcPose: vilNpcPoseSet,
       cafeRecord: vilCafeRecord, debugVillageRoom: vilRoomDebug, villageRooms: function () { var o = {}, nv = function (m) { return m && m.geometry ? m.geometry.attributes.position.count : 0; }, hn = Object.keys(VR.hallNpc).map(function (id) { var q = VR.hallNpc[id]; return { id: id, pose: q.pose, at: [q.m.position.x, q.y, q.m.position.z], verts: nv(q.m), my: +q.m.position.y.toFixed(4), bob: +(q.m.position.y - (vilHallNpcY(q.m.position.x, q.m.position.z) - (q.sit || 0))).toFixed(4), roll: +q.m.rotation.z.toFixed(4) }; }); Object.keys(VR.rooms).forEach(function (k) { var RM = VR.rooms[k]; o[k] = { keeper: !!VR.npc[k], keeperVerts: VR.npc[k] ? nv(VR.npc[k].m) : 0, guests: Object.keys(RM.guests || {}), guestVerts: Object.keys(RM.guests || {}).reduce(function (a, id) { a[id] = nv(RM.guests[id].m); return a; }, {}), lamps: !!(RM.lamp && RM.lamp.visible), cup: !!(RM.cup && RM.cup.visible), record: !!(RM.rec && RM.rec.on), look: RM.look || null, frontHigh: RM.frontHigh || 0, shelf: RM.shelfGoods ? RM.shelfGoods.geometry.attributes.position.count : 0 }; }); return { cur: vilRoomKey(), rooms: o, hallNpcs: hn, lift: +plG.position.y.toFixed(3), reg: typeof ROOM_REG !== 'undefined' && !!ROOM_REG }; },
       villageGo: vilGo, villageNear: vilNear, roomLeaving: function (key) { return vilLeaving(key || vilRoomKey()); }, goodsShelf: vilGoodsShelf, homeOpen: vilHomeOpen, salonSit: vilSalonSit, salonSeated: function () { vilSalonSync(); return !!(VIL.salon && VIL.salon.seated); }, npcWalk: vilNpcWalk, npcWalking: vilHallWalking, debugVillageCols: vilCols, debugVillageHat: vilHatInfo, debugBodyEyes: vilBodyEyes, debugVillageLineup: vilLineup, debugVillageWalk: function () { return { end: VIL.walkEnd, again: VIL.walkAgain || 0, due: VIL.walkDue, t: VIL.t, walking: !!PL.walking, d: VIL.walkD, place: PL.place, inp: !!PL_IN.v }; }, debugVillageStub: vilStub, debugVillageFrame: vilStubFrame, debugVillageHide: function (on) { if (VIL.root) { VIL.root.visible = !on; dither.still = 0; } return !!VIL.root; },

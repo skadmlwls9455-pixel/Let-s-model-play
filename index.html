@@ -192,6 +192,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   </div>
   <!-- 가방 꼬리표 (11-10): 위쪽 바 아래 오른쪽에 매달린 조개 그림 + N (11-15 주인 답: 글자 '조개' 대신 그림) — 누르면 살림 시트 (조개 · 씨앗 · 이번 주 할 일 · 염료 — 12-01: 들어온 날은 윗줄 D+N 에만). 이름을 지은 뒤부터 보인다 -->
   <button type="button" id="btn-bag" class="bag-tag pressable" aria-haspopup="dialog" aria-controls="bag-sheet" hidden><img class="bag-shell" data-icon="souvenir/shell" width="32" height="32" alt="" aria-hidden="true" draggable="false"><span class="sr-only">조개 </span><span id="bag-n">0</span></button>
+  <button type="button" id="quest-pill" class="quest-pill pressable" aria-haspopup="dialog" aria-controls="quest-sheet" hidden><svg class="quest-pill-ico" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="6" y="1" width="2" height="12" fill="currentColor"/><rect x="1" y="6" width="12" height="2" fill="currentColor"/><rect x="4" y="4" width="6" height="6" fill="currentColor"/></svg><span id="quest-pill-txt">마을 일거리</span></button>
   <button type="button" id="btn-machine" class="scene-spot" aria-label="다락방 달리기" title="다락방 달리기" aria-haspopup="dialog" hidden></button>
   <!-- 11-18 위층 계단: 계단 그림 위 투명 단추 (data-spot="over"). 11-21 (주인): 가장자리의 계단 그림 단추는 없앴다 — 계단이 화면 밖이면 가장자리의 안 보이는 칸 (data-spot="key": 키보드 · 낭독기만) -->
   <button type="button" id="btn-stair" class="scene-spot" aria-label="위층으로" title="위층으로" hidden></button>
@@ -558,7 +559,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" id="story-next" class="story-next" aria-label="다음 줄"></button>
   <canvas id="story-vig" class="story-vig" width="80" height="60" aria-hidden="true"></canvas>
   <p id="story-line" class="story-line" aria-live="polite"></p>
-  <span id="story-fast" class="story-fast" aria-hidden="true" hidden><span class="story-fast-a">&gt;&gt;</span> x 2</span>
+  <span id="story-fast" class="story-fast" aria-hidden="true" hidden><span class="story-fast-a"><svg class="story-fast-ico" width="13" height="10" viewBox="0 0 13 10" aria-hidden="true"><path fill="currentColor" d="M0 0h2v2H0zm2 2h2v2H2zm2 2h2v2H4zM2 6h2v2H2zM0 8h2v2H0zm7-8h2v2H7zm2 2h2v2H9zm2 2h2v2h-2zM9 6h2v2H9zM7 8h2v2H7z"/></svg></span> x 2</span>
 </div>
 
 <!-- [7-F] 창 -->
@@ -595,6 +596,18 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <p id="gather-live" class="sr-only" role="status" aria-live="polite"></p>
   <div id="gather-body"></div>
   <button type="button" class="btn wide pressable" id="gather-close">닫기</button>
+</dialog>
+
+<dialog id="quest-sheet" class="sheet bag-sheet quest-sheet" aria-labelledby="quest-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="quest-h" class="set-h dlg-top" tabindex="-1">마을 일거리</h2>
+  <p id="quest-sub" class="quest-sub"></p>
+  <div id="quest-go-row" class="quest-go-row"></div>
+  <ul id="quest-list" class="quest-list"></ul>
+  <div class="quest-foot">
+    <button type="button" class="btn pressable" id="quest-hide">목표 띠 숨기기</button>
+    <button type="button" class="btn wide pressable" id="quest-close">닫기</button>
+  </div>
 </dialog>
 
 <dialog id="look-sheet" class="sheet look-sheet" aria-labelledby="look-h">
@@ -697,6 +710,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 <script src="js/talk.js"></script><!-- 12-11 돌아와서 대화 v0: 칩 · 데모 대답 · S.talk (전역 TALK, DOM 없음) -->
 <script src="js/photo.js"></script><!-- 12-11 사진 모드 v0 (전역 PHOTO, DOM 없음): 비율 · 자르기 · 파일 이름 · 사진첩 저장 (IndexedDB) -->
 <script src="js/guide.js"></script><!-- 12-11 윤슬 안내 v0 (전역 GUIDE): 단추마다 처음 누를 때 한 번 · 설정 › 안내 · 자동 테스트에선 꺼짐 (?guide=1 로 켬) -->
+<script src="js/tutorial.js"></script><!-- 12-15 첫날 안내 · 하루 마을 일거리 (전역 TUTORIAL, DOM 없음 · 자동 테스트에선 ?tutorial=1 로 켬) -->
 <script src="js/app.js"></script>
 <script src="js/ui-art.js"></script>
 <script src="js/runner.js"></script>

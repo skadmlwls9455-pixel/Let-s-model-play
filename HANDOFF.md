@@ -1,8 +1,42 @@
-# 인계 (12-15 저녁 · 공개 주소는 12-15 에 올린 `f09ada7` 판 · 그 뒤 고침 둘은 `chore/handoff-12-15` 에만)
+# 인계 (12-15 밤 · `chore/handoff-12-15` 커밋 · 푸시 완료 · 공개 주소는 `f09ada7` 판)
 
-다음 세션은 이 파일부터 읽는다 — 맨 위 0-L 이 가장 새 것이다. 지난 인계 (11-15 04:30 KST · 4차 끝 판) 는 git 기록에 있다.
+다음 세션은 이 파일부터 읽는다 — 맨 위 **0-M** 이 가장 새 것이다. 이전 기록은 바로 아래 0-L 이하에 그대로 남아 있다.
 
-## 0-L. 12-15 저녁 — 다른 계정에서 이어받기 (**여기부터 읽는다**)
+## 0-M. 12-15 밤 — Antigravity 작업 완료 기록 & 내일 Claude 인계 (**여기부터 읽는다**)
+> 쓴 때: 2026-12-15 (Antigravity 세션 · `chore/handoff-12-15`). 주인 요청: 동물의 숲 · 스타듀 밸리 벤치마킹으로 조작감 · 따뜻하고 귀여운 분위기 · 살아 움직이는 주민 · 친화적 튜토리얼 & 일거리 순환 보강. 내일 Claude 합류 예정, 이번 주 출시 우선.
+
+### 1. 오늘 구현 및 검증 완료 (`chore/handoff-12-15` 에 커밋 · 푸시됨)
+- **스모크 U / Z 해소 및 확인**:
+  - `index.html` (`#story-fast`) · `css/style.css`: `>>` 문자 대신 픽셀 쉐브론 `<svg class="story-fast-ico">` 로 교체 (헤드리스 Chrome 확인: `CHECK_U_TEXT: ''`).
+  - `스모크 Z` (요리 나르기 + 카운터 2연톡): 헤드리스 Chrome 실기 재현에서 `AFTER_TABLE_CLICK` (`busy: true`, `jeon2` 식탁 배치) 및 120 ms 더블탭 `Z_DBL: { overlay: true, frames: 1 }` 안정 통과 확인.
+- **이동 · 조작감 개선 (`js/scene3d.js`: `plSlideStep`, `inMove`)**:
+  - 수동 스틱 · 방향키 조작 시 장애물 걸림 완화: 45° 대각 길 미끄러짐, 부채꼴 각도 확장(`[±0.38..±1.38]`), 둥근 장애물 접선 미끄러짐, 네모 가구 · 울타리 · 텃밭 모서리 0.65 m 자동 비켜 가기 추가 (자동 걷기 `!stick` 경로 불변).
+  - Chrome 실기 검증: 놀이방 식탁(`boothBox`) 정면 충돌 → 모서리 자동 우회 `2.326 m`, 마당 텃밭(`plotBoxes`) 충돌 → 부드러운 우회 `4.783 m`. `test-village`: `812 pass, 0 fail`.
+- **따뜻하고 귀여운 3D 분위기 보강 (`js/scene3d.js`: `LIGHTS`, `SEASON_C`, `WIDE_C`, `XP`)**:
+  - `LIGHTS.day` / `dawn` / `dusk` 온기 보정 (`day.sunI = 3.0`, `day.hemiI = 0.36`, `day.em = 0.25`, `dawn.em = 0.6`, `LIGHTS.night` 유지 → `test-light.js` 불변식 보존).
+  - 겨울 설원(`#f2ece1`/`#dcd2c2`) · 모래 · 따뜻한 돌길(`#a8927c`) · 난로 창불빛(`hearth >= 0.24`) 보정, 오두막 · 카페 굴뚝 연기(`XP.smoke`) 및 낮 시간 파스텔 나비/햇살 티끌(`XP.mote`) 파티클 추가.
+- **살아 움직이는 주민 · 3D 퀘스트 표식 (`js/scene3d.js`, `js/app.js`)**:
+  - `NPC_BIBLE.md` 8종 바다 생물 주민(`cuttle`, `lobster`, `octopus`, `nautilus`, `crab`, `dumbo`, `squid`, `hermit`) 실외 · 실내 개별 몸짓 애니메이션 구현 (`vilOctGeo` 정점 불변 · `t <= 0.05` 정지 유지로 `test-village-live` 좌표 정밀도 보존).
+  - 해변 토리(`sleep-4`) 부드러운 코사인 순찰 이동 + 2.6 m 이내 플레이어 방향 인사 회전 + 탭 시 0.6 s 폴짝 반응(`npcReact`) + 답례/튜토리얼 대상 머리 위 노란 3D 마름모 표식(`VILLAGE_MARKS: ['sleep-4']`) 연동.
+  - `test-npc`: `3466 passed, 0 failed`, `test-friendship`: `1509 passed, 0 failed`.
+- **첫날 온보딩 튜토리얼 & 마을 일거리 허브 (`js/tutorial.js`, `tools/test-tutorial.js`, `index.html`, `css/style.css`, `js/app.js`, `package.json`)**:
+  - 순수 UMD `TUTORIAL` 모듈 신설 (`Math.random` 0개 · `CLAIM_RX`/`TAP_BAN`/`PRESS_RX` 0개 · `navigator.webdriver` 기본 비활성, `?tutorial=1`로 활성화).
+  - 7단계 첫날 안내(`pet` → `walk` → `yard` → `meet` → `gather` → `shop` → `gift`, 단계별 조개 보상) + 완료 후 3축 일일 순환(`dailyPlan`: 이웃 부탁 · 채집 · 집 돌보기).
+  - 상단 compact 띠(`#quest-pill`), 버튼 펄스 강조(`.tut-pulse` on `#btn-go` / `#btn-yard`), `마을 일거리` 바텀시트(`#quest-sheet`, 상단 빠른 이동 버튼 `마을 광장 가기` / `해변 부두 가기` / `이웃 수첩` 포함).
+  - Chrome 360×740 실기 검증 완료: 1~4단계 전이 · 조개 보상(`3→5→7→9→12`) · `#btn-go`/`#btn-yard` 펄스 · `마을 광장 가기` 원터치 이동 · `ERRORS: []` · 5장 스크린샷 시각 검수 완료.
+  - 전체 자동화 테스트: `npm test` (신규 `test-tutorial: 222 passed, 0 failed` 포함 전 스위트 통과) + `node tools/test-export.js` (`47 passed, 0 failed`, 번들 `691` 파일) 모두 exit 0.
+
+### 2. 내일 Claude 이어받기 추천 우선순위 (출시 전 마무리)
+1. **CI 결과 확인 (`chore/handoff-12-15`)**: 방금 푸시된 커밋의 GitHub Actions 전체 초록 여부 확인 (특히 0-L 에 남은 `스모크 GD` 로그 원인 최종 확인).
+2. **튜토리얼 5~7단계 (`gather` → `shop` → `gift`) + 일일 3축 순환 실기 플레이테스트**: 채집 시트 · 가게/카페 방문 · 선물 주기 후 완료 배지/보상 및 완료 뒤 `dailyPlan` 전환 흐름 점검.
+3. **주민 · 게임성 추가 다듬기 (출시 전 여력 시)**:
+   - 광장 · 해변의 다른 주민 1~2명(예: `sleep-1`/`sleep-3`)에도 짧은 동선 산책이나 낮/저녁 말풍선 변화 추가.
+   - `마을 일거리` 시트 완료 보상 연출(작은 축하 토스트/효과음 연동) 및 첫날 이후 호감도 단계 상승 시 주민 고유 리액션/선물 보상 체감 강화.
+4. **브랜치 정리 & 배포**: CI 전 항목 초록 확인 후 주인 승인 받아 `claude/game-launch-completion-hwvre5` 합치기 및 Vercel 프로덕션 배포.
+
+---
+
+## 0-L. 12-15 저녁 — 다른 계정에서 이어받기 (이전 기록)
 > 쓴 때: 2026-12-15 17:00 KST. 쓴 까닭: 주인이 "한도 초기화 전에 다른 계정으로 이어서 할 수 있게 백업 문서 사보타주 없이 명확히 남겨줘" 라고 했다. 다른 계정의 세션은 이 계정의 대화 · 메모 · 작업 카드를 못 본다 — **이 절과 저장소가 전부다.** 확인한 것과 확인 못 한 것을 나눠 적는다. 자세한 내력은 바로 아래 0-K.
 
 ### 0. 12-15 17:45 KST — 여기서 멈춘 자리 (가장 새 것 · 아래 절과 다르면 이 절이 맞다)

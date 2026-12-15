@@ -1391,6 +1391,7 @@ var APP = (function () {
 
   /* 나가기: 의식 → 'away'. 건너뛰기면 의식 없이 바로 'away' (귀가에서 다락으로 즉시 돌아온다) */
   function departOut() {
+    tutSync('walk');
     if (skipFlag || !hasCeremony()) { octState('away'); return Promise.resolve(); }
     /* 3D: 장면이 의식 첫 마디에서 스스로 walk → 다락 문까지 걷는다. 2D 폴백: 의식은 값만 바꾸므로 문까지는 여기서 걷는다 */
     var toDoor = sceneMode === '3d' ? Promise.resolve(octMirror('walk', false)) : walkTo('door');
@@ -1641,6 +1642,7 @@ var APP = (function () {
     if (salonActive) return;   /* 미용실 연출 중: 톡 한 줄 · 몸짓 없음 (문어가 고른 대답을 보이는 중 — 말풍선을 덮지 않는다) */
     if (oct.state === 'sleep') { bubble(SLEEP_SAY, 1500, 'sleep'); tapSR(SLEEP_SAY); return; }   /* 자는 중엔 깨우지 않는다 */
     if (oct.busy || oct.state === 'pet' || oct.state === 'away') return;
+    tutSync('pet');
     var t0 = lastTurn(), seq0 = t0 ? tapSeqOf(t0) : null;
     var L = t0 ? tapLineAt(t0, seq0.n) : null;   /* 12-13: 이번 톡의 자리 (n) — 말한 뒤에 다음 자리로 */
     if (!L) { bubble(TAP_SAY, 1600, 'curious'); tapSR(TAP_SAY); expressRow('idle'); tapNudge(); return; }   /* 11-15 (주인 C6 b): 얼굴은 평소 (말풍선 모양 · 소리 kind 는 그대로) */
@@ -1715,6 +1717,7 @@ var APP = (function () {
     octState('pet');
     if (window.UIART) UIART.fx('heart');
     if (window.AUDIO) AUDIO.on('pet');   /* 소리: 쓰다듬기 */
+    tutSync('pet');
     clearTimeout(petTimer);
     petTimer = setTimeout(function () {
       if (oct.state !== 'pet') return;
@@ -1762,6 +1765,7 @@ var APP = (function () {
     if (on) stopWander(); else { ensureAttic(); scheduleWander(); }
     renderBrainTag();
     syncSalonSpot();   /* 산책 중엔 거울 단추를 숨긴다 */
+    tutRender();
     if (window.AUDIO) AUDIO.on('busy', { on: on });   /* 소리: 건너뛰기 표시 정리 */
   }
   /* #btn-go: 집에 있으면 초대, 나가 있으면 (막 누른 직후가 아니면) 바로 데려오기 */
@@ -1868,6 +1872,7 @@ var APP = (function () {
       status: 'running', startedAt: Date.now(), endedAt: null, events: [], receipt: null, poster: null, weather: weatherFor(S.room.lantern) };
     S.trips.push(trip); save();
     setBusy(true); skipFlag = false; flying = trip; broughtBack = false;
+    tutSync('walk');
     var woke = oct.state === 'sleep';   /* 낮잠 자는 문어를 깨운 누름 (11-12 주인: 할 일로 세지 않는다 — 아래 questMark) */
     wakeUp();
     bubble('', 0);
@@ -4247,6 +4252,7 @@ var APP = (function () {
     updateSceneDesc();
     mealRoom(v);   /* 11-18 식탁: 놀이방에 들어오면 요리를 놓고 · 나가면 앉아 있던 문어는 바로 다락으로 */
     stickSync();   /* 보이는 장소가 바뀌면 발자국 손잡이도 다시 (장면의 on.playerInput 이 먼저지만, 같은 답을 한 번 더 묻는 건 싸다) */
+    tutRender();
   }
   function resetRoomUI() {   /* 장면을 바꿀 때 (sceneLost): 단추는 새 장면이 다시 맡는다 · 그 전까지 놀이방 단추는 숨김 */
     roomJob = null; hideBackNote(); if (furnMode) furnUI(null);   /* 11-15: 가구 모드는 장면과 같이 끝 (저장 안 한 것은 장면과 같이 사라진다) */
@@ -4281,6 +4287,7 @@ var APP = (function () {
         var cur = document.activeElement, b = $(to === 'attic' && fromRoom === 'yard' ? 'btn-yard' : ROOM_BACK[to]);   /* 11-15: 마당에서 돌아오면 마당 문 단추로 */
         if (b && !b.hidden && (keep || !cur || cur === document.body) && (!cur || cur === document.body || isRoomButton(cur))) focusRoomBtn(b, !!kbd);
       }
+      tutSync(r.ok && to === 'yard' ? 'yard' : null);
       return r;
     }
     return job;
@@ -5295,6 +5302,7 @@ var APP = (function () {
     if (!Array.isArray(u.garden)) u.garden = [null, null, null]; while (u.garden.length < GARDEN_N) u.garden.push(null);   /* 11-15: 세 칸 → 여섯 칸 (뒤에 빈 칸만 덧붙인다 — 있던 세 칸은 자리 · 내용 그대로) */
     if (typeof u.plotTold !== 'number' || !(u.plotTold >= 3)) u.plotTold = 3;
     if (window.MEAL) MEAL.normalize(u);   /* 11-18 식탁: table · meals (모르는 값은 그대로 — js/meal.js) */   /* 11-15: 새로 생긴 밭을 알린 칸 수 (처음 세 칸은 늘 있다) */
+    if (window.TUTORIAL) TUTORIAL.normalize(u);   /* 12-15 첫날 안내 · 하루 마을 일거리 */
     for (var gi = 0; gi < u.garden.length; gi++) if (u.garden[gi] != null && !(isObj(u.garden[gi]) && typeof u.garden[gi].color === 'string' && u.garden[gi].color)) u.garden[gi] = null;   /* 11-11: 객체가 아닌 칸만 빈 칸으로 (모르는 색은 그대로 둔다 — 나중 빌드가 알 수도 있다). 11-13: 색 글자가 없는 칸도 (심을 때 늘 색을 넣는다 — 거두면 염료 'undefined' 가 생겼다) */
     return u;
   }
@@ -5441,6 +5449,167 @@ var APP = (function () {
     var b = $('btn-bag'); if (!b) return; var u = userState(), w = S.octopus.name ? weekState() : null, gift = !!w && !w.claimed && weekDoneN(w) >= WEEK_NEED, bc = badgeClaimN(); b.hidden = !S.octopus.name; var t = $('bag-n'); if (t) t.textContent = String(u.shells); snapBagN();   /* 11-15 (주인 답): 조개 그림 (index.html) + 수 */
     if (w) b.classList.toggle('has-gift', gift || bc > 0); b.setAttribute('aria-label', '살림, 조개 ' + u.shells + (gift ? ', 주간 선물이 있어' : '') + (bc ? ', 배지 조개를 받을 수 있어' : ''));   /* 12-11: 배지 조개도 같은 금빛 점 (움직임 · 숫자 없음) */
     plotLabels();   /* 11-13: 바깥 밭 단추 이름도 — 씨앗 · 밭 · 날이 바뀌는 길(오늘 선물 · 주간 선물 · 다른 탭 · 불러오기 · 초기화)이 다 여기를 지난다 (포커스 없이 훑는 화면 낭독기) */
+    tutSync();
+  }
+  /* ── [12-T] 첫날 안내 · 하루 마을 일거리 (js/tutorial.js) ── */
+  var TUT_ACT_LABEL = { beach: '바닷가 조개 줍기', catch: '자연 채집하기', water: '텃밭 물주기', walk: '산책 1번', run: '달리기 한 판', cafe: '카페 들르기', cook: '요리 만들기' };
+  var tutSyncLock = false, tutBound = false;
+  function tutFavorCtx() {
+    if (!FS || trial || typeof frCan !== 'function') return {};
+    try {
+      var fv = FS.fav(S, frDay(), frCan());
+      if (!fv || !fv.id) return {};
+      var who = NPCR && NPCR.who ? NPCR.who(fv.id) : null;
+      var ft = typeof FS.favTalk === 'function' ? FS.favTalk(S, fv.id, frDay(), frCan()) : null;
+      var st2 = fv.paid ? 'done' : (fv.done || (ft && ft.kind === 'pay')) ? 'pay' : (ft && ft.kind === 'ask') ? 'ask' : 'progress';
+      var actTxt = TUT_ACT_LABEL[fv.act] || '이웃 부탁 살피기';
+      return {
+        id: fv.id,
+        whoName: who && who.name ? who.name : '이웃',
+        state: st2,
+        detail: actTxt + ' (' + Math.min(fv.have | 0, fv.need | 0) + '/' + Math.max(1, fv.need | 0) + ')',
+        targetAction: fv.id === 'cafe' ? 'cafe' : fv.id === 'sleep-3' || fv.id === 'sleep-4' ? 'beach' : 'plaza'
+      };
+    } catch (e) { return {}; }
+  }
+  function tutCtx(ev) {
+    return { event: ev || null, day: todayKey(), view: sceneView(), inRoom: insideNow(), favor: tutFavorCtx(), mealToday: !!(S.user && S.user.mealDay === todayKey()) };
+  }
+  function tutRunAction(act) {
+    var d = $('quest-sheet');
+    if (d && d.open) d.close();
+    if (act === 'yard') {
+      if (sceneView() === 'attic') goRoom('yard');
+    } else if (act === 'friend') {
+      openFriend($('quest-pill'));
+    } else if (act === 'walk') {
+      var gb = $('btn-go'); if (gb && !gb.hidden) gb.focus();
+    } else if (act === 'beach' || act === 'plaza' || act === 'cafe') {
+      var placeTarget = (act === 'cafe' || act === 'plaza') ? 'village' : act;
+      var jump = function () { if (scene && typeof scene.goPlace === 'function') scene.goPlace(placeTarget); };
+      var curView = sceneView();
+      if (curView === 'attic') {
+        goRoom('yard').then(function (r) { if (r && r.ok) jump(); });
+      } else if (curView === 'play' || curView === 'loft') {
+        goRoom('attic').then(function (r) { if (r && r.ok) goRoom('yard').then(function (r2) { if (r2 && r2.ok) jump(); }); });
+      } else if (insideNow()) {
+        goOutside().then(function (ok) { if (ok) jump(); });
+      } else {
+        jump();
+      }
+    }
+  }
+  function tutBindUI() {
+    if (tutBound) return; tutBound = true;
+    var p = $('quest-pill'), d = $('quest-sheet'), cl = $('quest-close'), hd = $('quest-hide');
+    if (p) p.addEventListener('click', function () { openQuestSheet(p); });
+    if (cl && d) cl.addEventListener('click', function () { d.close(); });
+    if (hd) hd.addEventListener('click', function () {
+      if (!window.TUTORIAL || !S || !S.user) return;
+      var t = TUTORIAL.normalize(S.user);
+      t.hidden = !t.hidden;
+      save(); tutRender();
+      if (d && d.open) d.close();
+    });
+    if (d) d.addEventListener('click', function (e) { if (e.target === d) d.close(); });
+  }
+  function tutRender() {
+    tutBindUI();
+    var p = $('quest-pill'), txt = $('quest-pill-txt'), yb = $('btn-yard'), gb = $('btn-go');
+    var ok = !!(window.TUTORIAL && S && S.octopus && S.octopus.name && !trial && !introUp() && TUTORIAL.isEnabled());
+    if (!ok) {
+      if (p) p.hidden = true;
+      if (yb) yb.classList.remove('tut-pulse');
+      if (gb) gb.classList.remove('tut-pulse');
+      return;
+    }
+    var v = TUTORIAL.view(S, tutCtx(null));
+    if (p) {
+      p.hidden = false;
+      p.classList.toggle('is-ready', !!(v.ready || v.mode === 'tutorial'));
+      if (txt) txt.textContent = v.hidden ? '일거리' : v.pillText;
+    }
+    var cur = v.step;
+    if (yb) yb.classList.toggle('tut-pulse', !!(cur && cur.btnId === 'btn-yard' && sceneView() === 'attic' && !busy));
+    if (gb) gb.classList.toggle('tut-pulse', !!(cur && cur.btnId === 'btn-go' && sceneView() === 'attic' && !busy));
+    var d = $('quest-sheet');
+    if (d && d.open) tutFillSheet(v);
+  }
+  function tutFillSheet(v) {
+    var sub = $('quest-sub'), list = $('quest-list'), goRow = $('quest-go-row'), hd = $('quest-hide');
+    if (!list || !sub || !goRow) return;
+    if (hd) hd.textContent = v.hidden ? '목표 띠 펼치기' : '표시 접어 두기';
+    list.textContent = '';
+    goRow.textContent = '';
+    if (v.mode === 'tutorial') {
+      sub.textContent = '다락에서 마을까지 차례대로 둘러보자 (' + v.doneCount + '/' + v.totalCount + ')';
+      v.steps.forEach(function (st2) {
+        var li = document.createElement('li');
+        li.className = 'quest-card' + (st2.current ? ' is-cur' : '') + (st2.done ? ' is-done' : '');
+        var top = document.createElement('div'); top.className = 'quest-card-top';
+        var tt = document.createElement('span'); tt.className = 'quest-card-t'; tt.textContent = st2.title;
+        var tg = document.createElement('span'); tg.className = 'quest-card-tag'; tg.textContent = st2.done ? '마침' : st2.current ? st2.where : '예정';
+        top.appendChild(tt); top.appendChild(tg);
+        li.appendChild(top);
+        if (st2.current) {
+          var ds = document.createElement('p'); ds.className = 'quest-card-d'; ds.textContent = st2.hint;
+          li.appendChild(ds);
+        }
+        list.appendChild(li);
+      });
+    } else {
+      sub.textContent = '서두르지 말고 마음에 드는 마을 일부터 살펴보자';
+      v.plan.tasks.forEach(function (tk) {
+        var li = document.createElement('li');
+        li.className = 'quest-card' + (tk.ready ? ' is-cur is-ready' : '') + (tk.done ? ' is-done' : '');
+        var top = document.createElement('div'); top.className = 'quest-card-top';
+        var tt = document.createElement('span'); tt.className = 'quest-card-t'; tt.textContent = tk.title;
+        var tg = document.createElement('span'); tg.className = 'quest-card-tag'; tg.textContent = tk.done ? '마침' : tk.ready ? '답례 가능' : '진행 중';
+        top.appendChild(tt); top.appendChild(tg);
+        var ds = document.createElement('p'); ds.className = 'quest-card-d'; ds.textContent = tk.desc;
+        li.appendChild(top); li.appendChild(ds);
+        list.appendChild(li);
+      });
+    }
+    var btns = [];
+    if (sceneView() === 'attic') btns.push({ label: '마당으로 나가기', act: 'yard' });
+    btns.push({ label: '마을 광장 가기', act: 'plaza' }, { label: '해변 부두 가기', act: 'beach' }, { label: '이웃 수첩', act: 'friend' });
+    btns.forEach(function (binfo) {
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'btn pressable'; btn.textContent = binfo.label;
+      btn.addEventListener('click', function () { tutRunAction(binfo.act); });
+      goRow.appendChild(btn);
+    });
+  }
+  function openQuestSheet(opener) {
+    tutBindUI();
+    var d = $('quest-sheet'); if (!d || !window.TUTORIAL) return false;
+    var v = TUTORIAL.view(S, tutCtx(null));
+    tutFillSheet(v);
+    if (!d.open) d.showModal();
+    return true;
+  }
+  function tutSync(ev) {
+    if (tutSyncLock || !window.TUTORIAL || !S || !S.octopus || !S.octopus.name || trial || !TUTORIAL.isEnabled()) {
+      tutRender(); return false;
+    }
+    tutSyncLock = true;
+    try {
+      var res = TUTORIAL.sync(S, tutCtx(ev));
+      if (res && res.changed) {
+        var u = userState();
+        if (res.reward) {
+          u.shells = (u.shells | 0) + (res.reward.shells | 0);
+          u.seeds = (u.seeds | 0) + (res.reward.seeds | 0);
+        }
+        save();
+        renderBagChip();
+        npcSyncMarks();
+        if (res.reward && res.reward.msg) octToast(res.reward.msg);
+      }
+      tutRender();
+      return !!(res && res.changed);
+    } finally { tutSyncLock = false; }
   }
   /* 11-11: 텃밭 칸 하나를 읽는다 — 모르는 색(손댄 기록 · 나중 빌드의 새 색)이어도 던지지 않는다: 이름 없이 '꽃', 그림은 FL_UNKNOWN (11-13) */
   var FL_UNKNOWN = '#787279';   /* 11-13: 모르는 꽃 색 — 장면 PAL.slate[3] 과 같은 회색 · 염료 어느 색도 아니다 (예전엔 바깥은 노랑, 시트는 분홍과 똑같이 칠해 아는 꽃처럼 보였다) */
@@ -6310,7 +6479,7 @@ var APP = (function () {
   function goInside(key) {   /* → Promise<boolean> */
     if (!scene || sceneMode !== '3d' || typeof scene.enterRoom !== 'function' || roomJob || travelJob || insideJob || furnMode) return Promise.resolve(false);
     hideTip();
-    var job = insideJob = Promise.resolve(scene.enterRoom(key)).then(function (r) { if (insideJob === job) insideJob = null; syncRoomUI(); return !!(r && r.ok); }, function (e) { console.warn('[app] goInside', e); if (insideJob === job) insideJob = null; return false; });
+    var job = insideJob = Promise.resolve(scene.enterRoom(key)).then(function (r) { if (insideJob === job) insideJob = null; syncRoomUI(); tutSync(r && r.ok ? 'shop' : null); return !!(r && r.ok); }, function (e) { console.warn('[app] goInside', e); if (insideJob === job) insideJob = null; return false; });
     return job;
   }
   function goOutside() {   /* → Promise<boolean> */
@@ -6956,7 +7125,7 @@ var APP = (function () {
       var cs = getComputedStyle(e); if (cs.visibility === 'hidden' || +cs.opacity === 0) return null;
       return r.right > left - 4 && r.left < right + 4 ? r : null;   /* 가로로 겹치는 것만 */
     };
-    var els = full ? [] : ['status', 'scene-ctl', 'brain-tag', 'day-n', 'btn-bag', 'save-warn', 'meal-close'].map(function (id) { return $(id); });   /* meal-close = 먹는 동안의 큰 요리 그림 (장면 위쪽 가운데) */
+    var els = full ? [] : ['status', 'scene-ctl', 'brain-tag', 'day-n', 'btn-bag', 'quest-pill', 'save-warn', 'meal-close'].map(function (id) { return $(id); });   /* meal-close = 먹는 동안의 큰 요리 그림 (장면 위쪽 가운데) */
     var tip = $('tip'); if (!full && tip && tip.classList.contains('show')) els.push(tip);   /* '데모' · 등불 설명 말풍선 (떠 있을 때만) */
     if (host) [].push.apply(els, host.querySelectorAll('.rn-top, .ct-band'));   /* 창의 위 띠: 달리기 점수 띠 · 콘테스트 간판 띠 */
     var band = els.slice();   /* 12-02 (점검 C1): 위 띠만 — 아래 칸이 막혔을 때 돌아갈 자리 */
@@ -7736,6 +7905,23 @@ var APP = (function () {
     })();
   }
   function npcMarkSet(id, on) { if (scene && typeof scene.npcMark === 'function') { try { scene.npcMark(id, on); } catch (e) { /* 장면 쪽 문제는 말을 막지 않는다 */ } } }
+  function npcReactSet(id) { if (scene && typeof scene.npcReact === 'function') { try { scene.npcReact(id); } catch (e) { /* noop */ } } }
+  function npcSyncMarks() {
+    if (!scene || typeof scene.npcMark !== 'function' || !NPCR) return;
+    var dk = todayKey(), tutWho = null;
+    if (typeof window.TUTORIAL === 'object' && window.TUTORIAL && typeof window.TUTORIAL.targetNpc === 'function') {
+      try { tutWho = window.TUTORIAL.targetNpc(S); } catch (e) { tutWho = null; }
+    }
+    var speaking = npcNow && npcNow.ln ? npcNow.ln.id : null;
+    var list = NPCR.list ? NPCR.list(dk, hourNow()) : [];
+    list.forEach(function (w) {
+      var fav = false;
+      if (FS && !trial) {
+        try { var ft = FS.favTalk(S, w.id, frDay(), frCan()); if (ft && (ft.kind === 'pay' || ft.kind === 'ask')) fav = true; } catch (e) { /* noop */ }
+      }
+      npcMarkSet(w.id, !!(w.id === speaking || w.id === tutWho || fav));
+    });
+  }
   function npcShow() {
     var box = $('npc-box'), run = npcNow; if (!box || !run) return;
     var host = openDialog() || document.body, text = run.ln.bubbles[run.i];
@@ -7764,6 +7950,7 @@ var APP = (function () {
       if (had && run.opener && run.opener.focus && document.contains(run.opener)) { try { run.opener.focus({ preventScroll: true }); } catch (e) { run.opener.focus(); } }
     }
     npcMarkSet(run.ln.id, false);
+    npcSyncMarks();
     run.res(!!done);
     /* 12-12: 칸이 올라 이어 말할 줄이 있으면 다 읽은 뒤에 한 마디 더 (그 사이 다른 말이 왔으면 그쪽이 이긴다 — npcRun 이 접는다) */
     if (done && run.up && run.up.length) { var up = run.up; setTimeout(function () { friendSpeak(run.ln.id, 'friend.seed', up); }, 300); }
@@ -7783,7 +7970,7 @@ var APP = (function () {
   /* 문어 한 줄을 띄운다 (12-12: 대본 줄 · 이웃의 새 말 모두 이 길로 — up = 이 줄을 다 읽은 뒤에 이어 말할 풍선들) */
   function npcRun(ln, up) {
     npcEnd(false);   /* 앞의 말은 접는다 (한 번에 하나) */
-    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now(), up: up || null }; npcMarkSet(ln.id, true); npcShow(); npcLook(npcNow); });
+    return new Promise(function (res) { npcNow = { ln: ln, i: 0, res: res, opener: document.activeElement, at: performance.now(), up: up || null }; npcReactSet(ln.id); npcMarkSet(ln.id, true); tutSync('meet'); npcShow(); npcLook(npcNow); });
   }
   function npcSay(id, key, vars) {
     if (!NPCR || sceneMode !== '3d' || !$('npc-box')) return Promise.resolve(false);
@@ -7873,7 +8060,7 @@ var APP = (function () {
   function npcSync(force) {   /* force: 같은 날이어도 다시 넘긴다 (시험 · 장면이 다시 지어졌을 때) */
     if (!NPCR || !scene || typeof scene.npcSet !== 'function') return false;
     var dk = todayKey(), h = hourNow(), stamp = dk + '|' + NPCR.phase(h); if (npcDay === stamp && !force) return false;   /* 11-24: 시간 칸 (낮 · 저녁 · 밤) 이 바뀌어도 다시 — 집에 사는 넷이 밤엔 잔다 */
-    try { scene.npcSet(NPCR.list(dk, h)); npcDay = stamp; return true; } catch (e) { return false; }
+    try { scene.npcSet(NPCR.list(dk, h)); npcDay = stamp; npcSyncMarks(); return true; } catch (e) { return false; }
   }
   /* 게시판 (#btn-plaza-board → #story-sheet): 낡은 쪽지 넷을 그림 + 한 줄로. 본 쪽지는 S.user.story.notices 에 날짜로 (계약 C8) */
   function storyState() { var u = userState(); if (NPCR) NPCR.normalize(u); return u.story; }
@@ -9544,6 +9731,7 @@ var APP = (function () {
     gatherOpen: openGather, gatherCast: gatherCast, gatherTake: gatherTake, gatherRender: renderGather, gatherHold: gatherHold,
     villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
     get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
+    questOpen: openQuestSheet, tutSync: tutSync,
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */
