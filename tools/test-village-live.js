@@ -159,6 +159,24 @@ async function village(page) {
       /* 다. 마당 네모 안에서 (화면을 밀어 놓고 마을 단추를 누른 때): 울타리 문을 거쳐 간다 */
       r.yard = []; var Y = [[[0, 0], 'btn-in-home-1'], [[-1, 3], 'btn-in-home-4'], [[2, -2.5], 'btn-npc-sleep-1']];
       for (wi = 0; wi < Y.length; wi++) r.yard.push(await go(Y[wi][0], Y[wi][1]));
+      /* 바. 12-15 (주인: "소금이 집 부분을 클릭하면 갑자기 위 쪽으로 캐릭터가 멋대로 달려나가는"): 걷는 곳 가장자리에 붙어 선 채 누른 단추도 울타리 문 (s 5.1) 으로 돌아가지 않는다.
+         가장자리 자리는 장면의 yardClamp 가 세우는 그대로 만든다 — 마을 길 가장자리 (s, −2.2) 를 x · z 로. 그 x · z 를 (s, t) 로 되돌리면 √½ 의 반올림으로 t 가 −2.2 를 넘는 자리만 고른다
+         (예전에 걸리던 자리 — 걷기가 '걷는 곳 밖 = 마당 안' 으로 보고 울타리 문부터 갔다). 문 바로 앞 (1.5 m 안) 은 걷지 않고 바로 누르니 뺀다 */
+      async function goEdge(es, id) {
+        var sp = VILLAGE.spot(id) || VILLAGE.DOORS.filter(function (d) { return d.btn === id; })[0], done = false, val, n = 0, a0 = sc.debugVillageWalk().again;
+        sc.setPlayerInput(null); sc.debugPlayerAt((es + -2.2) * K, (es - -2.2) * K); sc.debugSim(1 / 60, 2);
+        var p0 = __V.st(), minS = p0[0], out = !VILLAGE.inWalk(p0[0], p0[1], 0);
+        sc.villageGo(id).then(function (v3) { done = true; val = v3; }); await new Promise(function (res) { setTimeout(res, 0); });
+        while (!done && n++ < 1500) { sc.debugSim(1 / 60, 3); await new Promise(function (res) { setTimeout(res, 0); }); var q0 = __V.st(); if (q0[0] < minS) minS = q0[0]; }
+        var q = __V.st();
+        return { s: +es.toFixed(2), id: id, out: out, val: done ? val : 'PENDING', back: +Math.max(0, Math.min(p0[0], sp.stand[0]) - minS).toFixed(2), d: +Math.hypot(q[0] - sp.stand[0], q[1] - sp.stand[1]).toFixed(3), again: sc.debugVillageWalk().again - a0, end: sc.debugVillageWalk().end };
+      }
+      r.edge = []; r.edgeOut = 0;
+      for (var es = 30.6; es <= 36.4; es += 0.05) {
+        var ex = (es + -2.2) * K, ez = (es - -2.2) * K; if (VILLAGE.inWalk((ex + ez) * K, (ex - ez) * K, 0)) continue;
+        r.edgeOut++; if (Math.abs(es - 33.1) < 1.3 || r.edge.length >= 4 || r.edgeOut % 9) continue;   /* 아홉째마다 하나씩 넷 (문 왼쪽 · 오른쪽에 고루) */
+        r.edge.push(await goEdge(es, r.edge.length % 2 ? 'btn-npc-sleep-2' : 'btn-in-home-2'));
+      }
       /* 라. 걸려서 서면 선 자리에서 길을 한 번 다시 잡는다: 걷기가 곧은 길을 잡은 뒤에 그 길 한가운데에 원 하나를 잠깐 떨어뜨린다 (등록부에) — 정면으로 막혀 서고, 다시 잡은 길은 그 원을 돌아간다 */
       r.retry = await (async function () {
         var from = [22, 0], id = 'btn-in-home-2', sp = VILLAGE.DOORS.filter(function (d) { return d.btn === id; })[0], done = false, val, n = 0, a0 = sc.debugVillageWalk().again, R = sc.wideReg;
@@ -194,6 +212,8 @@ async function village(page) {
     ok(t3b.pace.legs0 >= 3 && t3b.pace.val === true && t3b.pace.d <= 0.3 && t3b.pace.halts === 0, '꺾이는 길 (' + t3b.pace.legs0 + ' 구간) 을 한 걸음으로 간다: 구간 사이에 멈칫한 곳 ' + t3b.pace.halts + ' (' + t3b.pace.secs + ' s — 11-28 재검토: 꺾이는 점마다 0.12 s 섰고 뛰다 걷다 했다)');
     ok(t3b.maxMs < 120, '길 셈이 한 번 누름에 견딜 만하다 (가장 오래 ' + t3b.maxMs.toFixed(0) + ' ms)');
     t3b.yard.forEach(function (w) { ok(v.stub || (w.val === true && w.d <= 0.3 && w.again <= 1), '마당 안 (' + w.from + ') 에서 누른 ' + w.id + ': 울타리 문을 거쳐 서는 자리까지 (' + w.d + ' m · 다시 잡은 길 ' + w.again + ' · ' + w.end + ')'); });
+    ok(v.stub || (t3b.edgeOut >= 20 && t3b.edge.length === 4), '마을 길 가장자리 자리: 반올림으로 걷는 곳을 넘는 자리 ' + t3b.edgeOut + ' 곳 · 그 가운데 ' + t3b.edge.length + ' 곳에서 걸어 본다');
+    t3b.edge.forEach(function (w) { ok(v.stub || (w.out && w.val === true && w.d <= 0.3 && w.back <= 0.6), '마을 길 가장자리 (s ' + w.s + ') 에 붙어 서서 누른 ' + w.id + ': 울타리 문으로 달려가지 않고 서는 자리까지 (위로 벗어난 거리 ' + w.back + ' m · ' + w.d + ' m · 다시 잡은 길 ' + w.again + ' · ' + w.end + (w.out ? '' : ' · 가장자리 밖에 서지 않았다') + ')'); });
     t3b.walks.forEach(function (w) { ok(w.val === true && w.d <= 0.3 && w.again === 0, '걸음 (' + w.from + ') → ' + w.id + ': 서는 자리 0.3 m 안 (' + w.d + ' m · ' + w.legs + ' 구간 · 다시 잡은 길 ' + w.again + ' · ' + w.end + ')'); });
 
     lap('A4. 카페');
