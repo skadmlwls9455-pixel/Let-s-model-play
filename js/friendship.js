@@ -34,7 +34,9 @@ var FRIENDSHIP = (function () {
     shell: { name: '조개', need: 3, p: 2 },
     dish: { name: '요리', need: 1, p: 3 },
     souvenir: { name: '기념품', need: 1, p: 1 },
-    catch: { name: '잡은 것', need: 1, p: 2 }   /* 12-14 동숲식 2단계: 낚시 · 곤충 · 열매 (js/gathering.js) */
+    catch: { name: '잡은 것', need: 1, p: 2 },   /* 12-14 동숲식 2단계: 낚시 · 곤충 · 열매 (js/gathering.js) */
+    crop: { name: '텃밭 작물', need: 1, p: 3 },  /* Phase 3: 마당에서 직접 기른 계절 작물 (js/garden.js) */
+    wood: { name: '장작', need: 1, p: 2 }        /* Phase 3: 숲길 나무 베기 통나무 (소금이 특히 아낌) */
   };
   /* 성격마다 받는 것 하나 (docs/NPC_BIBLE.md 4절의 일 · 버릇에서) — 해양 생물 동족상잔(물고기 먹기) 없음 */
   var LIKE = { clothes: 'dye', goods: 'seed', cafe: 'dish', 'sleep-1': 'souvenir', 'sleep-2': 'shell', 'sleep-3': 'dye', 'sleep-4': 'dish', stylist: 'dye' };
@@ -483,10 +485,13 @@ var FRIENDSHIP = (function () {
     if (kind !== 'catch' || !isObj(info)) return false;
     return info.act === 'fish' || !!(info.id && FISH_IDS[info.id]);
   }
+  var FAV_CROP_IDS = { cafe: 1, goods: 1, 'sleep-4': 1 };
   function isFavGift(id, kind, info) {
     if (IDS.indexOf(id) < 0 || !GIFT[kind]) return false;
     if (isFishGift(kind, info)) return false;
     if (LIKE[id] === kind) return true;
+    if (kind === 'wood' && id === 'sleep-2') return true;
+    if (kind === 'crop' && FAV_CROP_IDS[id]) return true;
     if (kind === 'catch' && isObj(info) && info.id && Array.isArray(FAV_CATCH[id])) {
       return FAV_CATCH[id].indexOf(info.id) >= 0;
     }
@@ -495,7 +500,9 @@ var FRIENDSHIP = (function () {
   function giftPoint(id, kind, info) {
     var g = GIFT[kind]; if (!g) return 0;
     var like = isFavGift(id, kind, info);
-    return Math.min(POINT_MAX, g.p + (like ? 1 : 0));
+    var base = Math.min(POINT_MAX, g.p + (like ? 1 : 0));
+    if (isObj(info) && info.birthday) return Math.min(6, base + 2);
+    return base;
   }
   function knownOf(S, id) {
     var r = rec(S, id);
@@ -514,7 +521,8 @@ var FRIENDSHIP = (function () {
     acts(S, today).n.gift = (acts(S, today).n.gift | 0) + 1;
     var fish = isFishGift(kind, info);
     var like = isFavGift(id, kind, info);
-    var line = fish && FISH_RELEASE[id] ? FISH_RELEASE[id] : (like ? GIFT_LINE[id].like[0] : GIFT_LINE[id].plain[0]);
+    var bday = !!info.birthday;
+    var line = fish && FISH_RELEASE[id] ? FISH_RELEASE[id] : ((like || bday) ? GIFT_LINE[id].like[0] : GIFT_LINE[id].plain[0]);
     var what = info.name || GIFT[kind].name;
     var kkey = kind + (info.id ? ':' + info.id : (info.color ? ':' + info.color : ''));
     if (!Array.isArray(r.known)) r.known = [];
@@ -530,8 +538,8 @@ var FRIENDSHIP = (function () {
       if (r.known.length > 16) r.known.shift();
     }
     var res = add(S, id, giftPoint(id, kind, info), today);
-    res.ok = true; res.like = like; res.fish = fish;
-    res.expr = like ? 'happy' : (fish ? 'wow' : 'base');
+    res.ok = true; res.like = like; res.fish = fish; res.birthday = bday;
+    res.expr = (like || bday) ? 'happy' : (fish ? 'wow' : 'base');
     res.giftLine = line.slice(); res.what = what;
     res.favor = favCheck(S, 'gift', today);
     return res;
@@ -650,6 +658,11 @@ var FRIENDSHIP = (function () {
       if (!c || !c.id || !(c.n | 0)) return;
       out.push(markKnown({ kind: 'catch', id: c.id, act: c.act || '', name: c.name || c.id, label: (c.name || c.id) + ' 1', have: c.n | 0, p: giftPoint(id, 'catch', c), fish: isFishGift('catch', c) }, 'catch:' + c.id));
     });
+    (Array.isArray(inv.crops) ? inv.crops : []).forEach(function (cp) {
+      if (!cp || !cp.id || !(cp.n | 0)) return;
+      out.push(markKnown({ kind: 'crop', id: cp.id, name: cp.name || cp.id, label: (cp.name || cp.id) + ' 1', have: cp.n | 0, p: giftPoint(id, 'crop', cp) }, 'crop:' + cp.id));
+    });
+    if ((inv.wood | 0) > 0) out.push(markKnown({ kind: 'wood', name: '장작', label: '장작 1', have: inv.wood | 0, p: giftPoint(id, 'wood') }, 'wood'));
     if (inv.dish && inv.dish.name) out.push(markKnown({ kind: 'dish', label: inv.dish.name, name: inv.dish.name, have: 1, p: giftPoint(id, 'dish'), id: inv.dish.id }, 'dish' + (inv.dish.id ? ':' + inv.dish.id : '')));
     (Array.isArray(inv.souvenirs) ? inv.souvenirs : []).forEach(function (s) {
       if (!s || !s.id || r.shown[s.id]) return;

@@ -72,6 +72,13 @@ var GATHERING = (function () {
   function seasonOfMonth(m) { m = ((m | 0) - 1) % 12; if (m < 0) m += 12; return m < 2 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : m < 11 ? 'autumn' : 'winter'; }
   function bandOfHour(h) { h = ((+h % 24) + 24) % 24; return h >= 6 && h < 18 ? 'day' : 'night'; }
 
+  var WOOD = { name: '나무 베기', verb: '베기', at: '숲길 나무', try: 3, unit: '개', wait: '나이테에 맞춰 누른다.' };
+  var WOOD_LOGS = [
+    { id: 'log_pine', name: '소나무 장작', say: '송진 향이 은은하게 배어 있어.' },
+    { id: 'log_oak', name: '참나무 장작', say: '결이 촘촘해서 단단해.' },
+    { id: 'log_drift', name: '바다 유목', say: '파도에 깎여서 모서리가 둥글어.' }
+  ];
+
   /* ── 저장 ── */
   function normalize(S) {
     if (!S) return null;
@@ -87,6 +94,9 @@ var GATHERING = (function () {
     if (!isObj(g.seen)) g.seen = {};
     Object.keys(g.seen).forEach(function (id) { if (!KIND_BY[id] || typeof g.seen[id] !== 'string' || !g.seen[id]) delete g.seen[id]; });
     Object.keys(g.got).forEach(function (id) { if (!g.seen[id]) g.seen[id] = ''; });   /* 잡았는데 날이 없으면 빈 날로 (도감에는 있다) */
+    g.wood = typeof g.wood === 'number' && isFinite(g.wood) && g.wood > 0 ? Math.floor(g.wood) : 0;
+    if (typeof g.woodDay !== 'string') g.woodDay = '';
+    g.woodTry = typeof g.woodTry === 'number' && isFinite(g.woodTry) ? clamp(Math.floor(g.woodTry), 0, WOOD.try) : 0;
     return g;
   }
   function book(S) { return normalize(S); }
@@ -103,6 +113,39 @@ var GATHERING = (function () {
     return Math.max(0, ACT[act].try - ((g.try[act] | 0)));
   }
 
+  /* 숲길 나무 베기 — 장작을 모아 마당 밭을 넓히거나 씨앗·조개로 바꿀 수 있다 */
+  function woodLeft(S, day) {
+    var g = book(S);
+    if (g.woodDay !== day) return WOOD.try;
+    return Math.max(0, WOOD.try - (g.woodTry | 0));
+  }
+  function woodCount(S) { return book(S).wood | 0; }
+  function woodUse(S, n) {
+    var g = book(S), k = Math.max(0, n | 0);
+    if (k <= 0 || g.wood < k) return -1;
+    g.wood -= k;
+    return g.wood;
+  }
+  function chop(S, o) {
+    o = isObj(o) ? o : {};
+    var day = typeof o.day === 'string' ? o.day : '', g = book(S);
+    if (g.woodDay !== day) { g.woodDay = day; g.woodTry = 0; }
+    if (g.woodTry >= WOOD.try) return { ok: false, why: 'day', left: 0, wood: g.wood };
+    var idx = g.woodTry;
+    g.woodTry += 1;
+    if (o.got === false) return { ok: false, miss: true, left: woodLeft(S, day), wood: g.wood };
+    var perfect = !!o.perfect;
+    var gain = perfect ? 2 : 1;
+    g.wood += gain;
+    var log = WOOD_LOGS[hash('wood|' + day + '|' + idx) % WOOD_LOGS.length];
+    var bonusSeed = (perfect && idx === 0) ? 1 : 0;
+    var bonusShells = (perfect && !bonusSeed) ? 1 : 0;
+    return {
+      ok: true, perfect: perfect, gain: gain, wood: g.wood, left: woodLeft(S, day),
+      name: log.name, say: log.say, bonusSeed: bonusSeed, bonusShells: bonusShells
+    };
+  }
+
   /* 오늘 그 자리에서 나올 수 있는 것 (철 · 때로 거른다). 철에 맞는 것이 없으면 사철 것만 */
   function pool(act, season, hour) {
     var band = bandOfHour(hour);
@@ -117,7 +160,7 @@ var GATHERING = (function () {
     return p[hash('gather|' + day + '|' + act + '|' + (n | 0)) % p.length];
   }
 
-  /* 한 번 해 본다. o = { day, season, hour, got } (got = 입질 때 눌렀나) → { ok, miss, id, name, say, first, shells, left } */
+  /* 한 번 해 본다. o = { day, season, hour, got, perfect } (got = 입질 때 눌렀나, perfect = 중심 타이밍) → { ok, miss, id, name, say, first, shells, bonusShells, perfect, released, left } */
   function took(S, act, o) {
     o = isObj(o) ? o : {};
     if (!ACT[act]) return { ok: false, why: 'act' };
@@ -130,7 +173,13 @@ var GATHERING = (function () {
     g.got[id] = (g.got[id] | 0) + 1;
     if (first) g.seen[id] = day;
     var k = KIND_BY[id];
-    return { ok: true, miss: false, id: id, name: k.name, say: k.say, first: first, shells: first ? FIRST_SHELLS : 0, n: g.got[id], left: left(S, act, day) };
+    var perfect = !!o.perfect;
+    var bonusShells = perfect ? 1 : 0;
+    return {
+      ok: true, miss: false, id: id, act: act, name: k.name, say: k.say,
+      first: first, shells: first ? FIRST_SHELLS : 0, bonusShells: bonusShells,
+      perfect: perfect, released: act === 'fish', n: g.got[id], left: left(S, act, day)
+    };
   }
 
   /* 선물: 가진 것 (한 번이라도 잡은 것) 가운데 아직 남은 것 */
@@ -157,18 +206,20 @@ var GATHERING = (function () {
   function summary(S) {
     var g = book(S), n = 0, all = 0;
     KIND.forEach(function (k) { var c = g.got[k.id] | 0; all += c; if (g.seen[k.id] || c) n++; });
-    return { seen: n, total: KIND.length, all: all };
+    return { seen: n, total: KIND.length, all: all, wood: g.wood | 0 };
   }
   /* 화면용: 놀이마다 남은 횟수 · 오늘 잡은 것 */
   function view(S, day) {
     var g = book(S), out = {};
     IDS.forEach(function (a) { out[a] = { act: a, name: ACT[a].name, at: ACT[a].at, left: left(S, a, day), try: ACT[a].try }; });
+    out.wood = { act: 'wood', name: WOOD.name, at: WOOD.at, left: woodLeft(S, day), try: WOOD.try, have: g.wood | 0 };
     return out;
   }
 
   return {
-    ACT: ACT, IDS: IDS, KIND: KIND, KIND_BY: KIND_BY, SEASONS: SEASONS, SEASON_NAME: SEASON_NAME, TEXT: TEXT, FIRST_SHELLS: FIRST_SHELLS,
+    ACT: ACT, WOOD: WOOD, WOOD_LOGS: WOOD_LOGS, IDS: IDS, KIND: KIND, KIND_BY: KIND_BY, SEASONS: SEASONS, SEASON_NAME: SEASON_NAME, TEXT: TEXT, FIRST_SHELLS: FIRST_SHELLS,
     normalize: normalize, book: book, turn: turn, left: left, pool: pool, roll: roll, took: took,
+    woodLeft: woodLeft, woodCount: woodCount, woodUse: woodUse, chop: chop,
     giftables: giftables, count: count, give: give, codex: codex, summary: summary, view: view,
     seasonOfMonth: seasonOfMonth, bandOfHour: bandOfHour, hash: hash
   };

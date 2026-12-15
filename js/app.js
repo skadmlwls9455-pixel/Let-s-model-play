@@ -450,6 +450,7 @@ var APP = (function () {
     if (window.BADGES) BADGES.normalize(s);   /* 12-11 배지 v0: S.user.badges (살림 칸 · 추가만 하는 줄 · 모르는 칸은 그대로 — js/badges.js) */
     if (window.FRIENDSHIP) FRIENDSHIP.normalize(s);   /* 12-12 이웃과의 사이 v0: S.user.story.friends (제자리에서 채운다 · 모르는 칸은 그대로 — js/friendship.js) */
     if (window.GATHERING) GATHERING.normalize(s);   /* 12-14 동숲식 2단계 채집: S.user.gather (하루 횟수 · 잡은 것 · 처음 본 날 — js/gathering.js) */
+    if (window.GARDEN) GARDEN.normalize(s);   /* Phase 3 마당 텃밭: S.user.farm (계절 작물 수확 바구니 · 조기 밭 확장 — js/garden.js) */
     if (window.TALK) TALK.normalize(s);   /* 12-11 돌아와서 대화: S.talk (엉터리 줄 거르기 · 500 줄) */
     return s;
   }
@@ -5358,8 +5359,8 @@ var APP = (function () {
      저장: S.user = { shells, seeds, dyes: { 색: n }, days: [날짜…], giftDay, giftTell: { day, shells, n } (아직 못 알린 오늘 선물 줄 — 11-12), garden: [{ color, water, wateredDay } | null × 6 (11-15: 3 → 6)], plotTold: 알린 밭 칸 수 (11-15), dye: hex | null, earned: [놀이 판 id…(최근 50)] } */
   /* 11-15 마당 텃밭 (주인: "여섯칸 · 같이 지낸 날짜에 따라서 해금 · 느린 컨텐츠"): 처음 세 칸, 함께한 날(S.octopus.days) 7 · 15 · 30 일에 한 칸씩. 잠긴 칸은 어디에도 보이지 않는다 (남은 날 · 자물쇠 없음).
      열리는 날 한 줄만 (weekTell — 다른 알림처럼 볼 수 있을 때 한 번, user.plotTold 에 적는다). 밭은 마당에서만 (3D) · 2D 폴백엔 마당이 없어 살림 시트에 단추가 남는다 */
-  var GARDEN_N = 6, GARDEN_AT = [0, 0, 0, 7, 15, 30];
-  function gardenOpen() { var d = Array.isArray(S.octopus.days) ? S.octopus.days.length : 0, n = 0; GARDEN_AT.forEach(function (a) { if (d >= a) n++; }); return n; }
+  var GARDEN_N = 6, GARDEN_AT = [0, 0, 0, 7, 15, 30], GD = window.GARDEN || null, farmSeed = 'flower';
+  function gardenOpen() { var d = Array.isArray(S.octopus.days) ? S.octopus.days.length : 0, n = 0; GARDEN_AT.forEach(function (a) { if (d >= a) n++; }); return GD ? GD.openPlots(S, n) : n; }
   function gardenHere() { return sceneMode !== '3d'; }   /* 살림 시트에 밭 단추를 두나 (마당 장면이 없는 2D 폴백만) */
   var DYES = [['red', '빨강', '#c8323a'], ['yellow', '노랑', '#e8a93a'], ['green', '초록', '#4fa868'], ['blue', '파랑', '#4a86d8'], ['purple', '보라', '#9a5cc8'], ['pink', '분홍', '#f07aa8']];
   function dyeOf(id) { for (var i = 0; i < DYES.length; i++) if (DYES[i][0] === id) return DYES[i]; return null; }
@@ -5554,7 +5555,13 @@ var APP = (function () {
     if (act === 'yard') {
       if (sceneView() === 'attic') goRoom('yard');
     } else if (act === 'friend') {
-      openFriend($('quest-pill'));
+      openFriend();
+    } else if (act === 'farm') {
+      openFarm();
+    } else if (act === 'gather') {
+      openGather(gAct, 'main');
+    } else if (act === 'cal') {
+      openCal();
     } else if (act === 'walk') {
       var gb = $('btn-go'); if (gb && !gb.hidden) gb.focus();
     } else if (act === 'beach' || act === 'plaza' || act === 'cafe') {
@@ -5646,7 +5653,7 @@ var APP = (function () {
     }
     var btns = [];
     if (sceneView() === 'attic') btns.push({ label: '마당으로 나가기', act: 'yard' });
-    btns.push({ label: '마을 광장 가기', act: 'plaza' }, { label: '해변 부두 가기', act: 'beach' }, { label: '이웃 수첩', act: 'friend' });
+    btns.push({ label: '마을 광장', act: 'plaza' }, { label: '마당 텃밭', act: 'farm' }, { label: '채집 · 벌목', act: 'gather' }, { label: '이웃 수첩', act: 'friend' }, { label: '마을 달력', act: 'cal' });
     btns.forEach(function (binfo) {
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'btn pressable'; btn.textContent = binfo.label;
@@ -5684,28 +5691,252 @@ var APP = (function () {
       return !!(res && res.changed);
     } finally { tutSyncLock = false; }
   }
-  /* 11-11: 텃밭 칸 하나를 읽는다 — 모르는 색(손댄 기록 · 나중 빌드의 새 색)이어도 던지지 않는다: 이름 없이 '꽃', 그림은 FL_UNKNOWN (11-13) */
-  var FL_UNKNOWN = '#787279';   /* 11-13: 모르는 꽃 색 — 장면 PAL.slate[3] 과 같은 회색 · 염료 어느 색도 아니다 (예전엔 바깥은 노랑, 시트는 분홍과 똑같이 칠해 아는 꽃처럼 보였다) */
-  function plotView(g, dk) { if (!g) return null; var d = dyeOf(g.color), w = Math.max(0, Math.min(2, g.water | 0)); return { w: w, name: d ? d[1] : '', hex: d ? d[2] : FL_UNKNOWN, today: g.wateredDay === dk, st: w >= 2 ? (d ? d[1] + ' 꽃' : '꽃') : w === 1 ? '새싹' : '씨앗' }; }
+  /* 11-11 · Phase 3: 텃밭 칸 하나를 읽는다 — 꽃 씨앗과 계절 작물(js/garden.js)을 한 길로 처리 */
+  var FL_UNKNOWN = '#787279';
+  function plotView(g, dk) {
+    if (!g) return null;
+    if (GD) return GD.plotInfo(g, dk, dyeOf);
+    var d = dyeOf(g.color), w = Math.max(0, Math.min(2, g.water | 0));
+    return { kind: 'flower', w: w, need: 2, ready: w >= 2, name: d ? d[1] : '', hex: d ? d[2] : FL_UNKNOWN, today: g.wateredDay === dk, st: w >= 2 ? (d ? d[1] + ' 꽃' : '꽃') : w === 1 ? '새싹' : '씨앗', sceneWater: w };
+  }
   var PLOT_NTH = ['첫째', '둘째', '셋째', '넷째', '다섯째', '여섯째'];
   function plotLabel(i, u, dk) {   /* 칸 · 든 것 · 누르면 할 일 (11-11 — 바깥 단추 · 살림 시트 단추가 같은 말) */
     var v = plotView(u.garden[i], dk);
-    return '텃밭 ' + PLOT_NTH[i] + ' 칸, ' + (!v ? '빈 칸, ' + (u.seeds > 0 ? '씨앗 심기' : '씨앗이 없어') : v.st + ', ' + (v.w >= 2 ? '거두기' : v.today ? '오늘은 물을 줬어' : '물 주기'));
+    return '텃밭 ' + PLOT_NTH[i] + ' 칸, ' + (!v ? '빈 칸, ' + (u.seeds > 0 ? '씨앗 심기' : '씨앗이 없어') : v.st + ', ' + (v.ready ? '거두기' : v.today ? '오늘은 물을 줬어' : '물 주기'));
   }
   function plotLabels() { var u = userState(), dk = todayKey(); for (var i = 0; i < GARDEN_N; i++) { var b = $('btn-plot' + i); if (b) b.setAttribute('aria-label', plotLabel(i, u, dk)); } }
   function applyGarden() {
     plotLabels();
-    if (scene && typeof scene.setGarden === 'function') { try { var dk = todayKey(); scene.setGarden(userState().garden.slice(0, gardenOpen()).map(function (g) { var v = plotView(g, dk); return v ? { color: v.hex, water: v.w } : null; })); } catch (e) { console.warn('[app] setGarden', e); } }
+    if (scene && typeof scene.setGarden === 'function') {
+      try {
+        var dk = todayKey();
+        scene.setGarden(userState().garden.slice(0, gardenOpen()).map(function (g) {
+          var v = plotView(g, dk);
+          return v ? { color: v.hex, water: v.sceneWater != null ? v.sceneWater : v.w, crop: v.kind === 'crop' } : null;
+        }));
+      } catch (e) { console.warn('[app] setGarden', e); }
+    }
+    var fs = $('farm-sheet'); if (fs && fs.open) renderFarm();
   }
-  function gardenAct(i) {
+  function gardenAct(i, seedOpt) {
     if (!(i >= 0 && i < gardenOpen())) return;   /* 11-15: 아직 안 생긴 칸은 없다 */
     var u = userState(), g = u.garden[i], dk = todayKey(), v = plotView(g, dk);
-    if (!g) { if (u.seeds < 1) { toast('씨앗이 없어. 들어온 날 선물이나 주간 선물로 생겨'); return; } u.seeds--; var rng = mkRng(B ? B.hashSeed('seed', dk, i, u.days.length, u.seeds) : Date.now()); u.garden[i] = { color: DYES[Math.floor(rng() * DYES.length)][0], water: 0, wateredDay: '' }; toast('씨앗을 심었어'); questMark('plant'); }
-    else if (v.w >= 2) { u.dyes[g.color] = (u.dyes[g.color] | 0) + 1; u.garden[i] = null; toast(v.name ? v.name + ' 염료 1개를 얻었어' : '꽃을 거뒀어'); questMark('harvest'); }
-    else if (g.wateredDay === dk) { toast('오늘은 물을 줬어. 내일 또 줄 수 있어'); return; }
-    else { g.water = v.w + 1; g.wateredDay = dk; toast(g.water >= 2 ? '꽃이 피었어' : '물을 줬어'); questMark('water'); friendMark('water'); }
+    if (!g) {
+      if (u.seeds < 1) { toast('씨앗이 없어. 마당 텃밭에서 사거나 주간 선물로 생겨'); return; }
+      u.seeds--;
+      var chosen = typeof seedOpt === 'string' ? seedOpt : (farmSeed && farmSeed !== 'flower' ? farmSeed : 'flower');
+      if (GD && chosen !== 'flower' && GD.cropById(chosen)) {
+        u.garden[i] = GD.makeCropPlot(chosen);
+        toast(GD.cropById(chosen).name + ' 씨앗을 심었어');
+      } else {
+        var rng = mkRng(B ? B.hashSeed('seed', dk, i, u.days.length, u.seeds) : Date.now());
+        u.garden[i] = { color: DYES[Math.floor(rng() * DYES.length)][0], water: 0, wateredDay: '' };
+        toast('씨앗을 심었어');
+      }
+      questMark('plant');
+    } else if (v.ready) {
+      if (v.kind === 'crop' && GD) {
+        var hr = GD.harvestCrop(S, g.crop);
+        u.garden[i] = null;
+        toast(hr.ok ? hr.name + ' ' + hr.gain + '개를 거뒀어 · 텃밭에서 팔거나 선물해 봐' : '작물을 거뒀어');
+      } else {
+        u.dyes[g.color] = (u.dyes[g.color] | 0) + 1;
+        u.garden[i] = null;
+        toast(v.name ? v.name + ' 염료 1개를 얻었어' : '꽃을 거뒀어');
+      }
+      questMark('harvest');
+    } else if (g.wateredDay === dk) {
+      toast('오늘은 물을 줬어. 내일 또 줄 수 있어'); return;
+    } else {
+      g.water = v.w + 1; g.wateredDay = dk;
+      var doneNow = g.water >= (v.need || 2);
+      toast(doneNow ? (v.kind === 'crop' ? v.name + ' 수확할 때가 됐어!' : '꽃이 피었어') : '물을 줬어');
+      questMark('water'); friendMark('water');
+    }
     save(); renderBag(); applyGarden();
   }
+  function farmWaterAll() {
+    var u = userState(), dk = todayKey(), n = gardenOpen(), count = 0, readyN = 0;
+    for (var i = 0; i < n; i++) {
+      var g = u.garden[i], v = plotView(g, dk);
+      if (g && v && !v.ready && !v.today) {
+        g.water = v.w + 1; g.wateredDay = dk; count++;
+        if (g.water >= (v.need || 2)) readyN++;
+        questMark('water'); friendMark('water');
+      }
+    }
+    if (!count) { toast('오늘 물 줄 칸이 없어'); return 0; }
+    save(); renderBag(); applyGarden();
+    toast('텃밭 ' + count + '칸에 물을 줬어' + (readyN ? ' · ' + readyN + '칸 수확 가능!' : ''));
+    return count;
+  }
+  function farmHarvestAll() {
+    var u = userState(), dk = todayKey(), n = gardenOpen(), count = 0;
+    for (var i = 0; i < n; i++) {
+      var g = u.garden[i], v = plotView(g, dk);
+      if (g && v && v.ready) {
+        if (v.kind === 'crop' && GD) GD.harvestCrop(S, g.crop);
+        else u.dyes[g.color] = (u.dyes[g.color] | 0) + 1;
+        u.garden[i] = null; count++; questMark('harvest');
+      }
+    }
+    if (!count) { toast('아직 거둘 작물이 없어'); return 0; }
+    save(); renderBag(); applyGarden();
+    toast('텃밭 ' + count + '칸을 한꺼번에 거뒀어');
+    return count;
+  }
+  function openFarm() {
+    if (!GD || !S.octopus.name) return false;
+    var sh = $('farm-sheet'); if (!sh) return false;
+    npcEnd(false);
+    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('cal-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    renderFarm(); showDialog(sh); return true;
+  }
+  function renderFarm() {
+    var body = $('farm-body'); if (!body || !GD) return;
+    var u = userState(), dk = todayKey(), sea = gSeason(), seaNm = (GA && GA.SEASON_NAME[sea]) || sea;
+    var openN = gardenOpen(), woodN = GA ? GA.woodCount(S) : 0;
+    var mkt = FV && typeof FV.sundayMarket === 'function' ? FV.sundayMarket(festDay()) : null;
+    var frag = document.createDocumentFragment();
+    frag.appendChild(h('div', { class: 'farm-stat' }, [
+      h('span', { class: 'farm-pill', text: seaNm + ' 텃밭 (' + openN + '/6칸)' }),
+      h('span', { class: 'farm-pill', text: '씨앗 ' + (u.seeds | 0) }),
+      h('span', { class: 'farm-pill', text: '장작 ' + woodN }),
+      h('span', { class: 'farm-pill', text: '조개 ' + (u.shells | 0) })
+    ]));
+    if (mkt) frag.appendChild(h('p', { class: 'fr-hint farm-mkt', text: mkt.name + ' · 오늘 수확 작물 출하 시 조개 +1 보너스!' }));
+    var sCrops = GD.cropsForSeason(sea);
+    if (farmSeed !== 'flower' && !sCrops.some(function (c) { return c.id === farmSeed; })) farmSeed = sCrops[0].id;
+    frag.appendChild(h('h3', { text: '심을 씨앗 고르기' }));
+    var seedRow = h('div', { class: 'farm-seeds', role: 'group', 'aria-label': '심을 씨앗' });
+    [{ id: 'flower', name: '염료 꽃', sub: '2일 · 염료 1', hex: '#d87a8c' }].concat(sCrops.map(function (c) {
+      return { id: c.id, name: c.name, sub: c.need + '일 · 조개 ' + c.sell, hex: c.hex };
+    })).forEach(function (opt) {
+      var on = farmSeed === opt.id;
+      var sb = h('button', { type: 'button', class: 'fchip farm-seed-btn pressable' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false' }, [
+        h('span', { class: 'farm-dot', style: 'background:' + opt.hex, 'aria-hidden': 'true' }),
+        h('span', { class: 'farm-sn', text: opt.name }),
+        h('span', { class: 'farm-ss', text: opt.sub })
+      ]);
+      sb.addEventListener('click', function () { farmSeed = opt.id; renderFarm(); });
+      seedRow.appendChild(sb);
+    });
+    frag.appendChild(seedRow);
+    var tools = h('div', { class: 'farm-tools' });
+    var bWater = h('button', { type: 'button', class: 'btn sm pressable', id: 'farm-water-all', text: GD.TEXT.waterAll });
+    bWater.addEventListener('click', farmWaterAll);
+    var bHarv = h('button', { type: 'button', class: 'btn sm pressable', id: 'farm-harvest-all', text: GD.TEXT.harvestAll });
+    bHarv.addEventListener('click', farmHarvestAll);
+    var bBuy = h('button', { type: 'button', class: 'btn sm pressable', id: 'farm-buy-seed', text: GD.TEXT.buySeed });
+    if ((u.shells | 0) < 2) bBuy.disabled = true;
+    bBuy.addEventListener('click', function () {
+      if ((u.shells | 0) < 2) { toast('조개가 모자라'); return; }
+      u.shells -= 2; u.seeds = (u.seeds | 0) + 1;
+      save(); renderBagChip(); renderFarm(); toast('씨앗 1개를 샀어');
+    });
+    tools.appendChild(bWater); tools.appendChild(bHarv); tools.appendChild(bBuy);
+    if (GA && woodN >= 2) {
+      var bWood = h('button', { type: 'button', class: 'btn sm pressable', id: 'farm-wood-seed', text: GD.TEXT.tradeWood });
+      bWood.addEventListener('click', function () {
+        if (GA.woodUse(S, 2) < 0) return;
+        u.seeds = (u.seeds | 0) + 1;
+        save(); renderFarm(); toast('장작 2개로 씨앗 1개를 바꿨어');
+      });
+      tools.appendChild(bWood);
+    }
+    frag.appendChild(tools);
+    frag.appendChild(h('h3', { text: '텃밭 칸' }));
+    var grid = h('div', { class: 'farm-grid', role: 'group', 'aria-label': '마당 텃밭 6칸' });
+    var nextCost = GD.unlockCost(openN);
+    for (var i = 0; i < GARDEN_N; i++) {
+      (function (idx) {
+        if (idx < openN) {
+          var g = u.garden[idx], v = plotView(g, dk);
+          var cls = 'farm-cell pressable' + (!v ? ' empty' : v.ready ? ' ready' : v.today ? ' watered' : ' grow');
+          var badge = !v ? '빈 밭 · 심기' : v.ready ? '거두기!' : v.today ? '오늘 물 줌' : '물 주기';
+          var title = !v ? PLOT_NTH[idx] + ' 칸' : v.st;
+          var pips = h('span', { class: 'farm-pips', 'aria-hidden': 'true' });
+          if (v) { for (var pi = 0; pi < (v.need || 2); pi++) pips.appendChild(h('i', { class: pi < v.w ? 'on' : '' })); }
+          var cell = h('button', { type: 'button', class: cls, 'data-plot': String(idx) }, [
+            h('span', { class: 'farm-swatch', style: v ? ('background:' + v.hex) : '', 'aria-hidden': 'true' }),
+            h('span', { class: 'farm-cn', text: title }),
+            v ? pips : null,
+            h('span', { class: 'farm-ca', text: badge })
+          ]);
+          cell.addEventListener('click', function () { gardenAct(idx, farmSeed); });
+          grid.appendChild(cell);
+        } else if (idx === openN && nextCost) {
+          var canUnlock = woodN >= nextCost.wood && (u.shells | 0) >= nextCost.shells;
+          var ubtn = h('button', { type: 'button', class: 'farm-cell locked pressable' + (canUnlock ? ' can' : ''), id: 'farm-expand' }, [
+            h('span', { class: 'farm-cn', text: GD.TEXT.expand }),
+            h('span', { class: 'farm-ca', text: '장작 ' + nextCost.wood + ' · 조개 ' + nextCost.shells })
+          ]);
+          ubtn.addEventListener('click', function () {
+            if (!GA || GA.woodCount(S) < nextCost.wood || (u.shells | 0) < nextCost.shells) {
+              toast('장작 ' + nextCost.wood + '개와 조개 ' + nextCost.shells + '개가 필요해'); return;
+            }
+            GA.woodUse(S, nextCost.wood);
+            u.shells -= nextCost.shells;
+            GD.unlockPlot(S, openN);
+            u.plotTold = gardenOpen();
+            save(); renderBagChip(); applyGarden();
+            toast('마당 텃밭 ' + gardenOpen() + '번째 칸이 열렸어!');
+          });
+          grid.appendChild(ubtn);
+        } else {
+          grid.appendChild(h('div', { class: 'farm-cell sealed', 'aria-hidden': 'true' }, [
+            h('span', { class: 'farm-cn', text: PLOT_NTH[idx] + ' 칸' }),
+            h('span', { class: 'farm-ca', text: '차례로 열림' })
+          ]));
+        }
+      })(i);
+    }
+    frag.appendChild(grid);
+    frag.appendChild(h('h3', { text: GD.TEXT.pantryHead }));
+    var pan = GD.pantry(S);
+    if (!pan.length) {
+      frag.appendChild(h('p', { class: 'set-note', text: GD.TEXT.pantryEmpty }));
+    } else {
+      var plist = h('ul', { class: 'farm-pantry' });
+      pan.forEach(function (cp) {
+        var price = cp.sell + (mkt ? mkt.bonusShell : 0);
+        var li = h('li', { class: 'farm-prow' }, [
+          h('span', { class: 'farm-dot', style: 'background:' + cp.hex, 'aria-hidden': 'true' }),
+          h('span', { class: 'farm-pname', text: cp.name + ' ×' + cp.n })
+        ]);
+        var acts = h('div', { class: 'farm-pacts' });
+        var bSell = h('button', { type: 'button', class: 'fchip pressable farm-sell', text: GD.TEXT.sell + ' · 조개 ' + price });
+        bSell.addEventListener('click', function () {
+          var sr = GD.sellCrop(S, cp.id);
+          if (!sr.ok) return;
+          var gotS = sr.shells + (mkt ? mkt.bonusShell : 0);
+          u.shells = (u.shells | 0) + gotS;
+          save(); renderBagChip(); renderFarm();
+          toast(sr.name + ' 출하 · 조개 +' + gotS);
+        });
+        var bSnack = h('button', { type: 'button', class: 'fchip pressable farm-snack', text: GD.TEXT.snack });
+        bSnack.addEventListener('click', function () {
+          var tr = GD.takeCrop(S, cp.id);
+          if (!tr.ok) return;
+          save(); renderFarm();
+          toast((S.octopus.name || '문어') + '와 ' + tr.name + ' 새참을 나눠 먹었어!');
+          if (demoTagShown() && !busy && !oct.busy) bubble(tr.name + ' 새참, 아삭해.', 2600);
+        });
+        acts.appendChild(bSell); acts.appendChild(bSnack);
+        li.appendChild(acts);
+        plist.appendChild(li);
+      });
+      frag.appendChild(plist);
+      frag.appendChild(h('p', { class: 'set-note', text: '거둔 작물은 마을 이웃과 대화할 때 바로 선물할 수도 있어.' }));
+    }
+    body.textContent = ''; body.appendChild(frag);
+  }
+  function farmInit() {
+    var sh = $('farm-sheet'); if (!sh) return;
+    var cl = $('farm-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
+    sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', farmInit); else farmInit();
   function wornOf(cat) { var c = S.settings && S.settings.player; return (isObj(c) && typeof c[cat] === 'string' && c[cat]) || (cat === 'outfit' ? 'dress' : null); }   /* 지금 입은 것 (옷은 기본 원피스) */
   /* 11-18 (검증): 배포 전부터 열려 있던 옛 빌드 탭 (설치한 앱) 은 물들이면 예전 칸 dye 만 바꾼다 — 이 빌드가 그 기록을 받으면 dyed 가 이미 있어 그 색을 버렸다 (조개 6 은 나가고 색은 사라짐).
      ① dyeMirror (저장 직전마다): dye = 지금 입은 옷의 색 · dyeFor = 그 옷 (색이 있을 때만 적는다) → 이 빌드가 쓴 기록은 늘 dye === dyed.outfit[dyeFor].
@@ -5897,6 +6128,12 @@ var APP = (function () {
       plots.appendChild(b);
     });
     if (gardenHere()) frag.appendChild(plots);
+    if (GD && isCozyUi() && S.octopus.name) {
+      var fSum = GD.summary(S);
+      var fBtn = h('button', { type: 'button', class: 'btn sm pressable farm-open-btn', id: 'bag-farm-open', text: GD.TEXT.head + ' (' + gardenOpen() + '/6칸' + (fSum.total ? ' · 수확 ' + fSum.total : '') + ')' });
+      fBtn.addEventListener('click', function () { openFarm(); });
+      frag.appendChild(h('div', { class: 'btn-row farm-bag-row' }, [fBtn]));
+    }
     frag.appendChild(h('h3', { text: '염료' }));
     var have = DYES.filter(function (d) { return (u.dyes[d[0]] | 0) > 0; });
     frag.appendChild(h('p', { class: 'set-note', text: (have.length ? have.map(function (d) { return d[1] + ' ' + (u.dyes[d[0]] | 0); }).join(' · ') + '. ' : '아직 없어. 꽃을 길러 거두면 생겨. ') + '물들이기는 위층 재봉틀에서 해.' }));
@@ -8245,8 +8482,9 @@ var APP = (function () {
         hearts.textContent = '';
         for (var hi = 0; hi < FS.STAGES.length; hi++) hearts.appendChild(h('i', { class: hi <= stIdx ? 'on' : '' }));
         stageEl.textContent = (FS.STAGES[stIdx] && FS.STAGES[stIdx].name) || '';
-        if (run.ln.evTitle) { evEl.textContent = '추억 · ' + run.ln.evTitle; evEl.hidden = false; }
-        else { evEl.textContent = ''; evEl.hidden = true; }
+        if (run.ln.evTitle) { evEl.textContent = '추억 · ' + run.ln.evTitle; evEl.hidden = false; evEl.classList.remove('bday'); }
+        else if (npcIsBday(id)) { evEl.textContent = '오늘 생일 · 선물 보너스'; evEl.hidden = false; evEl.classList.add('bday'); }
+        else { evEl.textContent = ''; evEl.hidden = true; evEl.classList.remove('bday'); }
         meta.hidden = false;
       } else {
         meta.hidden = true; evEl.hidden = true;
@@ -9172,13 +9410,103 @@ var APP = (function () {
     var f = $('bag-fest-h'); if (f && f.focus) f.focus();
     return r;
   }
+  function npcIsBday(id) {
+    if (!FV || typeof FV.npcBirthdayOf !== 'function' || !id) return false;
+    var b = FV.npcBirthdayOf(festDay());
+    return !!(b && b.id === id);
+  }
+  function openCal() {
+    if (!FV || !S.octopus.name) return false;
+    var sh = $('cal-sheet'); if (!sh) return false;
+    npcEnd(false);
+    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    renderCal(); showDialog(sh); return true;
+  }
+  function renderCal() {
+    var body = $('cal-body'); if (!body || !FV) return;
+    var dk = festDay(), cal = typeof FV.calendarFor === 'function' ? FV.calendarFor(S, dk) : null;
+    if (!cal) return;
+    var T = FV.TEXT, pend = FV.pending(S, dk), keeps = FV.keeps(S), frag = document.createDocumentFragment();
+    var mdLabel = (+dk.slice(5, 7)) + '월 ' + (+dk.slice(8, 10)) + '일';
+    frag.appendChild(h('div', { class: 'cal-head-bar' }, [
+      h('span', { class: 'cal-sea', text: cal.season.name + ' · ' + cal.season.day + '일째' }),
+      h('span', { class: 'cal-today', text: '오늘 ' + mdLabel })
+    ]));
+    /* 오늘의 특별한 일 배너 */
+    var banners = [];
+    if (cal.todayFestival) banners.push({ cls: 'fest', title: cal.todayFestival.name, sub: cal.todayFestival.line.join(' ') });
+    if (cal.todayNpcBday) banners.push({ cls: 'bday', id: cal.todayNpcBday.id, title: cal.todayNpcBday.name + '의 생일이야!', sub: '선물을 건네면 사이 보너스가 붙어 · ' + cal.todayNpcBday.note });
+    if (cal.todayMarket) banners.push({ cls: 'mkt', title: cal.todayMarket.name, sub: cal.todayMarket.note });
+    if (cal.todayOctBday) banners.push({ cls: 'bday', title: (S.octopus.name || '문어') + '의 생일 주간', sub: '살림 › 축제에서 조개 3개로 생일 엽서를 남길 수 있어.' });
+    banners.forEach(function (bn) {
+      var box = h('div', { class: 'cal-banner ' + bn.cls });
+      if (bn.id && typeof frFace === 'function') box.appendChild(frFace(bn.id, 'sm', 'happy'));
+      var txt = h('div', { class: 'cal-btxt' }, [
+        h('p', { class: 'cal-bt', text: bn.title }),
+        h('p', { class: 'cal-bs', text: bn.sub })
+      ]);
+      box.appendChild(txt);
+      if (bn.id) {
+        var gb = h('button', { type: 'button', class: 'fchip pressable', text: '수첩 열기' });
+        gb.addEventListener('click', function () { openFriend(bn.id); });
+        box.appendChild(gb);
+      }
+      frag.appendChild(box);
+    });
+    if (pend.length) {
+      var cb = h('button', { type: 'button', class: 'btn wide pressable cal-claim', id: 'cal-claim', text: pend[0].name + ' · ' + pend[0].keep.name + ' 받기' });
+      cb.addEventListener('click', function () { festClaim(); renderCal(); });
+      frag.appendChild(cb);
+    }
+    /* 이번 철 일정표 */
+    frag.appendChild(h('h3', { text: cal.season.name + ' 마을 일정' }));
+    var ul = h('ul', { class: 'cal-list' });
+    cal.items.forEach(function (it) {
+      var dStr = (+it.md.slice(0, 2)) + '/' + (+it.md.slice(3, 5));
+      var badge = it.diff === 0 ? '오늘' : it.diff > 0 ? ('D-' + it.diff) : '지남';
+      var li = h('li', { class: 'cal-row ' + it.kind + (it.diff === 0 ? ' is-today' : it.diff < 0 ? ' is-past' : '') });
+      if (it.kind === 'npc_bday' && it.id && typeof frFace === 'function') {
+        li.appendChild(frFace(it.id, 'sm', it.diff === 0 ? 'happy' : 'base'));
+      } else {
+        li.appendChild(h('span', { class: 'cal-ico ' + it.kind, 'aria-hidden': 'true', text: dStr }));
+      }
+      li.appendChild(h('div', { class: 'cal-info' }, [
+        h('p', { class: 'cal-name', text: it.name + (it.kind === 'npc_bday' ? ' (' + dStr + ')' : '') }),
+        h('p', { class: 'cal-sub', text: it.sub })
+      ]));
+      li.appendChild(h('span', { class: 'cal-badge' + (it.diff === 0 ? ' on' : ''), text: badge }));
+      ul.appendChild(li);
+    });
+    frag.appendChild(ul);
+    /* 사계절 축제 & 받은 기념품 */
+    frag.appendChild(h('h3', { text: '사계절 축제 기념품' }));
+    var shelf = h('div', { class: 'cal-keeps' });
+    FV.CAL.forEach(function (c) {
+      var has = keeps.some(function (k) { return k.key === c.key; });
+      shelf.appendChild(h('div', { class: 'cal-keep' + (has ? ' got' : '') }, [
+        h('span', { class: 'cal-km', text: (+c.md.slice(0, 2)) + '/' + (+c.md.slice(3, 5)) }),
+        h('span', { class: 'cal-kn', text: c.name }),
+        h('span', { class: 'cal-ks', text: has ? (c.keep.name + ' · 보유') : c.keep.name })
+      ]));
+    });
+    frag.appendChild(shelf);
+    body.textContent = ''; body.appendChild(frag);
+  }
+  function calInit() {
+    var sh = $('cal-sheet'); if (!sh) return;
+    var cl = $('cal-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
+    sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', calInit); else calInit();
+
   function festSection(frag) {
     if (!FV || !S.octopus.name) return;
     var dk = festDay(), T = FV.TEXT, s = FV.seasonOf(dk);
     if (!s) return;
     var ev = FV.eventOf(dk), bd = FV.bdOf(S, dk), st = FV.giftState(S, dk), pend = FV.pending(S, dk), keep = FV.keeps(S);
+    var nb = typeof FV.npcBirthdayOf === 'function' ? FV.npcBirthdayOf(dk) : null;
     frag.appendChild(h('h3', { id: 'bag-fest-h', text: T.head }));
-    frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-season', text: T.season(s.name) + (ev ? ' · ' + T.festivalToday(ev.name) : '') }));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-season', text: T.season(s.name) + (ev ? ' · ' + T.festivalToday(ev.name) : '') + (nb ? ' · ' + nb.name + ' 생일' : '') }));
     if (bd && bd.open) {
       frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-bd', text: bd.days === 0 ? T.bdToday : T.bdWeek }));
       if (st.gave) frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-gave', text: T.bdGave }));
@@ -9200,6 +9528,9 @@ var APP = (function () {
     if (keep.length) {
       frag.appendChild(h('p', { class: 'set-note', id: 'bag-fest-keeps', text: T.keepsHead + ' · ' + keep.map(function (k) { return k.keep.name; }).join(' · ') + ' (' + keep.length + ')' }));
     }
+    var calBtn = h('button', { type: 'button', class: 'btn sm pressable', id: 'cal-open', text: '마을 달력 보기' });
+    calBtn.addEventListener('click', function () { openCal(); });
+    frag.appendChild(h('div', { class: 'btn-row' }, [calBtn]));
   }
   var festN = 0;
   function festQuiet() {   /* 화면이 조용할 때만 (열린 창 · 놀이방 · 입장 · 가구 모드 · 사진 모드 · 윤슬 쪽지 · 다른 일 없음) */
@@ -9350,6 +9681,8 @@ var APP = (function () {
       shells: u.shells | 0, seeds: u.seeds | 0, dyes: isObj(u.dyes) ? u.dyes : {}, dyeNames: names,
       dish: t ? { id: t.id, name: MEALR && MEALR.dishName ? MEALR.dishName(t.recipe) : '요리' } : null,
       catches: GA ? GA.giftables(S) : [],
+      crops: GD ? GD.pantry(S) : [],
+      wood: GA ? GA.woodCount(S) : 0,
       souvenirs: souv
     };
   }
@@ -9357,10 +9690,10 @@ var APP = (function () {
   function frCan() {
     var u = userState(), dk = frDay(), inv = frInv();
     var water = false;
-    if (Array.isArray(u.garden)) { var n = gardenOpen(); for (var i = 0; i < n; i++) { var g = u.garden[i]; if (g && (g.water | 0) < 2 && g.wateredDay !== dk) { water = true; break; } } }
+    if (Array.isArray(u.garden)) { var n = gardenOpen(); for (var i = 0; i < n; i++) { var g = u.garden[i]; if (g && (g.water | 0) < (g.need || 2) && g.wateredDay !== dk) { water = true; break; } } }
     return {
       talk: true,
-      gift: (inv.seeds > 0 || inv.shells >= 3 || inv.dish || inv.souvenirs.length > 0 || (inv.catches && inv.catches.length > 0) || Object.keys(inv.dyes).some(function (c) { return (inv.dyes[c] | 0) > 0; })),
+      gift: (inv.seeds > 0 || inv.shells >= 3 || inv.dish || inv.souvenirs.length > 0 || (inv.catches && inv.catches.length > 0) || (inv.crops && inv.crops.length > 0) || inv.wood > 0 || Object.keys(inv.dyes).some(function (c) { return (inv.dyes[c] | 0) > 0; })),
       run: true,
       water: water,
       beach: sceneMode === '3d',
@@ -9418,18 +9751,27 @@ var APP = (function () {
     /* 가진 것을 먼저 보고 (없으면 장부에도 안 적는다) */
     if (kind === 'seed' && (u.seeds | 0) < 1) return null;
     if (kind === 'catch' && (!GA || GA.count(S, it.id) < 1)) return null;
+    if (kind === 'crop' && (!GD || GD.countCrop(S, it.id) < 1)) return null;
+    if (kind === 'wood' && (!GA || GA.woodCount(S) < 1)) return null;
     if (kind === 'dye' && (!isObj(u.dyes) || (u.dyes[c] | 0) < 1)) return null;
     if (kind === 'shell' && (u.shells | 0) < 3) return null;
     if (kind === 'dish' && !mealTable()) return null;
-    var r = FS.gift(S, id, kind, it, frDay());
+    var giftArg = Object.assign({}, it, { birthday: npcIsBday(id) });
+    var r = FS.gift(S, id, kind, giftArg, frDay());
     if (!r.ok) { toast(kind === 'souvenir' && r.why === 'shown' ? '이 기념품은 이미 보여 줬어' : r.why === 'day' ? '선물은 하루에 한 번이야' : '그건 선물할 수 없어'); return null; }
     if (kind === 'seed') u.seeds -= 1;
     else if (kind === 'catch') { if (GA) GA.give(S, it.id); }
+    else if (kind === 'crop') { if (GD) GD.takeCrop(S, it.id); }
+    else if (kind === 'wood') { if (GA) GA.woodUse(S, 1); }
     else if (kind === 'dye') u.dyes[c] = (u.dyes[c] | 0) - 1;
     else if (kind === 'shell') u.shells -= 3;
     else if (kind === 'dish') { u.table = null; try { mealRefresh(); } catch (e) { console.warn('[app] mealRefresh', e); } }
     save(); renderBagChip(); frBagRefresh(); frFriendRefresh();
-    toast(FS.nameOf(id) + '에게 ' + (r.what || '선물') + (r.like ? ' · 아주 아끼는 것!' : (r.fish ? ' · 바다로 놓아줌' : '')) + ' · 사이 +' + r.added);
+    var farmSh = $('farm-sheet'); if (farmSh && farmSh.open) renderFarm();
+    var msg = r.birthday
+      ? FS.nameOf(id) + ' 생일 축하 선물! · ' + (r.what || '선물') + ' · 사이 +' + r.added
+      : FS.nameOf(id) + '에게 ' + (r.what || '선물') + (r.like ? ' · 아주 아끼는 것!' : (r.fish ? ' · 바다로 놓아줌' : '')) + ' · 사이 +' + r.added;
+    toast(msg);
     friendSpeak(id, 'friend.gift', r.giftLine, r.event ? { event: r.event } : r.line, { expr: r.expr, like: r.like, fish: r.fish });
     frLetterToast(r.letters); frFavorToast(r.favor);
     return r;
@@ -9479,12 +9821,16 @@ var APP = (function () {
   }
   /* 이웃 한 줄 — 누르면 아래에 사이 · 알아낸 것 · 선물 · 추억 장면 · 편지 */
   function frRow(x) {
-    var T = FS.TEXT, on = frOpen === x.id, li = h('li', { class: 'friend-row' + (on ? ' on' : '') });
-    var faceExpr = x.stage >= 3 ? 'happy' : (x.gifted ? 'happy' : 'base');
+    var T = FS.TEXT, on = frOpen === x.id, isBday = npcIsBday(x.id), li = h('li', { class: 'friend-row' + (on ? ' on' : '') + (isBday ? ' is-bday' : '') });
+    var faceExpr = isBday ? 'happy' : (x.stage >= 3 ? 'happy' : (x.gifted ? 'happy' : 'base'));
     var head = h('button', { type: 'button', class: 'friend-head pressable', 'aria-expanded': on ? 'true' : 'false', 'aria-controls': 'fr-d-' + x.id }, [
       frFace(x.id, 'sm', faceExpr),
       h('span', { class: 'friend-id' }, [
-        h('span', { class: 'friend-name' }, [h('span', { text: x.name }), x.unread ? h('span', { class: 'friend-new', text: ' · ' + T.letterNew }) : null]),
+        h('span', { class: 'friend-name' }, [
+          h('span', { text: x.name }),
+          isBday ? h('span', { class: 'fr-bday-tag', text: '오늘 생일' }) : null,
+          x.unread ? h('span', { class: 'friend-new', text: ' · ' + T.letterNew }) : null
+        ]),
         h('span', { class: 'friend-stage', text: x.stageName })
       ]),
       frPips(x.stage)
@@ -9493,6 +9839,7 @@ var APP = (function () {
     li.appendChild(head);
     if (!on) return li;
     var d = h('div', { class: 'friend-detail', id: 'fr-d-' + x.id });
+    if (isBday) d.appendChild(h('p', { class: 'fr-bday-note', text: '오늘은 ' + x.name + '의 생일이야! 선물을 건네면 호감도가 +2 더 올라.' }));
     d.appendChild(h('p', { class: 'set-note fr-line', text: T.points(x.p, x.nextAt == null ? null : x.left) }));
     d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
     if (x.tasteHint) d.appendChild(h('p', { class: 'fr-hint', text: '아끼는 편 · ' + x.tasteHint }));
@@ -9592,7 +9939,13 @@ var APP = (function () {
         frag.appendChild(cb);
       }
     }
-    frag.appendChild(h('h3', { id: 'fr-list-h', text: T.head }));
+    var headBar = h('div', { class: 'fr-head-bar' }, [h('h3', { id: 'fr-list-h', text: T.head })]);
+    if (FV && typeof FV.calendarFor === 'function') {
+      var calJump = h('button', { type: 'button', class: 'fchip pressable fr-cal-jump', id: 'fr-cal-open', text: '마을 달력 · 생일' });
+      calJump.addEventListener('click', function () { openCal(); });
+      headBar.appendChild(calJump);
+    }
+    frag.appendChild(headBar);
     frag.appendChild(h('p', { class: 'set-note', text: T.note + (fav ? '' : ' ' + T.favWhy) }));
     var list = h('ul', { class: 'friend-list', 'aria-labelledby': 'fr-list-h' });
     FS.view(S, today).forEach(function (x) { list.appendChild(frRow(x)); });
@@ -9640,40 +9993,77 @@ var APP = (function () {
      · 저장: S.user.gather — 채우는 것은 js/gathering.js, 이 칸은 그리고 부르기만 한다.
      · 그림: 부두 · 숲길 · 광장의 보이는 것 (js/scene3d.js vilGatherParts) 을 누른다. 살림 시트에도 남은 횟수 · 도감 칸. */
   var gAct = 'fish', gStep = 'main', gRes = null, gTimer = 0, gHoldWin = 0;
+  var gBarRaf = 0, gBarPos = 14, gBarDir = 1, gBarAt = 0, gBarSweet = [32, 68];
   function gatherHold(ms) { gHoldWin = Math.max(0, ms | 0); return gHoldWin; }   /* 시험 · 도구: 다음 한 번의 입질 창을 길게 (그림을 찍는 사이에 지나지 않게) */
   var gFast = /[?&]gather=fast(?:&|$)/.test(String((typeof location !== 'undefined' && location.search) || ''));   /* 시험 · 느린 기계: 기다림을 줄인다 */
   function gDay() { return todayKey(); }
   function gSeason() { try { if (scene && typeof scene.season === 'function') { var s = scene.season(); if (s) return s; } } catch (e) { console.warn('[app] season', e); } return GA ? GA.seasonOfMonth(new Date().getMonth() + 1) : 'winter'; }
   function gFastOn() { return gFast || reduced(); }
   function gClearTimer() { if (gTimer) { clearTimeout(gTimer); gTimer = 0; } }
-  function gatherArt(act) {   /* 16×16 픽셀 그림 (이모지 · 기호 없이) — 낚시 · 곤충 · 열매 */
+  function gBarStop() { if (gBarRaf) { cancelAnimationFrame(gBarRaf); gBarRaf = 0; } }
+  function gActInfo(act) { return act === 'wood' ? (GA && GA.WOOD) : (GA && GA.ACT[act]); }
+  function gActLeft(act) { return !GA ? 0 : (act === 'wood' ? GA.woodLeft(S, gDay()) : GA.left(S, act, gDay())); }
+  function gBarStart() {
+    gBarStop();
+    gBarAt = performance.now();
+    var speed = reduced() ? 42 : (gAct === 'wood' ? 84 : 74);
+    function tick(now) {
+      if (gStep !== 'bite') { gBarRaf = 0; return; }
+      var dt = Math.min(0.08, Math.max(0, (now - gBarAt) / 1000));
+      gBarAt = now;
+      gBarPos += gBarDir * speed * dt;
+      if (gBarPos >= 96) { gBarPos = 96; gBarDir = -1; }
+      else if (gBarPos <= 4) { gBarPos = 4; gBarDir = 1; }
+      var pin = $('gather-pin');
+      if (pin) {
+        pin.style.left = gBarPos.toFixed(1) + '%';
+        var inSweet = gBarPos >= gBarSweet[0] && gBarPos <= gBarSweet[1];
+        pin.classList.toggle('in-sweet', inSweet);
+        var wrap = $('gather-bar-wrap');
+        if (wrap) wrap.classList.toggle('in-sweet', inSweet);
+      }
+      gBarRaf = requestAnimationFrame(tick);
+    }
+    gBarRaf = requestAnimationFrame(tick);
+  }
+  function gatherArt(act) {   /* 16×16 픽셀 그림 (이모지 · 기호 없이) — 낚시 · 곤충 · 열매 · 나무 */
     var cv = h('canvas', { class: 'gather-cv', width: 16, height: 16, 'aria-hidden': 'true' });
     var g = cv.getContext && cv.getContext('2d'); if (!g) return cv;
     function px(x, y, w, hh, c) { g.fillStyle = c; g.fillRect(x, y, w, hh); }
     if (act === 'fish') { px(1, 8, 2, 2, '#6f93b4'); px(3, 7, 8, 4, '#6f93b4'); px(11, 5, 3, 3, '#6f93b4'); px(11, 10, 3, 3, '#6f93b4'); px(14, 7, 2, 4, '#5c7d9c'); px(4, 7, 1, 1, '#f2f4f6'); px(8, 6, 2, 1, '#8fb0cc'); }
     else if (act === 'bug') { px(6, 4, 4, 2, '#e8a93a'); px(4, 5, 3, 2, '#e8a93a'); px(9, 5, 3, 2, '#e8a93a'); px(6, 6, 4, 7, '#3c3340'); px(7, 7, 2, 1, '#d8552e'); px(7, 9, 2, 1, '#d8552e'); px(6, 13, 1, 2, '#3c3340'); px(9, 13, 1, 2, '#3c3340'); }
+    else if (act === 'wood') { px(3, 6, 10, 7, '#8d5d38'); px(4, 5, 8, 2, '#c89b6a'); px(5, 6, 6, 1, '#e6c598'); px(4, 8, 2, 4, '#6c4224'); px(10, 8, 2, 4, '#6c4224'); px(7, 3, 2, 2, '#629444'); px(9, 2, 2, 2, '#7db157'); }
     else { px(5, 6, 7, 7, '#d8552e'); px(7, 4, 3, 2, '#5f8a3a'); px(6, 7, 2, 2, '#f2b0a0'); px(10, 8, 1, 1, '#f8d0c0'); }
     return cv;
   }
   function openGather(act, step) {
     if (!GA || !S.octopus.name) return false;
     var sh = $('gather-sheet'); if (!sh) return false;
-    if (act && GA.ACT[act]) gAct = act;
-    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gClearTimer();
-    var bag = $('bag-sheet'), fr = $('friend-sheet'); if (bag && bag.open) bag.close(); if (fr && fr.open) fr.close();
+    if (act === 'wood' || (act && GA.ACT[act])) gAct = act;
+    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gClearTimer(); gBarStop();
+    var bag = $('bag-sheet'), fr = $('friend-sheet'), fm = $('farm-sheet'), cs = $('cal-sheet');
+    if (bag && bag.open) bag.close();
+    if (fr && fr.open) fr.close();
+    if (fm && fm.open) fm.close();
+    if (cs && cs.open) cs.close();
     renderGather(); showDialog(sh); return true;
   }
   function gatherCast() {
-    if (!GA || gStep !== 'main' || GA.left(S, gAct, gDay()) <= 0) return false;
-    gStep = 'cast'; gRes = null; gClearTimer(); renderGather();
-    var wait = gFastOn() ? 40 : 700 + (GA.hash('cast|' + gDay() + '|' + gAct) % 700);
+    if (!GA || gStep !== 'main' || gActLeft(gAct) <= 0) return false;
+    gStep = 'cast'; gRes = null; gClearTimer(); gBarStop(); renderGather();
+    var wait = gFastOn() ? 40 : (gAct === 'wood' ? 420 + (GA.hash('wood|' + gDay() + '|' + gActLeft('wood')) % 280) : 640 + (GA.hash('cast|' + gDay() + '|' + gAct) % 620));
     gTimer = setTimeout(function () { gTimer = 0; gatherBite(); }, wait);
     return true;
   }
   function gatherBite() {
     if (gStep !== 'cast') return false;
-    gStep = 'bite'; renderGather();
-    var win = gHoldWin || (gFast ? 3000 : reduced() ? 2400 : 1100);   /* 입질 창 — 동작 줄이기면 길게 (누를 시간을 준다) */
+    gStep = 'bite';
+    gBarSweet = reduced() ? [22, 78] : [32, 68];
+    gBarPos = 14;
+    gBarDir = 1;
+    renderGather();
+    gBarStart();
+    var win = gHoldWin || (gFast ? 1500 : reduced() ? 3400 : 2500);   /* 입질 창 — 동작 줄이기면 길게, 일반 코지 모드에선 타이밍 바를 노릴 여유 */
     gHoldWin = 0;
     gTimer = setTimeout(function () { gTimer = 0; if (gStep === 'bite') gatherTake(false); }, win);
     var b = $('gather-tap'); if (b && b.focus) b.focus();
@@ -9681,18 +10071,36 @@ var APP = (function () {
   }
   function gatherTake(got) {
     if (!GA || gStep !== 'bite') return false;
-    gClearTimer();
-    gRes = GA.took(S, gAct, { day: gDay(), season: gSeason(), hour: hourNow(), got: !!got });
+    gClearTimer(); gBarStop();
+    var isPerfect = !!got && !gFast && gBarPos >= gBarSweet[0] && gBarPos <= gBarSweet[1];
+    if (gAct === 'wood') {
+      gRes = GA.chop(S, { day: gDay(), got: !!got, perfect: isPerfect });
+      if (gRes && gRes.ok) {
+        var uw = userState();
+        if (gRes.bonusSeed) uw.seeds += gRes.bonusSeed;
+        if (gRes.bonusShells) uw.shells += gRes.bonusShells;
+        save(); renderBagChip();
+        var fmSh = $('farm-sheet'); if (fmSh && fmSh.open) renderFarm();
+        toast(gRes.perfect ? '완벽한 도끼질! ' + gRes.name + ' ×' + gRes.gain + (gRes.bonusSeed ? ' · 씨앗 +1' : ' · 조개 +1') : gRes.name + ' ×' + gRes.gain + ' 얻었어');
+      } else if (gRes && gRes.miss) { save(); }
+      gStep = 'result'; renderGather(); return true;
+    }
+    gRes = GA.took(S, gAct, { day: gDay(), season: gSeason(), hour: hourNow(), got: !!got, perfect: isPerfect });
     if (gRes && gRes.ok) {
-      var u = userState(); if (gRes.shells) u.shells += gRes.shells;
+      var u = userState();
+      var totalSh = (gRes.shells || 0) + (gRes.bonusShells || 0);
+      if (totalSh) u.shells += totalSh;
       save(); renderBagChip(); friendMark('catch');   /* 오늘 장부 — 모아의 부탁이 이것을 센다 */
-      toast(gRes.first ? '새로 도감에 적었어 · ' + gRes.name : gRes.name + ' 잡았어');
+      if (gRes.first) toast('새로 도감에 적었어 · ' + gRes.name + (gRes.perfect ? ' · 완벽 타이밍!' : ''));
+      else if (gRes.released) toast(gRes.name + ' 관찰하고 바다로 놓아줬어' + (gRes.perfect ? ' · 바다유리 조개 +1' : ''));
+      else toast(gRes.name + ' 잡았어' + (gRes.perfect ? ' · 완벽 타이밍 조개 +1' : ''));
     } else if (gRes && gRes.miss) { save(); }   /* 놓친 것은 창이 말한다 (따로 토스트하지 않는다) */
     gStep = 'result'; renderGather(); return true;
   }
   function gRow(act) {   /* 놀이 한 줄 — 그림 · 이름 · 하는 자리 · 오늘 남은 횟수 */
-    var left = GA.left(S, act, gDay());
-    return h('p', { class: 'gather-at' }, [gatherArt(act), h('span', { class: 'gather-at-t', text: GA.ACT[act].at + ' · ' + GA.TEXT.left(left) })]);
+    var info = gActInfo(act), left = gActLeft(act);
+    var extra = act === 'wood' ? (' · 보유 장작 ' + GA.woodCount(S) + '개') : '';
+    return h('p', { class: 'gather-at' }, [gatherArt(act), h('span', { class: 'gather-at-t', text: info.at + ' · ' + GA.TEXT.left(left) + extra })]);
   }
   function renderCodex(frag) {   /* 도감 — 처음 본 날 · 잡은 수. 모르는 것은 이름을 지어내지 않는다 */
     var T = GA.TEXT, cd = GA.codex(S), sum = GA.summary(S);
@@ -9712,16 +10120,48 @@ var APP = (function () {
       frag.appendChild(ul);
     });
   }
+  function renderGatherWoodBox(frag) {
+    if (!GA || gAct !== 'wood') return;
+    var wHave = GA.woodCount(S);
+    var box = h('div', { class: 'g-wood-box', id: 'gather-wood-box' });
+    box.appendChild(h('p', { class: 'g-wood-h', text: '숲길 장작 주머니 · ' + wHave + '개' }));
+    box.appendChild(h('p', { class: 'set-note', text: '마당 텃밭을 넓히거나, 씨앗·조개로 바꾸고, 소금(목수 게)에게 선물할 수 있어.' }));
+    var row = h('div', { class: 'g-wood-acts' });
+    var bSeed = h('button', { type: 'button', class: 'btn sm pressable', id: 'wood-to-seed', text: '장작 2 → 씨앗 1' });
+    if (wHave < 2) bSeed.disabled = true;
+    bSeed.addEventListener('click', function () {
+      if (GA.woodUse(S, 2) < 0) return;
+      userState().seeds += 1; save(); renderBagChip(); renderGather(); toast('장작 2개로 씨앗 1개를 바꿨어');
+    });
+    var bShell = h('button', { type: 'button', class: 'btn sm pressable', id: 'wood-to-shell', text: '장작 3 → 조개 4' });
+    if (wHave < 3) bShell.disabled = true;
+    bShell.addEventListener('click', function () {
+      if (GA.woodUse(S, 3) < 0) return;
+      userState().shells += 4; save(); renderBagChip(); renderGather(); toast('장작 3개로 조개 4개를 바꿨어');
+    });
+    var bFarm = h('button', { type: 'button', class: 'btn sm pressable', id: 'wood-to-farm', text: '마당 텃밭 열기' });
+    bFarm.addEventListener('click', function () { openFarm(); });
+    row.appendChild(bSeed); row.appendChild(bShell); row.appendChild(bFarm);
+    box.appendChild(row);
+    frag.appendChild(box);
+  }
   function renderGather() {
     var body = $('gather-body'); if (!body || !GA) return;
-    var T = GA.TEXT, frag = document.createDocumentFragment(), left = GA.left(S, gAct, gDay());
+    var T = GA.TEXT, frag = document.createDocumentFragment(), info = gActInfo(gAct), left = gActLeft(gAct);
     var tabs = h('div', { class: 'gather-tabs', role: 'group', 'aria-label': T.head });
     GA.IDS.forEach(function (a) {
       var on = a === gAct, b = h('button', { type: 'button', class: 'fchip gather-tab pressable' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: GA.ACT[a].name });
       if (gStep === 'cast' || gStep === 'bite') b.disabled = true;   /* 기다리는 동안 놀이를 바꾸지 않는다 */
-      b.addEventListener('click', function () { gAct = a; gRes = null; gStep = gStep === 'codex' ? 'codex' : 'main'; gClearTimer(); renderGather(); });
+      b.addEventListener('click', function () { gAct = a; gRes = null; gStep = gStep === 'codex' ? 'codex' : 'main'; gClearTimer(); gBarStop(); renderGather(); });
       tabs.appendChild(b);
     });
+    /* 4번째 탭: 숲길 나무 베기 (기존 .gather-tab 셋 계약을 지키기 위해 .gather-wood-tab 사용) */
+    if (GA.WOOD) {
+      var wOn = gAct === 'wood', wb = h('button', { type: 'button', class: 'fchip gather-wood-tab pressable' + (wOn ? ' on' : ''), id: 'gather-tab-wood', 'aria-pressed': wOn ? 'true' : 'false', text: GA.WOOD.name });
+      if (gStep === 'cast' || gStep === 'bite') wb.disabled = true;
+      wb.addEventListener('click', function () { gAct = 'wood'; gRes = null; gStep = 'main'; gClearTimer(); gBarStop(); renderGather(); });
+      tabs.appendChild(wb);
+    }
     frag.appendChild(tabs);
     if (gStep === 'codex') {
       renderCodex(frag);
@@ -9731,58 +10171,91 @@ var APP = (function () {
       body.textContent = ''; body.appendChild(frag); return;
     }
     frag.appendChild(gRow(gAct));
+    var stage = h('div', { class: 'g-stage', id: 'gather-stage', 'data-act': gAct, 'data-step': gStep });
     if (gStep === 'main') {
-      var go = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-go', text: (GA.ACT[gAct].verb || T.cast) });
+      stage.appendChild(h('p', { class: 'g-stage-cue', text: gAct === 'fish' ? '물결을 지켜보다가 중심 칸에 맞춰 잡자. 잡은 물고기는 관찰하고 놓아줘.' : (gAct === 'bug' ? '풀숲이 흔들릴 때 금빛 칸에 맞춰 살며시 잡자.' : (gAct === 'wood' ? '나이테 중심 금빛 칸에 맞춰 찍으면 장작 2개와 보너스가 나와.' : '가지가 흔들릴 때 금빛 칸에 맞춰 따면 보너스 조개를 얻어.')) }));
+      var go = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-go', text: (info.verb || T.cast) });
       if (left <= 0) { go.disabled = true; go.setAttribute('aria-disabled', 'true'); }
       go.addEventListener('click', function () { gatherCast(); });
-      frag.appendChild(go);
-      frag.appendChild(h('p', { class: 'set-note', id: 'gather-note', text: left > 0 ? GA.ACT[gAct].wait + ' 입질이 오면 [잡기]를 눌러.' : T.left(0) + ' ' + T.gift + '.' }));
+      stage.appendChild(go);
+      stage.appendChild(h('p', { class: 'set-note', id: 'gather-note', text: left > 0 ? info.wait + (gAct === 'wood' ? ' 신호가 오면 [찍기!]를 눌러.' : ' 입질이 오면 [잡기]를 눌러.') : T.left(0) + (gAct === 'wood' ? '' : ' ' + T.gift + '.') }));
     } else if (gStep === 'cast') {
-      frag.appendChild(h('p', { class: 'gather-say', id: 'gather-say', text: GA.ACT[gAct].wait }));
-      frag.appendChild(h('p', { class: 'set-note', text: '손을 놓고 기다려.' }));
+      stage.appendChild(h('div', { class: 'g-ripple', 'aria-hidden': 'true' }, [h('span'), h('span'), h('span')]));
+      stage.appendChild(h('p', { class: 'gather-say', id: 'gather-say', text: info.wait }));
+      stage.appendChild(h('p', { class: 'set-note', text: '신호가 올 때까지 잠깐 기다려.' }));
     } else if (gStep === 'bite') {
-      frag.appendChild(h('p', { class: 'gather-say on', id: 'gather-say', text: '입질이 왔어!' }));
-      var tap = h('button', { type: 'button', class: 'btn wide pressable gather-bite', id: 'gather-tap', text: T.tap });
+      stage.appendChild(h('p', { class: 'gather-say on', id: 'gather-say', text: gAct === 'wood' ? '지금 찍어!' : '입질이 왔어!' }));
+      var barWrap = h('div', { class: 'g-bar-wrap', id: 'gather-bar-wrap' }, [
+        h('div', { class: 'g-track', id: 'gather-bar' }, [
+          h('div', { class: 'g-sweet', style: 'left:' + gBarSweet[0] + '%;width:' + (gBarSweet[1] - gBarSweet[0]) + '%' }),
+          h('div', { class: 'g-pin', id: 'gather-pin', style: 'left:' + gBarPos.toFixed(1) + '%' })
+        ]),
+        h('p', { class: 'g-bar-hint', text: '금빛 가운데 칸에 맞춰 누르면 보너스! (Space / Enter)' })
+      ]);
+      stage.appendChild(barWrap);
+      var tap = h('button', { type: 'button', class: 'btn wide pressable gather-bite', id: 'gather-tap', text: gAct === 'wood' ? '찍기!' : T.tap });
       tap.addEventListener('click', function () { gatherTake(true); });
-      frag.appendChild(tap);
+      stage.appendChild(tap);
     } else if (gStep === 'result') {
       var r = gRes || {};
-      frag.appendChild(h('p', { class: 'gather-say' + (r.ok ? ' on' : ''), id: 'gather-say', text: r.ok ? r.name : (r.miss ? T.missed : T.nothing) }));
+      var resHead = r.ok ? (gAct === 'wood' ? r.name + ' ×' + r.gain : r.name) : (r.miss ? T.missed : T.nothing);
+      stage.appendChild(h('p', { class: 'gather-say' + (r.ok ? ' on g-shake' : ''), id: 'gather-say', text: resHead }));
       if (r.ok) {
-        frag.appendChild(h('p', { class: 'set-note', id: 'gather-first', text: r.first ? T.first(r.shells) : '' }));
-        frag.appendChild(h('p', { class: 'set-note', id: 'gather-fact', text: r.say }));
-        frag.appendChild(h('p', { class: 'set-note', text: T.left(r.left) + ' · ' + T.gift + '.' }));
-      } else if (r.miss) frag.appendChild(h('p', { class: 'set-note', text: T.left(r.left) }));
+        if (r.perfect) {
+          var pTxt = gAct === 'wood'
+            ? ('완벽한 도끼질! · 장작 ×' + r.gain + (r.bonusSeed ? ' · 씨앗 +1' : ' · 조개 +1'))
+            : (r.released ? '완벽한 타이밍! · 바다유리 조개 +1' : '완벽한 타이밍! · 보너스 조개 +1');
+          stage.appendChild(h('p', { class: 'g-perfect-tag', id: 'gather-perfect', text: pTxt }));
+        }
+        if (r.released) {
+          stage.appendChild(h('p', { class: 'g-release-tag', id: 'gather-release', text: '도감에 기록하고 물고기는 바다로 살며시 놓아줬어.' }));
+        }
+        if (gAct !== 'wood') {
+          stage.appendChild(h('p', { class: 'set-note', id: 'gather-first', text: r.first ? T.first(r.shells) : '' }));
+        }
+        stage.appendChild(h('p', { class: 'set-note', id: 'gather-fact', text: r.say || '' }));
+        stage.appendChild(h('p', { class: 'set-note', text: T.left(r.left) + (gAct === 'wood' ? ' · 보유 장작 ' + r.wood + '개' : ' · ' + T.gift + '.') }));
+      } else if (r.miss) stage.appendChild(h('p', { class: 'set-note', text: T.left(r.left) }));
+      var actRow = h('div', { class: 'btn-row g-res-row' });
       if (r.left > 0) {
         var again = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-again', text: T.again });
         again.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); gatherCast(); });
-        frag.appendChild(again);
+        actRow.appendChild(again);
       }
       var stop = h('button', { type: 'button', class: 'btn wide pressable', id: 'gather-stop', text: T.stop });
       stop.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
-      frag.appendChild(stop);
+      actRow.appendChild(stop);
+      stage.appendChild(actRow);
     }
+    frag.appendChild(stage);
+    if (gAct === 'wood' && (gStep === 'main' || gStep === 'result')) renderGatherWoodBox(frag);
     var cb = h('button', { type: 'button', class: 'btn wide pressable gather-codex-btn', id: 'gather-codex', text: T.codexOpen });
-    cb.addEventListener('click', function () { gStep = 'codex'; gRes = null; gClearTimer(); renderGather(); });
+    cb.addEventListener('click', function () { gStep = 'codex'; gRes = null; gClearTimer(); gBarStop(); renderGather(); });
     if (gStep !== 'cast' && gStep !== 'bite') frag.appendChild(cb);
     body.textContent = ''; body.appendChild(frag);
     gLive(gSay());
   }
   function gSay() {   /* 화면 낭독기가 읽을 한 줄 (창 안의 live 영역은 지우지 않고 글자만 바뀐다) */
-    if (gStep === 'cast') return GA.ACT[gAct].wait;
-    if (gStep === 'bite') return '입질이 왔어';
-    if (gStep === 'result') { var r = gRes || {}; return r.ok ? r.name + ' 잡았어' + (r.first ? ' · 도감에 적었어' : '') : (r.miss ? GA.TEXT.missed : GA.TEXT.nothing); }
+    var info = gActInfo(gAct) || GA.ACT.fish;
+    if (gStep === 'cast') return info.wait;
+    if (gStep === 'bite') return gAct === 'wood' ? '지금 찍어' : '입질이 왔어';
+    if (gStep === 'result') {
+      var r = gRes || {};
+      if (gAct === 'wood') return r.ok ? r.name + ' ' + r.gain + '개 얻었어' : (r.miss ? GA.TEXT.missed : GA.TEXT.nothing);
+      return r.ok ? r.name + ' 잡았어' + (r.first ? ' · 도감에 적었어' : '') : (r.miss ? GA.TEXT.missed : GA.TEXT.nothing);
+    }
     if (gStep === 'codex') return GA.TEXT.codex;
-    return GA.ACT[gAct].name + ' · ' + GA.TEXT.left(GA.left(S, gAct, gDay()));
+    return info.name + ' · ' + GA.TEXT.left(gActLeft(gAct));
   }
   function gLive(t) { var el = $('gather-live'); if (el) el.textContent = t; }
-  /* 살림 시트의 채집 칸 (남은 횟수 · 도감) */
+  /* 살림 시트의 채집 칸 (남은 횟수 · 도감 · 장작) */
   function gatherSection(frag) {
     if (!GA || !S.octopus.name) return;
     var T = GA.TEXT, v = GA.view(S, gDay()), sum = GA.summary(S), bits = [];
     GA.IDS.forEach(function (a) { bits.push(GA.ACT[a].name + ' ' + v[a].left + '번'); });
+    if (v.wood) bits.push('나무 ' + v.wood.left + '번');
     frag.appendChild(h('h3', { id: 'bag-gather-h', text: T.head }));
-    frag.appendChild(h('p', { class: 'set-note', id: 'bag-gather-n', text: bits.join(' · ') + (sum.seen ? ' · 처음 본 것 ' + sum.seen + '가지' : '') }));
+    frag.appendChild(h('p', { class: 'set-note', id: 'bag-gather-n', text: bits.join(' · ') + (sum.seen ? ' · 처음 본 것 ' + sum.seen + '가지' : '') + (sum.wood ? ' · 장작 ' + sum.wood + '개' : '') }));
     var row = h('div', { class: 'btn-row' });
     var b1 = h('button', { type: 'button', class: 'btn sm pressable', id: 'gather-open', text: T.open });
     b1.addEventListener('click', function () { openGather(gAct, 'main'); });
@@ -9795,7 +10268,12 @@ var APP = (function () {
     var sh = $('gather-sheet'); if (!sh) return;
     var cl = $('gather-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
     sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
-    sh.addEventListener('close', function () { gClearTimer(); gStep = 'main'; gRes = null; });
+    sh.addEventListener('keydown', function (e) {
+      if ((e.key === ' ' || e.key === 'Enter') && gStep === 'bite' && document.activeElement !== $('gather-tap')) {
+        e.preventDefault(); gatherTake(true);
+      }
+    });
+    sh.addEventListener('close', function () { gClearTimer(); gBarStop(); gStep = 'main'; gRes = null; });
     [['btn-gather-fish', 'fish'], ['btn-gather-bug', 'bug'], ['btn-gather-fruit', 'fruit']].forEach(function (q) {
       var b = $(q[0]); if (b) b.addEventListener('click', function () { openGather(q[1], 'main'); });
     });
@@ -10126,8 +10604,11 @@ var APP = (function () {
     friendOpen: openFriend, friendRender: renderFriend, friendCan: frCan, friendGive: frGive, friendClaim: frClaim, friendRead: frRead,
     get friend() { return FS ? { fav: FS.fav(S, todayKey(), frCan()), view: FS.view(S, todayKey()), unread: FS.unreadAll(S), summary: FS.summary(S) } : null; },
 
-    /* [12-G] 채집 (12-14) */
+    /* [12-G] 채집 · 텃밭 · 달력 (12-14 · Phase 3) */
     gatherOpen: openGather, gatherCast: gatherCast, gatherTake: gatherTake, gatherRender: renderGather, gatherHold: gatherHold,
+    gatherBarPos: function () { return gBarPos; },
+    gatherSetPin: function (p) { if (typeof p === 'number' && isFinite(p)) { gBarPos = clamp(p, 0, 100); var pin = $('gather-pin'); if (pin) pin.style.left = gBarPos.toFixed(1) + '%'; } return gBarPos; },
+    farmOpen: openFarm, farmRender: renderFarm, calOpen: openCal, calRender: renderCal,
     villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
     get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
     questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle, openKnapsack: openKnapsack, closeKnapsack: closeKnapsack, openBag: openBagDirect,

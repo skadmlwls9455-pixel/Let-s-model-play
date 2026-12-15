@@ -4072,3 +4072,681 @@ html.contest-live #btn-ride,
 @media (prefers-reduced-motion: reduce) {
   :root:is([data-motion="auto"], :not([data-motion])) .npc-face-3d.pop { animation: none; }
 }
+
+/* ───────────────────────── [Phase 3] 채집 타이밍 바 · 나무 베기 · 마당 텃밭 · 마을 달력 · 생일 ───────────────────────── */
+
+/* 생일 뱃지 (대화창 · 이웃 수첩) */
+.npc-ev-title.bday {
+  background: #c84b3e;
+  color: #fff8ec;
+}
+.fr-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+.fr-head-bar h3 { margin: 0; }
+.fr-cal-jump {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+  white-space: nowrap;
+}
+.fr-bday-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff8ee;
+  background: #c84b3e;
+  vertical-align: 1px;
+}
+.fr-bday-note {
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #7c2c1e;
+  background: rgba(216, 98, 72, .14);
+  border-left: 3px solid #c84b3e;
+}
+
+/* 세 시트 공통 플렉스 스크롤 (닫기 버튼 겹침 및 모바일 하단 클리핑 방지) */
+#gather-sheet[open],
+#farm-sheet[open],
+#cal-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  max-height: min(82dvh, 690px);
+}
+@media (max-width: 639px) {
+  #gather-sheet[open],
+  #farm-sheet[open],
+  #cal-sheet[open] {
+    max-height: calc(100dvh - 36px);
+  }
+}
+#gather-body,
+#farm-body,
+#cal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 4px 10px 2px;
+}
+#gather-close,
+#farm-close,
+#cal-close {
+  flex: 0 0 auto;
+  position: static;
+  margin-top: 8px;
+}
+
+/* 채집 · 나무 베기 타이밍 스테이지 */
+.gather-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.gather-tab,
+.gather-wood-tab {
+  flex: 1 1 auto;
+  min-width: 72px;
+  min-height: 40px;
+  text-align: center;
+}
+.gather-wood-tab[disabled] { opacity: .6; }
+.g-stage {
+  margin: 8px 0 10px;
+  padding: 12px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.g-stage-cue {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.48;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.g-ripple {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+}
+.g-ripple span {
+  display: block;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--amber);
+  transform: rotate(45deg);
+  animation: g-pulse 1.1s ease-in-out infinite;
+}
+.g-ripple span:nth-child(2) { animation-delay: .18s; }
+.g-ripple span:nth-child(3) { animation-delay: .36s; }
+@keyframes g-pulse {
+  0%, 100% { transform: rotate(45deg) scale(.72); opacity: .45; }
+  50% { transform: rotate(45deg) scale(1.18); opacity: 1; }
+}
+@keyframes g-shake {
+  0% { transform: translateX(0) scale(.94); }
+  25% { transform: translateX(-4px) scale(1.04); }
+  55% { transform: translateX(4px) scale(1.03); }
+  80% { transform: translateX(-2px) scale(1.01); }
+  100% { transform: translateX(0) scale(1); }
+}
+.gather-say.g-shake {
+  animation: g-shake .34s cubic-bezier(.22, 1, .36, 1) backwards;
+}
+
+/* 스타듀식 타이밍 바 게이지 */
+.g-bar-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 2px 2px;
+}
+.g-track {
+  position: relative;
+  height: 26px;
+  background: #3d281a;
+  border: 2px solid #2a180d;
+  box-shadow: inset 0 2px 5px rgba(18, 8, 2, .55), 0 1px 0 rgba(255, 246, 224, .5);
+  overflow: visible;
+}
+.g-sweet {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  background: linear-gradient(180deg, #f6d575 0%, #d8962e 100%);
+  border-left: 2px solid #fff3c2;
+  border-right: 2px solid #fff3c2;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 226, .65);
+  transition: filter .12s ease;
+}
+.g-bar-wrap.in-sweet .g-sweet {
+  filter: brightness(1.16);
+  box-shadow: 0 0 10px rgba(248, 210, 96, .68), inset 0 1px 0 #fff9de;
+}
+.g-pin {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 12px;
+  transform: translateX(-50%);
+  background: linear-gradient(180deg, #fff9ee 0%, #e4d4b8 100%);
+  border: 2px solid #2c1a0e;
+  box-shadow: 0 2px 4px rgba(26, 14, 6, .42);
+  pointer-events: none;
+}
+.g-pin::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 6px;
+  height: 6px;
+  transform: translateX(-50%) rotate(45deg);
+  background: #df6952;
+  border: 1.5px solid #2c1a0e;
+}
+.g-pin.in-sweet {
+  background: linear-gradient(180deg, #fff6cf 0%, #f5b642 100%);
+  border-color: #6b2912;
+  box-shadow: 0 0 8px rgba(245, 182, 66, .75);
+}
+.g-bar-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.g-perfect-tag {
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #5c3208;
+  background: linear-gradient(180deg, #fbe8ae 0%, #f0cd76 100%);
+  border: 1.5px solid #b87c24;
+  text-align: center;
+}
+.g-release-tag {
+  margin: 0;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f4c63;
+  background: rgba(114, 178, 206, .2);
+  border-left: 3px solid #4e8fad;
+  word-break: keep-all;
+}
+.g-res-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+.g-res-row .btn { flex: 1 1 0; }
+.g-wood-box {
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--line);
+  background: rgba(154, 108, 66, .1);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.g-wood-h {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.g-wood-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 마당 텃밭 시트 (#farm-sheet) */
+.farm-stat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.farm-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 9px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--fg);
+  background: var(--panel);
+  border: 1.5px solid var(--line);
+}
+.farm-mkt { margin: 0 0 10px; }
+.farm-seeds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+.farm-seed-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px;
+  text-align: center;
+}
+.farm-seed-btn.on .farm-sn {
+  color: #fff8ee;
+  text-shadow: 0 1px 2px rgba(66, 20, 10, .48);
+}
+.farm-seed-btn.on .farm-ss {
+  color: #fce6cb;
+  font-weight: 600;
+}
+.farm-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid rgba(54, 32, 16, .6);
+  transform: rotate(45deg);
+  flex: 0 0 auto;
+}
+.farm-seed-btn.on .farm-dot {
+  border-color: rgba(255, 246, 230, .85);
+}
+.farm-sn {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.farm-ss {
+  font-size: 11px;
+  color: var(--muted);
+}
+.farm-tools {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.farm-tools .btn {
+  min-height: 36px;
+  padding: 4px 6px;
+  font-size: 12.5px;
+}
+.farm-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+  margin: 4px 0 12px;
+}
+.farm-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 76px;
+  padding: 6px 5px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  color: var(--fg);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.farm-cell.empty {
+  border-style: dashed;
+  background: rgba(164, 128, 86, .12);
+}
+.farm-cell.watered {
+  background: rgba(114, 168, 178, .15);
+  border-color: #5d8f9c;
+}
+.farm-cell.ready {
+  background: rgba(244, 214, 124, .34);
+  border-color: #c28322;
+}
+.farm-cell.locked {
+  background: rgba(138, 96, 56, .14);
+  border-style: dashed;
+}
+.farm-cell.locked.can {
+  border-style: solid;
+  border-color: #b87c24;
+  background: rgba(242, 206, 128, .28);
+}
+.farm-cell.sealed {
+  opacity: .52;
+  cursor: default;
+}
+.farm-swatch {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid rgba(54, 32, 16, .55);
+  background: rgba(138, 100, 62, .24);
+  transform: rotate(45deg);
+}
+.farm-cn {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.farm-pips {
+  display: inline-flex;
+  gap: 4px;
+}
+.farm-pips i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  border: 1px solid #7c5c3e;
+  background: rgba(110, 78, 46, .15);
+}
+.farm-pips i.on {
+  background: #4e9ab8;
+  border-color: #2b6882;
+}
+.farm-ca {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.farm-cell.ready .farm-ca { color: #8c4412; }
+.farm-pantry {
+  list-style: none;
+  margin: 6px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.farm-prow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+}
+.farm-pname {
+  flex: 1 1 auto;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--fg);
+}
+.farm-pacts {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 마을 달력 시트 (#cal-sheet) */
+.cal-head-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  margin: 0 0 10px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+.cal-sea {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--fg);
+}
+.cal-today {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--amber);
+}
+.cal-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin: 0 0 8px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+}
+.cal-banner.fest {
+  border-color: #a96d26;
+  background: rgba(244, 214, 130, .28);
+}
+.cal-banner.bday {
+  border-color: #c84b3e;
+  background: rgba(232, 120, 98, .16);
+}
+.cal-banner.mkt {
+  border-color: #5b8c52;
+  background: rgba(146, 198, 128, .2);
+}
+.cal-btxt {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cal-bt {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.cal-bs {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.cal-claim { margin: 4px 0 10px; }
+.cal-list {
+  list-style: none;
+  margin: 6px 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cal-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  background: var(--panel);
+}
+.cal-row.is-today {
+  border-color: #c84b3e;
+  background: rgba(244, 214, 130, .24);
+}
+.cal-row.is-past { opacity: .62; }
+.cal-ico {
+  flex: 0 0 54px;
+  height: 36px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: #3a2414;
+  background: #f0dfbe;
+  border: 1.5px solid #8a6240;
+}
+.cal-banner .fchip {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.cal-ico.festival {
+  background: #f6d57a;
+  border-color: #a4681c;
+}
+.cal-ico.market {
+  background: #d8e9cc;
+  border-color: #5a874c;
+  color: #26421e;
+}
+.cal-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.cal-name {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--fg);
+  word-break: keep-all;
+}
+.cal-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  word-break: keep-all;
+}
+.cal-badge {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--muted);
+  background: rgba(120, 88, 56, .12);
+}
+.cal-badge.on {
+  color: #fff8ee;
+  background: #c84b3e;
+}
+.cal-keeps {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 4px;
+}
+.cal-keep {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1.5px dashed var(--line);
+  background: rgba(140, 104, 68, .08);
+}
+.cal-keep.got {
+  border-style: solid;
+  border-color: #b87c24;
+  background: rgba(246, 214, 130, .24);
+}
+.cal-km { font-size: 11px; font-weight: 700; color: var(--muted); }
+.cal-kn { font-size: 13px; font-weight: 800; color: var(--fg); }
+.cal-ks { font-size: 11.5px; color: var(--amber); font-weight: 700; }
+
+/* ── Cozy 동화책 모드: 모깎기 나무 · 양피지 마감 (일반 웹 둥근 카드 금지) ── */
+:root[data-style="toy"]:not([data-font="pixel"]) dialog::backdrop {
+  background: radial-gradient(circle at 50% 45%, rgba(36, 22, 12, .42), rgba(16, 10, 6, .68));
+  backdrop-filter: none;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) :is(.g-stage, .g-wood-box, .farm-pill, .farm-seed-btn, .farm-cell, .farm-prow, .cal-head-bar, .cal-banner, .cal-row, .cal-ico, .cal-keep, .g-perfect-tag, .fr-bday-tag, .cal-badge) {
+  border-radius: 0;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .g-stage[data-act="fish"] {
+  background: linear-gradient(180deg, #e1f0f6 0%, #c8e1ec 100%);
+  border-color: #547f94;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .g-stage[data-act="bug"] {
+  background: linear-gradient(180deg, #ebf3df 0%, #d5e5c2 100%);
+  border-color: #648448;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .g-stage[data-act="fruit"] {
+  background: linear-gradient(180deg, #faf0dc 0%, #eed7b4 100%);
+  border-color: #a6743c;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .g-stage[data-act="wood"] {
+  background: linear-gradient(180deg, #f3e4ce 0%, #e1c59d 100%);
+  border-color: #845834;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .g-stage .gather-say {
+  margin: 0;
+  text-align: center;
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: #362214;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-pill {
+  background: #f2e4c8;
+  border: 1.5px solid #9e7850;
+  color: #3a2314;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-cell {
+  background: #fbf3e2;
+  border: 1.5px solid #8f6842;
+  box-shadow: inset 0 2px 0 rgba(255, 250, 236, .75);
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-cell.ready {
+  background: linear-gradient(180deg, #fdf3cf 0%, #f5df9c 100%);
+  border: 1.5px solid #ba7b1e;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-cell.watered {
+  background: linear-gradient(180deg, #edf6f8 0%, #d8ebf0 100%);
+  border: 1.5px solid #4f8596;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-prow,
+:root[data-style="toy"]:not([data-font="pixel"]) .cal-head-bar,
+:root[data-style="toy"]:not([data-font="pixel"]) .cal-row {
+  background: #fbf3e2;
+  border-color: #9a744e;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .cal-banner .fr-avatar,
+:root[data-style="toy"]:not([data-font="pixel"]) .cal-row .fr-avatar {
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid #6b4524;
+  box-shadow: inset 0 0 0 1.5px #d9b882;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+:root[data-style="toy"]:not([data-font="pixel"]) .farm-seed-btn.on {
+  background: #fae9be;
+  border-color: #b87c24;
+}
+
+@media (max-width: 390px) {
+  .gather-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farm-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .farm-seeds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+  .farm-seeds .farm-sn { font-size: 11.5px; }
+  .farm-seeds .farm-ss { font-size: 10px; }
+  .farm-tools .btn { font-size: 11.5px; white-space: nowrap; padding: 4px 3px; }
+  .cal-keeps { grid-template-columns: 1fr; }
+}
+:root[data-motion="reduce"] .g-ripple span,
+:root[data-motion="reduce"] .gather-say.g-shake { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:is([data-motion="auto"], :not([data-motion])) .g-ripple span,
+  :root:is([data-motion="auto"], :not([data-motion])) .gather-say.g-shake { animation: none; }
+}
+

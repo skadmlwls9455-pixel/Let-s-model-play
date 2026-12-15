@@ -6349,7 +6349,25 @@ var SCENE3D = (function () {
         var gs = plotState[i]; if (!gs) continue;
         if (gs.water === 0) {   /* 씨앗: 밝은 흙 둔덕 + 팻말 막대 (11-11 — 어두운 흙 위 4×3 px 점이라 심은 게 안 보였다) */
           pp.push({ g: new T.SphereGeometry(0.17, 7, 4), m: M(x, 0.07, z, 0, 0, 0, 1, 0.45, 1), c: W[3] }); pp.push({ g: box(0.05, 0.05, 0.05), m: M(x, 0.15, z), c: PAL.moss[3] || PAL.moss[2] });
-          pp.push({ g: box(0.035, 0.32, 0.035), m: M(x + 0.16, 0.2, z - 0.16), c: W[2] }); pp.push({ g: box(0.17, 0.11, 0.025), m: M(x + 0.17, 0.34, z - 0.15, 0, Math.PI / 4, 0), c: PAL.paper[3] }); continue;
+          pp.push({ g: box(0.035, 0.32, 0.035), m: M(x + 0.16, 0.2, z - 0.16), c: W[2] }); pp.push({ g: box(0.17, 0.11, 0.025), m: M(x + 0.17, 0.34, z - 0.15, 0, Math.PI / 4, 0), c: gs.crop ? gs.color : PAL.paper[3] }); continue;
+        }
+        if (gs.crop) {
+          /* Phase 3: 계절 작물 4단계 (1 새싹 · 2 잎덤불+봉오리 · 3 탐스러운 수확 열매 묶음) */
+          var ch = gs.water === 1 ? 0.22 : gs.water === 2 ? 0.36 : 0.44;
+          pp.push({ g: box(0.06, ch, 0.06), m: M(x, 0.07 + ch / 2, z), c: PAL.moss[2] });
+          [-1, 1].forEach(function (d) {
+            pp.push({ g: box(0.2, 0.05, 0.11), m: M(x + d * 0.11, 0.07 + ch * 0.5, z, 0, 0, d * 0.42), c: PAL.moss[2] });
+            if (gs.water >= 2) pp.push({ g: box(0.14, 0.05, 0.16), m: M(x, 0.07 + ch * 0.62, z + d * 0.11, -d * 0.4, 0, 0), c: PAL.moss[3] || PAL.moss[2] });
+          });
+          if (gs.water === 2) {
+            pp.push({ g: new T.SphereGeometry(0.09, 7, 5), m: M(x, 0.07 + ch + 0.05, z), c: gs.color });
+          } else if (gs.water >= 3) {
+            pp.push({ g: new T.SphereGeometry(0.16, 8, 6), m: M(x, 0.22, z, 0, 0, 0, 1.08, 0.92, 1.08), c: gs.color });
+            pp.push({ g: new T.SphereGeometry(0.11, 7, 5), m: M(x - 0.14, 0.17, z + 0.1), c: gs.color });
+            pp.push({ g: new T.SphereGeometry(0.11, 7, 5), m: M(x + 0.14, 0.18, z - 0.08), c: gs.color });
+            pp.push({ g: new T.OctahedronGeometry(0.065, 0), m: M(x, 0.62, z), c: PAL.amber[4] });
+          }
+          continue;
         }
         var hgt = gs.water === 1 ? 0.22 : 0.46;
         pp.push({ g: box(0.05, hgt, 0.05), m: M(x, 0.07 + hgt / 2, z), c: PAL.moss[2] });
@@ -6360,9 +6378,9 @@ var SCENE3D = (function () {
       if (pp.length) { plotPlants = new T.Mesh(keep(mergeParts(pp)), lambert); plotPlants.castShadow = true; plotPlants.receiveShadow = true; plotG.add(plotPlants); }
       dither.still = 0;
     }
-    function setGarden(list) {   /* [{ color: '#hex', water: 0|1|2 } | null] × 연 칸 수 (3 ~ 6 — 목록에 없는 칸은 잠긴 칸: 그리지 않는다) */
+    function setGarden(list) {   /* [{ color: '#hex', water: 0..3, crop?: boolean } | null] × 연 칸 수 (3 ~ 6 — 목록에 없는 칸은 잠긴 칸: 그리지 않는다) */
       var n = Math.max(0, Math.min(6, Array.isArray(list) ? list.length : 0)), st2 = [];
-      for (var i = 0; i < n; i++) { var gi = list[i]; st2.push(gi ? { color: String(gi.color || '#e8a93a'), water: Math.max(0, Math.min(2, gi.water | 0)) } : null); }
+      for (var i = 0; i < n; i++) { var gi = list[i]; st2.push(gi ? { color: String(gi.color || '#e8a93a'), water: Math.max(0, Math.min(3, gi.water | 0)), crop: !!gi.crop } : null); }
       plotState = st2; yardPlots(false);   /* 11-11: 같은 밭이면 다시 짓지 않는다 (앱이 renderAll 마다 부른다) */
     }
     if (!LROOM) buildLoft();   /* 미용실 코너가 위층에 살아서, 위층은 처음부터 지어 둔다 (보이지 않는 그룹 — 그리는 비용 0) */

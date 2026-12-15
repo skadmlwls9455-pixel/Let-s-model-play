@@ -350,6 +350,82 @@ var FESTIVAL = (function () {
     return P;
   }
 
+  /* ── 여덟 마을 이웃의 생일 (철마다 두 명 · 2월 29일 없음 · 해마다 반복) ── */
+  var NPC_BDAYS = [
+    { id: 'clothes', name: '시침', md: '03-18', season: 'spring', note: '새 원단 재단하는 날' },
+    { id: 'sleep-1', name: '토리', md: '05-09', season: 'spring', note: '우체통에 꽃이 꽂히는 날' },
+    { id: 'stylist', name: '소라', md: '06-22', season: 'summer', note: '새 물감 병을 여는 날' },
+    { id: 'sleep-4', name: '뱃고동', md: '08-14', season: 'summer', note: '부두에 새 밧줄 감는 날' },
+    { id: 'goods', name: '모아', md: '09-24', season: 'autumn', note: '장부에 별표를 적는 날' },
+    { id: 'sleep-2', name: '소금', md: '11-08', season: 'autumn', note: '공방에 나무 향이 도는 날' },
+    { id: 'cafe', name: '느루', md: '12-16', season: 'winter', note: '창가 찻잔이 먼저 데워지는 날' },
+    { id: 'sleep-3', name: '몽돌', md: '01-27', season: 'winter', note: '바닷가 흰 돌을 모으는 날' }
+  ];
+  var MARKET = {
+    name: '일요일 바닷가 장터',
+    note: '매주 일요일 · 텃밭 작물 출하 시 조개 +1 보너스'
+  };
+
+  function npcBirthdayOf(day) {
+    if (!good(day)) return null;
+    var md = mdOf(day), hit = null;
+    NPC_BDAYS.forEach(function (b) { if (b.md === md) hit = b; });
+    return hit ? { id: hit.id, name: hit.name, md: hit.md, season: hit.season, note: hit.note, day: day } : null;
+  }
+  /* 1970-01-01 = 목요일(4). ((dayNo + 4) % 7 + 7) % 7 === 0 이면 일요일 */
+  function weekdayOf(day) {
+    if (!good(day)) return -1;
+    return (((dayNo(day) + 4) % 7) + 7) % 7;
+  }
+  function sundayMarket(day) {
+    if (!good(day)) return null;
+    if (weekdayOf(day) !== 0) return null;
+    return { day: day, name: MARKET.name, note: MARKET.note, bonusShell: 1 };
+  }
+  /* 지금 철의 마을 달력 (축제 · 이웃 생일 · 문어 생일 · 다음 일요일 장터 — 날짜순 정렬) */
+  function calendarFor(S, day) {
+    var d = now(day), s = seasonOf(d);
+    if (!s) return null;
+    var todayN = dayNo(d), items = [];
+    /* 1. 이번 철 축제 */
+    var f = festivalOf(d);
+    if (f) {
+      var fd = dayNo(f.day) - todayN;
+      items.push({ kind: 'festival', key: f.key, day: f.day, md: f.md, diff: fd, name: f.name, sub: f.keep.name + ' 기념품' });
+    }
+    /* 2. 이번 철 이웃 생일 */
+    NPC_BDAYS.forEach(function (b) {
+      if (b.season !== s.key) return;
+      var m = +b.md.slice(0, 2), dd = +b.md.slice(3);
+      var yr = s.key === 'winter' ? (m === 12 ? s.year : s.year + 1) : s.year;
+      var full = mk(yr, m, dd);
+      items.push({ kind: 'npc_bday', id: b.id, day: full, md: b.md, diff: dayNo(full) - todayN, name: b.name + ' 생일', sub: b.note });
+    });
+    /* 3. 문어 생일 (이번 철 안에 있으면 포함) */
+    var bd = bdOf(S, d);
+    if (bd && bd.on) {
+      var bdS = seasonOf(bd.on);
+      if (bdS && bdS.key === s.key) {
+        items.push({ kind: 'oct_bday', day: bd.on, md: mdOf(bd.on), diff: dayNo(bd.on) - todayN, name: '문어 생일', sub: '케이크와 생일 엽서' });
+      }
+    }
+    /* 4. 가장 가까운 일요일 장터 (오늘이 일요일이면 오늘, 아니면 다가오는 일요일) */
+    var wd = weekdayOf(d);
+    var toSun = wd === 0 ? 0 : (7 - wd);
+    var sunDay = shift(d, toSun);
+    items.push({ kind: 'market', day: sunDay, md: mdOf(sunDay), diff: toSun, name: MARKET.name, sub: MARKET.note });
+
+    items.sort(function (a, b2) { return dayNo(a.day) - dayNo(b2.day); });
+    return {
+      day: d, season: s,
+      todayFestival: eventOf(d),
+      todayNpcBday: npcBirthdayOf(d),
+      todayMarket: sundayMarket(d),
+      todayOctBday: bd && bd.open ? bd : null,
+      items: items
+    };
+  }
+
   /* 그날의 연출 — { key, season, festival, birthday, parts } */
   function scene(S, today) {
     var d = now(today), s = seasonOf(d); if (!s) return null;
@@ -363,8 +439,10 @@ var FESTIVAL = (function () {
 
   return {
     SEASONS: SEASONS, CAL: CAL, COLOR: COLOR, TEXT: TEXT, BIRTHDAY: BIRTHDAY, FLOOR_AT: FLOOR_AT,
-    leap: leap, valid: valid, good: good, dayNo: dayNo, shift: shift, mdOf: mdOf,
+    NPC_BDAYS: NPC_BDAYS, MARKET: MARKET,
+    leap: leap, valid: valid, good: good, dayNo: dayNo, shift: shift, mdOf: mdOf, weekdayOf: weekdayOf,
     seasonOf: seasonOf, eventOf: eventOf, festivalOf: festivalOf,
+    npcBirthdayOf: npcBirthdayOf, sundayMarket: sundayMarket, calendarFor: calendarFor,
     bornDay: bornDay, bdOn: bdOn, bdOf: bdOf,
     normalize: normalize, book: book, stamp: stamp,
     pending: pending, claim: claim, keeps: keeps,

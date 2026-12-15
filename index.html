@@ -700,6 +700,22 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" class="btn wide pressable" id="gather-close">닫기</button>
 </dialog>
 
+<!-- Phase 3 — 마당 텃밭 관리 시트 (js/garden.js): 계절 씨앗 고르기 · 6칸 텃밭 · 수확 바구니 · 밭 확장 -->
+<dialog id="farm-sheet" class="sheet bag-sheet farm-sheet" aria-labelledby="farm-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="farm-h" class="set-h dlg-top" tabindex="-1">마당 텃밭</h2>
+  <div id="farm-body"></div>
+  <button type="button" class="btn wide pressable" id="farm-close">닫기</button>
+</dialog>
+
+<!-- Phase 3 — 마을 달력 시트 (js/festival.js): 철별 축제 · 여덟 이웃 생일 · 일요일 바닷가 장터 · 문어 생일 -->
+<dialog id="cal-sheet" class="sheet bag-sheet cal-sheet" aria-labelledby="cal-h">
+  <div class="handle" aria-hidden="true"></div>
+  <h2 id="cal-h" class="set-h dlg-top" tabindex="-1">마을 달력</h2>
+  <div id="cal-body"></div>
+  <button type="button" class="btn wide pressable" id="cal-close">닫기</button>
+</dialog>
+
 <dialog id="quest-sheet" class="sheet bag-sheet quest-sheet" aria-labelledby="quest-h">
   <div class="handle" aria-hidden="true"></div>
   <h2 id="quest-h" class="set-h dlg-top" tabindex="-1">마을 일거리</h2>
@@ -806,7 +822,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
 <!-- [7-N] 스크립트 -->
 <script src="js/npc.js"></script><!-- 마을 문어 (전역 NPC, 11-21): 명단 · 대본 · 게시판 쪽지 · 처음 세 줄. DOM 없음 -->
 <script src="js/friendship.js"></script><!-- 12-12 이웃과의 사이 v0 (전역 FRIENDSHIP, DOM 없음): 사이 다섯 칸 · 오늘의 부탁 · 선물 · 편지 (docs/FRIENDSHIP.md) -->
-<script src="js/gathering.js"></script><!-- 12-14 동숲식 2단계 채집 v1 (전역 GATHERING, DOM 없음): 부두 낚시 · 숲길 곤충 · 광장 열매 · 도감 (하루 몇 번 · 날짜로 정해짐) -->
+<script src="js/gathering.js"></script><!-- 12-14 동숲식 2단계 채집 v1 (전역 GATHERING, DOM 없음): 부두 낚시 · 숲길 곤충 · 광장 열매 · 나무 베기 · 도감 -->
+<script src="js/garden.js"></script><!-- Phase 3 마당 텃밭 확장 (전역 GARDEN, DOM 없음): 계절 작물 · 4단계 성장 · 수확 바구니 · 밭 확장 -->
 
 <!-- [7-F] 스크립트 -->
 <script src="js/contest.js"></script><!-- 11-21 주말 콘테스트 규칙 (전역 CONTEST, DOM 없음): 주제 · 채점 · 경쟁자 · 하루 한 번 (docs/CONTEST.md) -->
