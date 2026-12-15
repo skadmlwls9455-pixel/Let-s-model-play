@@ -62,7 +62,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; min-height: 100dvh;
-  font-family: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
+  font-family: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
   font-size: 15px; line-height: 1.65;
   background: var(--bg); color: var(--fg);
   word-break: keep-all; overflow-wrap: anywhere;
@@ -2282,7 +2282,7 @@ button.lp-spk .cafe-pic { box-shadow: 0 0 0 2px var(--c-ink), 0 0 0 4px #e9a53a;
 :root[data-motion="reduce"] .npc-box.bubble:not([hidden]) { animation: none; }
 @media (prefers-reduced-motion: reduce) { :root:is([data-motion="auto"], :not([data-motion])) .npc-box.bubble:not([hidden]) { animation: none; } }
 /* 게시판 · UI 둘째 다듬기: 나무 팻말 제목 + 코르크 판에 핀으로 꽂은 종이 쪽지 (2×2) — 쪽지마다 그림 + 한 줄, 아래는 찢긴 가장자리 */
-.story-sheet .story-h { display: table; margin: 0 auto 8px; padding: 2px 20px; font-size: 16px; font-weight: 600; font-family: var(--f-display, 'CozyDisplay', serif); color: #f3ead6; background: #7a4e2c; border: 2px solid #3b2a20; box-shadow: inset 2px 2px 0 #9a6a40, inset -2px -2px 0 #5a3820, 0 4px 0 rgba(42, 29, 22, .35); }
+.story-sheet .story-h { display: table; margin: 0 auto 8px; padding: 2px 20px; font-size: 16px; font-weight: 700; font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif); color: #f3ead6; background: #7a4e2c; border: 2px solid #3b2a20; box-shadow: inset 2px 2px 0 #9a6a40, inset -2px -2px 0 #5a3820, 0 4px 0 rgba(42, 29, 22, .35); }
 .story-sheet .story-h:focus { outline: none; }
 .story-board { padding: 12px 8px 8px; border: 4px solid #7a4e2c; background-color: #c49a6c; box-shadow: inset 2px 2px 0 #9c7448, inset -2px -2px 0 #dcb890, 0 0 0 2px #3b2a20;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' shape-rendering='crispEdges'%3E%3Crect x='2' y='3' width='2' height='2' fill='%23b0845a'/%3E%3Crect x='10' y='1' width='2' height='2' fill='%23d4ac80'/%3E%3Crect x='6' y='9' width='2' height='2' fill='%23b0845a'/%3E%3Crect x='13' y='12' width='2' height='2' fill='%23d4ac80'/%3E%3Crect x='1' y='13' width='2' height='2' fill='%23b88c60'/%3E%3C/svg%3E"); margin: 0 2px; }
@@ -2546,18 +2546,20 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 :root[data-style="pixel"] .ico-3d { display: none !important; }
 :root[data-font="pixel"] .ico-px,
 :root[data-style="pixel"] .ico-px { display: block !important; }
+:root[data-font="pixel"] .bag-tag.no-img .bag-shell,
+:root[data-style="pixel"] .bag-tag.no-img .bag-shell { display: none !important; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    바닷가 목공방 수공예 3D UI (data-style="toy" · 픽셀 글꼴 꺼짐)
    - 반투명 유리 상단바 · 999px 알약 버튼 · 평면 SVG 클립아트 전부 제거
    - 3D 장면이 화면 끝까지 숨 쉬고, Three.js로 조각한 3D 미니어처가 테두리 없이 떠 있음
-   - 제목·HUD 라벨은 에디토리얼 세리프(Noto Serif KR), 본문은 가독성 높은 고운돋움/Noto Sans KR
+   - 전 UI 글꼴은 Pretendard (로컬 Pretendard 우선 · 자체 호스팅 Pretendard Variable)
    ══════════════════════════════════════════════════════════════════════════════ */
 :root[data-style="toy"]:not([data-font="pixel"]) {
-  --f-display: 'CozyDisplay', 'CozyStory', serif;
-  --f-body: 'CozyStory', 'CozyDisplay', serif;
-  --f-ui: 'CozyDisplay', 'CozyStory', serif;
-  --f-meta: 'CozyStory', 'CozyDisplay', serif;
+  --f-display: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  --f-body: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  --f-ui: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, sans-serif;
+  --f-meta: 'Pretendard', 'Pretendard Variable', -apple-system, BlinkMacSystemFont, sans-serif;
   --hud-ink: #fdf5e4;
   --hud-shadow: 0 1px 0 rgba(28, 16, 8, .95), 0 2px 6px rgba(14, 10, 6, .75);
   --paper-bg: #f6ecda;
@@ -2570,6 +2572,10 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 }
 :root[data-style="toy"]:not([data-font="pixel"]) body {
   font-family: var(--f-body);
+  letter-spacing: -0.01em;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) :is(.modal h2, .album-sheet .al-h, .settings-sheet .set-h, .look-sheet .set-h, .log-sheet .set-h, .salon-sheet .salon-h, .inspect-text, .inspect-text .lead, .receipt, .receipt h3, .receipt .big-line) {
+  font-family: var(--f-display);
 }
 
 /* ── 풀-블리드 3D 뷰포트: 상단 유리막/바 완전 제거 (3D 장면이 화면 끝까지) ── */
@@ -2604,7 +2610,7 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 :root.photo-on #scene::before,
 :root.intro-on #scene::before { display: none; }
 
-/* 좌상단 떠 있는 문어 명패 (박스 없음, 목각 손글씨 + 면취 꼬리표) */
+/* 좌상단 떠 있는 문어 명패 (박스 없음, Pretendard Bold + 면취 꼬리표) */
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #status {
   padding: calc(var(--safe-t, 0px) + 10px) 8px 0 14px;
   height: auto;
@@ -2617,9 +2623,9 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 }
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #status .name {
   font-family: var(--f-display);
-  font-weight: 400;
+  font-weight: 800;
   font-size: 18px;
-  letter-spacing: 0.02em;
+  letter-spacing: -0.02em;
   color: var(--hud-ink);
   text-shadow: var(--hud-shadow);
 }
@@ -2630,8 +2636,10 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   border-radius: 0;
   clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
   font-family: var(--f-display);
-  font-size: 12px;
+  font-size: 11.5px;
+  font-weight: 700;
   line-height: 16px;
+  letter-spacing: -0.01em;
   padding: 1px 7px;
   text-shadow: none;
 }
@@ -2640,14 +2648,15 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   background: none;
   color: #fcefd2;
   font-family: var(--f-display);
-  font-size: 14px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
   text-shadow: var(--hud-shadow);
   padding: 0 3px;
 }
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #status .pips {
   font-family: var(--f-display);
+  font-weight: 600;
   color: var(--hud-ink);
   text-shadow: var(--hud-shadow);
 }
@@ -2747,6 +2756,12 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-bag:hover .bag-3d {
   filter: drop-shadow(0 5px 12px rgba(242, 198, 114, .48)) drop-shadow(0 2px 5px rgba(14, 10, 6, .55));
 }
+:root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-bag:focus-visible {
+  outline: none;
+}
+:root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-bag:focus-visible .bag-3d {
+  filter: drop-shadow(0 0 8px rgba(248, 206, 108, .95)) drop-shadow(0 3px 6px rgba(14, 10, 6, .55));
+}
 .bag-pc-lbl { display: none; }
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-bag #bag-n {
   position: absolute;
@@ -2763,7 +2778,7 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   font-family: var(--f-display);
   font-size: 11px;
   line-height: 15px;
-  font-weight: 400;
+  font-weight: 700;
   text-align: center;
   text-shadow: none;
 }
@@ -2807,8 +2822,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   font-family: var(--f-display);
   font-size: 13.5px;
   line-height: 1.2;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--hud-ink);
   text-shadow: var(--hud-shadow);
   white-space: nowrap;
@@ -2819,7 +2834,7 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-go:hover .go-3d {
   filter: drop-shadow(0 6px 14px rgba(242, 198, 114, .45)) drop-shadow(0 3px 6px rgba(14, 10, 6, .5));
 }
-/* 야외/가게에서도 3D 문어 피규어 + 목각 손글씨 라벨 표시 (기존 픽셀 모드 sr-only clip 해제) */
+/* 야외/가게에서도 3D 문어 피규어 + 라벨 표시 (기존 픽셀 모드 sr-only clip 해제) */
 :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"]:is([data-zone="out"], [data-zone="in"]) #btn-go .go-txt {
   position: static;
   width: auto;
@@ -2846,8 +2861,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   padding: 2px 6px;
   color: #3a2312;
   font-family: var(--f-display);
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-shadow: 0 1px 0 rgba(255, 248, 232, .55);
   filter: drop-shadow(0 2px 3px rgba(30, 16, 6, .24));
   transition: transform 110ms ease, filter 110ms ease;
@@ -2884,7 +2899,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   padding: 0 4px;
   font-family: var(--f-display);
   font-size: 12.5px;
-  font-weight: 400;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 :root[data-style="toy"]:not([data-font="pixel"]) .fchip.on {
   border-image: url("../assets/ui/cozy/btn_coral.png") 18 26 20 26 fill / 6px 10px 7px 10px stretch;
@@ -2932,8 +2948,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 :root[data-style="toy"]:not([data-font="pixel"]) .sheet h3,
 :root[data-style="toy"]:not([data-font="pixel"]) .sheet h4 {
   font-family: var(--f-display);
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--paper-ink);
 }
 :root[data-style="toy"]:not([data-font="pixel"]) .sheet p,
@@ -2952,6 +2968,7 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   padding: 4px 6px !important;
   color: #352315 !important;
   font-family: var(--f-body) !important;
+  font-weight: 500 !important;
   filter: drop-shadow(0 8px 18px rgba(24, 14, 6, .38));
 }
 :root[data-style="toy"]:not([data-font="pixel"]) .npc-box:not(.bubble) {
@@ -2965,7 +2982,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
 }
 :root[data-style="toy"]:not([data-font="pixel"]) .npc-box .npc-text {
   font-family: var(--f-body);
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 :root[data-style="toy"]:not([data-font="pixel"]) #dlg-host .dlg-tag {
   top: -17px !important;
@@ -2982,7 +3000,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   font-family: var(--f-display) !important;
   font-size: 13px !important;
   line-height: 18px !important;
-  font-weight: 400 !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em !important;
   text-shadow: 0 1px 2px rgba(24, 12, 4, .7);
   filter: drop-shadow(0 3px 5px rgba(24, 12, 4, .35));
 }
@@ -2997,7 +3016,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   padding: 0 4px;
   color: #fdf2dc;
   font-family: var(--f-display);
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   text-shadow: 0 1px 2px rgba(24, 12, 4, .7);
   filter: drop-shadow(0 3px 5px rgba(24, 12, 4, .35));
 }
@@ -3013,8 +3033,8 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   font-family: var(--f-display);
   font-size: 13.5px;
   line-height: 1.4;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   text-shadow: 0 1px 2px rgba(14, 8, 4, .7);
   filter: drop-shadow(0 6px 14px rgba(14, 8, 4, .48));
 }
@@ -3078,11 +3098,11 @@ html.contest-live :is(#btn-today, #btn-album, #btn-furn, #pips, #btn-bag) { visi
   border-radius: 0;
   background: none;
   color: #3b2414;
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 13px;
   line-height: 17px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   overflow: visible;
   box-shadow: none;
@@ -3159,8 +3179,8 @@ html.travel-picking #quest-pill,
 .quest-card.is-cur { border-color: var(--brass, var(--amber)); background: var(--paper-bg, var(--panel)); }
 .quest-card.is-done { opacity: .66; }
 .quest-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.quest-card-t { font-family: var(--f-display, inherit); font-weight: 400; font-size: 15px; color: var(--paper-ink, var(--fg)); word-break: keep-all; }
-.quest-card-tag { flex: 0 0 auto; font-family: var(--f-display, inherit); font-size: 12px; color: var(--paper-muted, var(--muted)); }
+.quest-card-t { font-family: var(--f-display, inherit); font-weight: 700; font-size: 15px; letter-spacing: -0.015em; color: var(--paper-ink, var(--fg)); word-break: keep-all; }
+.quest-card-tag { flex: 0 0 auto; font-family: var(--f-display, inherit); font-weight: 700; font-size: 12px; color: var(--paper-muted, var(--muted)); }
 .quest-card.is-cur .quest-card-tag, .quest-card.is-ready .quest-card-tag { color: #b5651d; }
 .quest-card-d { margin: 0; font-size: 13.5px; color: var(--paper-muted, var(--muted)); line-height: 1.52; word-break: keep-all; }
 .quest-go-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
@@ -3173,10 +3193,10 @@ html.travel-picking #quest-pill,
   background: var(--paper-bg2, var(--panel2));
   font-size: 13.5px;
 }
-.quest-guide summary { cursor: pointer; font-family: var(--f-display, inherit); font-weight: 400; font-size: 14.5px; color: var(--paper-ink, var(--fg)); list-style: none; }
+.quest-guide summary { cursor: pointer; font-family: var(--f-display, inherit); font-weight: 700; font-size: 14.5px; letter-spacing: -0.015em; color: var(--paper-ink, var(--fg)); list-style: none; }
 .quest-guide summary::-webkit-details-marker { display: none; }
 .quest-guide-list { list-style: none; margin: 8px 0 2px; padding-left: 0; display: grid; gap: 5px; color: var(--paper-muted, var(--muted)); line-height: 1.5; word-break: keep-all; }
-.quest-guide-list b { color: var(--paper-ink, var(--fg)); font-family: var(--f-display, inherit); font-weight: 400; }
+.quest-guide-list b { color: var(--paper-ink, var(--fg)); font-family: var(--f-display, inherit); font-weight: 700; }
 .quest-foot { display: flex; gap: 8px; margin-top: 6px; }
 .quest-foot .btn { flex: 1 1 auto; }
 :root[data-font="pixel"] .quest-card,
@@ -3206,9 +3226,10 @@ html.travel-picking #quest-pill,
   border-radius: 0;
   background: none;
   color: var(--hud-ink, #fdf5e4);
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
@@ -3236,10 +3257,10 @@ html.travel-picking #quest-pill,
   clip-path: polygon(3px 0, calc(100% - 3px) 0, 100% 3px, 100% calc(100% - 3px), calc(100% - 3px) 100%, 3px 100%, 0 calc(100% - 3px), 0 3px);
   border: 1px solid rgba(244, 212, 148, .62);
   background: rgba(48, 28, 16, .74);
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 11px;
   line-height: 15px;
-  font-weight: 400;
+  font-weight: 700;
   color: #fcefd2;
   text-shadow: none;
 }
@@ -3274,7 +3295,7 @@ html.contest-live #btn-ride,
 /* ══════════════════════════════════════════════════════════════════════════════
    Three.js 라이브 3D 마법 가방 팝아웃 (#knapsack-pop · 레퍼런스 001 스타일)
    - 원형 오랍(orb) · 평면 SVG 선 제거 → Three.js WebGL 3D 스테이지가 직접 가방·빛줄기·6종 3D 프롭 렌더
-   - 접근성 버튼 6종은 3D 투영 좌표에 맞춰 테두리 없이 투명 오버레이 + 목각 손글씨 명패만
+   - 접근성 버튼 6종은 3D 투영 좌표에 맞춰 테두리 없이 투명 오버레이 + Pretendard Bold 라벨만
    ══════════════════════════════════════════════════════════════════════════════ */
 :root.knap-on #status,
 :root.knap-on #btn-bag,
@@ -3335,10 +3356,10 @@ html.contest-live #btn-ride,
 }
 .knap-title {
   color: #faeec8;
-  font-family: var(--f-display, 'CozyDisplay', serif);
-  font-size: 24px;
-  font-weight: 400;
-  letter-spacing: 0.08em;
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
   text-shadow: 0 2px 0 rgba(22, 12, 6, .95), 0 3px 14px rgba(10, 8, 6, .75);
 }
 .knap-shells {
@@ -3351,11 +3372,12 @@ html.contest-live #btn-ride,
   border: 1px solid rgba(238, 198, 126, .52);
   background: rgba(44, 26, 14, .74);
   color: #f4dfba;
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 13px;
-  letter-spacing: 0.03em;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
-.knap-shells b { color: #fff6dc; font-weight: 400; }
+.knap-shells b { color: #fff6dc; font-weight: 800; }
 .knap-x {
   width: 40px;
   height: 40px;
@@ -3441,11 +3463,11 @@ html.contest-live #btn-ride,
   text-underline-offset: 4px;
 }
 .knap-lbl {
-  font-family: var(--f-display, 'CozyDisplay', serif);
-  font-size: 15px;
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
+  font-size: 14.5px;
   line-height: 1.25;
-  font-weight: 400;
-  letter-spacing: 0.04em;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   color: #fbf0d6;
   text-shadow: 0 1.5px 0 rgba(22, 12, 6, .95), 0 2px 10px rgba(10, 8, 6, .85);
   white-space: nowrap;
@@ -3464,10 +3486,10 @@ html.contest-live #btn-ride,
   background: rgba(46, 26, 14, .9);
   border: 1px solid rgba(238, 198, 126, .68);
   color: #fff2d4;
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 11px;
   line-height: 16px;
-  font-weight: 400;
+  font-weight: 700;
 }
 .knap-new {
   position: absolute;
@@ -3479,11 +3501,11 @@ html.contest-live #btn-ride,
   background: #b64928;
   border: 1px solid rgba(248, 212, 152, .68);
   color: #fff5df;
-  font-family: var(--f-display, 'CozyDisplay', serif);
+  font-family: var(--f-display, 'Pretendard', 'Pretendard Variable', sans-serif);
   font-size: 10px;
   line-height: 15px;
-  font-weight: 400;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
 }
 .knap-dot {
   position: absolute;
@@ -3503,7 +3525,7 @@ html.contest-live #btn-ride,
 :root[data-motion="reduce"] .knap-item,
 :root[data-motion="reduce"] .knap-fb { transition: none !important; animation: none !important; }
 
-/* ── PC / 데스크톱 전용 레이아웃 (≥720px): 풀 와이드 · 테두리 없는 3D 우상단 프롭 + 목각 손글씨 라벨 ── */
+/* ── PC / 데스크톱 전용 레이아웃 (≥720px): 풀 와이드 · 테두리 없는 3D 우상단 프롭 + 라벨 ── */
 @media (min-width: 720px) {
   :root[data-layout="one"] { --bar-h: 52px; --ctl-w: 228px; }
   :root[data-layout="one"] body { max-width: none; width: 100%; margin: 0; }
@@ -3511,7 +3533,7 @@ html.contest-live #btn-ride,
   :root[data-layout="one"] #status { padding-left: 20px; }
   :root[data-layout="one"] .scene-ctl { padding-right: 12px; gap: 6px; }
 
-  /* PC + 3D 수공예 UI: 우상단에 테두리 없는 3D 미니어처 + 아래 목각 라벨 (레퍼런스 002 스타일) */
+  /* PC + 3D 수공예 UI: 우상단에 테두리 없는 3D 미니어처 + 아래 라벨 (레퍼런스 002 스타일) */
   :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] {
     --bar-h: 64px;
     --ctl-w: 256px;
@@ -3548,10 +3570,10 @@ html.contest-live #btn-ride,
   :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] .scene-ctl .icon-btn[data-pc-lbl]::after {
     content: attr(data-pc-lbl);
     font-family: var(--f-display);
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.2;
-    font-weight: 400;
-    letter-spacing: 0.03em;
+    font-weight: 700;
+    letter-spacing: -0.015em;
     color: var(--hud-ink);
     text-shadow: var(--hud-shadow);
     white-space: nowrap;
@@ -3576,10 +3598,10 @@ html.contest-live #btn-ride,
   :root[data-style="toy"]:not([data-font="pixel"])[data-layout="one"] #btn-bag .bag-pc-lbl::after {
     content: '가방';
     font-family: var(--f-display);
-    font-size: 13px;
+    font-size: 12.5px;
     line-height: 1.2;
-    font-weight: 400;
-    letter-spacing: 0.03em;
+    font-weight: 700;
+    letter-spacing: -0.015em;
     color: var(--hud-ink);
     text-shadow: var(--hud-shadow);
     white-space: nowrap;

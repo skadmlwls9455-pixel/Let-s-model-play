@@ -16,8 +16,9 @@
      character (the page's glyph rule) and is not in the font subset.
      '색': the four community palettes in js/palettes.js (Lospec). They state no licence; naming the author is the norm. -->
 <!-- 11-15 (UI 점검): 게임과 같은 글꼴 설정 (픽셀 글꼴을 껐으면 Noto) · 크기는 기기 px 에 맞춘 --fs-* (js/fs-snap.js, index.html 과 같이 쓴다) -->
-<script>try { var raw = localStorage.getItem('ppolppol_v2') || ''; if (raw.indexOf('"pixelFont":false') !== -1 || raw.indexOf('"font":"system"') !== -1) document.documentElement.removeAttribute('data-font'); } catch (e) { /* 저장소 없음 → 기본(픽셀 글꼴) */ }</script>
+<script>try { var raw = localStorage.getItem('ppolppol_v2') || ''; if (!/[?&]style=pixel(&|$)/.test(location.search || '') && raw.indexOf('"style":"pixel"') === -1 && (raw.indexOf('"pixelFont":false') !== -1 || raw.indexOf('"font":"system"') !== -1)) document.documentElement.removeAttribute('data-font'); } catch (e) { /* 저장소 없음 → 기본(픽셀 글꼴) */ }</script>
 <script src="js/fs-snap.js"></script>
+<link rel="stylesheet" href="vendor/fonts/cozy.css">
 <link rel="stylesheet" href="vendor/fonts/galmuri.css">
 <link rel="stylesheet" href="css/style.css">
 <style>
@@ -78,8 +79,7 @@
   <ul lang="en">
     <li><a href="https://github.com/quiple/galmuri" target="_blank" rel="noopener">Galmuri</a> · Lee Minseo (quiple) · <a href="vendor/fonts/GALMURI-LICENSE.txt">SIL Open Font License 1.1</a></li>
     <li><a href="https://unifoundry.com/unifont/" target="_blank" rel="noopener">GNU Unifont</a> (Devanagari) · Roman Czyborra, Paul Hardy and others · <a href="vendor/fonts/UNIFONT-LICENSE.txt">SIL Open Font License 1.1</a></li>
-    <li><a href="https://github.com/google/fonts/tree/main/ofl/jua" target="_blank" rel="noopener">Jua</a> · Woowa Brothers · <a href="vendor/fonts/JUA-LICENSE.txt">SIL Open Font License 1.1</a></li>
-    <li><a href="https://github.com/google/fonts/tree/main/ofl/gowunbatang" target="_blank" rel="noopener">Gowun Batang</a> · Yanghee Ryu · <a href="vendor/fonts/GOWUN-LICENSE.txt">SIL Open Font License 1.1</a></li>
+    <li><a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard</a> · Kil Hyung-jin · <a href="vendor/fonts/PRETENDARD-LICENSE.txt">SIL Open Font License 1.1</a></li>
   </ul>
 
   <h2>3D</h2>

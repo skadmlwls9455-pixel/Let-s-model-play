@@ -37,7 +37,7 @@
   } else {
     de.removeAttribute('data-font');
     if (/^https?:$/.test(location.protocol)) {
-      ['Jua-Regular', 'GowunBatang-Regular', 'GowunBatang-Bold'].forEach(function (f) {
+      ['PretendardVariable'].forEach(function (f) {
         var l = document.createElement('link'); l.rel = 'preload'; l.as = 'font'; l.type = 'font/woff2'; l.crossOrigin = 'anonymous'; l.href = 'vendor/fonts/' + f + '.woff2';
         document.head.appendChild(l);
       });
@@ -80,7 +80,7 @@ html.booted.boot-min #boot { display: none; }
 html:not(.booted) #oct-svg { visibility: hidden; }
 </style>
 <script>try { window.addEventListener('load', function () { setTimeout(function () { document.documentElement.classList.add('booted'); }, 12000); }); } catch (e) {}</script>
-<link rel="stylesheet" href="vendor/fonts/cozy.css"><!-- 동화 수공예 글꼴 (BM Jua · Gowun Batang, OFL · 자체 호스팅) -->
+<link rel="stylesheet" href="vendor/fonts/cozy.css"><!-- 동화 UI 한글 글꼴 (Pretendard Variable, SIL OFL 1.1 · 자체 호스팅) -->
 <link rel="stylesheet" href="vendor/fonts/galmuri.css"><!-- 픽셀 글꼴 (Galmuri, OFL) · file:// 상대 경로 -->
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ui-art.css">

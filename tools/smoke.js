@@ -52,7 +52,7 @@ var { chromium } = require('playwright');
         var pg = await origNewPage.apply(ctx, arguments);
         var origGoto = pg.goto.bind(pg);
         pg.goto = function (u, o) {
-          if (typeof u === 'string' && /index\.html(?:\?|$)/.test(u) && !/[?&]style=/.test(u)) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'style=pixel';
+          if (typeof u === 'string' && /(index|credits)\.html(?:\?|$)/.test(u) && !/[?&]style=/.test(u)) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'style=pixel';
           return origGoto(u, o);
         };
         return pg;
