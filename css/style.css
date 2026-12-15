@@ -2623,3 +2623,132 @@ html.travel-picking #quest-pill,
 :root[data-font="pixel"] .quest-sub,
 :root[data-font="pixel"] .quest-card-d,
 :root[data-font="pixel"] .quest-card-tag { font-family: var(--f-meta); font-size: var(--fs-m16, 16px); line-height: 22px; }
+
+/* ── 12-15 야외 바다거북 보드 토글(#btn-ride) & PC 전용 단축키 안내(#pc-keys) ── */
+.ride-btn {
+  position: absolute;
+  z-index: 8;
+  left: 12px;
+  bottom: calc(96px + var(--safe-b, 0px));
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 10px 4px 8px;
+  margin: 0;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: 0 2px 6px rgba(27, 21, 34, .18);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.ride-btn::before { content: ''; position: absolute; inset: -6px -4px; }
+.ride-btn[hidden] { display: none; }
+.ride-btn .ride-ico { display: block; flex: 0 0 auto; }
+.ride-btn[aria-pressed="true"] { border-color: var(--amber); background: var(--panel2); color: var(--amber); }
+:root[data-font="pixel"] .ride-btn {
+  border: 2px solid var(--line);
+  border-radius: 0;
+  box-shadow: inset 1px 1px 0 var(--hi-px), inset -1px -1px 0 var(--lo-px), 2px 2px 0 var(--line);
+  font-family: var(--f-meta);
+  font-size: var(--fs-m16, 16px);
+  line-height: 20px;
+}
+:root.photo-on #btn-ride,
+:root.furn-on #btn-ride,
+html.card-up #btn-ride,
+html.contest-live #btn-ride,
+:root.intro-on #btn-ride { visibility: hidden; pointer-events: none; }
+
+.pc-keys { display: none; }
+
+/* ── 12-15 PC / 데스크톱 전용 레이아웃 (≥720px): 와이드 화면 · 조개 칩 오른쪽 위 · 중앙 모달 · 상단 도구 바 ── */
+@media (min-width: 720px) {
+  :root[data-layout="one"] { --bar-h: 48px; --ctl-w: 228px; }
+  :root[data-layout="one"] body { max-width: none; width: 100%; margin: 0; }
+  :root[data-layout="one"] #shell { max-width: none; width: 100%; }
+  :root[data-layout="one"] #status { padding-left: 18px; }
+  :root[data-layout="one"] .scene-ctl { padding-right: 10px; gap: 4px; }
+  /* PC: 오늘의 산책 단추를 상단 도구 바 안으로 복귀 */
+  :root[data-layout="one"] .scene-ctl > #btn-today {
+    position: static;
+    top: auto;
+    right: auto;
+    bottom: auto;
+  }
+  :root[data-layout="one"] .scene-ctl > #btn-today .snd-box,
+  :root[data-font="pixel"][data-layout="one"] .scene-ctl > #btn-today .snd-box {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
+  /* PC: 조개 칩은 오른쪽 위 구석, 목표 띠(#quest-pill)는 그 바로 왼쪽 나란히 */
+  :root[data-layout="one"] #btn-bag {
+    top: calc(var(--bar-h, 48px) + var(--safe-t, 0px) + 10px);
+    right: 16px;
+    bottom: auto;
+  }
+  :root[data-layout="one"] #quest-pill {
+    top: calc(var(--bar-h, 48px) + var(--safe-t, 0px) + 12px);
+    right: 106px;
+    max-width: 280px;
+  }
+  /* PC: 하단 액션 도크 & 보드 & 키보드 안내 */
+  :root[data-layout="one"] #invite { right: 18px; bottom: 18px; }
+  :root[data-layout="one"] .talk-chips { margin: 0 0 8px; max-width: 480px; }
+  :root[data-layout="one"] .ride-btn { left: 18px; bottom: 52px; }
+  :root[data-layout="one"] #scene .stick { display: none; }
+  :root[data-layout="one"] .pc-keys {
+    display: block;
+    position: absolute;
+    z-index: 4;
+    left: 18px;
+    bottom: 16px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(34, 24, 20, .58);
+    color: #f6efe2;
+    font-size: 12px;
+    line-height: 18px;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    user-select: none;
+  }
+  :root[data-font="pixel"][data-layout="one"] .pc-keys {
+    border-radius: 0;
+    border: 1px solid rgba(246, 239, 226, .35);
+    font-family: var(--f-meta);
+    font-size: 14px;
+  }
+  :root.photo-on .pc-keys, :root.furn-on .pc-keys, :root.intro-on .pc-keys { visibility: hidden; }
+  /* PC: 대사창 · 바텀시트를 넓은 화면에 맞게 중앙 카드형으로 최적화 */
+  :root[data-layout="one"] .dlg-host {
+    left: 50%;
+    right: auto;
+    width: min(560px, calc(100vw - 48px));
+    transform: translate(-50%, 16px);
+  }
+  :root[data-layout="one"] .dlg-host.show { transform: translate(-50%, 0); }
+  .sheet:not(.salon-sheet) {
+    inset: 0;
+    margin: auto;
+    width: min(500px, calc(100vw - 48px));
+    height: fit-content;
+    max-height: 82dvh;
+    border-radius: 16px;
+    border-bottom: 1px solid var(--rim);
+  }
+  :root[data-font="pixel"] .sheet:not(.salon-sheet) {
+    border-radius: 0;
+    border: 2px solid var(--line);
+    box-shadow: 4px 4px 0 rgba(27, 21, 34, .4);
+  }
+  .sheet:not(.salon-sheet) > .handle { display: none; }
+}
+

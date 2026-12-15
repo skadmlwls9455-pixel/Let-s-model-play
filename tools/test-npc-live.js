@@ -497,7 +497,7 @@ function box(p) {
     var s0 = await story(p); ok(s0.hidden && !s0.name, '타이틀까지는 세 줄이 안 보인다');
     await p.mouse.click(180, 400);
     var s1 = await story(p); ok(!s1.hidden && s1.text === LINES[0] && !s1.name && s1.phase === 'title', '타이틀을 누르면 첫 줄 (이름 창보다 먼저)');
-    ok(await p.evaluate(function () { var f = document.getElementById('story-fast'); return document.getElementById('story-line').getAttribute('aria-live') === 'polite' && !document.getElementById('story-skip') && !!f && f.hidden && f.textContent === '>> x 2'; }), '낭독 · 건너뛰기 단추는 없다 · 2배속 표시는 숨어 있다');
+    ok(await p.evaluate(function () { var f = document.getElementById('story-fast'); return document.getElementById('story-line').getAttribute('aria-live') === 'polite' && !document.getElementById('story-skip') && !!f && f.hidden && !!f.querySelector('.story-fast-ico') && f.textContent.trim() === 'x 2'; }), '낭독 · 건너뛰기 단추는 없다 · 2배속 표시는 숨어 있다');
     ok(s1.len === LINES[0].length, '줄 글자는 처음부터 다 들어 있다 (보이기만 차례로): ' + s1.on + '/' + s1.len);
     var t1 = await taps(p, 1, true); ok(t1.length === 1 || (t1[0].on < t1[0].len && t1[1].n === '1' && t1[1].state === 'rest' && t1[1].on === t1[1].len && t1[1].text === LINES[0]), '찍는 중에 누르면 그 줄이 마저 보인다 (넘어가지 않는다): ' + JSON.stringify(t1));
     var t2 = await taps(p, 2);   /* 다 보인 첫 줄에서: 누르면 둘째 줄이 처음부터 찍히고, 또 누르면 마저 */

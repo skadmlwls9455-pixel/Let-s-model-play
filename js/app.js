@@ -630,6 +630,7 @@ var APP = (function () {
          진짜 크기는 이 작업이 끝난 뒤 ResizeObserver 로 온다 — 그 사이에 boot 가 시작하는 입장 연출이 어림 크기로 하늘을 지었다. 같은 작업 안이라 그 사이에 그려지는 것은 없다.
          init 이 실패하면 바로 도로 숨기고(2D 가 재기 전에), 끝에서 sceneMode 로 한 번 더 맞춘다 */
       var box3 = $('scene3d'); box3.hidden = false;
+      opts.look = Object.assign({}, opts.look || {}, { style: S && S.settings && S.settings.style === 'pixel' ? 'pixel' : 'toy' });
       try { scene = SCENE3D.init(box3, opts); sceneMode = '3d'; }
       catch (e) { console.warn('[app] scene3d init 실패 → 2D 폴백', e); scene = null; box3.hidden = true; }
       try { if (scene && typeof scene.setOctWear === 'function' && isObj(S.settings.octWear)) scene.setOctWear(S.settings.octWear); } catch (e) { console.warn('[app] setOctWear', e); }   /* 문어가 쓰기로 한 것 */
@@ -3634,6 +3635,15 @@ var APP = (function () {
       hp.addEventListener('change', function () { HAPTICS.set(hp.checked); if (hp.checked) HAPTICS.buzz('tick'); });
       frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '진동' }), hp]));
     }
+    if (sceneMode === '3d' && scene && typeof scene.setLook === 'function') {
+      var stSel = h('select', { id: 'set-style' }, [
+        h('option', { value: 'toy', text: '부드러운 3D' }),
+        h('option', { value: 'pixel', text: '레트로 도트' })
+      ]);
+      stSel.value = (S.settings.style === 'pixel') ? 'pixel' : 'toy';
+      stSel.addEventListener('change', function () { setLookStyle(stSel.value); });
+      frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '화면 느낌' }), stSel]));
+    }
     var pf = h('input', { type: 'checkbox', id: 'set-pixel' }); pf.checked = pixelFont();
     pf.addEventListener('change', function () { S.settings.pixelFont = pf.checked; save(); applyFont(); });
     frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '픽셀 글꼴' }), pf]));
@@ -4253,6 +4263,47 @@ var APP = (function () {
     mealRoom(v);   /* 11-18 식탁: 놀이방에 들어오면 요리를 놓고 · 나가면 앉아 있던 문어는 바로 다락으로 */
     stickSync();   /* 보이는 장소가 바뀌면 발자국 손잡이도 다시 (장면의 on.playerInput 이 먼저지만, 같은 답을 한 번 더 묻는 건 싸다) */
     tutRender();
+    syncRideUI();
+  }
+  function setLookStyle(val) {
+    var ns = val === 'pixel' ? 'pixel' : 'toy';
+    if (S && S.settings) { S.settings.style = ns; save(); }
+    if (scene && typeof scene.setLook === 'function') scene.setLook({ style: ns });
+    return ns;
+  }
+  var rideBound = false;
+  function rideBindUI() {
+    if (rideBound) return; rideBound = true;
+    var rb = $('btn-ride');
+    if (rb) rb.addEventListener('click', function () { toggleRide(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (String(e.key || '').toLowerCase() !== 'r') return;
+      var ae = document.activeElement;
+      if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      if (document.querySelector('dialog[open]') || furnMode || introUp()) return;
+      if (sceneView() !== 'yard' || insideNow()) return;
+      e.preventDefault();
+      toggleRide();
+    });
+  }
+  function syncRideUI() {
+    rideBindUI();
+    var rb = $('btn-ride'), tx = $('ride-txt');
+    if (!rb) return;
+    var ok = !!(sceneMode === '3d' && scene && typeof scene.setRide === 'function' && S && S.octopus && S.octopus.name && !introUp() && sceneView() === 'yard' && !insideNow());
+    rb.hidden = !ok;
+    var on = ok && typeof scene.ride === 'function' && !!scene.ride();
+    rb.setAttribute('aria-pressed', on ? 'true' : 'false');
+    rb.setAttribute('aria-label', on ? '바다거북 보드 내리기' : '바다거북 보드 타기');
+    if (tx) tx.textContent = on ? '내리기' : '보드';
+  }
+  function toggleRide(force) {
+    if (!scene || typeof scene.setRide !== 'function' || sceneView() !== 'yard' || insideNow()) return false;
+    var next = typeof force === 'boolean' ? force : !scene.ride();
+    var res = scene.setRide(next);
+    syncRideUI();
+    return res;
   }
   function resetRoomUI() {   /* 장면을 바꿀 때 (sceneLost): 단추는 새 장면이 다시 맡는다 · 그 전까지 놀이방 단추는 숨김 */
     roomJob = null; hideBackNote(); if (furnMode) furnUI(null);   /* 11-15: 가구 모드는 장면과 같이 끝 (저장 안 한 것은 장면과 같이 사라진다) */
@@ -7904,9 +7955,10 @@ var APP = (function () {
       npcFollowRaf = requestAnimationFrame(step);
     })();
   }
-  function npcMarkSet(id, on) { if (scene && typeof scene.npcMark === 'function') { try { scene.npcMark(id, on); } catch (e) { /* 장면 쪽 문제는 말을 막지 않는다 */ } } }
+  var npcMarkMemo = Object.create(null);
+  function npcMarkSet(id, on) { npcMarkMemo[id] = !!on; if (scene && typeof scene.npcMark === 'function') { try { scene.npcMark(id, on); } catch (e) { /* 장면 쪽 문제는 말을 막지 않는다 */ } } }
   function npcReactSet(id) { if (scene && typeof scene.npcReact === 'function') { try { scene.npcReact(id); } catch (e) { /* noop */ } } }
-  function npcSyncMarks() {
+  function npcSyncMarks(skipId) {
     if (!scene || typeof scene.npcMark !== 'function' || !NPCR) return;
     var dk = todayKey(), tutWho = null;
     if (typeof window.TUTORIAL === 'object' && window.TUTORIAL && typeof window.TUTORIAL.targetNpc === 'function') {
@@ -7915,11 +7967,13 @@ var APP = (function () {
     var speaking = npcNow && npcNow.ln ? npcNow.ln.id : null;
     var list = NPCR.list ? NPCR.list(dk, hourNow()) : [];
     list.forEach(function (w) {
+      if (skipId && w.id === skipId) return;
       var fav = false;
       if (FS && !trial) {
         try { var ft = FS.favTalk(S, w.id, frDay(), frCan()); if (ft && (ft.kind === 'pay' || ft.kind === 'ask')) fav = true; } catch (e) { /* noop */ }
       }
-      npcMarkSet(w.id, !!(w.id === speaking || w.id === tutWho || fav));
+      var want = !!(w.id === speaking || w.id === tutWho || fav);
+      if (npcMarkMemo[w.id] !== want) npcMarkSet(w.id, want);
     });
   }
   function npcShow() {
@@ -7949,8 +8003,8 @@ var APP = (function () {
       if (box.parentNode !== document.body) document.body.appendChild(box);
       if (had && run.opener && run.opener.focus && document.contains(run.opener)) { try { run.opener.focus({ preventScroll: true }); } catch (e) { run.opener.focus(); } }
     }
+    npcSyncMarks(run.ln.id);
     npcMarkSet(run.ln.id, false);
-    npcSyncMarks();
     run.res(!!done);
     /* 12-12: 칸이 올라 이어 말할 줄이 있으면 다 읽은 뒤에 한 마디 더 (그 사이 다른 말이 왔으면 그쪽이 이긴다 — npcRun 이 접는다) */
     if (done && run.up && run.up.length) { var up = run.up; setTimeout(function () { friendSpeak(run.ln.id, 'friend.seed', up); }, 300); }
@@ -9731,7 +9785,7 @@ var APP = (function () {
     gatherOpen: openGather, gatherCast: gatherCast, gatherTake: gatherTake, gatherRender: renderGather, gatherHold: gatherHold,
     villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
     get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
-    questOpen: openQuestSheet, tutSync: tutSync,
+    questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle,
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */
