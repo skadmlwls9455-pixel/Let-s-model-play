@@ -8,7 +8,7 @@
 ### 1. 어디서 시작하나
 - 저장소: GitHub `skadmlwls9455-pixel/Let-s-model-play` (공개). 새 계정은 같은 GitHub 계정을 연결해야 push 가 된다. 배포하려면 Vercel 연결도 필요하다 (프로젝트 `ppolppol-octopus` — 팀 · 프로젝트 id 는 Vercel 도구의 list_teams → list_projects 로 찾는다).
 - **가지 `chore/handoff-12-15` 에서 시작한다** (이 절이 든 커밋이 머리). 새로 clone 하면 기본 가지 `ccr-38ad393e-15xr9t` (11-14 판, 머리 `f595cea`) 에 떨어지는데 거기엔 이 문서도 12월 작업도 없다 — 반드시 가지를 바꾼다.
-- 가지 셋의 관계: 작업 · 배포 가지 `claude/game-launch-completion-hwvre5` = `f09ada7` (CI 61개 초록 · 실행 49342881050 · **지금 공개 주소에 올라가 있는 판**). `chore/handoff-12-15` 는 그 위에 커밋 일곱 (아래 3). 머지 안 함 · PR 없음.
+- 가지 셋의 관계: 작업 · 배포 가지 `claude/game-launch-completion-hwvre5` = `f09ada7` (CI 61개 초록 · 실행 49342881050 · **지금 공개 주소에 올라가 있는 판**). `chore/handoff-12-15` 는 그 위에 쌓은 것이다 (아래 3). 머지 안 함 · PR 없음.
 
 ### 2. 주인이 12-15 에 이 일로 말한 것 (원문 · 차례대로) 과 지금 상태
 1. "Let's Model play 레포 읽고 이어서 작업해줘. 진행되지 않은 사안은 말해주고." → 목록을 주인에게 보냈다 (0-K 의 '주인에게 물을 것' · 'v0 들의 아직' 이 그 내용). 끝.
@@ -24,7 +24,7 @@
 - `0b18fe1` CI 빠른 목록에 시험 넷 추가 (`.github/workflows/test.yml`) · `b160c68` 스모크 '톡 한 줄' 이 저장 완료를 기다리게 (`tools/smoke.js`) · `ab36ff4` 인계 0-K.
 - `6de7aeb` 소금이 집 걷기 고침: `js/scene3d.js` `vilWalk` 한 줄 (`!yardOut(PL.pos.x, PL.pos.z) &&` 를 앞에 붙임) + 시험 `tools/test-village-live.js` '바'.
 - `5428e39` 처음 세 줄 2배속: `js/app.js` `storyIntro` 새로 씀 · `index.html` (`#story-skip` 없앰 · `#story-fast` 넣음) · `css/style.css` · 시험 `tools/test-npc-live.js` '4. 처음 세 줄' 새로 씀 · `tools/intro-shots.js` 한 줄.
-- `56dc4d4` 인계 0-K 고침 · 그리고 이 절을 넣은 커밋 (문서뿐 — CI 를 다시 돌리지 않게 `[skip ci]` 로 올렸다. 코드는 `56dc4d4` 와 같다).
+- `56dc4d4` 인계 0-K 고침. **`56dc4d4` 뒤의 커밋들은 이 문서 (`HANDOFF.md`) 만 고친 것이다** — CI 를 다시 돌리지 않게 `[skip ci]` 로 올렸다. 그래서 코드는 `56dc4d4` 와 같고, CI 결과도 `56dc4d4` 의 것을 본다.
 
 ### 4. 확인한 것 / 확인 못 한 것 (숨기는 것 없이)
 - 확인함: `npm test` (node 만 도는 39 묶음) 통과 — `5428e39` 에서 한 번. 새 한글 글자 없음 (글꼴 검사에 걸릴 글자를 안 늘렸다 — 12-15 판과 글자 집합 비교). `storyIntro` 의 상태 기계는 가짜 DOM · 가짜 시계로 32 가지를 돌려 봤다 (저장소에는 안 넣은 임시 스크립트): 1배속 첫 줄 2.3초 · 2배속 1.3초 · 꾹 눌러 끝까지 · 뗀 손가락은 '다음' 이 아님 · Enter 를 누른 채 끝나도 이름 창이 안 닫힘.
