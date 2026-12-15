@@ -1,8 +1,42 @@
-# 인계 (12-15 밤 · `chore/handoff-12-15` 커밋 · 푸시 완료 · 공개 주소는 `f09ada7` 판)
+# 인계 (12-16 아침 · `chore/handoff-12-15` Phase 1~3 완성 커밋 · 푸시 완료 · 공개 주소는 `f09ada7` 판)
 
-다음 세션은 이 파일부터 읽는다 — 맨 위 **0-M** 이 가장 새 것이다. 이전 기록은 바로 아래 0-L 이하에 그대로 남아 있다.
+다음 세션은 이 파일부터 읽는다 — 맨 위 **0-N** 이 가장 새 것이다. 이전 기록은 바로 아래 0-M 이하에 그대로 남아 있다.
 
-## 0-M. 12-15 밤 — Antigravity 작업 완료 기록 & 내일 Claude 인계 (**여기부터 읽는다**)
+## 0-N. 12-16 아침 — Phase 1~3 완성 & 출시 전 최종 검수 인계 (**여기부터 읽는다**)
+> 쓴 때: 2026-12-16 아침 (`chore/handoff-12-15`, 코드 커밋 `225e6cb`). 주인 요청: 동물의 숲 · 스타듀 밸리 벤치마킹 기반 3D 비주얼 · 수공예 UI · 살아 숨 쉬는 주민 · 채집/벌목 · 계절 농사 · 마을 달력/생일 시스템 완성 및 아침 검수 준비. AI 생성 이미지 **0장**(100% 순수 Three.js · Canvas · 프로시저럴 CSS 제작).
+
+### 1. 완료 및 커밋 · 푸시된 마일스톤 (`chore/handoff-12-15`)
+- **Phase 1A/1B/1C (`dc2f69a`, `e6cba8a`, `27d1574`, `ea1a76a`)**:
+  - **Soft Toy 3D 미학 & 조작감**: 점토 톤 3D 셰이딩 · 눈 편안한 겨울 색조 · 멀미 저감 스무스 카메라 · 바다거북 글라이드 보드(`보드 R`) · 장애물 미끄러짐 우회 · 다락 생일 케이크 충돌 박스 수정 · 첫날 튜토리얼(`js/tutorial.js`).
+  - **100% 순수 코드 Three.js 3D UI & 마법 가방**: `js/ui3d.js` 수공예 3D 미니어처 HUD 아이콘 + 라이브 `#knap-3d` 마법 가방 팝아웃 스테이지, 45° 모깎기 조각 나무/양피지 9-slice 프레임, **Pretendard** 타이포그래피(`vendor/fonts/PretendardVariable.woff2`), PC · 모바일 전용 UI 분리, 레트로 도트 모드(`?style=pixel`) 100% 보존.
+- **Phase 2 (`c54cf02`) — 살아 숨 쉬는 8인 주민 & 온화한 해양 교감**:
+  - **순수 Three.js 3D 주민 흉상 초상 32종** (`js/ui3d.js`: 여덟 이웃 × 4표정 `base`/`happy`/`wow`/`shy`).
+  - **계절 · 날씨 · 시간대 대사 64줄** (`js/npc.js`) 및 **호감도 단계별 추억 장면 24개** (`js/friendship.js`, 2/3/4단계 자동 발동 + 이웃 수첩 다시 보기).
+  - **포식 없는 따뜻한 선물 체계**: 물고기 선물은 `FISH_RELEASE`(관찰 후 바다로 방생)로 통일, 대화창 내 즉시 `[선물 건네기]` · `[답례 받기]` · `[수첩]` 칩, `#friend-sheet` `알아낸 것` · `추억 장면` · 플렉스 스크롤 마감, PC `stickArea()` 대화창 하단 앵커링 수정.
+- **Phase 3 (`225e6cb`) — 손맛 있는 채집/벌목 · 스타듀식 마당 텃밭 · 마을 달력/생일**:
+  - **타이밍 바 채집 & 숲길 나무 베기** (`js/gathering.js`, `js/app.js`, `css/style.css`): `requestAnimationFrame` 금빛 중심 타이밍 바(`#gather-bar-wrap`, `Space`/`Enter` 단축키 지원), 완벽 타이밍 보너스(낚시 관찰 방생 바다유리 조개 +1 / 벌목 장작 ×2 + 보너스 씨앗·조개), 4번째 `나무 베기` 탭 + `숲길 장작 주머니`(`장작 2 → 씨앗 1`, `장작 3 → 조개 4`, `마당 텃밭 열기`, 소금에게 선물 가능). 기존 `GATHERING.IDS` 및 `.gather-tab` 3탭 계약 100% 보존.
+  - **스타듀식 계절 마당 텃밭** (`js/garden.js` 신규, `js/scene3d.js`, `js/app.js`, `index.html`, `css/style.css`): 사계절 작물 8종(봄 딸기·알타리무 / 여름 노란 참외·방울토마토 / 가을 단호박·자색 고구마 / 겨울 겨울 순무·겨울 허브) + 기존 염료 꽃 100% 호환(`S.user.garden` 하위 호환 + `S.user.farm` 추가), 3D 마당 4단계 성장 메시(`yardPlots`/`setGarden` — 수확 시 3열매 군집 + 금빛 다이아몬드), `#farm-sheet`(계절 씨앗 선택 · 한 번에 물 주기/거두기 · 장작/조개로 4~6번째 밭 조기 해금 · 수확 바구니 출하/문어 새참).
+  - **마을 달력 · 일요일 바닷가 장터 · 8인 주민 생일** (`js/festival.js`, `js/friendship.js`, `js/app.js`, `index.html`, `css/style.css`): 이웃 8명 공식 생일(`시침 03-18`, `토리 05-09`, `소라 06-22`, `뱃고동 08-14`, `모아 09-24`, `소금 11-08`, `느루 12-16`, `몽돌 01-27`), 생일 당일 대화창/수첩 뱃지 + 선물 보너스 `+2`(최대 `+6`), 매주 일요일 바닷가 장터(텃밭 작물 출하 조개 `+1`), `#cal-sheet`(오늘 배너 3D 초상 · 계절 일정표 · 사계절 축제 기념품 선반).
+  - **성능 · CI 보완**: Cozy 다이얼로그 백드롭을 무거운 실시간 WebGL 블러 대신 부드러운 비네트 스크림으로 교체, `cook.html` 글꼴 줄을 `credits.html`과 동기화(`test-cook.js` 278/278 복구), `package.json` `npm test`에 `test-phase2.js` · `test-phase3.js` 등록.
+
+### 2. 검증 결과 (로컬 + 실기 WebGL)
+- **`npm test` 전 42개 스위트 통과 (0 failed)**:
+  - `test-npc` 3,466 / `test-friendship` 1,509 / `test-phase2` 5,217 / `test-phase3` 49 / `test-gathering` 144 / `test-festival` 251 / `test-tutorial` 222 / `test-cook` 278 / `test-village` 812 / `test-export` 47 (`750 files`, `js/garden.js` 포함) 등 전원 통과.
+- **글꼴 부분 집합 점검**: 추가된 모든 한글·기호가 `vendor/fonts/Galmuri11.sub.woff2` 범위 내 100% 포함(누락 0자).
+- **PC(`1280×800`) + 모바일(`360×740`) 실기 WebGL 시각·기능 검증 통과**:
+  - 3D 마당 계절 작물 · `#farm-sheet`(4번 밭 해금, 일괄 수확, 일요일 장터 배너) · `#gather-sheet`(낚시 타이밍 바 완벽 보너스+관찰 방생, 나무 베기 완벽 ×2) · `#cal-sheet`(12/16 느루 생일 + 12/20 일요일 장터) · 느루 생일 대화창 및 순무 선물 `+6` 보너스 전부 검증 완료. 콘솔/페이지/HTTP 오류 0건, 가로 넘침 0px, 닫기 버튼 겹침 0건.
+
+### 3. 출시 전 남은 정리 항목 (다음 세션 / 주인 확인 후 진행)
+1. **레거시 픽셀 UI 전용 브라우저 CI 스위트 정리**:
+   - `빠른 테스트`(42 스위트)와 `글꼴 점검`은 초록 기준 달성.
+   - 다만 기존 브라우저 CI 일부(`tools/smoke.js`, `tools/test-npc-live.js`, `tools/test-contest-live.js`, `tools/test-cafe-live.js`, `tools/test-shop-live.js`, `tools/intro-shots.js`)는 기본 화면이 레트로 픽셀 UI일 때를 전제로 작성되어 있어, 새 기본값인 Soft Toy Cozy UI에서 픽셀 전용 단언(말풍선, 옛 상단 버튼, 어두운 입장 배경 등)과 어긋난다.
+   - 다음 세션에서 레거시 픽셀 회귀 스위트에는 `?style=pixel`을 명시하거나 Cozy UI 기준 단언으로 갱신해 GitHub Actions 전체 초록을 맞춘다.
+2. **주인 실플레이 최종 확인 → 머지 · 배포 (승인 필수)**:
+   - 주인이 `chore/handoff-12-15` 실플레이 확인 후 승인하면 `claude/game-launch-completion-hwvre5` 합치기 및 Vercel 프로덕션 배포 진행. (무단 머지 · 배포 · 브랜치 삭제 금지)
+
+---
+
+## 0-M. 12-15 밤 — Antigravity 작업 완료 기록 & 내일 Claude 인계
 > 쓴 때: 2026-12-15 (Antigravity 세션 · `chore/handoff-12-15`). 주인 요청: 동물의 숲 · 스타듀 밸리 벤치마킹으로 조작감 · 따뜻하고 귀여운 분위기 · 살아 움직이는 주민 · 친화적 튜토리얼 & 일거리 순환 보강. 내일 Claude 합류 예정, 이번 주 출시 우선.
 
 ### 1. 오늘 구현 및 검증 완료 (`chore/handoff-12-15` 에 커밋 · 푸시됨)
