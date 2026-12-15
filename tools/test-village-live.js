@@ -164,8 +164,9 @@ async function village(page) {
          (예전에 걸리던 자리 — 걷기가 '걷는 곳 밖 = 마당 안' 으로 보고 울타리 문부터 갔다). 문 바로 앞 (1.5 m 안) 은 걷지 않고 바로 누르니 뺀다 */
       async function goEdge(es, id) {
         var sp = VILLAGE.spot(id) || VILLAGE.DOORS.filter(function (d) { return d.btn === id; })[0], done = false, val, n = 0, a0 = sc.debugVillageWalk().again;
-        sc.setPlayerInput(null); sc.debugPlayerAt((es + -2.2) * K, (es - -2.2) * K); sc.debugSim(1 / 60, 2);
-        var p0 = __V.st(), minS = p0[0], out = !VILLAGE.inWalk(p0[0], p0[1], 0);
+        var ex0 = (es + -2.2) * K, ez0 = (es - -2.2) * K;
+        sc.setPlayerInput(null); sc.debugPlayerAt(ex0, ez0); sc.debugSim(1 / 60, 2);
+        var p0 = __V.st(), minS = p0[0], out = !VILLAGE.inWalk((ex0 + ez0) * K, (ex0 - ez0) * K, 0) && Math.hypot(p0[0] - es, p0[1] - -2.2) < 0.01;   /* 걷기가 읽는 그대로 (세운 x · z 를 되돌린 값) 로 본다 — __V.st() 는 소수 셋째 자리로 둥글린 값이라 1e-15 의 넘침이 안 보인다 (12-15 첫 실행에서 넷 다 '안' 으로 읽혀 빨강) · 두 프레임 뒤에도 그 자리인지는 둥글린 값으로 */
         sc.villageGo(id).then(function (v3) { done = true; val = v3; }); await new Promise(function (res) { setTimeout(res, 0); });
         while (!done && n++ < 1500) { sc.debugSim(1 / 60, 3); await new Promise(function (res) { setTimeout(res, 0); }); var q0 = __V.st(); if (q0[0] < minS) minS = q0[0]; }
         var q = __V.st();

@@ -9087,9 +9087,14 @@ async function scenarioGuide(browser) {
   await page.evaluate(function () { localStorage.setItem('ppolppol_ui', '{}'); });
   await page.reload();
   await page.waitForFunction(function () { return window.APP && window.GUIDE && GUIDE.active(); }, null, { timeout: 60000 });
+  /* 12-15: 이 검사가 12-15 부터 두 번 빨강 (앱 코드는 12-14 초록 때와 같다 · 묻지 않고 guide 가 'on' 이 된다) — 까닭을 보려고 그 순간의 사실을 적어 둔다 (떨어질 때만 줄에 붙는다) */
+  var gdSnap = function () { return page.evaluate(function () { var v2 = null; try { v2 = JSON.parse(localStorage.getItem('ppolppol_v2') || 'null'); } catch (e) { v2 = 'bad'; } var tt = document.getElementById('toast');
+    return { ui: localStorage.getItem('ppolppol_ui'), seed: localStorage.getItem('__seed'), name: window.APP && APP.state && APP.state.octopus ? APP.state.octopus.name : null, v2name: v2 && v2.octopus ? v2.octopus.name : v2, dlg: [].map.call(document.querySelectorAll('dialog[open]'), function (d) { return d.id; }), story: !!(document.getElementById('story-intro') && !document.getElementById('story-intro').hidden), toast: tt && tt.classList.contains('show') ? tt.textContent : '', up: !!(window.GUIDE && GUIDE.up && GUIDE.up()), html: document.documentElement.className, body: document.body.className, now: new Date().toISOString(), url: location.search }; }).catch(function (e) { return { err: String(e && e.message || e) }; }); };
+  var gd0 = await gdSnap();
   var asked = await page.waitForSelector('#gd-yes', { timeout: 25000 }).then(function () { return true; }).catch(function () { return false; });
+  var gd1 = asked ? null : await gdSnap();
   var k = await page.evaluate(function () { var c = document.getElementById('gd-card'); return { role: c && c.getAttribute('role'), text: c ? c.textContent : '', focus: document.activeElement && document.activeElement.id, ui: JSON.parse(localStorage.getItem('ppolppol_ui') || '{}') }; });
-  ok(asked && k.role === 'alertdialog' && /한 줄씩 알려 줄까/.test(k.text) && k.focus === 'gd-yes' && k.ui.guide === 'ask', '이름 있는 기록: 조용한 때 한 번 묻는다 (' + JSON.stringify(k.ui) + ')');
+  ok(asked && k.role === 'alertdialog' && /한 줄씩 알려 줄까/.test(k.text) && k.focus === 'gd-yes' && k.ui.guide === 'ask', '이름 있는 기록: 조용한 때 한 번 묻는다 (' + JSON.stringify(k.ui) + ')' + (asked ? '' : ' — 다시 연 직후 ' + JSON.stringify(gd0) + ' · 25 s 뒤 ' + JSON.stringify(gd1)));
   if (asked) await page.click('#gd-no');
   await page.waitForTimeout(300);
   var u6 = await ui();
