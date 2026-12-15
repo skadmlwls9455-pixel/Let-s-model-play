@@ -4319,7 +4319,10 @@ async function scenarioTapLine(browser) {
   ok(r0.awake === 9000, '시험 훅: 이 시나리오는 깨어 있는 틈 9 s (공통 0 을 덮음)');
   ok(r0.b === '응?' && r0.rows === 0 && r0.line === null, "산책 전 톡 → '응?' · 말풍선만 (로그 행 +" + r0.rows + ')');
   /* 2. 산책 → 큰 버튼으로 데려옴 → 깨어 있는 틈 */
+  var tripsBefore = await page.evaluate(function () { return APP.state.trips.length; });
   await page.click('#btn-go'); await skipAway(page); await waitIdle(page);
+  /* 큰 버튼이 돌아온 것과 여행 기록의 저장 완료는 같은 순간이 아닐 수 있다. 다음 단계는 저장된 여행을 검사한다. */
+  await page.waitForFunction(function (n) { return APP.state.trips.length > n && APP.state.trips[APP.state.trips.length - 1].status === 'done'; }, tripsBefore, { timeout: 20000 });
   await page.waitForTimeout(250);
   var a1 = await page.evaluate(function () { var t = APP.state.trips[APP.state.trips.length - 1]; return { phase: APP.restPhase(), oct: APP.oct.state, anchor: APP.oct.anchor, saved: APP.state.octopus.state, line: APP.tapLine(), reaction: t.reaction, poster: t.poster && t.poster.line, sleeps: window.__aud.filter(function (a) { return a.n === 'state' && a.d.state === 'sleep'; }).length }; });
   console.log('   돌아온 뒤:', JSON.stringify(a1));
