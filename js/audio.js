@@ -27,6 +27,7 @@
      그래서 앨범·설정 시트는 app.js 훅 없이 소리가 난다. 시트를 여닫는 버튼 자체는 탭 소리를 내지 않는다 (두 번 울리지 않게).
    APP 은 if (window.AUDIO) AUDIO.on('이름', {...}) 한 줄 훅만 부른다 (js/app.js). 이벤트 이름: state · bubble · pet · ceremony · peek · row · lantern · busy · door · room_sheet(= settings_sheet).
    부엌(js/cook.js)은 AUDIO.on('cook', { act, ... }) — 진짜 녹음 층 foley/ (칩튠 한 벌 audio/ 와 따로, 아래 '부엌' 칸). 모르는 이름은 조용히 넘긴다.
+   마을 살이(채집 · 벌목 · 텃밭 · 장터 · 이웃 생일 · 첫 걸음)는 AUDIO.on('village', { act, kind }) — 파일 없이 여기서 만드는 소리 (아래 '마을 살이' 칸).
    init 선택: { on: true } = 페이지가 켜 달라고 함 (cook.html ?sound=1 — 이 페이지에서만, 저장하지 않는다. 소리는 첫 사용자 동작에서) · { warm: false } = 말풍선 음절을 미리 받지 않음 (말풍선 없는 부엌 페이지)
    ============================================================ */
 /* global WORLD */
@@ -1205,6 +1206,125 @@ var AUDIO = (function () {
       ckBed();
     }));
   }
+  /* ───────────────────────── 마을 살이 (12-16): 채집 · 벌목 · 텃밭 · 장터 · 이웃 생일 · 첫 걸음 ───────────────────────── */
+  /* AUDIO.on('village', { act, kind }) — 파일 없이 여기서 만든다 (문 끼익 · 부엌 ding 과 같은 길: 새 파일 · 새 출처 · 받기 없음).
+     act: bite (kind fish 뽀글 · wood 톡톡 · 그 밖 바스락) · catch (fish 는 놓아주는 퐁) · perfect (fish = 완벽 방생 차임 · 그 밖 반짝) · miss ·
+          chop (도끼질) · chop_perfect (목금 넷) · plant · water · harvest · ship (출하) · market (일요 장터 출하 — 손종) ·
+          birthday (이웃 생일 가락) · cheer (첫 걸음 한 칸) · welcome (첫 걸음 끝)
+     한 소리 = 붓질 몇 번 (VIL 의 m): ['b' 종 | 'x' 목금 막대 | 'p' 통 튕김 | 's' 맑은 음, 시작 s, 음, 세기, 줄어드는 s, 미끄럼 비율, 미끄럼 s] · ['n' 잡음, 시작 s, 길이 s, 세기, 낮은 Hz, 높은 Hz, 부풂].
+     음은 F4 에서 센 반음 수 — 0 2 4 7 9 (F G A C D) 와 그 옥타브뿐이라 집 테마 · 문 공명과 같은 F 펜타토닉 안이다. 잡음은 고정 시드 LCG (늘 같은 소리).
+     크기는 export.py 규칙 그대로 (소리 나는 구간 RMS = −20 + rel dB · 피크 −3 dBFS 아래 · 끝 30 ms 페이드 — 종 · 목금으로 끝나는 소리는 fade 초에 걸쳐 길게 접는다) → gain 1 로 틀고 효과음 슬라이더만 곱한다.
+     폰 스피커는 400 Hz 아래를 거의 못 낸다 — 쿵 (낮은 's') 은 곁들임이고, 소리마다 힘의 절반 넘게를 그 위 (막대 · 잡음 · 종) 에 둔다.
+     켜져 있고 풀렸을 때만 (active) — 꺼져 있으면 버퍼도 ctx 도 만들지 않는다. 처음 부르는 순간 한 번 굽고 LRU 에 다른 버퍼처럼 남는다.
+     플레이어 손길의 대답이라 건너뛰는 중에도 울고 (always), 징글 줄 · 말풍선 자리와는 상관없다 (side). 겹침은 play 의 min_gap_ms (VIL 의 gap) 가 막는다 */
+  var V_PARTS = {
+    b: [[1, 1, 1], [2, 0.35, 0.56], [2.76, 0.15, 0.25]],   /* 작은 종 — 부엌 ding 과 같은 배음 */
+    x: [[1, 1, 1], [3, 0.3, 0.3], [6.27, 0.1, 0.14]],      /* 목금 막대 — 둘째 배음이 12도 위 */
+    p: [[1, 1, 1], [2, 0.25, 0.5], [3, 0.1, 0.33]],        /* 통 튕김 */
+    s: [[1, 1, 1]]                                         /* 맑은 음 — 물방울 · 쿵 */
+  };
+  var VIL = {
+    bite: { dur: 0.42, rel: -17, gap: 250, m: [['s', 0, 9, 1, 0.06, 0.5, 0.02], ['s', 0.14, 16, 0.9, 0.07, 0.5, 0.018], ['n', 0, 0.12, 0.12, 1500, 5000, 0]] },
+    rustle: { dur: 0.4, rel: -20, gap: 250, lpf: 9000, m: [['n', 0, 0.07, 0.8, 2200, 7000, 0], ['n', 0.09, 0.06, 0.6, 2600, 7000, 0], ['n', 0.2, 0.11, 1, 2000, 6500, 0], ['p', 0.2, 16, 0.22, 0.03]] },
+    tok: { dur: 0.36, rel: -18, gap: 250, m: [['x', 0, 9, 1, 0.035], ['n', 0, 0.012, 0.5, 900, 3500, 0], ['x', 0.15, 9, 0.85, 0.035], ['n', 0.15, 0.012, 0.4, 900, 3500, 0]] },
+    'catch': { dur: 0.52, rel: -18, gap: 200, fade: 0.15, m: [['p', 0, 7, 1, 0.14], ['p', 0.09, 12, 0.9, 0.16]] },
+    plip: { dur: 0.52, rel: -19, gap: 200, m: [['s', 0, 12, 1, 0.09, 0.5, 0.03], ['n', 0.01, 0.16, 0.3, 1200, 6000, 1], ['s', 0.17, 19, 0.4, 0.06, 0.55, 0.02]] },
+    spark: { dur: 0.86, rel: -17, gap: 300, fade: 0.25, m: [['p', 0, 7, 1, 0.14], ['p', 0.09, 12, 0.9, 0.16], ['b', 0.19, 16, 0.7, 0.2], ['b', 0.29, 19, 0.75, 0.24]] },
+    release: { dur: 1.4, rel: -16, gap: 400, fade: 0.4, m: [['s', 0, 12, 0.8, 0.09, 0.5, 0.03], ['n', 0.01, 0.14, 0.2, 1200, 6000, 1], ['b', 0.12, 19, 0.8, 0.3], ['b', 0.24, 21, 0.8, 0.32], ['b', 0.36, 16, 0.85, 0.34], ['b', 0.52, 24, 0.9, 0.42]] },
+    miss: { dur: 0.32, rel: -25, gap: 300, m: [['s', 0, 9, 1, 0.09, 1.35, 0.05]] },
+    chop: { dur: 0.34, rel: -16, gap: 150, m: [['s', 0, -20, 0.35, 0.05, 1.8, 0.012], ['n', 0, 0.03, 1, 700, 4200, 0], ['x', 0.004, 4, 0.55, 0.06], ['x', 0.004, 9, 0.6, 0.05]] },
+    chop_ok: { dur: 1.0, rel: -16, gap: 300, fade: 0.25, m: [['s', 0, -20, 0.3, 0.05, 1.8, 0.012], ['n', 0, 0.03, 0.8, 700, 4200, 0], ['x', 0.004, 4, 0.45, 0.06], ['x', 0.004, 9, 0.5, 0.05], ['x', 0.08, 12, 0.8, 0.15], ['x', 0.18, 16, 0.8, 0.15], ['x', 0.28, 19, 0.85, 0.16], ['x', 0.41, 24, 0.9, 0.22]] },
+    plant: { dur: 0.34, rel: -22, gap: 150, fade: 0.1, m: [['s', 0, -15, 0.55, 0.04, 1.4, 0.015], ['n', 0, 0.05, 0.8, 500, 2400, 0], ['p', 0.1, 12, 0.6, 0.08]] },
+    water: { dur: 0.78, rel: -21, gap: 200, lpf: 9000, m: [['n', 0, 0.62, 0.5, 2500, 8000, 1], ['s', 0.08, 19, 0.6, 0.035, 0.6, 0.012], ['s', 0.19, 21, 0.5, 0.035, 0.6, 0.012], ['s', 0.3, 16, 0.6, 0.04, 0.6, 0.012], ['s', 0.42, 24, 0.45, 0.035, 0.6, 0.012], ['s', 0.55, 14, 0.55, 0.045, 0.6, 0.012]] },
+    harvest: { dur: 0.62, rel: -18, gap: 200, fade: 0.2, m: [['s', 0, 2, 1, 0.05, 0.45, 0.02], ['n', 0.02, 0.08, 0.35, 2000, 6500, 0], ['b', 0.12, 12, 0.7, 0.18], ['b', 0.22, 19, 0.75, 0.22]] },
+    ship: { dur: 0.58, rel: -18, gap: 250, m: [['s', 0, -24, 0.5, 0.07, 1.7, 0.015], ['n', 0, 0.04, 0.7, 400, 2000, 0], ['x', 0.004, 7, 0.5, 0.05], ['b', 0.16, 33, 0.6, 0.05], ['b', 0.25, 36, 0.65, 0.06]] },
+    market: { dur: 1.3, rel: -17, gap: 400, fade: 0.35, m: [['s', 0, -24, 0.45, 0.07, 1.7, 0.015], ['n', 0, 0.04, 0.6, 400, 2000, 0], ['x', 0.004, 7, 0.45, 0.05], ['b', 0.16, 33, 0.5, 0.05], ['b', 0.25, 36, 0.55, 0.06], ['b', 0.36, 21, 0.75, 0.22], ['b', 0.48, 24, 0.8, 0.22], ['b', 0.6, 21, 0.7, 0.22], ['b', 0.74, 28, 0.85, 0.34]] },
+    /* 생일 가락 (새로 지은 것): 도 파 라 도' | 레' 도' 라 | 솔 라 파 — 오르골. 끝 음 아래에 라 · 도' 를 살짝 굴린다 */
+    birthday: { dur: 3.4, rel: -18, gap: 4000, fade: 0.5, m: [['b', 0, 7, 0.8, 0.4], ['b', 0.2, 12, 0.8, 0.4], ['b', 0.4, 16, 0.85, 0.4], ['b', 0.6, 19, 0.95, 0.5], ['b', 1.0, 21, 0.9, 0.4], ['b', 1.2, 19, 0.85, 0.4], ['b', 1.4, 16, 0.9, 0.5], ['b', 1.8, 14, 0.8, 0.4], ['b', 2.0, 16, 0.85, 0.4], ['b', 2.2, 12, 1, 0.62], ['b', 2.24, 16, 0.35, 0.5], ['b', 2.28, 19, 0.3, 0.5], ['b', 2.2, 0, 0.3, 0.6]] },
+    cheer: { dur: 0.86, rel: -17, gap: 800, fade: 0.25, m: [['p', 0, 12, 0.9, 0.14], ['p', 0.09, 16, 0.9, 0.14], ['p', 0.18, 19, 0.95, 0.16], ['b', 0.3, 24, 0.8, 0.26]] },
+    welcome: { dur: 2.1, rel: -16, gap: 3000, fade: 0.5, m: [['b', 0, 12, 0.8, 0.3], ['b', 0.14, 16, 0.8, 0.3], ['b', 0.28, 19, 0.85, 0.3], ['b', 0.42, 21, 0.9, 0.32], ['b', 0.56, 19, 0.85, 0.3], ['b', 0.74, 24, 1, 0.6], ['b', 0.77, 16, 0.35, 0.5], ['b', 0.8, 19, 0.35, 0.5], ['b', 0.74, 0, 0.3, 0.6]] }
+  };
+  var VIL_ACT = {   /* act (+ ':' + kind) → VIL 의 소리 */
+    'bite:fish': 'bite', 'bite:wood': 'tok', bite: 'rustle', 'catch:fish': 'plip', 'catch': 'catch', 'perfect:fish': 'release', perfect: 'spark', miss: 'miss',
+    chop: 'chop', chop_perfect: 'chop_ok', plant: 'plant', water: 'water', harvest: 'harvest', ship: 'ship', market: 'market', birthday: 'birthday', cheer: 'cheer', welcome: 'welcome'
+  };
+  function vilTone(y, sr, t0, f, amp, dec, parts, bend, tc) {   /* y 에 t0 초부터 음 하나를 얹는다. bend · tc: f×bend 에서 f 로 tc 초 만에 미끄러진다 (물방울은 아래에서, 쿵은 위에서) */
+    var i0 = Math.round(t0 * sr), n = Math.min(y.length - i0, Math.ceil(dec * 7 * sr)), atk = Math.max(1, Math.round(0.002 * sr)), fd = Math.max(1, Math.round(0.003 * sr)), i, k;
+    for (k = 0; k < parts.length; k++) {
+      var p = parts[k], fk = f * p[0]; if (fk * (bend > 1 ? bend : 1) >= sr * 0.45) continue;   /* 접혀 들어올 배음은 뺀다 */
+      var e = amp * p[1], r = Math.exp(-1 / (sr * dec * p[2])), m = Math.min(n, Math.ceil(dec * p[2] * 9.2 * sr));   /* 배음마다 −80 dB 로 꺼질 때까지만 (끝 3 ms 는 접는다) */
+      var w = 2 * Math.PI * fk / sr, c = 2 * Math.cos(w), s1 = 0, s2 = -Math.sin(w), ph = 0, b = (bend || 1) - 1, gl = bend ? Math.exp(-1 / (sr * tc)) : 1;
+      for (i = 0; i < m; i++) {
+        var s;
+        if (bend) { ph += w * (1 + b); b *= gl; s = Math.sin(ph); }   /* 미끄러지는 음 (짧다) 만 sin 을 부른다 */
+        else { s = c * s1 - s2; s2 = s1; s1 = s; }                    /* 그 밖엔 점화식 (sin 을 부르지 않는다) */
+        y[i0 + i] += e * s * (i < atk ? i / atk : 1) * (i >= n - fd ? (n - i) / fd : 1);
+        e *= r;
+      }
+    }
+  }
+  function vilNoise(y, sr, t0, dur, amp, lo, hi, swell, seed) {   /* 걸러 낸 잡음 한 토막 (lo~hi Hz): swell 이면 부풀었다 꺼지고, 아니면 툭 치고 사그라든다 */
+    var i0 = Math.round(t0 * sr), n = Math.min(y.length - i0, Math.ceil(dur * sr)), atk = Math.max(1, Math.round(0.001 * sr)), sd = seed | 0, lp = 0, hp = 0, i;
+    var a1 = 1 - Math.exp(-2 * Math.PI * hi / sr), a2 = 1 - Math.exp(-2 * Math.PI * lo / sr);
+    for (i = 0; i < n; i++) {
+      sd = (Math.imul(sd, 1664525) + 1013904223) | 0;
+      var w = (sd >>> 8) / 8388608 - 1, u = i / n; lp += a1 * (w - lp); hp += a2 * (lp - hp);
+      y[i0 + i] += amp * (lp - hp) * (swell ? Math.sin(Math.PI * u) : Math.exp(-5 * u) * (1 - u) * (i < atk ? i / atk : 1));
+    }
+  }
+  var VIL_SLICE = 1;   /* 이 길이 (초) 부터는 쪼개 굽는다 — 붓질 VIL_STEP 개마다 숨을 돌린다 (완벽 목금 · 방생 차임 · 장터 손종 · 생일 · 첫 걸음 끝) */
+  var VIL_STEP = 4;    /* 한 번에 굽는 붓질 수. 하나마다 쉬면 화면이 느린 기기 (프레임 사이에 타이머가 한 번씩만 돈다) 에서 가락이 붓질 수만큼의 프레임 뒤에야 운다
+                          — 12-16 실제 브라우저 (초당 11 프레임): 생일 13 붓질이 1.9 초 뒤. 넷씩이면 쉬는 횟수가 12 → 3 번 */
+  function vilMake(S) {
+    return function () {
+      var c = ctx, sr = c.sampleRate, n = Math.ceil(S.dur * sr), y = new Float32Array(n), j = 0;
+      function stroke() {
+        var q = S.m[j];
+        if (q[0] === 'n') vilNoise(y, sr, q[1], q[2], q[3], q[4], q[5], q[6], 0x2545f491 + j * 7919);
+        else vilTone(y, sr, q[1], 349.228 * Math.pow(2, q[2] / 12), q[3], q[4], V_PARTS[q[0]], q[5], q[6]);
+        return ++j < S.m.length;
+      }
+      function finish() {
+        var a = 1 - Math.exp(-2 * Math.PI * (S.lpf || 7000) / sr), z = 0, i;
+        for (i = 0; i < n; i++) { z += a * (y[i] - z); y[i] = z; }
+        var g = dbg(-20 + S.rel) / activeRms(y, sr), pk = 0, f = Math.round((S.fade || 0.03) * sr);
+        for (i = 0; i < n; i++) pk = Math.max(pk, Math.abs(y[i] * g));
+        if (pk > dbg(-3)) g *= dbg(-3) / pk;
+        for (i = 0; i < n; i++) y[i] *= g * (i >= n - f ? (n - i) / f : 1);
+        var buf = c.createBuffer(1, n, sr);
+        buf.getChannelData(0).set(y);
+        return buf;
+      }
+      if (S.dur < VIL_SLICE) { while (stroke()) { /* 짧은 소리는 한 번에 */ } return finish(); }
+      /* 긴 가락은 붓질 몇 개 (VIL_STEP) 마다 숨을 돌린다 — 처음 굽는 동안에도 그 손길의 말풍선 · 화면이 멈추지 않는다 (load 가 이 약속을 기다린다). 어느 쪽으로 구워도 표본은 같다 */
+      return new Promise(function (res, rej) {
+        (function step() {
+          try {
+            for (var k = 0; k < VIL_STEP; k++) if (!stroke()) { res(finish()); return; }
+            setTimeout(step, 0);
+          } catch (e) { rej(e); }
+        })();
+      });
+    };
+  }
+  var vilTap = 0, vilTapX = null;   /* 채집 · 텃밭 시트 단추 · 살림 시트 텃밭 칸의 탭 소리를 한 박자 미뤄 둔 것 (bindClicks): 타이머 · 울릴 소리. 그 손길이 마을 소리를 내면 울리지 않는다 */
+  function vilTapSoon(x) {
+    if (vilTap) return;
+    vilTapX = x;
+    vilTap = setTimeout(guard(function () { vilTap = 0; play(vilTapX); }), 0);
+  }
+  function onVillage(d) {
+    if (!active()) return;
+    var act = typeof d.act === 'string' ? d.act : '', kind = typeof d.kind === 'string' ? d.kind : '';
+    if (!act || act.indexOf(':') >= 0) return;   /* act 는 낱말 하나 ('bite:fish' 같은 묶음 이름은 받지 않는다) */
+    var key = Object.prototype.hasOwnProperty.call(VIL_ACT, act + ':' + kind) ? VIL_ACT[act + ':' + kind] : Object.prototype.hasOwnProperty.call(VIL_ACT, act) ? VIL_ACT[act] : null;
+    if (!key) return;   /* 모르는 act 는 조용히 넘긴다 */
+    var S = VIL[key], id = 'vil_' + key, tap = null;
+    if (vilTap) { clearTimeout(vilTap); vilTap = 0; tap = vilTapX; }   /* 이 손길의 대답은 마을 소리 하나 — 미뤄 둔 탭 소리는 거둔다 */
+    if (!byId[id]) byId[id] = { id: id, kind: 'sfx', made: S, make: vilMake(S), duration: S.dur, min_gap_ms: S.gap, duck_db: 0 };   /* 목록을 다시 읽으면 지워지니 부를 때마다 */
+    var p = play(id, { bus: 'sfx_event', always: true, side: true });
+    if (tap) p.then(function (end) { if (!end) play(tap); });   /* 마을 소리가 못 울렸으면 (min_gap 안에 또 누름) 탭 소리가 대신 대답한다 */
+  }
   function on(name, d) {
     try {
       d = d || {};
@@ -1225,6 +1345,7 @@ var AUDIO = (function () {
         case 'lantern_prop': if (active()) play('lantern_prop_fade', { always: true }); break;   /* 귀가 연출에서 새 등불 소품이 200 ms 뒤 나타날 때 */
         case 'toast': if (active()) play('toast'); break;   /* 저장이 안 됐을 때 한 번 (조용한 경고) */
         case 'cook': onCook(d); break;   /* 부엌 (js/cook.js) — 진짜 녹음 층 foley/ */
+        case 'village': onVillage(d); break;   /* 12-16 마을 살이 — 채집 · 벌목 · 텃밭 · 장터 · 이웃 생일 · 첫 걸음 (여기서 만드는 소리) */
         case 'room_sheet': case 'settings_sheet': roomSheet(d.frag); break;   /* 소리 칸은 이제 설정 시트에 있다 (방 보기는 11-07 에 없앴다 — 옛 이름도 받는다) */
         default: break;
       }
@@ -1452,6 +1573,7 @@ var AUDIO = (function () {
       if (id === 'pd-close') play(U.sheet_close);
       else if (id === 'pd-flip' || id === 'pd-front') play(U.card_flip);
       else if (b.classList.contains('pcard')) play(U.album_open);
+      else if (b.closest('#gather-sheet, #farm-sheet, .bag-plots')) vilTapSoon(U.tap);   /* 찍기 · 출하 · 한꺼번에 물 주기 · 살림 시트의 텃밭 칸 (2D): 그 손길이 마을 소리 (village act) 를 내면 탭은 뺀다 — 두 번 울리지 않게 */
       else play(U.tap);
     }), true);
   }

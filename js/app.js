@@ -5525,6 +5525,12 @@ var APP = (function () {
     tutSync();
     syncKnapsack();
   }
+  /* 12-16 마을 살이 소리 · 진동 (js/audio.js 'village' — 여기서 만드는 소리 · js/haptics.js): 채집 · 벌목 · 텃밭 · 장터 · 이웃 생일 · 첫 걸음.
+     소리는 꺼져 있으면 아무 일도 없고 (기본 끔), 진동은 되는 기기에서 설정이 켜져 있을 때만. 둘 다 던지지 않는다 */
+  function villFx(act, kind, buzz) {
+    if (window.AUDIO) AUDIO.on('village', { act: act, kind: kind || '' });
+    if (buzz && window.HAPTICS) HAPTICS.buzz(buzz);
+  }
   /* ── [12-T] 첫날 안내 · 하루 마을 일거리 (js/tutorial.js) ── */
   var TUT_ACT_LABEL = { beach: '바닷가 조개 줍기', catch: '자연 채집하기', water: '텃밭 물주기', walk: '산책 1번', run: '달리기 한 판', cafe: '카페 들르기', cook: '요리 만들기' };
   var tutSyncLock = false, tutBound = false;
@@ -5546,8 +5552,26 @@ var APP = (function () {
       };
     } catch (e) { return {}; }
   }
-  function tutCtx(ev) {
-    return { event: ev || null, day: todayKey(), view: sceneView(), inRoom: insideNow(), favor: tutFavorCtx(), mealToday: !!(S.user && S.user.mealDay === todayKey()) };
+  function tutCtx(ev, more) {
+    return { event: ev || null, day: todayKey(), view: sceneView(), inRoom: insideNow(), favor: tutFavorCtx(), mealToday: !!(S.user && S.user.mealDay === todayKey()), more: more ? tutMoreCtx() : null };
+  }
+  /* 12-16 하루 일거리 아래 '더 둘러볼 곳' (js/tutorial.js morePlan) 에 넘길 지금 형편 — 세기만 한다 (시트를 그릴 때만 부른다) */
+  function tutMoreCtx() {
+    var o = {};
+    try {
+      var u = userState(), dk = todayKey(), n = gardenOpen(), f = { ripe: 0, ripeCrop: 0, dry: 0, empty: 0, seeds: u.seeds | 0, stock: GD ? GD.summary(S).total : 0 };
+      for (var i = 0; i < n; i++) { var v = plotView(u.garden[i], dk); if (!v) f.empty++; else if (v.ready) { f.ripe++; if (v.kind === 'crop') f.ripeCrop++; } else if (!v.today) f.dry++; }   /* 꽃은 거두면 염료 (팔 수 없다) — 작물 칸을 따로 센다 */
+      o.farm = f;
+    } catch (e) { /* 텃밭을 못 읽으면 소개 글 */ }
+    try { if (GA) o.wood = { left: GA.woodLeft(S, gDay()), have: GA.woodCount(S) }; } catch (e2) { /* 소개 글 */ }
+    try {
+      var cal = FV && typeof FV.calendarFor === 'function' ? FV.calendarFor(S, festDay()) : null;
+      if (cal) {
+        var nx = null; (cal.items || []).forEach(function (it) { if (!nx && it && it.diff > 0 && it.kind !== 'market') nx = { name: it.name, diff: it.diff }; });
+        o.cal = { bday: cal.todayNpcBday ? cal.todayNpcBday.name : '', festival: cal.todayFestival ? cal.todayFestival.name : '', market: !!cal.todayMarket, next: nx };
+      }
+    } catch (e3) { /* 소개 글 */ }
+    return o;
   }
   function tutRunAction(act) {
     var d = $('quest-sheet');
@@ -5560,6 +5584,8 @@ var APP = (function () {
       openFarm();
     } else if (act === 'gather') {
       openGather(gAct, 'main');
+    } else if (act === 'wood') {
+      openGather('wood', 'main');
     } else if (act === 'cal') {
       openCal();
     } else if (act === 'walk') {
@@ -5601,6 +5627,7 @@ var APP = (function () {
       if (p) p.hidden = true;
       if (yb) yb.classList.remove('tut-pulse');
       if (gb) gb.classList.remove('tut-pulse');
+      if (introUp()) tutIntroWatch();   /* 12-16: 입장 화면 탓에 숨겼으면 걷힐 때 다시 그린다 */
       return;
     }
     var v = TUTORIAL.view(S, tutCtx(null));
@@ -5613,7 +5640,7 @@ var APP = (function () {
     if (yb) yb.classList.toggle('tut-pulse', !!(cur && cur.btnId === 'btn-yard' && sceneView() === 'attic' && !busy));
     if (gb) gb.classList.toggle('tut-pulse', !!(cur && cur.btnId === 'btn-go' && sceneView() === 'attic' && !busy));
     var d = $('quest-sheet');
-    if (d && d.open) tutFillSheet(v);
+    if (d && d.open) tutFillSheet(TUTORIAL.view(S, tutCtx(null, true)));   /* 12-16: 열려 있는 시트는 '더 둘러볼 곳' 의 지금 형편까지 다시 */
   }
   function tutFillSheet(v) {
     var sub = $('quest-sub'), list = $('quest-list'), goRow = $('quest-go-row'), hd = $('quest-hide');
@@ -5651,6 +5678,7 @@ var APP = (function () {
         list.appendChild(li);
       });
     }
+    tutFillMore(v, list);
     var btns = [];
     if (sceneView() === 'attic') btns.push({ label: '마당으로 나가기', act: 'yard' });
     btns.push({ label: '마을 광장', act: 'plaza' }, { label: '마당 텃밭', act: 'farm' }, { label: '채집 · 벌목', act: 'gather' }, { label: '이웃 수첩', act: 'friend' }, { label: '마을 달력', act: 'cal' });
@@ -5661,10 +5689,78 @@ var APP = (function () {
       goRow.appendChild(btn);
     });
   }
+  /* 12-16 '더 둘러볼 곳' — 하루 일거리 셋 아래에 마당 텃밭 · 숲길 나무 베기 · 마을 달력의 지금 형편과 바로 가는 단추. 세지 않는 칸이라 제 목록 (#quest-more) 에 따로 둔다.
+     첫 걸음 (튜토리얼) 중엔 없다 */
+  function tutFillMore(v, list) {
+    var box = $('quest-more'), more = v.mode === 'daily' && v.plan && Array.isArray(v.plan.more) ? v.plan.more : [];
+    if (!more.length) { if (box) box.hidden = true; return; }
+    if (!box) { box = h('div', { id: 'quest-more' }); if (list.parentNode) list.parentNode.insertBefore(box, list.nextSibling); }
+    box.textContent = ''; box.hidden = false;
+    box.appendChild(h('p', { class: 'quest-sub', id: 'quest-more-h', text: TUTORIAL.TEXT.moreTitle }));
+    var ul = h('ul', { class: 'quest-list', 'aria-labelledby': 'quest-more-h' });
+    more.forEach(function (mk) {
+      var go = h('button', { type: 'button', class: 'btn sm pressable', style: 'margin-top:8px', text: mk.go });
+      go.addEventListener('click', function () { tutRunAction(mk.action); });
+      ul.appendChild(h('li', { class: 'quest-card' + (mk.hot ? ' is-cur' : '') }, [   /* 마친 칸 (딱지 '마침') 도 흐리게 하지 않는다 — 단추가 살아 있다 (팔기 · 씨앗 사기 · 장작 바꾸기) */
+        h('div', { class: 'quest-card-top' }, [h('span', { class: 'quest-card-t', text: mk.title }), h('span', { class: 'quest-card-tag', text: mk.tag })]),
+        h('p', { class: 'quest-card-d', text: mk.desc }), go
+      ]));
+    });
+    box.appendChild(ul);
+  }
+  /* 입장 화면 (js/intro.js) 이 아직 다 안 걷혔다 — 뜨기 직전 (boot 가 INTRO.start 를 부르기 전) · 하늘 · 타이틀 · 걷히는 중. 그동안 #toast 는 inert 라 읽히지 않고 위쪽 띠는 숨어 있다 */
+  function tutIntroWait() {
+    var I = window.INTRO, ph = I ? I.phase : '';
+    return ph === 'sky' || ph === 'title' || ph === 'out' || (ph === 'off' && !!I.enabled && document.documentElement.classList.contains('intro-on'));
+  }
+  /* 입장 화면을 지켜보다가 — 걷히기 시작하면 위쪽 띠를 다시 그리고 (다른 단추들이 나타날 때 함께), 다 걷히면 미뤄 둔 알림 · 연출을 낸다.
+     12-16: 전엔 아무도 다시 그리지 않아서, 입장한 뒤 다른 일 (방 옮기기 · 살림이 바뀜) 이 생길 때까지 띠가 숨어 있었다 (tutRender 가 입장 중에 숨긴 그대로) */
+  var tutHeld = [], tutHeldT = 0;
+  function tutIntroWatch() {
+    if (tutHeldT) return;
+    tutHeldT = setInterval(function () {
+      if (introUp()) return;                          /* 하늘 · 타이틀 */
+      if (tutIntroWait()) { tutRender(); return; }    /* 걷히는 중: 띠만 */
+      clearInterval(tutHeldT); tutHeldT = 0;
+      var q = tutHeld; tutHeld = [];
+      tutRender(); q.forEach(tutFanfare);
+    }, 400);
+  }
+  /* 걸음을 마친 알림 (보상 줄) 과 연출. 옛 기록은 켜자마자 걸음을 마치기도 한다 (이미 한 일을 장부에서 읽는다) — 그때는 입장 화면이 걷힌 뒤에 한다 (지난주 선물 알림과 같은 규칙) */
+  function tutFanfare(res) {
+    if (tutIntroWait()) { tutHeld.push(res); tutIntroWatch(); return; }
+    if (res.reward && res.reward.msg) octToast(res.reward.msg);
+    tutCheer(res);   /* 12-16: 다섯째~일곱째 걸음 · 일곱을 다 마친 순간의 연출 */
+  }
+  /* 12-16 다섯째~일곱째 걸음 (채집 · 가게 · 선물) 을 마친 연출 — 소리 · 진동 · 위쪽 띠가 한 번 통. 보상 줄은 그 일의 알림 ('잡았어' · 선물 알림) 이 같은 순간에 덮어 버리니
+     그 알림이 지난 뒤에 다시 띄우고, 일곱을 다 마쳤으면 하루 일거리로 잇는 한 줄을 그 뒤에 (res.cheer — js/tutorial.js sync) */
+  var tutCheerQ = [], tutCheerT = 0;
+  function tutCheer(res) {
+    var c = res && res.cheer; if (!c) return;
+    villFx(c.all ? 'welcome' : 'cheer', '', c.all ? 'party' : 'done');
+    var p = $('quest-pill');
+    if (p && !p.hidden && !reduced() && typeof p.animate === 'function') {
+      try { p.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.1)' }, { transform: 'scale(1)' }], { duration: 420, iterations: c.all ? 2 : 1, easing: 'ease-out' }); } catch (e) { /* 움직임 없이 계속 */ }
+    }
+    var fresh = res.reward && res.reward.msg ? res.reward.msg : '', tries = 0;
+    if (fresh) tutCheerQ.push(fresh);
+    if (c.line) tutCheerQ.push(c.line);
+    clearTimeout(tutCheerT);
+    (function say(wait) {
+      if (!tutCheerQ.length) return;
+      tutCheerT = setTimeout(function () {
+        var t = $('toast'), up = !!(t && t.classList.contains('show'));
+        if (fresh) { var k = tutCheerQ.indexOf(fresh); if (up && t.textContent === fresh && k >= 0) tutCheerQ.splice(k, 1); fresh = ''; }   /* 보상 줄이 덮이지 않고 그대로 떠 있으면 다시 띄우지 않는다 */
+        if (up && ++tries < 40) { say(400); return; }   /* 다른 알림이 떠 있으면 그 뒤에 (많아야 16초 기다린다) */
+        if (tutCheerQ.length) { octToast(tutCheerQ.shift()); tries = 0; }   /* 다음 줄도 제 차례를 처음부터 기다린다 */
+        say(600);
+      }, wait);
+    })(600);
+  }
   function openQuestSheet(opener) {
     tutBindUI();
     var d = $('quest-sheet'); if (!d || !window.TUTORIAL) return false;
-    var v = TUTORIAL.view(S, tutCtx(null));
+    var v = TUTORIAL.view(S, tutCtx(null, true));
     tutFillSheet(v);
     if (!d.open) d.showModal();
     return true;
@@ -5685,7 +5781,7 @@ var APP = (function () {
         save();
         renderBagChip();
         npcSyncMarks();
-        if (res.reward && res.reward.msg) octToast(res.reward.msg);
+        tutFanfare(res);   /* 보상 알림 · (12-16) 다섯째~일곱째 걸음과 일곱을 다 마친 순간의 연출 — 입장 화면이 떠 있으면 걷힌 뒤에 */
       }
       tutRender();
       return !!(res && res.changed);
@@ -5733,7 +5829,7 @@ var APP = (function () {
         u.garden[i] = { color: DYES[Math.floor(rng() * DYES.length)][0], water: 0, wateredDay: '' };
         toast('씨앗을 심었어');
       }
-      questMark('plant');
+      questMark('plant'); villFx('plant', '', 'tick');
     } else if (v.ready) {
       if (v.kind === 'crop' && GD) {
         var hr = GD.harvestCrop(S, g.crop);
@@ -5744,14 +5840,14 @@ var APP = (function () {
         u.garden[i] = null;
         toast(v.name ? v.name + ' 염료 1개를 얻었어' : '꽃을 거뒀어');
       }
-      questMark('harvest');
+      questMark('harvest'); villFx('harvest', '', 'harvest');
     } else if (g.wateredDay === dk) {
       toast('오늘은 물을 줬어. 내일 또 줄 수 있어'); return;
     } else {
       g.water = v.w + 1; g.wateredDay = dk;
       var doneNow = g.water >= (v.need || 2);
       toast(doneNow ? (v.kind === 'crop' ? v.name + ' 수확할 때가 됐어!' : '꽃이 피었어') : '물을 줬어');
-      questMark('water'); friendMark('water');
+      questMark('water'); friendMark('water'); villFx('water', '', 'water');
     }
     save(); renderBag(); applyGarden();
   }
@@ -5768,6 +5864,7 @@ var APP = (function () {
     if (!count) { toast('오늘 물 줄 칸이 없어'); return 0; }
     save(); renderBag(); applyGarden();
     toast('텃밭 ' + count + '칸에 물을 줬어' + (readyN ? ' · ' + readyN + '칸 수확 가능!' : ''));
+    villFx('water', '', 'water');
     return count;
   }
   function farmHarvestAll() {
@@ -5783,6 +5880,7 @@ var APP = (function () {
     if (!count) { toast('아직 거둘 작물이 없어'); return 0; }
     save(); renderBag(); applyGarden();
     toast('텃밭 ' + count + '칸을 한꺼번에 거뒀어');
+    villFx('harvest', '', 'harvest');
     return count;
   }
   function openFarm() {
@@ -5913,6 +6011,7 @@ var APP = (function () {
           u.shells = (u.shells | 0) + gotS;
           save(); renderBagChip(); renderFarm();
           toast(sr.name + ' 출하 · 조개 +' + gotS);
+          villFx(mkt ? 'market' : 'ship', '', 'ship');   /* 일요일 장터 날엔 손종이 딸린다 */
         });
         var bSnack = h('button', { type: 'button', class: 'fchip pressable farm-snack', text: GD.TEXT.snack });
         bSnack.addEventListener('click', function () {
@@ -8605,6 +8704,7 @@ var APP = (function () {
     var key = NPCR.residentKey(userState(), id, todayKey(), hourNow());
     if (!key) { toast(NPCR.SLEEP_SAY); return 'sleep'; }
     if (key === 'home.first') { save(); npcSay(id, key); return 'say'; }   /* 12-13: 처음 만나는 인사는 부탁보다 먼저 (한 번뿐인 순간) */
+    if (npcBirthday(id)) { save(); return 'say'; }   /* 12-16: 생일인 이웃은 그날 처음 누를 때 생일 한마디가 먼저 (그날 한 번 — 부탁 · 평소 말은 다음에 누를 때 그대로) */
     if (npcFavor(id)) return 'say';   /* 12-13: 깨어 있는 이웃이면 오늘의 부탁 · 답례가 먼저 (밤에 잠든 이웃은 위에서 걸린다) */
     save(); npcSay(id, key); return 'say';
   }
@@ -8630,8 +8730,21 @@ var APP = (function () {
   function npcTap(id) {
     if (!NPCR || sceneMode !== '3d') return null;
     if (npcNow && npcNow.ln.id === id) { npcNext(); return 'next'; }
+    if (npcBirthday(id)) return 'say';   /* 12-16: 생일 한마디가 먼저 (그날 한 번) */
     if (npcFavor(id)) return 'say';
     save(); npcSay(id, 'talk'); return 'say';
+  }
+  /* 12-16 (출시 손질): 생일인 이웃을 그날 처음 누르면 생일 한마디 (js/npc.js 의 BDAY — 대본 그대로) + 짧은 생일 가락 · 진동.
+     그날 한 번: NPC.gate 의 '그날 한 번' 칸 (S.user.story.daySaid — 새로고침해도 한 번). 말 걸기 +1 (friendTalk · 하루 한 번) 은 이 한마디가 받는다 — 칸이 오르면 그 줄 · 추억 장면이 이어진다.
+     말할 수 없는 때 (2D · 말상자 없음 · 그려 보기) 엔 칸을 쓰지 않고 넘긴다 → 평소 길 (부탁 · talk) 그대로. 한 일이 있으면 true.
+     제 가게 안의 가게 문어 (room.key === id) 도 넘긴다 — 거기선 그 톡이 계산대 목록을 열고 (shopRoomInit), 목록이 뜨면서 하던 말을 접는다 (listOpen). 생일 한마디는 가게 앞에서 듣는다 */
+  function npcBirthday(id) {
+    if (!NPCR || typeof NPCR.birthday !== 'function' || trial || sceneMode !== '3d' || !$('npc-box') || room.key === id || !npcIsBday(id)) return false;
+    var ln = NPCR.birthday(id, NPCR.hash(todayKey() + id) % 60); if (!ln) return false;
+    if (!npcGatePass(id, 'birthday')) return false;
+    if (!friendSpeak(id, 'birthday', ln.bubbles, friendTalk(id), { expr: 'happy' })) return false;
+    villFx('birthday', '', 'party');
+    return true;
   }
   /* 오늘의 부탁이 이 이웃 것이면: 다 했으면 그 자리에서 답례 (frClaim) · 아직이면 부탁하는 말 (그 뒤 말 걸기 +1). 했으면 'say', 아니면 null */
   function npcFavor(id) {
@@ -9717,6 +9830,7 @@ var APP = (function () {
     if (!r || r.already) return null;
     save(); frBagRefresh();
     frLetterToast(r.letters); frFavorToast(r.favor);
+    tutSync();   /* 12-16: 첫 걸음 넷째 (이웃 만나기) 가 말을 건 그 자리에서 넘어가게 — 장부는 js/tutorial.js 가 읽는다 */
     if (r.event) return { event: r.event };
     return r.line ? r.line.slice() : null;
   }
@@ -10067,6 +10181,7 @@ var APP = (function () {
     gHoldWin = 0;
     gTimer = setTimeout(function () { gTimer = 0; if (gStep === 'bite') gatherTake(false); }, win);
     var b = $('gather-tap'); if (b && b.focus) b.focus();
+    villFx('bite', gAct, 'bite');   /* 12-16 입질 — 낚시 뽀글 · 숲길 톡톡 · 그 밖 바스락 */
     return true;
   }
   function gatherTake(got) {
@@ -10082,7 +10197,8 @@ var APP = (function () {
         save(); renderBagChip();
         var fmSh = $('farm-sheet'); if (fmSh && fmSh.open) renderFarm();
         toast(gRes.perfect ? '완벽한 도끼질! ' + gRes.name + ' ×' + gRes.gain + (gRes.bonusSeed ? ' · 씨앗 +1' : ' · 조개 +1') : gRes.name + ' ×' + gRes.gain + ' 얻었어');
-      } else if (gRes && gRes.miss) { save(); }
+        villFx(gRes.perfect ? 'chop_perfect' : 'chop', 'wood', gRes.perfect ? 'chime' : 'chop');   /* 12-16 도끼질 · 완벽하면 목금 */
+      } else if (gRes && gRes.miss) { save(); villFx('miss', 'wood'); }
       gStep = 'result'; renderGather(); return true;
     }
     gRes = GA.took(S, gAct, { day: gDay(), season: gSeason(), hour: hourNow(), got: !!got, perfect: isPerfect });
@@ -10094,7 +10210,8 @@ var APP = (function () {
       if (gRes.first) toast('새로 도감에 적었어 · ' + gRes.name + (gRes.perfect ? ' · 완벽 타이밍!' : ''));
       else if (gRes.released) toast(gRes.name + ' 관찰하고 바다로 놓아줬어' + (gRes.perfect ? ' · 바다유리 조개 +1' : ''));
       else toast(gRes.name + ' 잡았어' + (gRes.perfect ? ' · 완벽 타이밍 조개 +1' : ''));
-    } else if (gRes && gRes.miss) { save(); }   /* 놓친 것은 창이 말한다 (따로 토스트하지 않는다) */
+      villFx(gRes.perfect ? 'perfect' : 'catch', gAct, gRes.perfect ? 'chime' : 'pick');   /* 12-16 낚시는 놓아주는 퐁 · 완벽하면 방생 차임 */
+    } else if (gRes && gRes.miss) { save(); villFx('miss', gAct); }   /* 놓친 것은 창이 말한다 (따로 토스트하지 않는다) */
     gStep = 'result'; renderGather(); return true;
   }
   function gRow(act) {   /* 놀이 한 줄 — 그림 · 이름 · 하는 자리 · 오늘 남은 횟수 */
