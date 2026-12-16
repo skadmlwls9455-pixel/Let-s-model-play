@@ -40,16 +40,15 @@ def main():
     try:
         with sync_playwright() as p:
             br = p.chromium.launch(
-                executable_path='/usr/bin/google-chrome',
                 headless=True,
-                args=['--use-gl=angle', '--use-angle=swiftshader']
+                args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
             )
-            pg = br.new_page(viewport={'width': 400, 'height': 400})
+            pg = br.new_page(viewport={'width': 440, 'height': 440})
             pg.goto(f'http://127.0.0.1:{port}/credits.html', wait_until='domcontentloaded')
             pg.add_script_tag(url=f'http://127.0.0.1:{port}/vendor/three.min.js')
             pg.add_script_tag(url=f'http://127.0.0.1:{port}/js/ui3d.js')
             urls = pg.evaluate("""(keys) => {
-              UI3D.bakeAll();
+              UI3D.bakeAll(384);
               const out = {};
               for (const k of keys) out[k] = UI3D.iconUrl(k);
               out.satchelOpen = UI3D.iconUrl('satchelOpen');
@@ -59,14 +58,15 @@ def main():
     finally:
         srv.shutdown()
 
+    from io import BytesIO
     for k in KEYS:
         u = urls.get(k) or ''
         assert u.startswith('data:image/png;base64,'), f'missing baked icon: {k}'
         raw = base64.b64decode(u[22:])
+        im = Image.open(BytesIO(raw)).convert('RGBA').resize((192, 192), Image.LANCZOS)
         dest = os.path.join(OUT_DIR, f'ico_{k}.png')
-        with open(dest, 'wb') as f:
-            f.write(raw)
-        print(f'  baked ico_{k}.png ({len(raw)} B)')
+        im.save(dest, 'PNG', optimize=True)
+        print(f'  baked ico_{k}.png ({os.path.getsize(dest)} B)')
 
     # Visual QA contact sheet (including satchelOpen preview)
     if os.path.isdir(os.path.dirname(QA_OUT)):

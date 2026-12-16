@@ -41,15 +41,14 @@ def main():
     try:
         with sync_playwright() as p:
             br = p.chromium.launch(
-                executable_path='/usr/bin/google-chrome',
                 headless=True,
-                args=['--use-gl=angle', '--use-angle=swiftshader']
+                args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader']
             )
-            pg = br.new_page(viewport={'width': 320, 'height': 320})
+            pg = br.new_page(viewport={'width': 420, 'height': 420})
             pg.goto(f'http://127.0.0.1:{port}/credits.html', wait_until='domcontentloaded')
             pg.add_script_tag(url=f'http://127.0.0.1:{port}/vendor/three.min.js')
             pg.add_script_tag(url=f'http://127.0.0.1:{port}/tools/portraits3d.js')
-            data = pg.evaluate('() => PORTRAITS3D.bakeAll()')
+            data = pg.evaluate('() => PORTRAITS3D.bakeAll(384)')
             br.close()
     finally:
         srv.shutdown()
