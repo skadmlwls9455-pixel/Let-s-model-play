@@ -338,6 +338,7 @@ function box(p) {
        이제 위 알림만 비킨다 — 말풍선은 그대로, 위 알림은 한 번 자리를 잡은 뒤 가만히, 둘이 겹치지 않음 */
     var pq = await open(browser, '?intro=0', { save: SAVE });   /* 새 쪽에서 (알림 · 말 · 장면 대역이 뒤 검사에 남지 않게) */
     var push = await pq.evaluate(async function () {
+      window.__ppolTest.npcHold = true;   /* 12-16: 느린 SwiftShader 러너에서 50ms 루프가 3.5 s 를 넘기며 다음 대사 줄(2줄)로 자동 전환돼 말풍선 높이가 커져 플립하는 경합 방지 */
       [].forEach.call(document.querySelectorAll('dialog[open]'), function (d) { d.close(); });
       var S = APP.scene, keep = { where: S.npcWhere, project: S.project, focus: S.roomFocus, home: S.roomHome }, sc = document.getElementById('scene').getBoundingClientRect();
       var pt = { x: 180, y: 290 }, head = { x: 180, y: 250 }, box = document.getElementById('npc-box'), t = document.getElementById('toast');

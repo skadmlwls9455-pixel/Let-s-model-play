@@ -225,7 +225,7 @@ function fail(msg) { console.error('✗ ' + msg); process.exitCode = 1; }
     var scan = function (to) {   /* 지금부터 to 초까지 1/60 s 씩. 상태는 페이지의 __pass 에 이어 간다 */
       return bp.evaluate(function (to) {
         var sc = APP.scene, P = window.__pass, k = INTRO.SKY;
-        if (!P) P = window.__pass = { body: CLOUDS.ramp(window.__ppolLook.weather, sc.stats().phase, false).t[3], hi: sc.skyHex(), bodyMax: 0, bodyAt: 0, sw: null, bgSw: null, bgPrev: null, touch: 0, touchAt: 0, edge: 0, edgeAt: 0, occ: 0, occAt: 0, occN: 0, top: 0, topAt: 0, topHex: null, cutHex: null, n: 0, noMask: 0, cv: document.createElement('canvas') };
+        if (!P) P = window.__pass = { body: CLOUDS.ramp(window.__ppolLook.weather, sc.stats().phase, false).t[3], hi: sc.skyHex(), bodyMax: 0, bodyAt: 0, sw: null, bgSw: null, bgPrev: null, touch: 0, touchAt: 0, edge: 0, edgeAt: 0, occ: 0, occAt: 0, occN: 0, top: 0, topAt: 0, topHex: null, topAll: 0, topAllAt: 0, topAllHex: null, cutHex: null, n: 0, noMask: 0, cv: document.createElement('canvas') };
         var cv = document.querySelector('#scene3d canvas');
         while (sc.introActive() && sc.introProgress() * k.dur < to - 1e-6 && !(P.sw != null && sc.introProgress() * k.dur > P.sw + 0.1)) {
           window.__bgMask = null; sc.debugStep(1 / 60); P.n++;
@@ -234,7 +234,10 @@ function fail(msg) { console.error('✗ ' + msg); process.exitCode = 1; }
           var d = x2.getImageData(0, 0, rw, rh).data, n = rw * rh, hx = new Array(n), bc = 0, vis = 0;
           var cnt = {};
           for (var i = 0, j = 0; i < n; i++, j += 4) { var h = '#' + ((1 << 24) | (d[j] << 16) | (d[j + 1] << 8) | d[j + 2]).toString(16).slice(1); hx[i] = h; cnt[h] = (cnt[h] || 0) + 1; if (h === P.body) bc++; }
-          for (var h1 in cnt) if (cnt[h1] / n > P.top) { P.top = cnt[h1] / n; P.topAt = t; P.topHex = h1; }   /* 한 색이 차지한 가장 큰 몫 (구름 위 하늘 · 구름 · 판 · 허공 무엇이든) */
+          for (var h1 in cnt) {
+            if (cnt[h1] / n > P.topAll) { P.topAll = cnt[h1] / n; P.topAllAt = t; P.topAllHex = h1; }
+            if (P.sw == null && cover === P.hi && cnt[h1] / n > P.top) { P.top = cnt[h1] / n; P.topAt = t; P.topHex = h1; }   /* 띠 바뀌기 전 구름 지나기 동안 한 색 최대 몫 */
+          }
           if (!M || M.w !== rw || M.h !== rh) { P.noMask++; M = null; } else for (var q = 0; q < n; q++) vis += M.m[q];
           if (M && M.occ != null) { P.occN++; if (M.occ > P.occ) { P.occ = M.occ; P.occAt = t; } }   /* 구름 밑 판이 가린 장면 물건 픽셀 (판은 방 · 비보다 뒤 → 늘 0) */
           if (bc / n > P.bodyMax) { P.bodyMax = bc / n; P.bodyAt = t; }
@@ -253,7 +256,7 @@ function fail(msg) { console.error('✗ ' + msg); process.exitCode = 1; }
             if (tc > P.touch) { P.touch = tc; P.touchAt = t; } if (ec > P.edge) { P.edge = ec; P.edgeAt = t; }
           }
         }
-        return { t: sc.introProgress() * k.dur, on: sc.introActive(), P: { body: P.body, hi: P.hi, bodyMax: P.bodyMax, bodyAt: P.bodyAt, sw: P.sw, bgSw: P.bgSw, touch: P.touch, touchAt: P.touchAt, edge: P.edge, edgeAt: P.edgeAt, occ: P.occ, occAt: P.occAt, occN: P.occN, top: P.top, topAt: P.topAt, topHex: P.topHex, cutHex: P.cutHex, n: P.n, noMask: P.noMask } };
+        return { t: sc.introProgress() * k.dur, on: sc.introActive(), P: { body: P.body, hi: P.hi, bodyMax: P.bodyMax, bodyAt: P.bodyAt, sw: P.sw, bgSw: P.bgSw, touch: P.touch, touchAt: P.touchAt, edge: P.edge, edgeAt: P.edgeAt, occ: P.occ, occAt: P.occAt, occN: P.occN, top: P.top, topAt: P.topAt, topHex: P.topHex, topAll: P.topAll, topAllAt: P.topAllAt, topAllHex: P.topAllHex, cutHex: P.cutHex, n: P.n, noMask: P.noMask } };
       }, to);
     };
     var step = function (sec) { var n = Math.max(1, Math.ceil(sec / 0.1 - 1e-9)); return bp.evaluate(function (a) { for (var j = 0; j < a.n; j++) APP.scene.debugStep(a.dt); }, { n: n, dt: sec / n }); };
@@ -300,6 +303,7 @@ function fail(msg) { console.error('✗ ' + msg); process.exitCode = 1; }
     var P = r.P, voidHex = await bp.evaluate(function () { APP.scene.introSkip(); APP.scene.debugStep(0.001); APP.scene.skyHex(); APP.scene.debugStep(0.001); return APP.scene.skyHex(); });   /* 착지 뒤 허공색 (한 프레임 뒤 캔버스에서 읽은 값) */
     if (P.noMask) fail(tag + '하늘 띠 픽셀을 못 읽은 프레임 ' + P.noMask + ' 개 (bgProbe 가 렌더러를 못 감쌈)');
     if (!(P.top <= hold.share + 0.02)) fail(tag + '한 색(' + P.topHex + ')이 캔버스의 ' + (P.top * 100).toFixed(1) + ' % (' + P.topAt.toFixed(2) + ' s) — 맨 위 멈춤의 하늘(' + hold.hex + ' ' + (hold.share * 100).toFixed(1) + ' %) + 2 % 를 넘는다 (화면이 거의 한 색인 순간)');
+    if (!(P.topAll <= 0.95)) fail(tag + '착지 뒤 한 색(' + P.topAllHex + ')이 캔버스의 ' + (P.topAll * 100).toFixed(1) + ' % (' + P.topAllAt.toFixed(2) + ' s) — 95 % 를 넘는다 (빈 화면)');
     if (!(P.bodyMax < 0.5)) fail(tag + '구름 몸 색이 화면의 ' + (P.bodyMax * 100).toFixed(1) + ' % (' + P.bodyAt.toFixed(2) + ' s) — 절반 미만이어야 한다 (뚫는 구름 높이 ≤ 화면 높이 × CLOUD.bank)');
     if (!(P.bodyMax >= 0.2)) fail(tag + '뚫는 구름이 안 지나감: 구름 몸 색이 많아야 ' + (P.bodyMax * 100).toFixed(1) + ' %');
     if (P.sw == null) fail(tag + '2.1 s 까지 하늘 띠가 안 바뀜 (덮개 색 ' + P.hi + ' 그대로)');

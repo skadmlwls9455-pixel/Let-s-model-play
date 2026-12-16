@@ -427,11 +427,13 @@ async function scenarioMain(browser) {
   console.log('   포스터 단추 줄:', JSON.stringify(pdRow));
   ok(pdRow.length === 4 && pdRow.every(function (q) { return q.n === 4 && q.oneRow && q.closeIn && q.fs >= 16 && q.minW >= 44 && q.minH >= 44; }) && pdRow.some(function (q) { return q.scrolls; }), '포스터 창: 단추 넷이 한 줄 · 창을 연 그 자리에서 닫기가 보인다 (글이 창보다 길어도) · 글 16px · 44px 이상 — 360x740 · 320x568 × 두 글꼴');
   await page.evaluate(function () { document.documentElement.setAttribute('data-font', 'system'); });   /* 12-01 (검토): 일기가 창 안에 드는 글꼴에서 편다 — 저절로 굴러간 자리에서 끝줄이 단추 줄 밑에 서면 안 된다 */
+  await page.emulateMedia({ reducedMotion: 'reduce' });   /* 12-16: 바쁜 SwiftShader 러너에서 smooth scrollIntoView 가 드롭(scrollTop=0)되는 크로미움 경합 회피 — auto 도 같은 scroll-padding-bottom: 84px 계약을 그대로 검증한다 */
   await page.click('#pd-flip');
   await page.waitForTimeout(reducedWait(700));
-  await page.waitForFunction(function () { var d = document.getElementById('poster-dialog'), y = d.scrollTop; return new Promise(function (r) { setTimeout(function () { r(d.scrollTop === y); }, 250); }); }, null, { timeout: 10000 });   /* 부드러운 굴림이 멈출 때까지 */
+  await page.waitForFunction(function () { var d = document.getElementById('poster-dialog'), y = d.scrollTop; return new Promise(function (r) { setTimeout(function () { r(d.scrollTop === y); }, 250); }); }, null, { timeout: 10000 });   /* 굴림이 멈출 때까지 */
   var byPos = await page.evaluate(function () { var by = document.querySelector('#pd-back .by'), bar = document.querySelector('#poster-dialog .btn-row').getBoundingClientRect(), d = document.getElementById('poster-dialog').getBoundingClientRect(), q = by ? by.getBoundingClientRect() : null; document.documentElement.setAttribute('data-font', 'pixel');
     return q ? { by: [Math.round(q.top), Math.round(q.bottom)], bar: Math.round(bar.top), dlg: Math.round(d.bottom), hidden: q.bottom > bar.top + 0.5 && q.top < d.bottom } : null; });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   ok(!!byPos && !byPos.hidden, "'일기' 를 편 뒤 저절로 굴러간 자리: 일기 끝줄 ('고른 이') 이 단추 줄 밑에 가려지지 않는다 (위에 보이거나 아직 아래) " + JSON.stringify(byPos));
   ok(await page.evaluate(function () { return document.getElementById('flipper').classList.contains('flip'); }), '뒤집기 → .flip');
   var dh = await page.evaluate(function () { var b = document.getElementById('pd-flip'); return { h3: document.querySelector('#pd-back .receipt h3').textContent, id: APP.state.trips[0].id, btn: b.textContent, label: b.getAttribute('aria-label'), exp: b.getAttribute('aria-expanded') }; });
@@ -9050,11 +9052,13 @@ async function scenarioGuide(browser) {
     trips: [], settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, flipped: false, pixelFont: true, albumSeen: 0 } };
   var ctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 1, locale: 'ko-KR', hasTouch: true, isMobile: true });
   await ctx.addInitScript({ content: 'window.__ppolAwakeMs = 0;' });
+  var O = 'http://ppolppol.example';
   var page = await ctx.newPage(); watchErrors(page, bag);
   await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec)) + "); localStorage.setItem('ppolppol_ui', '{\"guide\":\"on\"}'); }" +
     " window.__toasts = []; document.addEventListener('DOMContentLoaded', function () { var t = document.getElementById('toast'); if (t) new MutationObserver(function () { var s = (t.textContent || '').replace(/\\s+/g, ' ').trim(); if (s && window.__toasts[window.__toasts.length - 1] !== s) window.__toasts.push(s); }).observe(t, { childList: true, subtree: true, characterData: true }); });" });
+  await routeRepo(page, O);
   await routeWiki(page, 'ok');
-  var URL1 = 'file://' + ROOT + '/index.html?dev=0&intro=0&guide=1';
+  var URL1 = O + '/index.html?dev=0&intro=0&guide=1';
   await page.goto(URL1);
   await page.waitForFunction(function () { return window.APP && APP.scene && APP.sceneMode === '3d'; }, null, { timeout: 60000 });
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 60000 });
@@ -9158,7 +9162,7 @@ async function scenarioGuide(browser) {
     ok(n2.up && n2.now && n2.now.id === 'photo', '새 기능 (사진) 은 [괜찮아] 뒤에도 처음 한 번');
     await page.click('#gd-ok'); await page.waitForTimeout(300);
   }
-  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0');
+  await page.goto(O + '/index.html?dev=0&intro=0');
   await page.waitForFunction(function () { return window.APP && window.GUIDE; }, null, { timeout: 60000 });
   ok(!(await page.evaluate(function () { return GUIDE.active(); })), '자동 테스트 (webdriver) 에선 ?guide=1 없이 꺼져 있다');
   reportErrors(bag, 'GD');
