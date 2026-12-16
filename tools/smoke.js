@@ -220,17 +220,18 @@ async function logSheetOf(pg, on) {
   return true;
 }
 async function pickName(page, hint) {
-  /* 이름에 따라 시드가 바뀐다. 오늘 시드로 '외출'이 되는 이름을 고른다(집에 있는 날도 정당한 결말이지만 일기 정류장 ≥2 를 보려고).
+  /* 이름에 따라 시드가 바뀐다. 오늘 시드로 '외출'이 되는 이름을 고른다(집에 있는 날도 정당한 결말이지만 일기 정류장 ≥3 을 우선 — 2정류장 716px 대역에서 FF 16px 바닥과 겹치는 날짜 의존 경합 회피, 없으면 ≥2).
      hint: 그 산책에 넣을 힌트 (기본 '모자의 역사'; 플레이어 화면 P 는 힌트 칸이 없으니 '') */
   return page.evaluate(async function (hint) {
     var names = ['뚜루', '안개', '삐죠', '구름', '조약돌', '먹물', '단추', '파도', '이끼', '별'];
-    var d = new Date(), dk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    var d = new Date(), dk = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'), fb = null;
     for (var n of names) {
       var seed = BRAIN.hashSeed(dk, hint, 1, n);
       var t = await BRAIN.plan({ seed: seed, dateKey: dk, seq: 1, hint: hint, name: n, state: { visits: {}, affinity: {}, lantern: 0, recent: [], todayOut: 0 }, now: d, online: false, by: 'demo' });
-      if (t.kind === 'out' && t.receipt && t.receipt.stops.length >= 2) return n;
+      if (t.kind === 'out' && t.receipt && t.receipt.stops.length >= 3) return n;
+      if (!fb && t.kind === 'out' && t.receipt && t.receipt.stops.length >= 2) fb = n;
     }
-    return names[0];
+    return fb || names[0];
   }, hint == null ? '모자의 역사' : hint);
 }
 async function waitIdle(page, ms) {
