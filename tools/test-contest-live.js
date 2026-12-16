@@ -26,7 +26,7 @@ var WED = '2026-11-18', SAT = '2026-11-21', SUN = '2026-11-22', BORN = '2026-11-
 function REC(extra) {
   var r = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 3, days: ['2026-11-06', '2026-11-07', '2026-11-08'], affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-06', color: RED, how: 'first', by: 'player' }] },
     room: { lantern: 3, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] },
-    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 },
+    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, style: 'pixel', pixelFont: true, albumSeen: 0 },
     user: { shells: 20, seeds: 2, giftDay: null, later: { keep: [1, 2] } } };
   Object.keys(extra || {}).forEach(function (k) { r[k] = extra[k]; });
   return r;
@@ -78,7 +78,7 @@ async function open(ctx, o) {
   var page = await ctx.newPage(), errs = [];
   page.on('pageerror', function (e) { errs.push(e.message); console.log('  PAGEERROR ' + e.message); });
   page._errs = errs;
-  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0' + (o.q || ''));
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&style=pixel' + (o.q || ''));
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 30000 });
   await page.waitForFunction(function () { return window.APP && !APP.goResting; }, null, { timeout: 30000 });
   await page.waitForTimeout(400);
@@ -573,7 +573,7 @@ async function main() {
   async function hall() {   /* 마을 → 공연장 (문 앞으로 옮긴 뒤 들어간다 — 마을을 걸어가는 길은 test-village-live 몫) */
     var c = await context(browser, SAT), pg = await c.newPage(), errs = [];
     pg.on('pageerror', function (e) { errs.push(e.message); });
-    await pg.goto('file://' + path.join(ROOT, 'index.html') + '?intro=0');
+    await pg.goto('file://' + path.join(ROOT, 'index.html') + '?intro=0&style=pixel');
     if (await pg.$('#name-dialog[open]')) { await pg.fill('#name-in', '뚜루'); await pg.click('#name-form button[type=submit]'); await pg.waitForSelector('#name-dialog[open]', { state: 'hidden' }); }
     await pg.waitForFunction(function () { return window.APP && APP.scene && document.documentElement.classList.contains('booted'); }, null, { timeout: 40000 });
     await pg.waitForTimeout(1200);

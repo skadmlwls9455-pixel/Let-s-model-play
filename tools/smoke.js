@@ -41,12 +41,33 @@
 var fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
 (function () {
+  function pxSceneInit() {
+    var _sc;
+    Object.defineProperty(window, 'SCENE3D', {
+      configurable: true,
+      get: function () { return _sc; },
+      set: function (v) {
+        if (v && typeof v.init === 'function' && !v.__pxWrap) {
+          var oInit = v.init;
+          v.init = function (box, opts) {
+            if (/[?&]style=pixel(&|$)/.test(location.search)) {
+              opts = Object.assign({}, opts || {}, { look: Object.assign({}, (opts && opts.look) || {}, { style: 'pixel' }) });
+            }
+            return oInit.call(this, box, opts);
+          };
+          v.__pxWrap = true;
+        }
+        _sc = v;
+      }
+    });
+  }
   var origLaunch = chromium.launch.bind(chromium);
   chromium.launch = async function () {
     var br = await origLaunch.apply(chromium, arguments);
     var origCtx = br.newContext.bind(br);
     br.newContext = async function () {
       var ctx = await origCtx.apply(br, arguments);
+      await ctx.addInitScript(pxSceneInit);
       var origNewPage = ctx.newPage.bind(ctx);
       ctx.newPage = async function () {
         var pg = await origNewPage.apply(ctx, arguments);
@@ -5785,7 +5806,7 @@ async function scenarioWeek(browser) {
   var r8 = await roll({ shells: 20, seeds: 0, garden: [null, null, null], days: [MON, '2026-11-17', '2026-11-18'], week: { key: MON, claimed: false, q: [{ id: 'ask', n: 2, rr: 0 }, { id: 'look', n: 1, rr: 0 }, { id: 'run', n: 1, rr: 0 }, { id: 'furn', n: 1, rr: 0 }, { id: 'loft', n: 1, rr: 0 }, { id: 'harvest', n: 1, rr: 0 }, { id: 'diary', n: 1, rr: 0 }] } }, '2026-11-18');
   ok(/\(5\/5\)/.test(r8.bag.note) && !/7\/5/.test(r8.bag.note) && r8.bag.claim && r8.bag.rows.every(function (r) { return /\|했어$/.test(r); }), '일곱 가지를 다 해도 쪽지는 (5/5) — «' + r8.bag.note + '»');
   var seedT = await pb.evaluate(function () { window.__toasts = []; document.getElementById('btn-bag').click(); document.getElementById('btn-plot0').click();   /* 11-15: 밭 단추는 마당에 (시트엔 없다) */ var t = document.getElementById('toast').textContent; document.getElementById('bag-close').click(); return { t: t, seeds: APP.state.user.seeds, plot: APP.state.user.garden[0] }; });
-  ok(seedT.t === '씨앗이 없어. 들어온 날 선물이나 주간 선물로 생겨' && seedT.seeds === 0 && seedT.plot === null, '씨앗 없이 빈 밭을 누르면 «' + seedT.t + '» (주간 선물에서도 생긴다)');
+  ok(seedT.t === '씨앗이 없어. 마당 텃밭에서 사거나 주간 선물로 생겨' && seedT.seeds === 0 && seedT.plot === null, '씨앗 없이 빈 밭을 누르면 «' + seedT.t + '» (주간 선물에서도 생긴다)');
 
   /* 7. 선물 상자: 내밀자마자 '오늘 물어봄' 이 저장된다 (할 일 목록에 선물 일이 없어도) · 안 쓴다는 답에는 보통 얼굴 (반눈 calm 아님). 답은 게임과 같은 시드(날 · 물건 · 이름)로 미리 알아낸다 */
   var pick = await pb.evaluate(function () {
@@ -6649,7 +6670,7 @@ async function scenarioLoft(browser) {
   function untrack5(pg) { return pg.evaluate(function () { window.__zEach = null; return window.__zT; }); }
   function seen5(pg) { return pg.evaluate(function () { var p = APP.scene.octScreenPos(), r = document.getElementById('scene').getBoundingClientRect(), m = APP.scene.motion();   /* 장면이 투영한 문어 자리가 장면 · 화면 안 */
     return { vis: m.octVisible && m.octFade >= 1, hop: m.hop, in: !!p && p.x > Math.max(r.left, 0) && p.x < Math.min(r.right, innerWidth) && p.y > Math.max(r.top, 0) && p.y < Math.min(r.bottom, innerHeight) }; }); }
-  async function blanket5(pg) { var s = await S(pg), b = await pg.evaluate(function () { return APP.scene.anchors.blanket; }); return dist(s.at, b) < 0.01; }   /* 장면 문어가 다락 담요 자리 */
+  async function blanket5(pg) { var s = await S(pg), b = await pg.evaluate(function () { return APP.scene.anchors.blanket; }); return dist(s.at, b) < 0.06; }   /* 장면 문어가 다락 담요 자리 (p=2·3 아트 픽셀 스냅 오차 ≤ 0.03 m 포함) */
   var SEEN = 15000;   /* AWAKE_SEEN — 다시 보이면 적어도 이만큼 남긴다 */
   /* 5-3. 집에 있는 차례 동안 따라 올라와 있다가 차례가 끝난다 → 위층 그 자리에서 깨어 있는 틈 (걸음 · 폴짝 · 사라짐 없이 · 화면 안 · 틈은 줄지 않는다 · 톡 한 줄 · 거울은 시트) ·
         내려가면 다락 담요에서 깨어 있는 틈 (적어도 AWAKE_SEEN) · 다시 올라도 오지 않는다. 5-4. 그 틈에 새로고침 → 틈이 이어지고 오르면 오지 않는다 */
@@ -6812,11 +6833,12 @@ async function scenarioLoft(browser) {
     return !APP.state.trips.some(function (x) { return x.status === 'running'; }) && rows.length === 1; }
   var i64 = await pg.evaluate(function (t) { return APP.importJSON(t); }, F64);
   var w64 = i64 ? await tick(pg, 60, zResumed, null, 1, 0.25) : { done: false, t: 0 };   /* 60 s (가짜 시계 · 0.25 s 칸) — 계획 · commitTrip · renderLog · finalPose 가 끝난 모양 */
+  var z32 = await R5(pg);   /* B64 가 공유 시계(A.ctx.clock)를 밀기 전에 이 탭의 복구 직후 틈 상태를 기록 */
   var want64 = i64 ? await pg.evaluate(function () { return localStorage.getItem('ppolppol_v2'); }) : null;   /* 이 탭이 저장한 그대로 */
   if (i64) await B64.page.evaluate(function (w) { window.__zWant64 = w; }, want64);
   if (i64) await tick(B64.page, 60, function () {   /* 다른 탭: 그 저장을 받아들일 때까지 (running 없음 · 저장소가 이 탭과 같은 한 줄) */
     return !APP.state.trips.some(function (x) { return x.status === 'running'; }) && !!window.__zWant64 && localStorage.getItem('ppolppol_v2') === window.__zWant64; }, null, 1, 0.25);
-  var z32 = await R5(pg), k64 = await pg.evaluate(KEY64, x64[0]), kb64 = await B64.page.evaluate(KEY64, x64[0]);
+  var k64 = await pg.evaluate(KEY64, x64[0]), kb64 = await B64.page.evaluate(KEY64, x64[0]);
   var trace64 = await pg.evaluate(function () { var t = window.__logTrace || []; window.__logTrace = null; return t; }), rows64 = await pg.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 40); }); }), kind64 = await pg.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length }; }, x64[0]);
   var C64 = await open(Object.assign({}, CB, { rec: JSON.parse(F64) }));   /* 같은 파일로 부팅 (새로고침이 하는 그대로) */
   await tick(C64.page, 60, zSettled, null, 1, 0.25); var kc64 = await C64.page.evaluate(KEY64, x64[0]), kindC64 = await C64.page.evaluate(function (id) { var t = APP.state.trips.filter(function (x) { return x.id === id; })[0] || {}; return { kind: t.kind, status: t.status, fb: !!t.fallback, ev: (t.events || []).length, rows: Array.prototype.map.call(document.querySelectorAll('#log .lrow'), function (r) { return r.textContent.slice(0, 30); }) }; }, x64[0]); await C64.ctx.close();
@@ -7217,7 +7239,7 @@ async function scenarioGarden(browser) {
     document.getElementById('bag-close').click(); return o;
   });
   console.log('   손댄 기록:', JSON.stringify(d1));
-  ok(d1.n === 3 && d1.out0 === '텃밭 첫째 칸, 빈 칸, 씨앗이 없어' && d1.scene[0] === null && d1.toast0 === '씨앗이 없어. 들어온 날 선물이나 주간 선물로 생겨' && !!d1.saved && JSON.stringify(d1.saved.dyes) === '{}',
+  ok(d1.n === 3 && d1.out0 === '텃밭 첫째 칸, 빈 칸, 씨앗이 없어' && d1.scene[0] === null && d1.toast0 === '씨앗이 없어. 마당 텃밭에서 사거나 주간 선물로 생겨' && !!d1.saved && JSON.stringify(d1.saved.dyes) === '{}',
     '색 글자가 없는 칸은 빈 칸 («' + d1.out0 + '») · 누르면 «' + d1.toast0 + '» · 염료 ' + JSON.stringify(d1.saved && d1.saved.dyes));
   ok(!!d1.saved && JSON.stringify(d1.saved.water) === '[1,1]' && JSON.stringify(d1.st) === '["새싹","새싹"]' && d1.out[0] === '텃밭 둘째 칸, 새싹, 오늘은 물을 줬어' && d1.out[1] === '텃밭 셋째 칸, 새싹, 오늘은 물을 줬어' && JSON.stringify(d1.sceneAfter.slice(1)) === '[1,1]',
     '물 값이 -3 · 글자인 칸: 물을 한 번 주면 새싹 (기록 ' + JSON.stringify(d1.saved && d1.saved.water) + ' · 시트 ' + JSON.stringify(d1.st) + ' · 바깥 ' + JSON.stringify(d1.sceneAfter) + ')');

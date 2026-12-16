@@ -12,7 +12,7 @@ function ok(c, name, info) { if (c) pass++; else { fail++; console.log('  FAIL '
 function rec(shells) {
   return { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 3, days: ['2026-11-06', '2026-11-07', '2026-11-08'], affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-06', color: RED, how: 'first', by: 'player' }] },
     room: { lantern: 3, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] },
-    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 },
+    settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, style: 'pixel', pixelFont: true, albumSeen: 0 },
     user: { shells: shells, seeds: 1, dyes: { red: 1, later: 4 }, days: [DAY], giftDay: DAY, future: { keep: 1 } } };
 }
 /* 대역 옷장: 옷 · 신발 · 악세사리에서 지금 안 입은 것 둘씩에 값을 붙인다 */
@@ -31,7 +31,7 @@ async function open(browser, o) {
   const page = await ctx.newPage();
   page.on('pageerror', e => { fail++; console.log('  PAGEERROR ' + e.message); });
   await page.addInitScript({ content: "if (!localStorage.getItem('__seed')) { localStorage.setItem('__seed', '1'); localStorage.setItem('ppolppol_v2', " + JSON.stringify(JSON.stringify(rec(o.shells == null ? 0 : o.shells))) + "); } window.__ppolAwakeMs = 0; window.__ppolTest = { today: sessionStorage.getItem('__day') || '" + DAY + "' };" });
-  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0' + (o.q || ''));
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&style=pixel' + (o.q || ''));
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 30000 });
   await page.waitForFunction(() => window.APP && !APP.goResting, null, { timeout: 30000 });
   await page.waitForTimeout(600);
@@ -41,7 +41,7 @@ const U = page => page.evaluate(() => JSON.parse(JSON.stringify(APP.state.user))
 /* 11-24 다섯째 바퀴: 사는 건 계산대 목록에서만 (시트도 같은 목록). 목록 손잡이 */
 const LS = page => page.evaluate(() => APP.shopList);
 const lsRows = page => page.evaluate(() => [...document.querySelectorAll('#shop-list .ls-item')].map(e => ({ key: e.dataset.key, off: e.classList.contains('off'), on: e.classList.contains('on'), n: e.querySelector('.ls-n') ? +e.querySelector('.ls-n').textContent : (e.classList.contains('on') ? 1 : 0), text: e.textContent })));
-const lsWait = page => page.waitForTimeout(650);   /* 목록이 뜬 뒤 0.6 s 안의 누름은 받지 않는다 */
+const lsWait = page => page.waitForTimeout(750);   /* 목록이 뜬 뒤 0.6 s 안의 누름은 받지 않는다 */
 const lsAdd = async (page, key, minus) => { const plus = await page.$('#shop-list .ls-item[data-key="' + key + '"] .ls-plus'); await page.click('#shop-list .ls-item[data-key="' + key + '"] ' + (plus ? (minus ? '.ls-minus' : '.ls-plus') : '.ls-row'), { force: true }); };   /* 가진 줄은 aria-disabled (낭독기용) — 톡하면 한 줄을 보이니 그대로 누른다 */
 const lsBuy = page => page.click('#shop-list .ls-buy');
 const lsMsg = page => page.evaluate(() => (APP.shopList && APP.shopList.msg) || '');   /* 알림 줄 (aria-live) 은 한 박자 뒤에 채워진다 — 상태에서 읽는다 */

@@ -9,7 +9,7 @@ function ok(c, m) { if (c) pass++; else { fail++; console.error('  ✗ ' + m); }
 var T0 = Date.now(); function lap(m) { if (process.env.VIL_LAP) console.log('  [' + ((Date.now() - T0) / 1000).toFixed(0) + ' s] ' + m); }
 var RED = '#e0564b', BORN = '2026-11-06T10:00:00.000Z';
 var REC = { v: 2, octopus: { name: '뚜루', born: BORN, trips: 0, invites: 8, days: ['2026-11-06'], affinity: {}, visits: {}, state: 'idle', color: RED, colors: [{ at: BORN, date: '2026-11-06', color: RED, how: 'first', by: 'player' }] },
-  room: { lantern: 8, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] }, settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, pixelFont: true, albumSeen: 0 } };
+  room: { lantern: 8, souvenirs: [], posterOrder: [] }, trips: [], notes: {}, curiosityNotes: [], salon: { asks: [] }, settings: { motion: 'auto', thumbs: true, lastSeen: 1762650000000, octColor: RED, flipped: false, style: 'pixel', pixelFont: true, albumSeen: 0 } };
 var NPCS = [{ id: 'clothes', color: '#5c86b0', hat: 'beret', pose: 'stand' }, { id: 'goods', color: '#e8b04a', hat: 'cap', pose: 'stand' }, { id: 'cafe', color: '#9a5058', hat: 'apron', pose: 'stand' },
   { id: 'sleep-1', color: '#8cc05a', hat: 'none', pose: 'sleep' }, { id: 'sleep-2', color: '#e39a8c', hat: 'none', pose: 'sleep' }];
 var BTNS = ['btn-shop-clothes', 'btn-shop-goods', 'btn-cafe-seat', 'btn-cafe-lp', 'btn-plaza-stage', 'btn-plaza-board', 'btn-npc-clothes', 'btn-npc-goods', 'btn-npc-cafe', 'btn-in-clothes', 'btn-in-goods', 'btn-in-cafe', 'btn-in-hall'];   /* 바깥의 단추 열셋 (가게 · 카페 · 광장 · 문어 셋 · 문 넷) */
@@ -23,7 +23,7 @@ async function open(browser, q, look, reduce) {   /* reduce = 움직임 줄이�
   page.on('pageerror', function (e) { errs.push('pageerror: ' + e.message); });
   page.on('console', function (m) { if (m.type() === 'error') errs.push('console: ' + m.text()); });
   await page.addInitScript({ content: 'window.__ppolAwakeMs = 0; localStorage.setItem("ppolppol_v2", ' + JSON.stringify(JSON.stringify(rec)) + '); window.__ppolTest = { today: "2026-11-14" }; window.__ppolLook = ' + JSON.stringify(Object.assign({ season: 'autumn' }, look || { hour: 13, weather: 'clear' })) + ';' });   /* 철은 가을로 고정 (12-01: 철을 기기 달력으로 정하니 12 월엔 겨울이라 눈 · 지붕 시험이 날짜 따라 깨졌다) */
-  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0' + (q || ''));
+  await page.goto('file://' + ROOT + '/index.html?dev=0&intro=0&style=pixel' + (q || ''));
   await page.waitForSelector('#btn-go:not(.away)', { timeout: 30000 });
   return { ctx: ctx, page: page, errs: errs };
 }

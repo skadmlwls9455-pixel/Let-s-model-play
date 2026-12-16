@@ -7,7 +7,27 @@ var chromium = require('playwright').chromium;
 var URL = 'file://' + path.join(__dirname, '..', 'index.html');
 var pass = 0, fail = 0;
 function ok(c, msg) { if (process.env.NPC_DEBUG) console.log('  .. ' + String(msg).slice(0, 60)); if (c) pass++; else { fail++; console.log('  FAIL ' + msg); } }
-var SAVE = { octopus: { name: '뽈뽈' }, user: { shells: 5, story: { notices: { help: '2026-11-01', later: 'keep' }, future: [1] } } };
+var SAVE = { octopus: { name: '뽈뽈' }, settings: { style: 'pixel', pixelFont: true }, user: { shells: 5, story: { notices: { help: '2026-11-01', later: 'keep' }, future: [1] } } };
+function pxSceneInit() {
+  var _sc;
+  Object.defineProperty(window, 'SCENE3D', {
+    configurable: true,
+    get: function () { return _sc; },
+    set: function (v) {
+      if (v && typeof v.init === 'function' && !v.__pxWrap) {
+        var oInit = v.init;
+        v.init = function (box, opts) {
+          if (/[?&]style=pixel(&|$)/.test(location.search)) {
+            opts = Object.assign({}, opts || {}, { look: Object.assign({}, (opts && opts.look) || {}, { style: 'pixel' }) });
+          }
+          return oInit.call(this, box, opts);
+        };
+        v.__pxWrap = true;
+      }
+      _sc = v;
+    }
+  });
+}
 
 function stubs() {   /* 페이지 안에서 돈다: V 의 단추가 없으면 가짜를 넣고, 있으면 (진짜 장면 — 바깥이 화면에 없을 때는 숨어 있다) 시험 동안 보이게 고정한다 */
   document.addEventListener('DOMContentLoaded', function () {
@@ -24,12 +44,15 @@ function stubs() {   /* 페이지 안에서 돈다: V 의 단추가 없으면 �
 async function open(browser, q, opt) {
   opt = opt || {};
   var ctx = await browser.newContext({ viewport: { width: opt.w || 360, height: opt.h || 740 }, deviceScaleFactor: opt.d || 2, reducedMotion: opt.reduced ? 'reduce' : 'no-preference' });
+  await ctx.addInitScript(pxSceneInit);
   var p = await ctx.newPage(); p.errs = [];
   p.on('pageerror', function (e) { p.errs.push(e.message); });
   if (opt.save) await p.addInitScript(function (s) { if (!localStorage.getItem('ppolppol_v2')) localStorage.setItem('ppolppol_v2', s); }, JSON.stringify(opt.save));
   await p.addInitScript({ content: 'window.__ppolTest = { today: "2026-11-21" };' });
   await p.addInitScript(stubs);
-  await p.goto(URL + q);
+  var u = URL + (q || '');
+  if (!/[?&]style=/.test(u)) u += (u.indexOf('?') >= 0 ? '&' : '?') + 'style=pixel';
+  await p.goto(u);
   await p.waitForFunction(function () { return document.documentElement.classList.contains('booted'); });
   return p;
 }
@@ -571,10 +594,11 @@ function box(p) {
   console.log('4. 문어에게 가는 걸음 — 걷는다');
   try {
     var wctx = await browser.newContext({ viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, locale: 'ko-KR' });
+    await wctx.addInitScript(pxSceneInit);
     await wctx.addInitScript(function () { window.__ppolTest = { today: '2026-12-12' }; window.__ppolAwakeMs = 0; window.__ppolLook = { hour: 14 }; });
     var wp = await wctx.newPage(), werrs = [];
     wp.on('pageerror', function (e) { werrs.push(e.message); });
-    await wp.goto(URL + '?intro=0');
+    await wp.goto(URL + '?intro=0&style=pixel');
     if (await wp.$('#name-dialog[open]')) { await wp.fill('#name-in', '뚜루'); await wp.click('#name-form button[type=submit]'); await wp.waitForSelector('#name-dialog[open]', { state: 'hidden' }); }
     await wp.waitForFunction(function () { return window.APP && APP.scene && document.documentElement.classList.contains('booted'); }, null, { timeout: 40000 });
     await wp.waitForTimeout(1200);

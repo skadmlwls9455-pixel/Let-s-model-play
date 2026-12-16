@@ -31,12 +31,33 @@
 var fs = require('fs'), path = require('path');
 var { chromium } = require('playwright');
 (function () {
+  function pxSceneInit() {
+    var _sc;
+    Object.defineProperty(window, 'SCENE3D', {
+      configurable: true,
+      get: function () { return _sc; },
+      set: function (v) {
+        if (v && typeof v.init === 'function' && !v.__pxWrap) {
+          var oInit = v.init;
+          v.init = function (box, opts) {
+            if (/[?&]style=pixel(&|$)/.test(location.search)) {
+              opts = Object.assign({}, opts || {}, { look: Object.assign({}, (opts && opts.look) || {}, { style: 'pixel' }) });
+            }
+            return oInit.call(this, box, opts);
+          };
+          v.__pxWrap = true;
+        }
+        _sc = v;
+      }
+    });
+  }
   var origLaunch = chromium.launch.bind(chromium);
   chromium.launch = async function () {
     var br = await origLaunch.apply(chromium, arguments);
     var origCtx = br.newContext.bind(br);
     br.newContext = async function () {
       var ctx = await origCtx.apply(br, arguments);
+      await ctx.addInitScript(pxSceneInit);
       var origNewPage = ctx.newPage.bind(ctx);
       ctx.newPage = async function () {
         var pg = await origNewPage.apply(ctx, arguments);
