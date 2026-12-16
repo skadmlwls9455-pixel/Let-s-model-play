@@ -1,8 +1,54 @@
-# 인계 (12-16 아침 · `chore/handoff-12-15` Phase 1~3 완성 커밋 · 푸시 완료 · 공개 주소는 `f09ada7` 판)
+# 인계 (12-16 오전 · `chore/handoff-12-15` 병렬 분업 프로토콜 준비 완료 · 공개 주소는 `f09ada7` 판)
 
-다음 세션은 이 파일부터 읽는다 — 맨 위 **0-N** 이 가장 새 것이다. 이전 기록은 바로 아래 0-M 이하에 그대로 남아 있다.
+다음 세션은 이 파일부터 읽는다 — 맨 위 **0-O** 가 가장 새 것이다. 이전 기록은 바로 아래 0-N 이하에 그대로 남아 있다.
 
-## 0-N. 12-16 아침 — Phase 1~3 완성 & 출시 전 최종 검수 인계 (**여기부터 읽는다**)
+## 0-O. 12-16 오전 — 2트랙 병렬 분업 프로토콜 (무충돌 파일 잠금 · 브랜치 분리) (**여기부터 읽는다**)
+> 쓴 때: 2026-12-16 오전 (`chore/handoff-12-15`, 코드 기준 커밋 `225e6cb`). 목적: 두 협업 세션이 **동시에** 작업해도 Git 머지 충돌·회귀 없이 이번 주 출시 마무리까지 직행할 수 있도록 브랜치와 파일 수정 권한을 100% 분리한다.
+
+### 1. 현재 기준선 (`chore/handoff-12-15` · `225e6cb` CI 실측)
+- **GitHub Actions `49614799473`**: **48 / 61 초록** (`빠른 테스트` 42 스위트 · `글꼴 점검` · `카페` · `장면 성능` · `저녁 빛 · 계단` · `소리` · `이어 하기` · `요리 창` · `부엌 소리` · `부엌 스티커` · `새 요리 둘` · `배포 묶음 놀아 보기` · `아이폰 엔진(WebKit)` · 스모크 24개 전원 통과).
+- **남은 13개 빨강 (전부 `tools/*` 테스트 측 레거시 픽셀 UI 전제 + 일시적 러너 오류 1건)**:
+  - `스모크 G`: 러너 Playwright 설치 일시 오류(`exit code 100`, 코드 무관).
+  - `입장 화면`(`tools/intro-shots.js`), `마을 문어`(`tools/test-npc-live.js`), `콘테스트`(`tools/test-contest-live.js`), `가게`(`tools/test-shop-live.js`), `마을 · 방`(`tools/test-village-live.js`), `놀이방`(`tools/test-play.js`), `스모크 A·R·U7·X·Q·Z`(`tools/smoke.js`): 새 기본값인 Soft Toy Cozy UI에서 레트로 픽셀 UI 전용 단언(`?style=pixel` 누락) 및 신규 씨앗 안내 문구(`마당 텃밭에서 사거나`) 불일치.
+
+### 2. 무충돌 2트랙 분업 표 (**반드시 본인 트랙 브랜치 · 독점 파일만 수정**)
+
+| 항목 | **Track A — CI 61/61 초록 & 통합 QA** | **Track B — 출시 감성 · 사운드 · 대사 · 배포 준비** |
+| :--- | :--- | :--- |
+| **전용 브랜치** | `track-a/ci-green-qa` (`chore/handoff-12-15` 에서 분기) | `track-b/launch-polish` (`chore/handoff-12-15` 에서 분기) |
+| **독점 수정 파일 (Exclusive Lock)** | `tools/smoke.js`<br>`tools/intro-shots.js`<br>`tools/test-npc-live.js`<br>`tools/test-contest-live.js`<br>`tools/test-shop-live.js`<br>`tools/test-village-live.js`<br>`tools/test-play.js`<br>`tools/test-phase3-live.js` *(신규 Cozy UI 회귀 테스트)* | `js/audio.js`<br>`js/haptics.js`<br>`js/npc.js`<br>`js/tutorial.js`<br>`js/app.js` *(사운드·진동 호출, 생일 전용 대사 분기, 튜토리얼 완료 연출만 최소 수정)*<br>`js/ui3d.js` *(선택 폴리시)*<br>`credits.html`<br>`manifest.webmanifest`<br>`tools/test-launch-polish.js` *(신규 순수 Node 테스트)* |
+| **수정 금지 (상대 트랙 영역)** | `js/*`, `css/*`, `index.html`, `cook.html`, `credits.html`, `manifest.webmanifest`, `package.json`, `docs/*` | `tools/smoke.js`, `tools/intro-shots.js`, `tools/test-*-live.js`, `tools/test-play.js` |
+| **공용 동결 파일 (양쪽 모두 금지)** | `index.html`, `cook.html`, `css/style.css`, `js/scene3d.js`, `js/garden.js`, `js/gathering.js`, `js/festival.js`, `js/friendship.js`, `package.json`, `HANDOFF.md` *(통합 머지 단계에서만 갱신)* | *(동일 — 공용 동결 파일 무수정!)* |
+
+### 3. 트랙별 상세 작업 목록 & 완료 조건 (Definition of Done)
+
+#### **Track A (`track-a/ci-green-qa`) — CI 61/61 전 항목 초록 & 회귀 방어**
+1. 레거시 픽셀 UI 회귀 테스트(`tools/intro-shots.js`, `tools/test-npc-live.js`, `tools/test-contest-live.js`, `tools/test-shop-live.js`, `tools/test-village-live.js`, `tools/smoke.js`의 픽셀 전용 시나리오 `A/R/U7/X` 등)에 `?style=pixel` 분기를 명시하여 레트로 픽셀 호환성을 그대로 검증하면서 100% 통과시킨다.
+2. `tools/smoke.js` 의 `Q`/`X` 씨앗 없음 토스트 기대 문구를 현재 문구(`씨앗이 없어. 마당 텃밭에서 사거나 주간 선물로 생겨`)와 정합시키고, `Z` 시나리오 타이밍/복원 원인을 안정화한다.
+3. Cozy UI 기본값 기준의 Phase 1~3 핵심 흐름(마법 가방 · 3D 흉상 대화/선물 · 타이밍 바 채집/벌목 · 마당 텃밭 · 마을 달력/생일)을 검증하는 `tools/test-phase3-live.js` 를 추가한다.
+4. **완료 조건**: `track-a/ci-green-qa` 푸시 후 GitHub Actions **61/61 전 항목 초록** + 로컬 `npm test` 통과.
+
+#### **Track B (`track-b/launch-polish`) — 출시 체감 퀄리티 · 사운드 · 대사 · 배포 준비**
+1. **Phase 3 전용 순수 Web Audio 효과음 & 진동 (`js/audio.js`, `js/haptics.js`, `js/app.js` 호출 연결)**:
+   - 외부 음원·AI 생성 없이 기존 Web Audio 코드 신스 확장: 낚시 입질/완벽 타이밍 방생 차임 · 나무 베기 도끼질(완벽 목금음) · 마당 텃밭 물주기/수확음 · 생일 축하 짧은 멜로디 · 일요 장터 출하음.
+   - 기존 `test-audio.js` · `test-haptics.js` 계약 및 소리 끔 기본값 100% 유지.
+2. **여덟 이웃 생일 축하 전용 대사 & 첫날~일일 루틴 마감 (`js/npc.js`, `js/tutorial.js`, `js/app.js`)**:
+   - 이웃 8명 생일 당일 전용 짧은 인사 대사 추가 (`docs/NPC.md` 규칙 준수: 풍선 28자 이하 · 마음/감정 낱말 금지 · `test-npc.js` · `test-phase2.js` 100% 통과).
+   - 튜토리얼 5~7단계(`gather` → `shop` → `gift`) 완료 축하 연출 및 완료 후 `dailyPlan` 에 마당 텃밭·나무 베기·마을 달력 동선 자연스럽게 연결.
+   - **주의 (`js/app.js` 호환 불변식)**: 기존 토스트 문구(`씨앗이 없어...`), 기존 DOM ID(`#btn-plot0`, `#gather-*`, `#farm-*`, `#cal-*`), `S.user.*` 저장 구조를 절대 깨지 않는다.
+3. **출시 전 마감 점검 (`credits.html`, `manifest.webmanifest`, `tools/test-launch-polish.js`)**:
+   - `credits.html` 에 `Pretendard` (SIL OFL 1.1) 출처·라이선스 표기 추가 (`test-cook.js` 의 `credits.html` font-choice 1줄 원문 및 `test-export.js` 저작권 줄 절대 훼손 금지!).
+   - `manifest.webmanifest` 아이콘·이름·테마색 출시 점검, 낡은 원격 브랜치 정리 후보 리포트 작성(실제 브랜치 삭제·머지·Vercel 배포는 주인 승인 전 절대 금지).
+4. **완료 조건**: `npm test` (42 스위트 + `test-export` 47/47) 전원 통과 + 신규 추가 한글이 Galmuri 서브셋(`vendor/fonts/galmuri.css`)에 누락 없음 + `track-b/launch-polish` 푸시 완료.
+
+### 4. 병렬 완료 후 통합 순서 (충돌 0 보장)
+1. 양 트랙 작업이 끝나면 `chore/handoff-12-15` 에 `track-a/ci-green-qa` → `track-b/launch-polish` 순서로 머지 (파일이 100% 겹치지 않아 자동 무충돌).
+2. 통합된 `chore/handoff-12-15` 에서 `npm test` + GitHub Actions **61/61 전 항목 초록** 최종 확인.
+3. 주인의 최종 실플레이 OK 승인 후 `claude/game-launch-completion-hwvre5` 합치기 & Vercel 프로덕션 배포.
+
+---
+
+## 0-N. 12-16 아침 — Phase 1~3 완성 & 출시 전 최종 검수 인계
 > 쓴 때: 2026-12-16 아침 (`chore/handoff-12-15`, 코드 커밋 `225e6cb`). 주인 요청: 동물의 숲 · 스타듀 밸리 벤치마킹 기반 3D 비주얼 · 수공예 UI · 살아 숨 쉬는 주민 · 채집/벌목 · 계절 농사 · 마을 달력/생일 시스템 완성 및 아침 검수 준비. AI 생성 이미지 **0장**(100% 순수 Three.js · Canvas · 프로시저럴 CSS 제작).
 
 ### 1. 완료 및 커밋 · 푸시된 마일스톤 (`chore/handoff-12-15`)
