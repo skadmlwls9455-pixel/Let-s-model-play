@@ -21,7 +21,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT_DIR = os.path.join(ROOT, 'assets', 'ui', 'cozy')
 QA_OUT = '/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/637487e5-c7e1-449e-a56f-4e727628edcb/scratch/verify_3d_models_v2.png'
 KEYS = ['satchel', 'pouch', 'journal', 'letters', 'camera', 'album',
-        'board', 'mallet', 'mirror', 'pinboard', 'compass', 'walk']
+        'board', 'mallet', 'mirror', 'pinboard', 'compass', 'walk', 'cave']
 
 os.makedirs(OUT_DIR, exist_ok=True)
 

@@ -5887,7 +5887,7 @@ var APP = (function () {
     if (!GD || !S.octopus.name) return false;
     var sh = $('farm-sheet'); if (!sh) return false;
     npcEnd(false);
-    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('cal-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('cal-sheet'), $('cave-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
     renderFarm(); showDialog(sh); return true;
   }
   function renderFarm() {
@@ -6209,6 +6209,34 @@ var APP = (function () {
   function renderBag() {
     var body = $('bag-body'); if (!body) return; var u = userState(), frag = document.createDocumentFragment(), dk = todayKey();
     weekState();   /* 11-11 (검증 W1): 주 먼저 — 이 톡이 주를 넘기며 지난주 선물을 넣으면 바로 아랫줄 조개 · 씨앗 수에 들어가 있게 */
+    if (isCozyUi() && window.CAVE_UI && typeof CAVE_UI.svg === 'function') {
+      var woodCnt = GA ? GA.woodCount(S) : 0;
+      var caveMats = window.CAVE ? CAVE.totalMats(S) : 0;
+      var vgrid = h('div', { class: 'bag-vgrid', 'aria-label': '가진 살림' });
+      [
+        ['shell', '조개', u.shells | 0],
+        ['seed', '씨앗', u.seeds | 0],
+        ['wood', '장작', woodCnt],
+        ['crystal', '광물', caveMats]
+      ].forEach(function (t) {
+        vgrid.appendChild(h('div', { class: 'bag-vtile' }, [
+          CAVE_UI.svg(t[0], 'bag-vico', 22),
+          h('b', { class: 'bag-vcnt', text: '×' + t[2] }),
+          h('span', { class: 'bag-vlbl', text: t[1] })
+        ]));
+      });
+      frag.appendChild(vgrid);
+      if (window.CAVE && S.octopus && S.octopus.name) {
+        var cvSt = CAVE.state(S);
+        var cvBtn = h('button', { type: 'button', class: 'bag-cave-btn pressable', id: 'bag-cave-open' }, [
+          h('img', { class: 'bag-cave-ico', src: 'assets/ui/cozy/ico_cave.png', alt: '', 'aria-hidden': 'true', draggable: 'false' }),
+          h('span', { class: 'bag-cave-ti', text: '해식동굴 탐험' }),
+          h('span', { class: 'bag-cave-fl', text: cvSt.bestFloor + 'F' })
+        ]);
+        cvBtn.addEventListener('click', function () { openCave('play'); });
+        frag.appendChild(cvBtn);
+      }
+    }
     /* 12-01 (UI 피로 P0-11): 들어온 날은 윗줄 D+N 이 이미 보인다 — 머리 줄은 조개 · 씨앗만. 조개가 어디서 생기는지는 늘 한 줄 (가게에서 '모자라' 를 만난 사람이 다시 볼 곳 · 2D 엔 바깥이 없어 바닷가를 빼고),
        '쉬어도 잃는 건 없어.' 는 들어온 날 2일까지만 (새 저장 칸 없이 들어온 날 수로) */
     frag.appendChild(h('p', { class: 'bag-line' }, [shellAmt(u.shells), h('span', { text: ' · 씨앗 ' + u.seeds })]));
@@ -6262,13 +6290,14 @@ var APP = (function () {
     var aDot = $('btn-album') && $('btn-album').querySelector('.ib-dot') && !$('btn-album').querySelector('.ib-dot').hidden;
     var fCtx = typeof tutFavorCtx === 'function' ? tutFavorCtx() : {};
     var fDot = fCtx && (fCtx.state === 'pay' || fCtx.state === 'ask');
-    var sn = $('knap-shell-n'), bb = $('knap-bag-b'), bd = $('knap-bag-dot'), tn = $('knap-today-new'), an = $('knap-album-new'), fd = $('knap-friend-dot'), qb = $('knap-quest-b');
+    var sn = $('knap-shell-n'), bb = $('knap-bag-b'), bd = $('knap-bag-dot'), tn = $('knap-today-new'), an = $('knap-album-new'), fd = $('knap-friend-dot'), qb = $('knap-quest-b'), cf = $('knap-cave-fl');
     if (sn) sn.textContent = String(u.shells);
     if (bb) bb.textContent = String(u.shells);
     if (bd) bd.hidden = !(gift || bc > 0);
     if (tn) tn.hidden = !tDot;
     if (an) an.hidden = !aDot;
     if (fd) fd.hidden = !fDot;
+    if (cf) cf.textContent = (window.CAVE && S ? CAVE.state(S).bestFloor : 1) + 'F';
     if (qb) {
       if (window.TUTORIAL && S && S.octopus && S.octopus.name && !trial) {
         var tv = TUTORIAL.view(S, tutCtx(null));
@@ -6348,6 +6377,7 @@ var APP = (function () {
     if (knapBound) return; knapBound = true;
     var pop = $('knapsack-pop'); if (!pop) return;
     var cl = $('knap-close'); if (cl) cl.addEventListener('click', function () { closeKnapsack(true); });
+    var cbtn = $('knap-cave-btn'); if (cbtn) cbtn.addEventListener('click', function () { closeKnapsack(false); openCave('play'); });
     pop.addEventListener('click', function (e) {
       if (e.target && e.target.hasAttribute('data-knap-close')) { closeKnapsack(true); return; }
       var btn = e.target && e.target.closest ? e.target.closest('.knap-item') : null;
@@ -8501,18 +8531,19 @@ var APP = (function () {
     var stop = function (e) { e.stopPropagation(); };
     var dk = frDay(), b = FS.book(S), rec = (b && b.n && b.n[id]) || {};
     var ft = null; try { ft = FS.favTalk(S, id, dk, frCan()); } catch (e) { ft = null; }
+    var mkIco = function (nm, sz) { return (window.CAVE_UI && typeof CAVE_UI.svg === 'function') ? CAVE_UI.svg(nm, 'act-svg', sz || 14) : null; };
     if (ft && ft.kind === 'pay') {
-      var payBtn = h('button', { type: 'button', class: 'npc-act-btn pay pressable', text: '답례 받기 · 조개 ' + ft.shells });
+      var payBtn = h('button', { type: 'button', class: 'npc-act-btn pay pressable' }, [mkIco('shell', 14), h('span', { text: '답례 · ' + ft.shells })]);
       payBtn.addEventListener('pointerdown', stop);
       payBtn.addEventListener('click', function (e) { e.stopPropagation(); run.giftOpen = false; frClaim(); });
       acts.appendChild(payBtn);
     }
     var glist = FS.giftList(S, id, frInv());
     if (rec.gift === dk) {
-      acts.appendChild(h('span', { class: 'npc-act-done', text: '오늘 선물함' }));
+      acts.appendChild(h('span', { class: 'npc-act-done' }, [mkIco('gift', 13), h('span', { text: '선물 완료' })]));
       run.giftOpen = false;
     } else if (glist.length) {
-      var gBtn = h('button', { type: 'button', class: 'npc-act-btn gift pressable' + (run.giftOpen ? ' on' : ''), 'aria-expanded': run.giftOpen ? 'true' : 'false', text: run.giftOpen ? '선물 닫기' : '선물 건네기' });
+      var gBtn = h('button', { type: 'button', class: 'npc-act-btn gift pressable' + (run.giftOpen ? ' on' : ''), 'aria-expanded': run.giftOpen ? 'true' : 'false' }, [mkIco('gift', 14), h('span', { text: run.giftOpen ? '선물 닫기' : '선물' })]);
       gBtn.addEventListener('pointerdown', stop);
       gBtn.addEventListener('click', function (e) {
         e.stopPropagation();
@@ -8524,7 +8555,7 @@ var APP = (function () {
       });
       acts.appendChild(gBtn);
     }
-    var bookBtn = h('button', { type: 'button', class: 'npc-act-btn sub pressable', text: '호감도 보기' });
+    var bookBtn = h('button', { type: 'button', class: 'npc-act-btn sub pressable' }, [mkIco('heart', 14), h('span', { text: '호감도' })]);
     bookBtn.addEventListener('pointerdown', stop);
     bookBtn.addEventListener('click', function (e) { e.stopPropagation(); npcEnd(false); openFriend(id); });
     acts.appendChild(bookBtn);
@@ -9531,7 +9562,7 @@ var APP = (function () {
     if (!FV || !S.octopus.name) return false;
     var sh = $('cal-sheet'); if (!sh) return false;
     npcEnd(false);
-    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet'), $('cave-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
     renderCal(); showDialog(sh); return true;
   }
   function renderCal() {
@@ -9936,6 +9967,13 @@ var APP = (function () {
   function frRow(x) {
     var T = FS.TEXT, on = frOpen === x.id, isBday = npcIsBday(x.id), li = h('li', { class: 'friend-row' + (on ? ' on' : '') + (isBday ? ' is-bday' : '') });
     var faceExpr = isBday ? 'happy' : (x.stage >= 3 ? 'happy' : (x.gifted ? 'happy' : 'base'));
+    var hasSvg = isCozyUi() && window.CAVE_UI && typeof CAVE_UI.svg === 'function';
+    var statusIcons = hasSvg ? h('span', { class: 'fr-icons', 'aria-hidden': 'true' }, [
+      CAVE_UI.svg('chat', 'fr-si' + (x.talked ? ' on' : ''), 14),
+      CAVE_UI.svg('gift', 'fr-si' + (x.gifted ? ' on' : ''), 14),
+      x.unread ? CAVE_UI.svg('mail', 'fr-si on mail', 14) : null,
+      isBday ? CAVE_UI.svg('cake', 'fr-si on bday', 14) : null
+    ]) : null;
     var head = h('button', { type: 'button', class: 'friend-head pressable', 'aria-expanded': on ? 'true' : 'false', 'aria-controls': 'fr-d-' + x.id }, [
       frFace(x.id, 'sm', faceExpr),
       h('span', { class: 'friend-id' }, [
@@ -9946,6 +9984,7 @@ var APP = (function () {
         ]),
         h('span', { class: 'friend-stage', text: x.stageName })
       ]),
+      statusIcons,
       frPips(x.stage)
     ]);
     head.addEventListener('click', function () { frOpen = on ? null : x.id; frGift = null; frLetter = null; renderFriend(); var b = document.querySelector('.friend-head[aria-expanded="true"]') || $('friend-sheet').querySelector('.dlg-top'); if (b && b.focus) b.focus(); });
@@ -9959,7 +9998,14 @@ var APP = (function () {
       h('span', { class: 'fr-meter-bar', style: 'width:' + pct + '%' })
     ]));
     d.appendChild(h('p', { class: 'set-note fr-line', text: T.points(x.p, x.nextAt == null ? null : x.left) }));
-    d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
+    if (hasSvg) {
+      d.appendChild(h('div', { class: 'fr-today-chips' }, [
+        h('span', { class: 'fr-tchip' + (x.talked ? ' on' : '') }, [CAVE_UI.svg('chat', 'fr-ci', 13), h('span', { text: x.talked ? '대화 완료' : '대화 전' })]),
+        h('span', { class: 'fr-tchip' + (x.gifted ? ' on' : '') }, [CAVE_UI.svg('gift', 'fr-ci', 13), h('span', { text: x.gifted ? '선물 완료' : '선물 전' })])
+      ]));
+    } else {
+      d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
+    }
     if (x.tasteHint) d.appendChild(h('p', { class: 'fr-hint', text: '아끼는 편 · ' + x.tasteHint }));
     /* 알아낸 것 (취향 기록) */
     d.appendChild(h('h4', { text: T.knownHead }));
@@ -10064,7 +10110,7 @@ var APP = (function () {
       headBar.appendChild(calJump);
     }
     frag.appendChild(headBar);
-    frag.appendChild(h('p', { class: 'set-note', text: T.note + (fav ? '' : ' ' + T.favWhy) }));
+    frag.appendChild(h('p', { class: 'set-note friend-note', text: T.note + (fav ? '' : ' ' + T.favWhy) }));
     var list = h('ul', { class: 'friend-list', 'aria-labelledby': 'fr-list-h' });
     FS.view(S, today).forEach(function (x) { list.appendChild(frRow(x)); });
     frag.appendChild(list);
@@ -10074,7 +10120,7 @@ var APP = (function () {
     if (!FS || !S.octopus.name) return false;
     var sh = $('friend-sheet'); if (!sh) return false;
     npcEnd(false);
-    var bag = $('bag-sheet'); if (bag && bag.open) bag.close();   /* 창을 겹치지 않게 (포커스 · 팝오버) */
+    [$('bag-sheet'), $('cave-sheet')].forEach(function (d) { if (d && d.open) d.close(); });   /* 창을 겹치지 않게 (포커스 · 팝오버) */
     frOpen = (typeof focusId === 'string' && FS.IDS.indexOf(focusId) >= 0) ? focusId : null;
     frGift = null; frLetter = null;
     renderFriend(); showDialog(sh);
@@ -10107,6 +10153,29 @@ var APP = (function () {
     if (S.octopus.name) FS.fav(S, frDay(), frCan());   /* 오늘의 부탁을 부팅 때 정해 둔다 (그 뒤의 일이 그 부탁으로 세어지게) */
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', friendInit); else friendInit();
+
+  /* ───────────────────────── [Phase 4] 바닷가 해식동굴 탐험 (js/cave.js · js/cave-ui.js) ───────────────────────── */
+  function openCave(tab) {
+    if (!window.CAVE || !window.CAVE_UI || !S.octopus.name) return false;
+    var sh = $('cave-sheet'); if (!sh) return false;
+    npcEnd(false);
+    [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet'), $('cal-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    CAVE_UI.open({
+      getState: function () { return S; },
+      onSave: function () { save(); renderBagChip(); syncKnapsack(); },
+      onToast: toast,
+      tab: tab || 'play'
+    });
+    showDialog(sh);
+    return true;
+  }
+  function caveInit() {
+    var sh = $('cave-sheet'); if (!sh) return;
+    var cl = $('cave-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
+    sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+    sh.addEventListener('close', function () { if (window.CAVE_UI) CAVE_UI.close(); });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', caveInit); else caveInit();
 
   /* ───────────────────────── [12-G] 동숲식 2단계 채집 v1 (12-14 · js/gathering.js) ─────────────────────────
      · 무엇: 마을 세 자리에서 하는 놀이 — 부두 낚시 · 숲길 곤충 채집 · 광장 열매 따기. 하루에 몇 번씩 (낚시 3 · 곤충 3 · 열매 2).
@@ -10737,7 +10806,7 @@ var APP = (function () {
     farmOpen: openFarm, farmRender: renderFarm, calOpen: openCal, calRender: renderCal,
     villageGo: function (k) { return scene && typeof scene.villageGo === 'function' ? Promise.resolve(scene.villageGo(k)) : Promise.resolve(false); },   /* 시험 · 도구: 채집 자리까지 걷기 (없으면 false) */
     get gather() { return GA ? { act: gAct, step: gStep, res: gRes, view: GA.view(S, todayKey()), summary: GA.summary(S), codex: GA.codex(S) } : null; },
-    questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle, openKnapsack: openKnapsack, closeKnapsack: closeKnapsack, openBag: openBagDirect,
+    questOpen: openQuestSheet, tutSync: tutSync, toggleRide: toggleRide, setLookStyle: setLookStyle, openKnapsack: openKnapsack, closeKnapsack: closeKnapsack, openBag: openBagDirect, openCave: openCave,
 
     /* [7-F] */
     contestOpen: function () { return ctOpenNow(); }, contestNotOpenNote: function () { return ctNotOpenNote(); },   /* 11-24: V 의 공연장 문이 닫힌 날엔 걷지 않고 바로 한 줄을 띄우게 */

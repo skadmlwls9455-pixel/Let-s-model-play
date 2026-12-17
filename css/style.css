@@ -4824,3 +4824,734 @@ html.contest-live #btn-ride,
   :root:is([data-motion="auto"], :not([data-motion])) .gather-say.g-shake { animation: none; }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+ * Phase 4 — Icon-First 직관적 UI + 바닷가 해식동굴 탐험 (#cave-sheet)
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* 1) 상단 등불 상태바: Cozy 모드에선 '등불' 글자 대신 황동 등불 SVG 아이콘 */
+#status .pips-ico { display: none; }
+:root[data-style="toy"]:not([data-font="pixel"]) #status .pips-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 1px;
+  filter: drop-shadow(0 1px 1px rgba(42, 24, 10, .35));
+}
+:root[data-style="toy"]:not([data-font="pixel"]) #status .pips-lbl {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* 2) 대화창 액션 버튼: 아이콘 + 짧은 라벨 */
+:root[data-style="toy"]:not([data-font="pixel"]) .npc-act-btn,
+:root[data-style="toy"]:not([data-font="pixel"]) .npc-act-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.act-svg {
+  flex: 0 0 auto;
+  display: block;
+}
+
+/* 3) 호감도 전용 창 (#friend-sheet): 스타듀 밸리식 일일 상태 SVG 아이콘 + 군더더기 안내 숨김 */
+:root[data-style="toy"]:not([data-font="pixel"]) #friend-sheet .friend-note {
+  display: none;
+}
+.fr-icons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  margin-right: 4px;
+  flex-shrink: 0;
+}
+.fr-si {
+  display: block;
+  opacity: .24;
+  filter: grayscale(.75);
+  transition: opacity .15s ease, filter .15s ease;
+}
+.fr-si.on {
+  opacity: 1;
+  filter: drop-shadow(0 1px 1px rgba(46, 26, 12, .25));
+}
+.fr-today-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+.fr-tchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(140, 104, 68, .1);
+  border: 1.5px solid rgba(140, 104, 68, .3);
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+.fr-tchip.on {
+  color: #3d2412;
+  background: rgba(246, 218, 146, .42);
+  border-color: #b47c2e;
+}
+.fr-ci { display: block; flex: 0 0 auto; }
+
+/* 4) 살림 시트 (#bag-sheet): 상단 시각 자원 타일 그리드 + 해식동굴 바로가기 */
+.bag-vgrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0 0 10px;
+}
+.bag-vtile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 4px 6px;
+  background: #fbf3e2;
+  border: 1.5px solid #9a744e;
+  box-shadow: inset 0 2px 0 rgba(255, 250, 236, .8);
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.bag-vico { display: block; }
+.bag-vcnt {
+  font-size: 14px;
+  font-weight: 800;
+  color: #362012;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+.bag-vlbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #7a5838;
+}
+:root[data-style="toy"]:not([data-font="pixel"]) #bag-sheet .bag-vgrid ~ .bag-line {
+  display: none;
+}
+.bag-cave-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 12px;
+  margin: 0 0 10px;
+  border: 2px solid #2b4a56;
+  background: linear-gradient(180deg, #3a5664 0%, #243944 100%);
+  color: #f6f2e6;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(186, 236, 246, .35), 0 2px 6px rgba(24, 18, 12, .22);
+  clip-path: polygon(7px 0, calc(100% - 7px) 0, 100% 7px, 100% calc(100% - 7px), calc(100% - 7px) 100%, 7px 100%, 0 calc(100% - 7px), 0 7px);
+}
+.bag-cave-ico {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .4));
+}
+.bag-cave-ti {
+  flex: 1 1 auto;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.bag-cave-fl {
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #1c2e38;
+  background: #8ee0ee;
+  border: 1px solid #d4f8ff;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+
+/* 5) 마법 가방 팝업 (#knapsack-pop): 상단 해식동굴 탐험 배너 (3D 6슬롯과 겹침 0%) */
+.knap-cave {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 10px 0 4px;
+  padding: 7px 12px;
+  border: 1.5px solid rgba(142, 224, 238, .62);
+  background: linear-gradient(180deg, rgba(46, 66, 78, .92) 0%, rgba(24, 36, 46, .95) 100%);
+  color: #f8f2e2;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(10, 14, 18, .48), inset 0 1px 0 rgba(190, 240, 250, .28);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  transition: transform 140ms ease, border-color 140ms ease, filter 140ms ease;
+}
+.knap-cave:hover {
+  transform: translateY(-1px);
+  border-color: rgba(182, 244, 255, .95);
+  filter: brightness(1.06);
+}
+.knap-cave-ico {
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .5));
+}
+.knap-cave-mid {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.knap-cave-ti {
+  font-family: var(--f-display, 'Pretendard', sans-serif);
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #fff6df;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+}
+.knap-cave-icos {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  background: rgba(255, 246, 224, .16);
+  border: 1px solid rgba(255, 240, 206, .22);
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.knap-cave-icos svg {
+  display: block;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .45));
+}
+.knap-cave-fl {
+  flex: 0 0 auto;
+  padding: 2px 9px;
+  font-size: 12.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #142832;
+  background: linear-gradient(180deg, #b8f2fb 0%, #6ecce0 100%);
+  border: 1px solid #e4fbff;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.knap-panel .knap-stage {
+  height: min(510px, calc(100dvh - 156px));
+}
+
+/* 6) 바닷가 해식동굴 탐험 모달 (#cave-sheet) */
+#cave-sheet {
+  max-width: min(520px, calc(100vw - 20px));
+}
+.cave-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.cv-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 6px;
+  border: 2px solid #8a643e;
+  background: #efe2c6;
+  color: #4a2e18;
+  font-family: var(--f-display, 'Pretendard', sans-serif);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cv-tab.on {
+  background: linear-gradient(180deg, #624024 0%, #3e2514 100%);
+  border-color: #2b180a;
+  color: #fff6dc;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 166, .32);
+}
+.cv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.cv-i { display: block; flex: 0 0 auto; }
+.cv-i.dim { opacity: .38; }
+
+/* 탐험 상단 바: 층 + 3노드 스텝 + 엘리베이터 */
+.cv-top-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 9px;
+  background: #f5e9cf;
+  border: 1.5px solid #967048;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cv-fl-tag {
+  font-size: 13px;
+  font-weight: 800;
+  color: #2f1d10;
+}
+.cv-nodes {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cv-nd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border: 1.5px solid rgba(122, 88, 56, .4);
+  background: rgba(122, 88, 56, .1);
+  opacity: .55;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.cv-nd.cur {
+  opacity: 1;
+  background: #fae298;
+  border-color: #a86614;
+  box-shadow: 0 0 6px rgba(244, 190, 66, .6);
+}
+.cv-nd.done {
+  opacity: .9;
+  background: #d2e8c4;
+  border-color: #507a3c;
+}
+.cv-elev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cv-elev-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border: 1.5px solid #8c6844;
+  background: #fbf4e4;
+  color: #462b16;
+  cursor: pointer;
+  clip-path: polygon(4px 0, calc(100% - 4px) 0, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 0 calc(100% - 4px), 0 4px);
+}
+.cv-elev-btn.on {
+  background: #3a5e6e;
+  border-color: #223c48;
+  color: #eef9fc;
+}
+.cv-elev-btn.locked {
+  opacity: .52;
+  cursor: not-allowed;
+}
+
+/* 전투 / 채굴 애니메이션 아레나 캔버스 */
+.cv-arena-wrap {
+  position: relative;
+  width: 100%;
+  background: #1b2a34;
+  border: 2.5px solid #3c2516;
+  box-shadow: inset 0 2px 10px rgba(8, 12, 16, .6), 0 3px 10px rgba(34, 20, 10, .2);
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+  overflow: hidden;
+}
+.cv-arena {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 320 / 164;
+  max-height: 184px;
+  object-fit: cover;
+}
+
+/* HP / SP / 적 게이지 바 */
+.cv-bars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 7px 9px;
+  background: #fbf3e2;
+  border: 1.5px solid #967048;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cv-bar-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.cv-bar-col.right { align-items: stretch; }
+.cv-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.cv-track {
+  flex: 1 1 auto;
+  height: 11px;
+  background: #3d281a;
+  border: 1.5px solid #26160c;
+  overflow: hidden;
+}
+.cv-fill {
+  display: block;
+  height: 100%;
+  transition: width .2s ease;
+}
+.cv-track.hp .cv-fill { background: linear-gradient(180deg, #ef7a62 0%, #c84434 100%); }
+.cv-track.sp .cv-fill { background: linear-gradient(180deg, #fae078 0%, #d89624 100%); }
+.cv-track.en .cv-fill { background: linear-gradient(180deg, #b87ee2 0%, #7a42a8 100%); }
+.cv-num {
+  flex: 0 0 auto;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #3a2314;
+  white-space: nowrap;
+}
+.cv-en-name {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #3a2214;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4대 아이콘 전투 버튼 (공격 · 막기/패링 · 필살 · 회복) */
+.cv-acts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-act {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 62px;
+  padding: 6px 4px;
+  border: 2px solid #4d301a;
+  background: linear-gradient(180deg, #fbf1db 0%, #e8d2a8 100%);
+  color: #2f1b0d;
+  font-family: var(--f-display, 'Pretendard', sans-serif);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 rgba(255, 252, 240, .85), 0 2px 0 #3a2212;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+  transition: transform .1s ease, filter .12s ease;
+}
+.cv-act:active:not(:disabled) { transform: translateY(1px); }
+.cv-act:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+.cv-act.atk {
+  background: linear-gradient(180deg, #fde8de 0%, #f0bfa8 100%);
+  border-color: #7c3624;
+}
+.cv-act.grd {
+  background: linear-gradient(180deg, #e2f2f6 0%, #b8dce6 100%);
+  border-color: #2e5d6e;
+}
+.cv-act.grd.pulse {
+  background: linear-gradient(180deg, #fff0ae 0%, #f0b63e 100%);
+  border-color: #8a4408;
+  color: #461e04;
+  animation: cv-parry-pulse .75s ease-in-out infinite;
+}
+@keyframes cv-parry-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 184, 52, .7), 0 2px 0 #5e2c08; }
+  50% { box-shadow: 0 0 12px 3px rgba(245, 184, 52, .85), 0 2px 0 #5e2c08; }
+}
+.cv-act.skl.ready {
+  background: linear-gradient(180deg, #fef1b6 0%, #e8b642 100%);
+  border-color: #8a5410;
+}
+.cv-act.heal {
+  background: linear-gradient(180deg, #e5f5e2 0%, #bddfb6 100%);
+  border-color: #3c6e34;
+}
+.cv-act-ico { display: block; }
+.cv-mine-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  font-size: 14.5px;
+  font-weight: 800;
+}
+.cv-clear-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.cv-clear-row .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+/* 하단 스탯 칩 스트립 */
+.cv-stat-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+.cv-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #3e2514;
+  background: #f3e6ca;
+  border: 1.5px solid #9c7650;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+
+/* 탭 2: 핀과 해골들식 2슬롯 조합 · 직접 장비 강화대 */
+.cv-eq-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-eq-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 7px 5px;
+  background: #fbf3e2;
+  border: 1.5px solid #967048;
+  cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cv-eq-slot.empty {
+  border-style: dashed;
+  background: rgba(154, 114, 74, .1);
+  cursor: default;
+}
+.cv-eq-nm {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #362012;
+  text-align: center;
+  line-height: 1.25;
+  word-break: keep-all;
+}
+.cv-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 5px;
+  padding: 10px 8px;
+  background: linear-gradient(180deg, #4b3220 0%, #312014 100%);
+  border: 2px solid #24140a;
+  clip-path: polygon(8px 0, calc(100% - 8px) 0, 100% 8px, 100% calc(100% - 8px), calc(100% - 8px) 100%, 8px 100%, 0 calc(100% - 8px), 0 8px);
+}
+.cv-op {
+  font-size: 16px;
+  font-weight: 900;
+  color: #f4d692;
+  text-align: center;
+}
+.cv-op.sm {
+  font-size: 13px;
+  color: #7c5838;
+}
+.cv-slot-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 76px;
+  padding: 5px 4px;
+  border: 2px dashed rgba(242, 206, 138, .48);
+  background: rgba(250, 238, 214, .1);
+  color: #f8ecd4;
+  cursor: pointer;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+.cv-slot-box.filled {
+  border-style: solid;
+  border-color: #eab856;
+  background: rgba(255, 246, 224, .94);
+  color: #362012;
+}
+.cv-slot-box.res {
+  cursor: default;
+  border-style: solid;
+  border-color: rgba(160, 180, 192, .45);
+  background: rgba(20, 28, 34, .48);
+}
+.cv-slot-box.res.ok {
+  border-color: #7ee0ee;
+  background: linear-gradient(180deg, #eefbfc 0%, #cdeff4 100%);
+  color: #183440;
+  box-shadow: 0 0 10px rgba(126, 224, 238, .4);
+}
+.cv-slot-ph {
+  font-size: 12px;
+  font-weight: 800;
+  opacity: .72;
+}
+.cv-slot-nm {
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.cv-slot-sub {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #216878;
+}
+.cv-mix-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 42px;
+}
+.cv-pie-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  background: #f8ebd0;
+  border-color: #b47c34;
+}
+.cv-inv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 66px;
+  padding: 6px 4px 5px;
+  border: 1.5px solid #967048;
+  background: #fbf3e2;
+  color: #362012;
+  cursor: pointer;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+.cv-tile.gear { background: #f6ecd8; border-color: #825e3c; }
+.cv-tile.eq { border-color: #b87a1e; background: linear-gradient(180deg, #fdf3cf 0%, #f5df9c 100%); }
+.cv-tile.sel {
+  border-color: #2a788c;
+  box-shadow: inset 0 0 0 2px #6fd2e4;
+}
+.cv-t-nm {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+  word-break: keep-all;
+}
+.cv-t-b {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  font-size: 10px;
+  font-weight: 900;
+  color: #6a3c16;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 탭 3: 시각 조합 도감 */
+.cv-book-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.cv-rec-card {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 7px;
+  border: 1.5px solid #9a744e;
+  background: #f5ebd4;
+  color: #462c16;
+  cursor: pointer;
+  clip-path: polygon(5px 0, calc(100% - 5px) 0, 100% 5px, 100% calc(100% - 5px), calc(100% - 5px) 100%, 5px 100%, 0 calc(100% - 5px), 0 5px);
+}
+.cv-rec-card.known {
+  background: #fcf5e4;
+  border-color: #b47c28;
+}
+.cv-unk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 13px;
+  font-weight: 900;
+  color: #8a6c4e;
+  background: rgba(138, 108, 78, .15);
+}
+.cv-rec-nm {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 11.5px;
+  font-weight: 800;
+  text-align: right;
+  word-break: keep-all;
+}
+
+@media (max-width: 420px) {
+  .bag-vgrid { gap: 4px; }
+  .bag-vtile { padding: 6px 2px 5px; }
+  .knap-cave { padding: 6px 9px; gap: 7px; margin: 6px 0 2px; }
+  .knap-cave-ico { width: 30px; height: 30px; }
+  .knap-cave-ti { font-size: 13.5px; }
+  .knap-panel .knap-stage { height: min(468px, calc(100dvh - 148px)); }
+  .cv-inv-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cv-book-grid { grid-template-columns: 1fr; }
+  .cv-act { min-height: 56px; font-size: 11.5px; }
+  .cv-slot-box { min-height: 68px; }
+}
+:root[data-motion="reduce"] .cv-act.grd.pulse { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:is([data-motion="auto"], :not([data-motion])) .cv-act.grd.pulse { animation: none; }
+}
+
+

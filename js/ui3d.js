@@ -1722,6 +1722,66 @@ var UI3D = (function () {
     return g;
   }
 
+  /* ── 14. 해식동굴 탐험 엠블럼 (수정 검 + 나무 조개 방패 + 산호 수정 클러스터) ── */
+  function buildCave() {
+    var g = new THREE.Group();
+    var mShield = matStd(0xb47c48, { rough: 0.56, map: texWood('cave_sh', '#b87f4b', '#7a4b26', '#d8a674') });
+    var mBrass = matStd(0xe4b85c, { rough: 0.24, metal: 0.80 });
+    var mBlade = matStd(0x6ad0e2, { rough: 0.20, metal: 0.26, emissive: 0x1a5c6c, emissiveIntensity: 0.22 });
+    var mGrip = matStd(0x6b3b20, { rough: 0.68 });
+    var mCrys = matStd(0xe87c94, { rough: 0.24, metal: 0.14, emissive: 0x622032, emissiveIntensity: 0.22 });
+
+    /* 대각선 수정 검 (칼날은 우상단, 황동 손잡이는 좌하단으로 뚜렷이 교차!) */
+    var sw = new THREE.Group();
+    var bladeSh = new THREE.Shape();
+    bladeSh.moveTo(0, 0.90);
+    bladeSh.lineTo(0.125, 0.66);
+    bladeSh.lineTo(0.10, -0.24);
+    bladeSh.lineTo(-0.10, -0.24);
+    bladeSh.lineTo(-0.125, 0.66);
+    bladeSh.closePath();
+    var bladeGeo = new THREE.ExtrudeGeometry(bladeSh, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.026, bevelSize: 0.018, bevelSegments: 3 });
+    bladeGeo.center();
+    var blade = new THREE.Mesh(bladeGeo, mBlade);
+    blade.position.y = 0.28;
+    addInkRim(blade, 0.016, 0x1d5462); sw.add(blade);
+    var guard = makeRoundedBlock(0.46, 0.09, 0.095, 0.032, mBrass, 3);
+    guard.position.y = -0.28; addInkRim(guard, 0.014, 0x6b4b12); sw.add(guard);
+    var grip = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.048, 0.30, 16), mGrip);
+    grip.position.y = -0.46; addInkRim(grip, 0.012, 0x3b2112); sw.add(grip);
+    var pom = new THREE.Mesh(new THREE.SphereGeometry(0.078, 18, 14), mBrass);
+    pom.position.y = -0.62; addInkRim(pom, 0.012, 0x6b4b12); sw.add(pom);
+    sw.position.set(0.04, 0.02, -0.10);
+    sw.rotation.set(0.06, -0.06, -0.68);
+    g.add(sw);
+
+    /* 앞쪽 둥근 나무 방패 + 황동 테 + 중앙 가리비 장식 */
+    var shG = new THREE.Group();
+    var disc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.40, 0.085, 36), mShield);
+    disc.rotation.x = Math.PI / 2;
+    addInkRim(disc, 0.017, 0x4b2a14); shG.add(disc);
+    var rim = new THREE.Mesh(new THREE.TorusGeometry(0.41, 0.044, 14, 38), mBrass);
+    rim.position.z = 0.02; addInkRim(rim, 0.013, 0x6b4b12); shG.add(rim);
+    var boss = buildScallop(0.44);
+    boss.position.set(0, -0.02, 0.062);
+    shG.add(boss);
+    shG.position.set(-0.04, -0.02, 0.14);
+    shG.rotation.set(0.08, 0.18, 0.05);
+    g.add(shG);
+
+    /* 우측 하단 방패 테두리에 붙은 쌍 산호 수정 결정 */
+    var cr1 = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.082, 0.28, 6), mCrys);
+    cr1.position.set(0.32, -0.26, 0.16); cr1.rotation.set(0.14, 0.2, -0.42);
+    addInkRim(cr1, 0.012, 0x6b2638); g.add(cr1);
+    var cr2 = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.058, 0.20, 6), mBlade);
+    cr2.position.set(0.22, -0.34, 0.19); cr2.rotation.set(0.20, -0.1, -0.18);
+    addInkRim(cr2, 0.011, 0x1d5462); g.add(cr2);
+
+    g.scale.setScalar(1.02);
+    g.rotation.set(0.06, -0.08, 0);
+    return g;
+  }
+
   var BUILDERS = {
     satchel: buildSatchelClosed,
     satchelOpen: buildSatchelOpen,
@@ -1735,7 +1795,8 @@ var UI3D = (function () {
     mirror: buildMirror,
     pinboard: buildPinboard,
     compass: buildCompass,
-    walk: buildOctopusFigurine
+    walk: buildOctopusFigurine,
+    cave: buildCave
   };
 
   function addStudioLights(sc) {
@@ -1822,7 +1883,8 @@ var UI3D = (function () {
     mirror:   'assets/ui/cozy/ico_mirror.png',
     pinboard: 'assets/ui/cozy/ico_pinboard.png',
     compass:  'assets/ui/cozy/ico_compass.png',
-    walk:     'assets/ui/cozy/ico_walk.png'
+    walk:     'assets/ui/cozy/ico_walk.png',
+    cave:     'assets/ui/cozy/ico_cave.png'
   };
 
   /* tools/bake-portraits.py 가 tools/portraits3d.js 의 주민 8명 × 4표정 3D 흉상 32종을 사전 베이크한 투명 PNG */
