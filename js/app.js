@@ -8524,7 +8524,7 @@ var APP = (function () {
       });
       acts.appendChild(gBtn);
     }
-    var bookBtn = h('button', { type: 'button', class: 'npc-act-btn sub pressable', text: '수첩' });
+    var bookBtn = h('button', { type: 'button', class: 'npc-act-btn sub pressable', text: '호감도 보기' });
     bookBtn.addEventListener('pointerdown', stop);
     bookBtn.addEventListener('click', function (e) { e.stopPropagation(); npcEnd(false); openFriend(id); });
     acts.appendChild(bookBtn);
@@ -8577,16 +8577,15 @@ var APP = (function () {
     box.setAttribute('data-expr', expr);
     var meta = $('npc-meta'), hearts = $('npc-hearts'), stageEl = $('npc-stage'), evEl = $('npc-ev-title');
     if (meta && hearts && stageEl && evEl) {
+      /* 호감도는 주민 대화 옆에 바로 띄우지 않고 전용 '이웃 호감도' 창(#friend-sheet)에서 확인한다. 대화창엔 추억 장면·생일 배지만 노출 */
+      hearts.textContent = ''; hearts.hidden = true;
+      stageEl.textContent = ''; stageEl.hidden = true;
       if (isCozyUi() && FS && FS.IDS.indexOf(id) >= 0) {
-        hearts.textContent = '';
-        for (var hi = 0; hi < FS.STAGES.length; hi++) hearts.appendChild(h('i', { class: hi <= stIdx ? 'on' : '' }));
-        stageEl.textContent = (FS.STAGES[stIdx] && FS.STAGES[stIdx].name) || '';
-        if (run.ln.evTitle) { evEl.textContent = '추억 · ' + run.ln.evTitle; evEl.hidden = false; evEl.classList.remove('bday'); }
-        else if (npcIsBday(id)) { evEl.textContent = '오늘 생일 · 선물 보너스'; evEl.hidden = false; evEl.classList.add('bday'); }
-        else { evEl.textContent = ''; evEl.hidden = true; evEl.classList.remove('bday'); }
-        meta.hidden = false;
+        if (run.ln.evTitle) { evEl.textContent = '추억 · ' + run.ln.evTitle; evEl.hidden = false; evEl.classList.remove('bday'); meta.hidden = false; }
+        else if (npcIsBday(id)) { evEl.textContent = '오늘 생일 · 선물 보너스'; evEl.hidden = false; evEl.classList.add('bday'); meta.hidden = false; }
+        else { evEl.textContent = ''; evEl.hidden = true; evEl.classList.remove('bday'); meta.hidden = true; }
       } else {
-        meta.hidden = true; evEl.hidden = true;
+        evEl.textContent = ''; evEl.hidden = true; evEl.classList.remove('bday'); meta.hidden = true;
       }
     }
     $('npc-tag').textContent = run.ln.tag; $('npc-text').textContent = text;
@@ -9954,6 +9953,11 @@ var APP = (function () {
     if (!on) return li;
     var d = h('div', { class: 'friend-detail', id: 'fr-d-' + x.id });
     if (isBday) d.appendChild(h('p', { class: 'fr-bday-note', text: '오늘은 ' + x.name + '의 생일이야! 선물을 건네면 호감도가 +2 더 올라.' }));
+    var maxP = FS.STAGES[FS.STAGES.length - 1].at || 30;
+    var pct = Math.max(4, Math.min(100, Math.round((x.p / maxP) * 100)));
+    d.appendChild(h('div', { class: 'fr-meter', 'aria-hidden': 'true' }, [
+      h('span', { class: 'fr-meter-bar', style: 'width:' + pct + '%' })
+    ]));
     d.appendChild(h('p', { class: 'set-note fr-line', text: T.points(x.p, x.nextAt == null ? null : x.left) }));
     d.appendChild(h('p', { class: 'set-note fr-today', text: (x.talked ? T.talked : T.talkNone) + ' · ' + (x.gifted ? T.giftDone : T.giftNone) }));
     if (x.tasteHint) d.appendChild(h('p', { class: 'fr-hint', text: '아끼는 편 · ' + x.tasteHint }));
@@ -10073,7 +10077,12 @@ var APP = (function () {
     var bag = $('bag-sheet'); if (bag && bag.open) bag.close();   /* 창을 겹치지 않게 (포커스 · 팝오버) */
     frOpen = (typeof focusId === 'string' && FS.IDS.indexOf(focusId) >= 0) ? focusId : null;
     frGift = null; frLetter = null;
-    renderFriend(); showDialog(sh); return true;
+    renderFriend(); showDialog(sh);
+    if (frOpen) {
+      var onRow = sh.querySelector('.friend-row.on');
+      if (onRow && onRow.scrollIntoView) onRow.scrollIntoView({ block: 'nearest' });
+    }
+    return true;
   }
   /* 살림 시트의 이웃 칸 (요약 + [이웃 수첩]) */
   function friendSection(frag) {
