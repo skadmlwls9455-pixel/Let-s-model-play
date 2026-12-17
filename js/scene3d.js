@@ -148,7 +148,7 @@ var SCENE3D = (function () {
     'varying vec2 vUv;',
     'uniform sampler2D tDiffuse, tDepth, tNormal, uBayer, tBloom; uniform vec2 uRes; uniform float uNear, uFar;',
     'uniform vec3 uPalOk[72]; uniform vec3 uPalRgb[72]; uniform int uPalN; uniform vec3 uW;',
-    'uniform float uDither, uOutline, uHasNormal, uVig, uBloom, uKeepAlpha, uFade, uSky, uStars, uSoft; uniform vec3 uFadeOk, uSkyOk;',
+    'uniform float uDither, uOutline, uHasNormal, uVig, uBloom, uKeepAlpha, uFade, uSky, uStars, uSoft, uShader; uniform vec3 uFadeOk, uSkyOk;',
     'uniform sampler2D tVista; uniform vec2 uVistaRes, uVistaOff; uniform float uVista;',   /* 11-21 먼 풍경 (js/vista.js 그림 한 장): 실내의 허공 픽셀에만 · uVista 0 = 끔 (바깥 · 입장 연출 · 초상) · uVistaOff = 돌려 볼 때 조금 밀리는 아트 px */   /* uFade (바깥·전환): 0 = 끔, 1 = 전부 허공색 — 정렬 Bayer 로 픽셀 단위 디더 페이드 */   /* uKeepAlpha 1 = 뷰티 알파를 그대로 (초상 투명 배경) */
     'vec3 srgbToLinear(vec3 c){ vec3 lo = c / 12.92; vec3 hi = pow((c + 0.055) / 1.055, vec3(2.4)); return mix(lo, hi, step(vec3(0.04045), c)); }',
     'vec3 linToOklab(vec3 c){ c = max(c, vec3(0.0));',
@@ -192,24 +192,36 @@ var SCENE3D = (function () {
     '  float d0 = depthM(vUv); vec3 n0 = nrm(vUv); float l0 = luma(vUv); float dd = 0.0, nn = 0.0, mk = om;',
     '  float bgVoid = step(uFar - 0.5, d0) * (1.0 - om);',
     '  if (uSoft > 0.5) {',
-    '    float lum = clamp(ok.x, 0.0, 1.25);',
-    '    float hi = max(0.0, lum - 0.55);',
-    '    vec3 okG = ok;',
-    '    okG.x = lum - (hi * hi) / (hi + 0.40) * 0.60;',
-    '    okG.x = mix(okG.x, 0.48 + (okG.x - 0.48) * 0.91, 0.38);',
-    '    okG.x = min(okG.x, 0.88);',
-    '    okG.yz *= mix(0.95, 0.82, smoothstep(0.54, 0.86, okG.x));',
-    '    okG.y += 0.0025; okG.z += 0.009;',
-    '    ok = mix(okG, ok, bgVoid);',
+    '    if (uShader > 0.5) {',
+    '      float lum = clamp(ok.x, 0.0, 1.0);',
+    '      float ct = (uShader > 2.5) ? 1.11 : (uShader > 1.5) ? 1.05 : 1.07;',
+    '      float vib = (uShader > 2.5) ? 1.16 : (uShader > 1.5) ? 1.12 : 1.09;',
+    '      vec3 okG = ok;',
+    '      okG.x = clamp((lum - 0.48) * ct + 0.49, 0.0, 0.98);',
+    '      float sat = length(okG.yz);',
+    '      okG.yz *= mix(vib, 1.02, smoothstep(0.08, 0.24, sat));',
+    '      float warmHi = smoothstep(0.42, 0.88, okG.x);',
+    '      float coolLo = 1.0 - smoothstep(0.15, 0.50, okG.x);',
+    '      if (uShader > 1.5 && uShader < 2.5) {',
+    '        okG.y += 0.006 * warmHi - 0.002 * coolLo;',
+    '        okG.z += 0.015 * warmHi + 0.004 * coolLo;',
+    '      } else {',
+    '        okG.y += 0.003 * warmHi - 0.002 * coolLo;',
+    '        okG.z += 0.010 * warmHi - 0.005 * coolLo;',
+    '      }',
+    '      ok = mix(okG, ok, bgVoid);',
+    '    }',
     '  } else {',
     '    ok.x = (ok.x - 0.5) * 1.03 + 0.5; ok.yz *= 1.07;',                               /* grade: 대비 1.03, 채도 1.07 */
     '  }',
     '  float lR = tap(vUv, vec2(px.x, 0.0), d0, n0, dd, nn, mk), lL = tap(vUv, vec2(-px.x, 0.0), d0, n0, dd, nn, mk);',
     '  float lU = tap(vUv, vec2(0.0, px.y), d0, n0, dd, nn, mk), lD = tap(vUv, vec2(0.0, -px.y), d0, n0, dd, nn, mk);',
-    '  float dei = (uSoft > 0.5 ? smoothstep(0.08, 0.55, dd) : floor(smoothstep(0.06, 0.5, dd) * 2.0) / 2.0) * uOutline * (1.0 - smoothstep(0.01, 0.08, blk)) * (1.0 - om);',
-    '  float nei = (uSoft > 0.5 ? smoothstep(0.12, 0.35, nn) : step(0.1, nn)) * uOutline * uHasNormal * (1.0 - om);',
-    '  ok.x *= 1.0 - mix(0.34, 0.13, uSoft) * dei;',
-    '  ok.x *= (dei < 0.01) ? (1.0 + mix(0.06, 0.085, uSoft) * nei) : 1.0;',
+    '  float dei = (uSoft > 0.5 ? smoothstep(0.05, 0.42, dd) : floor(smoothstep(0.06, 0.5, dd) * 2.0) / 2.0) * uOutline * (1.0 - smoothstep(0.01, 0.08, blk)) * (1.0 - om);',
+    '  float nei = (uSoft > 0.5 ? smoothstep(0.09, 0.30, nn) : step(0.1, nn)) * uOutline * uHasNormal * (1.0 - om);',
+    '  float outStr = (uSoft > 0.5 && uShader > 2.5) ? 0.28 : 0.22;',
+    '  ok.x *= 1.0 - mix(0.34, outStr, uSoft) * dei;',
+    '  if (uSoft > 0.5 && dei > 0.01) { ok.y += 0.004 * dei; ok.z -= 0.003 * dei; }',
+    '  ok.x *= (dei < 0.01) ? (1.0 + mix(0.06, 0.095, uSoft) * nei) : 1.0;',
     '  if (uSoft <= 0.5) {',
     '    float g = max(ramp(lL, l0, lR), ramp(lD, l0, lU));',
     '    float gate = smoothstep(0.004, 0.055, g) * (1.0 - smoothstep(0.16, 0.3, g)) * (1.0 - mk * (1.0 - uKeepAlpha));',
@@ -227,6 +239,10 @@ var SCENE3D = (function () {
     '  vec2 vCoord = uSoft > 0.5 ? vec2((vUv.x * (uVistaRes.x - 2.0 * uVistaOff.y) + uVistaOff.x) / uVistaRes.x, 1.0 - vUv.y) : (vec2(ap.x + uVistaOff.x, uRes.y - 1.0 - ap.y + uVistaOff.y) + 0.5) / uVistaRes;',
     '  ok = mix(ok, linToOklab(srgbToLinear(texture2D(tVista, clamp(vCoord, 0.0, 1.0)).rgb)), vk);',
     '  if (uSoft > 0.5) {',
+    '    if (uShader > 0.5 && uVig > 0.5 && uKeepAlpha < 0.5) {',
+    '      float vigStr = (uShader > 1.5 && uShader < 2.5) ? 0.075 : 0.052;',
+    '      ok.x -= vigStr * smoothstep(0.42, 1.05, length(vq));',
+    '    }',
     '    ok = mix(ok, uFadeOk, clamp(uFade, 0.0, 1.0));',
     '    gl_FragColor = vec4(linToSrgb(oklabToLin(ok)), mix(1.0, texture2D(tDiffuse, vUv).a, uKeepAlpha));',
     '    return;',
@@ -432,10 +448,12 @@ var SCENE3D = (function () {
     var urlStyle = '';
     try { urlStyle = new URLSearchParams(location.search).get('style') || ''; } catch (e) { /* noop */ }
     var initStyle = (opts.look && opts.look.style) ? opts.look.style : (urlStyle === 'pixel' ? 'pixel' : 'toy');
+    function shaderMode(v) { return v === 'clean' ? 0 : v === 'sunset' ? 2 : v === 'vivid' ? 3 : 1; }
     var st = { lantern: opts.lantern | 0, items: (opts.items || []).slice(), weather: opts.weather || 'rain', hour: typeof opts.hour === 'number' ? opts.hour : 21.5,
       color: opts.color || '#e8463c', reduced: !!opts.reducedMotion, speed: opts.speed > 0 ? opts.speed : 1, octState: 'idle', paused: false, hidden: false,
-      look: Object.assign({ style: initStyle, pixelSize: DEF_P, pixelSizeExplicit: !!(opts.look && opts.look.pixelSize != null), dither: 0.25, outline: true, yaw: 0, key: LIGHTS.day.sunI, fill: LIGHTS.day.hemiI }, opts.look || {}), zoomF: 1, palette: paletteSource(opts.palette || PAL_DEFAULT) };   /* zoomF = 줌 배율 (1 ~ 2, 보통 ZOOM_STEPS 의 하나) */
+      look: Object.assign({ style: initStyle, shader: 'warm', pixelSize: DEF_P, pixelSizeExplicit: !!(opts.look && opts.look.pixelSize != null), dither: 0.25, outline: true, yaw: 0, key: LIGHTS.day.sunI, fill: LIGHTS.day.hemiI }, opts.look || {}), zoomF: 1, palette: paletteSource(opts.palette || PAL_DEFAULT) };   /* zoomF = 줌 배율 (1 ~ 2, 보통 ZOOM_STEPS 의 하나) */
     st.look.style = st.look.style === 'pixel' ? 'pixel' : 'toy';
+    st.look.shader = ['clean', 'sunset', 'vivid', 'warm'].indexOf(st.look.shader) >= 0 ? st.look.shader : 'warm';
     st.look.key = clamp(+st.look.key || LIGHTS.day.sunI, 0.5, 4); st.look.fill = clamp(+st.look.fill || LIGHTS.day.hemiI, 0, 1);
     var PAL = buildPalette(st.color, st.palette), OC = octDerived(st.color);
     var disposables = [], unbind = [], raf = 0, lastDraw = 0, frameNo = 0, drawN = 0, time = 0, calls = 0, ready = false;
@@ -469,7 +487,7 @@ var SCENE3D = (function () {
       tDiffuse: { value: rt.texture }, tDepth: { value: rt.depthTexture || rtN.texture }, tNormal: { value: rtN.texture }, tBloom: { value: rtE.texture }, uBloom: { value: BLOOM },
       uRes: { value: new T.Vector2(4, 4) }, uNear: { value: 0.1 }, uFar: { value: 60 },
       uPalOk: { value: new Float32Array(216) }, uPalRgb: { value: new Float32Array(216) }, uPalN: { value: 0 }, uW: { value: new T.Vector3(1, 1.3, 1.3) },
-      uDither: { value: 0 }, uOutline: { value: hasDepthTex ? 1 : 0 }, uHasNormal: { value: 1 }, uVig: { value: hasDepthTex ? 1 : 0 }, uSky: { value: 0 }, uStars: { value: 0 }, uSoft: { value: st.look.style === 'pixel' ? 0 : 1 }, uSkyOk: { value: new T.Vector3(0, 0, 0) }, uBayer: { value: keep(bayerTex()) }, uKeepAlpha: { value: 0 }, uFade: { value: 0 }, uFadeOk: { value: new T.Vector3(0, 0, 0) } } }));
+      uDither: { value: 0 }, uOutline: { value: hasDepthTex ? 1 : 0 }, uHasNormal: { value: 1 }, uVig: { value: hasDepthTex ? 1 : 0 }, uSky: { value: 0 }, uStars: { value: 0 }, uSoft: { value: st.look.style === 'pixel' ? 0 : 1 }, uShader: { value: shaderMode(st.look.shader) }, uSkyOk: { value: new T.Vector3(0, 0, 0) }, uBayer: { value: keep(bayerTex()) }, uKeepAlpha: { value: 0 }, uFade: { value: 0 }, uFadeOk: { value: new T.Vector3(0, 0, 0) } } }));
     function applyStyleLook() {
       var toy = st.look.style !== 'pixel';
       post.uniforms.uSoft.value = toy ? 1 : 0;
@@ -902,13 +920,17 @@ var SCENE3D = (function () {
     }
     function resize() {
       var W = container.clientWidth || 320, H = container.clientHeight || 240;
-      var p = st.look.style !== 'pixel'
-        ? (st.look.pixelSizeExplicit ? clamp(st.look.pixelSize | 0 || 1, 1, 4) : Math.max(1, Math.ceil(W / 1280)))
+      var toy = st.look.style !== 'pixel';
+      var p = toy
+        ? (st.look.pixelSizeExplicit ? clamp(st.look.pixelSize | 0 || 1, 1, 4) : 1)
         : Math.max(st.look.pixelSize | 0 || DEF_P, Math.ceil(W / 480));
       var rw = Math.max(8, Math.floor(W / p)), rh = Math.max(8, Math.floor(H / p));
-      S.W = W; S.H = H; S.p = p; S.rw = rw; S.rh = rh; S.cw = rw * p; S.ch = rh * p; S.offX = Math.floor((W - S.cw) / 2); S.offY = Math.floor((H - S.ch) / 2);
+      var dpr = (toy && !st.look.pixelSizeExplicit) ? clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 2) : 1;
+      var rtW = Math.max(8, Math.round(rw * dpr)), rtH = Math.max(8, Math.round(rh * dpr));
+      S.W = W; S.H = H; S.p = p; S.rw = rw; S.rh = rh; S.rtW = rtW; S.rtH = rtH; S.cw = rw * p; S.ch = rh * p; S.offX = Math.floor((W - S.cw) / 2); S.offY = Math.floor((H - S.ch) / 2);
+      renderer.setPixelRatio(dpr);
       renderer.setSize(S.cw, S.ch, false); canvas.style.width = S.cw + 'px'; canvas.style.height = S.ch + 'px';
-      rt.setSize(rw, rh); rtN.setSize(rw, rh); rtE.setSize(rw, rh); rtB.setSize(rw, rh); post.uniforms.uRes.value.set(rw, rh);
+      rt.setSize(rtW, rtH); rtN.setSize(rtW, rtH); rtE.setSize(rtW, rtH); rtB.setSize(rtW, rtH); post.uniforms.uRes.value.set(rtW, rtH);
       blurOn = p < 4;
       frameView();
       applyZoom();
@@ -9045,7 +9067,7 @@ var SCENE3D = (function () {
       var u = post.uniforms;
       if (!vistaShown()) { u.uVista.value = 0; return; }
       var toy = st.look.style !== 'pixel';
-      var vsc = toy ? Math.max(1, Math.ceil(Math.max(S.rw, S.rh) / 440)) : 1;
+      var vsc = 1;
       var w = Math.ceil(S.rw / vsc) + 2 * VST.M, h = Math.ceil(S.rh / vsc), f = st.reduced ? 0 : VISTA.frame(time), key = (toy ? 'S|' : 'P|') + w + '|' + h + '|' + VISTA.phase(st.hour) + '|' + st.weather + '|' + SEASON.cur;
       if (key !== VST.key || f !== VST.frame) {
         var v = VISTA.paint(w, h, { hour: st.hour, weather: st.weather, season: SEASON.cur, seed: 'attic', t: st.reduced ? 0 : time, soft: toy }), bytes = new Uint8Array(v.d.buffer);
@@ -9673,8 +9695,8 @@ var SCENE3D = (function () {
       calls += renderer.info.render.calls;
       if (blurOn) {   /* 분리 블러 가로 → 세로 (풀스크린 삼각형 2회, rtE → rtB → rtE). p ≥ 4 면 생략 */
         quad.material = blurMat;
-        blurMat.uniforms.tSrc.value = rtE.texture; blurMat.uniforms.uDir.value.set(1 / S.rw, 0); renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam);
-        blurMat.uniforms.tSrc.value = rtB.texture; blurMat.uniforms.uDir.value.set(0, 1 / S.rh); renderer.setRenderTarget(rtE); renderer.render(quadScene, quadCam);
+        blurMat.uniforms.tSrc.value = rtE.texture; blurMat.uniforms.uDir.value.set(1 / (S.rtW || S.rw), 0); renderer.setRenderTarget(rtB); renderer.render(quadScene, quadCam);
+        blurMat.uniforms.tSrc.value = rtB.texture; blurMat.uniforms.uDir.value.set(0, 1 / (S.rtH || S.rh)); renderer.setRenderTarget(rtE); renderer.render(quadScene, quadCam);
         quad.material = post; calls += 2;
       }
       post.uniforms.uSky.value = (outdoorP(PLACE.vis) || INTRO.on) ? 0 : 1; post.uniforms.uStars.value = clamp((light.em - 0.6) / 0.4, 0, 1); if (light.out) { var so = hexToOklab('#' + light.out.getHexString()); post.uniforms.uSkyOk.value.set(Math.max(so[0] * 0.62, 0.3), so[1] * 0.8, so[2] * 0.8);   /* 창밖 빛(out)을 한 톤 가라앉힌 색 — 밤엔 남색이 팔레트 맨 아래 칸에 묻히지 않게 밝기 바닥 0.3 */ }   /* 허공 하늘: 다락 · 놀이방만 · 별은 밤(자체광 em 1)에만 */
@@ -10500,7 +10522,7 @@ var SCENE3D = (function () {
       setYaw: setYaw, yaw: function () { return +(yawDrag / DEG).toFixed(2); },   /* 11-15 돌려 보기: 도 (0 = 기본 구도, 끝 없음, 저장 안 함) */
       snap: function () {   /* 12-11 사진 모드 v0 (PHOTO_AND_FURNITURE §1.6): 지금 장면을 한 번 그려 아트 해상도 캔버스로 → { canvas, w, h, p } | null. 디더는 멈춘 그림 · HTML 층 (말풍선 · 단추) 은 안 들어간다. 그린 바로 그 작업 안에서 읽으므로 preserveDrawingBuffer 가 필요 없다 */
         if (!ready || ctxLost()) return null;
-        try { dither.still = 1; post.uniforms.uDither.value = ditherNow(); placeCamera(); draw(0); var c = document.createElement('canvas'); c.width = S.rw; c.height = S.rh; var x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(canvas, 0, 0, S.cw, S.ch, 0, 0, S.rw, S.rh); return { canvas: c, w: S.rw, h: S.rh, p: S.p }; } catch (e) { return null; }
+        try { dither.still = 1; post.uniforms.uDither.value = ditherNow(); placeCamera(); draw(0); var c = document.createElement('canvas'); c.width = S.rw; c.height = S.rh; var x = c.getContext('2d'); x.imageSmoothingEnabled = (st.look.style !== 'pixel'); x.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, S.rw, S.rh); return { canvas: c, w: S.rw, h: S.rh, p: S.p }; } catch (e) { return null; }
       },
       voidAt: function (x, y) {   /* 11-15 검사용: 클라이언트 px 의 그 픽셀이 허공인가 (지금 장소에서 보이고 그려지는 메시에 하나도 안 맞는다 — 숨김 · 잘림(layers 0) · 그림자 전용 · 발광 쌍둥이는 뺀다) */
         var g = groupOf(PLACE.vis), r = canvas.getBoundingClientRect(), objs = []; scene.updateMatrixWorld(); camera.updateMatrixWorld();
@@ -10631,6 +10653,10 @@ var SCENE3D = (function () {
         if (o.style != null) {
           var ns = o.style === 'pixel' ? 'pixel' : 'toy';
           if (ns !== st.look.style) { st.look.style = ns; applyStyleLook(); re = true; }
+        }
+        if (o.shader != null) {
+          var sh = ['clean', 'sunset', 'vivid', 'warm'].indexOf(String(o.shader)) >= 0 ? String(o.shader) : 'warm';
+          if (sh !== st.look.shader) { st.look.shader = sh; post.uniforms.uShader.value = shaderMode(sh); dither.still = 0; }
         }
         if (o.pixelSize != null && (o.pixelSize | 0) !== st.look.pixelSize) { st.look.pixelSize = clamp(o.pixelSize | 0, 1, 4); st.look.pixelSizeExplicit = true; re = true; }
         if (o.dither != null) { st.look.dither = clamp(+o.dither, 0, 1); ditherBase(); }

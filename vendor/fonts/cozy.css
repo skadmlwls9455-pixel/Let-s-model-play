@@ -13,3 +13,13 @@
        url('PretendardVariable.woff2') format('woff2-variations'),
        url('PretendardVariable.woff2') format('woff2');
 }
+
+@font-face {
+  font-family: 'Pretendard';
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: local('Pretendard Variable'),
+       url('PretendardVariable.woff2') format('woff2-variations'),
+       url('PretendardVariable.woff2') format('woff2');
+}

@@ -283,7 +283,7 @@ var APP = (function () {
       curiosityNotes: [],   /* 호기심 메모 (docs/CURIOSITY_NOTES.md): [{ id:'cn_…', text, about, by, model?, session(여행 id), at, status:'active'|'set_down', setDownAt }] — 오래된 것부터 */
       salon: { asks: [] },   /* 미용실 물음 (js/salon.js 머리말의 모양) — 하루 한 번, 오래된 것부터 */
       /* octColor 는 octopus.color 의 사본 (옛 코드 · 낡은 탭이 없는 값을 빨강으로 읽어 모두의 문어를 몰래 빨갛게 만들지 않게). 앱은 읽지 않는다 */
-      settings: { motion: 'auto', thumbs: true, lastSeen: null, octColor: DEFAULT_COLOR, flipped: false, palette: paletteDefault(), style: 'toy', pixelFont: false, albumSeen: 0, player: playerDefault() }   /* 기본: 부드러운 동화 3D + 둥근 UI */
+      settings: { motion: 'auto', thumbs: true, lastSeen: null, octColor: DEFAULT_COLOR, flipped: false, palette: paletteDefault(), style: 'toy', shader: 'warm', pixelFont: false, albumSeen: 0, player: playerDefault() }   /* 기본: 부드러운 동화 3D + 둥근 UI */
     };
   }
   var S = defaults();
@@ -435,6 +435,7 @@ var APP = (function () {
     s.room.lantern = clamp(s.room.lantern | 0, 0, 8);
     if (s.settings.claudeRoom != null && !(isObj(s.settings.claudeRoom) && /^[A-Za-z0-9_-]{32,64}$/.test(s.settings.claudeRoom.key || '') && /^https:\/\/[^\s"<>]+\/api\/mcp\/[A-Za-z0-9_-]{32,64}$/.test(s.settings.claudeRoom.mcp || ''))) s.settings.claudeRoom = null;
     if (PALETTES_UI.map(function (p) { return p[0]; }).indexOf(s.settings.palette) < 0) s.settings.palette = paletteDefault();
+    if (['warm', 'sunset', 'vivid', 'clean'].indexOf(s.settings.shader) < 0) s.settings.shader = 'warm';
     /* 몸 색 · 미용실 (docs/SALON.md §7.2): colors 걸러 내기 · 지금 색(octopus.color, 사본 settings.octColor 도 맞춤) · 이미 놀던 기록은 지금 색 그대로 '처음' 줄 (by migrated) ·
        깨진 물음 버리기 · 오늘보다 앞선 기다림은 대답 없음으로 닫기 · 같은 날 물음이 둘이면 이른 것. 모델 말은 한 글자도 안 바꾼다 */
     if (SAL) SAL.normalize(s, { todayKey: todayKey });
@@ -631,7 +632,7 @@ var APP = (function () {
          진짜 크기는 이 작업이 끝난 뒤 ResizeObserver 로 온다 — 그 사이에 boot 가 시작하는 입장 연출이 어림 크기로 하늘을 지었다. 같은 작업 안이라 그 사이에 그려지는 것은 없다.
          init 이 실패하면 바로 도로 숨기고(2D 가 재기 전에), 끝에서 sceneMode 로 한 번 더 맞춘다 */
       var box3 = $('scene3d'); box3.hidden = false;
-      opts.look = Object.assign({}, opts.look || {}, { style: S && S.settings && S.settings.style === 'pixel' ? 'pixel' : 'toy' });
+      opts.look = Object.assign({}, opts.look || {}, { style: lookStyle(), shader: lookShader() });
       try { scene = SCENE3D.init(box3, opts); sceneMode = '3d'; }
       catch (e) { console.warn('[app] scene3d init 실패 → 2D 폴백', e); scene = null; box3.hidden = true; }
       try { if (scene && typeof scene.setOctWear === 'function' && isObj(S.settings.octWear)) scene.setOctWear(S.settings.octWear); } catch (e) { console.warn('[app] setOctWear', e); }   /* 문어가 쓰기로 한 것 */
@@ -1184,6 +1185,7 @@ var APP = (function () {
   function syncSceneLook() {
     if (!scene) return;
     try {
+      if (typeof scene.setLook === 'function') scene.setLook({ style: lookStyle(), shader: lookShader() });
       if (typeof applyLook === 'function') applyLook({ still: true });   /* 몸 색은 미용실 쪽 applyLook 이 (S.octopus.color) */
       var have = (typeof scene.player === 'function' && scene.player()) ? JSON.stringify(scene.player().look) : null;
       if (typeof scene.setPlayer === 'function' && have !== JSON.stringify(lookNowWorn())) scene.setPlayer(lookNowWorn());   /* 11-21: 입어 보는 중인 것 (저장 안 함) 을 얹은 모습 */
@@ -3654,8 +3656,13 @@ var APP = (function () {
         h('option', { value: 'pixel', text: '레트로 도트' })
       ]);
       stSel.value = lookStyle();
-      stSel.addEventListener('change', function () { setLookStyle(stSel.value); var pfEl = $('set-pixel'); if (pfEl) pfEl.checked = pixelFont(); });
+      var shSel = h('select', { id: 'set-shader' }, SHADERS_UI.map(function (it) { return h('option', { value: it[0], text: it[1] }); }));
+      shSel.value = lookShader();
+      shSel.disabled = (lookStyle() === 'pixel');
+      shSel.addEventListener('change', function () { setLookShader(shSel.value); });
+      stSel.addEventListener('change', function () { setLookStyle(stSel.value); var pfEl = $('set-pixel'); if (pfEl) pfEl.checked = pixelFont(); shSel.disabled = (lookStyle() === 'pixel'); });
       frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '화면 스타일' }), stSel]));
+      frag.appendChild(h('label', { class: 'set' }, [h('span', { text: '분위기 필터 (셰이더)' }), shSel]));
     }
     var pf = h('input', { type: 'checkbox', id: 'set-pixel' }); pf.checked = pixelFont();
     pf.addEventListener('change', function () { S.settings.pixelFont = pf.checked; S.settings._pfSet = true; save(); applyFont(); });
@@ -4294,11 +4301,25 @@ var APP = (function () {
     tutRender();
     syncRideUI();
   }
+  var SHADERS_UI = [['warm', '따스한 동화 (기본)'], ['sunset', '황금 노을빛'], ['vivid', '선명한 디오라마'], ['clean', '원본 (필터 없음)']];
+  function validShader(v) { return ['warm', 'sunset', 'vivid', 'clean'].indexOf(v) >= 0 ? v : 'warm'; }
+  function lookShader() {
+    var hk = lookHook();
+    if (hk && typeof hk.shader === 'string') return validShader(hk.shader);
+    return validShader(S && S.settings && S.settings.shader);
+  }
+  function setLookShader(val) {
+    var nv = validShader(val);
+    if (S && S.settings) { S.settings.shader = nv; save(); }
+    if (scene && typeof scene.setLook === 'function') scene.setLook({ shader: nv });
+    var shEl = $('set-shader'); if (shEl && shEl.value !== nv) shEl.value = nv;
+    return nv;
+  }
   function setLookStyle(val) {
     var ns = val === 'pixel' ? 'pixel' : 'toy';
     if (S && S.settings) { S.settings.style = ns; S.settings.pixelFont = (ns === 'pixel'); S.settings._pfSet = false; save(); }
     applyFont();
-    if (scene && typeof scene.setLook === 'function') scene.setLook({ style: ns });
+    if (scene && typeof scene.setLook === 'function') scene.setLook({ style: ns, shader: lookShader() });
     if (ns === 'pixel') closeKnapsack();
     syncKnapsack();
     return ns;

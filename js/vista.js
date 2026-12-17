@@ -213,9 +213,10 @@ var VISTA = (function () {
       /* 3. 부드러운 수채화 몽글 구름 */
       var cHi = wet || snowy ? P.cloudWetHi : P.cloudHi, cLo = wet || snowy ? P.cloudWetLo : P.cloudLo;
       var nc = Math.max(3, Math.round(w / 85)) + (wet || snowy ? 2 : 0);
+      var clSc = Math.min(2.2, Math.max(1, Math.min(w, h) / 300));
       for (i = 0; i < nc; i++) {
         var cx0 = Math.floor(rndC() * w), cy0 = Math.round(H0 * (0.14 + 0.56 * rndC())), np = 3 + Math.floor(rndC() * 3), puffs = [], span = 0;
-        for (var j = 0; j < np; j++) { var pr = Math.max(6, Math.round((7 + rndC() * 8) * Math.max(1, w / 280))); puffs.push([span, pr]); span += Math.round(pr * (0.85 + rndC() * 0.35)); }
+        for (var j = 0; j < np; j++) { var pr = Math.max(6, Math.round((7 + rndC() * 8) * clSc)); puffs.push([span, pr]); span += Math.round(pr * (0.85 + rndC() * 0.35)); }
         var ox = cx0 - (span >> 1), maxR = Math.max.apply(null, puffs.map(function (p) { return p[1]; }));
         for (var cy2 = -maxR - 2; cy2 <= Math.round(maxR * 0.35); cy2++) for (var cx2 = -maxR - 2; cx2 <= span + maxR + 2; cx2++) {
           var den = 0;
@@ -266,33 +267,46 @@ var VISTA = (function () {
           q = (y * w + x) * 4; base[q] = col[0] | 0; base[q + 1] = col[1] | 0; base[q + 2] = col[2] | 0; base[q + 3] = 255;
         }
       }
-      /* 5. 부드러운 먼 마을 지붕 & 둥근 나무 실루엣 */
-      var scF = Math.max(1, w / 260), vy0 = y1 + sandH + Math.round(5 * scF), vy1 = y1 + Math.round(low * 0.44);
+      /* 5. 입체적이고 자연스러운 먼 마을 지붕 & 층진 나무 실루엣 */
+      var scF = Math.min(2.2, Math.max(1, Math.min(w, h) / 340)), vy0 = y1 + sandH + Math.round(5 * scF), vy1 = y1 + Math.round(low * 0.44);
       var nh = Math.max(4, Math.round(w / (36 * scF))), objs = [];
       for (i = 0; i < nh; i++) objs.push({ k: 'house', x: Math.round((i + 0.25 + 0.5 * rnd()) * w / nh), y: Math.round(vy0 + 4 * scF + rnd() * Math.max(2, vy1 - vy0 - 4 * scF)), ww: Math.round((8 + rnd() * 4) * scF), wh: Math.round((4.5 + rnd() * 2) * scF), roof: Math.floor(rnd() * P.roofs.length), n: i });
       var nt = Math.round(w / (11 * scF));
-      for (i = 0; i < nt; i++) objs.push({ k: 'tree', x: Math.floor(rnd() * w), y: Math.round(vy0 + 2 * scF + rnd() * (vy1 - vy0 + 8 * scF)), r: Math.round((3.8 + rnd() * 2.5) * scF), v: rnd() });
+      for (i = 0; i < nt; i++) objs.push({ k: 'tree', x: Math.floor(rnd() * w), y: Math.round(vy0 + 2 * scF + rnd() * (vy1 - vy0 + 8 * scF)), r: Math.max(4, Math.round((3.8 + rnd() * 2.5) * scF)), v: rnd() });
       for (var ty = vy1 + Math.round(4 * scF); ty < h + Math.round(10 * scF); ) {
         var dk = (ty - vy1) / Math.max(1, h - vy1), tr = Math.round((5 + 6 * dk) * scF), stepx = Math.max(6, Math.round(tr * 1.45));
-        for (x = -tr + Math.floor(rnd() * stepx); x < w + tr; x += stepx + Math.floor(rnd() * 4) - 2) objs.push({ k: 'tree', x: x, y: ty + Math.floor(rnd() * 4), r: tr, v: rnd(), near: true, deep: dk });
+        for (x = -tr + Math.floor(rnd() * stepx); x < w + tr; x += stepx + Math.floor(rnd() * 5) - 2) {
+          var jy = Math.round((rnd() - 0.5) * tr * 0.75), jr = Math.max(4, Math.round(tr * (0.78 + rnd() * 0.44)));
+          objs.push({ k: 'tree', x: x + Math.round((rnd() - 0.5) * tr * 0.4), y: ty + jy, r: jr, v: rnd(), near: true, deep: dk });
+        }
         ty += Math.max(5, Math.round(tr * 0.85));
       }
       objs.sort(function (a, b) { return a.y - b.y || a.x - b.x; });
       var litCol = [245, 208, 128];
       objs.forEach(function (ob) {
         if (ob.k === 'tree') {
-          var r = ob.r, cyT = ob.y - r * 0.85;
-          var baseT = winter ? mixRgb(P.hillB, P.snowA, 0.38) : (season === 'autumn' && ob.v < 0.35 ? [184, 118, 66] : (season === 'spring' && ob.v < 0.22 ? [226, 168, 184] : P.hillB));
-          if (ob.near && ob.deep > 0.55) baseT = mixRgb(baseT, [Math.max(12, hB[0] - 32), Math.max(14, hB[1] - 28), Math.max(18, hB[2] - 24)], ob.deep * 0.72);
-          var hiT = winter ? P.snowA : mixRgb(baseT, [242, 236, 212], 0.22);
-          var loT = [baseT[0] * 0.72, baseT[1] * 0.75, baseT[2] * 0.78];
-          for (var dy = -r - 1; dy <= r + 1; dy++) for (var dx = -r - 1; dx <= r + 1; dx++) {
-            var d = Math.hypot(dx, dy);
-            if (d > r + 1) continue;
-            var a = 1 - smoothstep(r - 0.8, r + 0.9, d);
-            var lt = Math.max(0, Math.min(1, (-dx * 0.5 - dy * 0.7) / (r * 1.4) + 0.45));
-            var tc = lt > 0.55 ? mixRgb(baseT, hiT, (lt - 0.55) * 1.6) : mixRgb(loT, baseT, lt / 0.55);
-            blendPx(base, w, h, Math.round(ob.x + dx), Math.round(cyT + dy), tc, a * 0.92);
+          var r = ob.r, cyT = Math.round(ob.y - r * 0.85), oxT = Math.round(ob.x);
+          var baseT = winter ? mixRgb(P.hillB, P.snowA, 0.24) : (season === 'autumn' && ob.v < 0.35 ? [184, 118, 66] : (season === 'spring' && ob.v < 0.22 ? [226, 168, 184] : P.hillB));
+          if (ob.near && ob.deep > 0.55) baseT = mixRgb(baseT, [Math.max(12, hB[0] - 32), Math.max(14, hB[1] - 28), Math.max(18, hB[2] - 24)], ob.deep * 0.65);
+          var tint = (ob.v - 0.5) * 18;
+          baseT = [Math.max(12, Math.min(245, baseT[0] + tint * 0.6)), Math.max(12, Math.min(245, baseT[1] + tint)), Math.max(12, Math.min(245, baseT[2] + tint * 0.5))];
+          var hiT = winter ? mixRgb(baseT, P.snowA, 0.32) : mixRgb(baseT, [242, 236, 212], 0.24);
+          var loT = [baseT[0] * 0.68, baseT[1] * 0.71, baseT[2] * 0.75];
+          var trW = Math.max(1, Math.round(r * 0.16)), trH = Math.max(2, Math.round(r * 0.32));
+          for (var ty2 = 0; ty2 < trH; ty2++) for (var tx2 = -trW; tx2 <= trW; tx2++) blendPx(base, w, h, oxT + tx2, Math.round(ob.y) - ty2, P.win, 0.65);
+          var rOut = r + 0.85, rOut2 = rOut * rOut, invR = 1 / Math.max(1, r);
+          for (var dy = -r - 1; dy <= r + 1; dy++) {
+            var pyT = cyT + dy; if (pyT < 0 || pyT >= h) continue;
+            for (var dx = -r - 1; dx <= r + 1; dx++) {
+              var pxT = oxT + dx; if (pxT < 0 || pxT >= w) continue;
+              var d2 = dx * dx + dy * dy;
+              if (d2 > rOut2) continue;
+              var d = Math.sqrt(d2);
+              var a = 1 - smoothstep(r - 0.7, r + 0.8, d);
+              var lt = Math.max(0, Math.min(1, (-dx * 0.52 - dy * 0.72) * invR * 0.68 + 0.45));
+              var tc = lt > 0.55 ? mixRgb(baseT, hiT, (lt - 0.55) * 1.35) : mixRgb(loT, baseT, lt / 0.55);
+              blendPx(base, w, h, pxT, pyT, tc, a * 0.94);
+            }
           }
         } else {
           var ww = ob.ww, wh = ob.wh, x0 = ob.x - (ww >> 1), yb = ob.y, rh = Math.max(3, Math.round(ww * 0.45));
