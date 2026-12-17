@@ -3322,6 +3322,40 @@ var SCENE3D = (function () {
       return m;
     })();
     plG.add(plRideG);
+    var plFishG = new T.Group(), plRodPivot = new T.Group(), plBobberG = new T.Group();
+    var plFishLine, plSplash1, plSplash2, plCatchFish;
+    var _ft0 = new T.Vector3(), _ft1 = new T.Vector3(), _ftd = new T.Vector3();
+    (function () {
+      plFishG.name = 'playerFishing'; plFishG.visible = false;
+      var rodPs = [
+        { g: new T.CylinderGeometry(0.025, 0.029, 0.22, 7), m: M(0, 0.05, 0.04, 0.86, 0, 0), c: '#d8b47c' },
+        { g: new T.CylinderGeometry(0.023, 0.023, 0.044, 6), m: M(0, 0.12, 0.13, 0, 0, Math.PI / 2), c: '#5c6678' },
+        { g: new T.CylinderGeometry(0.016, 0.023, 0.56, 7), m: M(0, 0.34, 0.35, 0.92, 0, 0), c: '#8a5a3c' },
+        { g: new T.CylinderGeometry(0.008, 0.016, 0.56, 7), m: M(0, 0.67, 0.77, 1.05, 0, 0), c: '#b87d4a' }
+      ];
+      var rodM = new T.Mesh(keep(mergeParts(rodPs)), toonP); rodM.castShadow = true;
+      plRodPivot.add(rodM);
+      plFishLine = new T.Mesh(keep(mergeParts([{ g: new T.CylinderGeometry(0.009, 0.009, 1, 5), m: M(0, 0, 0), c: '#f2eee4' }])), toonP);
+      var bobPs = [
+        { g: new T.SphereGeometry(0.054, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#c84238' },
+        { g: new T.SphereGeometry(0.054, 8, 6, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#f5efe2' },
+        { g: new T.CylinderGeometry(0.009, 0.009, 0.085, 5), m: M(0, 0.06, 0), c: '#e8b64c' }
+      ];
+      var bobM = new T.Mesh(keep(mergeParts(bobPs)), toonP); bobM.castShadow = true;
+      plBobberG.add(bobM);
+      plSplash1 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.18, 0.012, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#ebf4f8' }])), toonP);
+      plSplash2 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.28, 0.01, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#c8e4f0' }])), toonP);
+      plSplash1.visible = plSplash2.visible = false;
+      var fPs = [
+        { g: new T.SphereGeometry(0.09, 8, 6), m: M(0, 0, 0, 0, 0, 0, 0.72, 0.82, 1.45), c: '#6fa8d6' },
+        { g: new T.ConeGeometry(0.065, 0.11, 5), m: M(0, 0, -0.14, Math.PI / 2, 0, 0), c: '#4c80ad' },
+        { g: new T.SphereGeometry(0.018, 5, 4), m: M(0.052, 0.02, 0.07), c: '#1b1b1b' },
+        { g: new T.SphereGeometry(0.018, 5, 4), m: M(-0.052, 0.02, 0.07), c: '#1b1b1b' }
+      ];
+      plCatchFish = new T.Mesh(keep(mergeParts(fPs)), toonP); plCatchFish.castShadow = true; plCatchFish.visible = false;
+      plFishG.add(plRodPivot, plFishLine, plBobberG, plSplash1, plSplash2, plCatchFish);
+      plG.add(plFishG);
+    })();
     atticG.add(plG);
     function plTaper(list, a, b, r0, r1, hex, sides) { list.push({ g: new T.CylinderGeometry(r1, r0, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), sides || 8), m: segM(a, b), c: hex }); }   /* a→b 테이퍼 원기둥 (r0 가 a 쪽) */
     function Sph(r, ws, hs, p0, pl, t0, tl) { return p0 == null ? new T.SphereGeometry(r, ws, hs) : new T.SphereGeometry(r, ws, hs, p0 * DEG, pl * DEG, t0, tl); }   /* 구 껍질 조각: phi 는 도(0 = −x · 90 = +z 얼굴 · 180 = +x · 270 = −z 뒤통수), theta 는 rad(0 = 꼭대기) */
@@ -3390,14 +3424,14 @@ var SCENE3D = (function () {
           [-1, 1].forEach(function (s) { L.push({ g: Sph(0.065, 8, 6), m: M(s * 0.26, 0.60, 0.05), c: hex }); }); } },   /* 턱 옆 '뻗친 끝' 컬 */
       acc: {
         none: function () {},
-        ribbon: function (L, cfg) { var c = plTieHex(cfg); L.push({ g: Sph(0.055, 8, 6), m: M(0.30, 1.04, 0.17), c: c }, { g: Sph(0.055, 8, 6), m: M(0.35, 0.98, 0.16), c: c }, { g: Sph(0.035, 6, 4), m: M(0.325, 1.01, 0.175), c: c }); },   /* 오른쪽 귀 위 작은 리본 (고리 2 + 매듭, 껍질 밖 0.03~0.06) — 빨강 #a53030: rose[1] 은 금발 옆에서 어두운 갈색 덩어리였다 */
-        beret: function (L, cfg) { var c = cfg.hairColor === 'brown' || PL_HAIR_RED[cfg.hairColor] ? PAL.moss[1] : PLC.red; L.push({ g: Sph(0.40, 16, 8, 0, 360, 0, 1.25), m: M(0.03, 1.10, -0.02, 0, 0, -0.20, 1, 0.55, 1), c: c }, { g: Sph(0.035, 6, 4), m: M(0.03, 1.335, -0.02), c: c }); },   /* 납작한 타원이 왼쪽으로 기움 + 꼭지. 테두리 1.169 → 앞머리·눈은 보인다. 빨강 #a53030 (rose[0] 와인색 r 0.42 × 0.6 은 금발 위 어두운 팬케이크로 읽혔다 — 리뷰 11-08), 꼭대기 1.32 > 머리칼 1.285 */
+        ribbon: function (L, cfg) { var c = plTieHex(cfg); L.push({ g: Sph(0.062, 8, 6), m: M(0.292, 1.055, 0.168, 0, 0, 0.25, 1.15, 0.85, 0.8), c: c }, { g: Sph(0.062, 8, 6), m: M(0.356, 0.975, 0.156, 0, 0, 0.25, 1.15, 0.85, 0.8), c: c }, { g: box(0.032, 0.085, 0.022), m: M(0.302, 0.962, 0.165, 0, 0, -0.25), c: c }, { g: box(0.032, 0.085, 0.022), m: M(0.362, 0.925, 0.148, 0, 0, -0.58), c: c }, { g: Sph(0.036, 6, 4), m: M(0.324, 1.015, 0.175), c: PAL.amber[3] }); },   /* 귀 위 풍성한 리본 (고리 2 · 리본 자락 2 · 금빛 매듭) */
+        beret: function (L, cfg) { var c = cfg.hairColor === 'brown' || PL_HAIR_RED[cfg.hairColor] ? PAL.moss[1] : PLC.red; L.push({ g: Sph(0.405, 16, 8, 0, 360, 0, 1.25), m: M(0.03, 1.10, -0.02, 0, 0, -0.20, 1, 0.56, 1), c: c }, { g: Cyl(0.018, 0.026, 0.06, 6), m: M(0.03, 1.335, -0.02, 0, 0, -0.15), c: c }, { g: Sph(0.028, 6, 4), m: M(-0.18, 1.17, 0.26), c: PAL.paper[3] }); },   /* 베레모: 둥근 크라운 + 위 꼭지 + 크림 핀 배지 */
         glasses: function (L) { var c = PAL.slate[1]; [-1, 1].forEach(function (s) { L.push({ g: new T.TorusGeometry(0.125, 0.016, 6, 16), m: EM(s, 0, 0.045, 0.07), c: c }); }); L.push({ g: box(0.05, 0.03, 0.04), m: M(0, PL_EYE.y + 0.045, 0.37), c: c }); },   /* 동글안경: 구멍 r 0.109 ≥ 눈 조각 반높이 0.074(4×4 정원 — 11-10) 라 눈이 다 보인다(고리 중심 x = 눈 중심 ±4 px · 눈 앞 0.07 · y +0.045 — 눈 앞으로 나온 만큼 화면에선 1.2 px 내려가 눈 윗줄이 테에 걸렸다, 11-09). 고리 · 다리는 PL_EYE.y 를 따라가므로 11-10 눈 중심 0.90 → 0.93 과 같이 올라갔다(화면에서 고리 중심 = 눈 중심 17 px, 치수는 그대로). 4×5 눈에 맞춰 고리 0.14 → 0.125(두 고리 사이 콧등 1 px), 테 관 0.016 = 1 px 선 의도(0.025 먹색은 2× 에서 고글처럼 두꺼웠다 — 리뷰 11-08) · 회청 slate[1], 알은 비움(새 재질 금지) */
         catears: function (L, cfg) {
           var c = cfg.hairColor === 'ink' ? PAL.slate[2] : PAL.slate[0];   /* 먹남색 머리면 한 칸 밝은 회청 */
-          [-1, 1].forEach(function (s) { L.push({ g: new T.ConeGeometry(0.075, 0.18, 6), m: M(s * 0.20, 1.28, -0.02, 0, 0, -s * 0.25), c: c }, { g: new T.ConeGeometry(0.04, 0.10, 5), m: M(s * 0.20, 1.28, 0.015, 0, 0, -s * 0.25), c: PAL.dusk[2] }); });   /* 바깥으로 기운 세모 귀 둘 (끝 1.37 = 머리칼 위 2.4 px) + 귀 속 */
-          L.push({ g: new T.TorusGeometry(0.385, 0.03, 6, 20, 198 * DEG), m: M(PL_HC[0], PL_HC[1], PL_HC[2], 0.35, 0, -0.16), c: c }); },   /* 머리띠 (껍질 바로 밖, 앞으로 20° 기움) */
-        strawhat: function (L) { L.push({ g: Cyl(0.45, 0.45, 0.06, 18), m: M(0, 1.17, -0.03), c: PLC.straw }, { g: Cyl(0.33, 0.34, 0.18, 14), m: M(0, 1.29, -0.03), c: PLC.straw }, { g: Cyl(0.345, 0.345, 0.06, 14), m: M(0, 1.23, -0.03), c: PAL.rose[1] }); } },   /* 챙 1.14~1.20(가림 한계 1.065 > 눈 윗선 0.955) + 낮은 크라운 + 띠, 키 1.38 */
+          [-1, 1].forEach(function (s) { L.push({ g: new T.ConeGeometry(0.082, 0.19, 6), m: M(s * 0.205, 1.285, -0.02, 0, 0, -s * 0.25), c: c }, { g: new T.ConeGeometry(0.046, 0.115, 5), m: M(s * 0.205, 1.285, 0.018, 0, 0, -s * 0.25), c: PAL.dusk[2] }); });   /* 바깥으로 기운 세모 귀 둘 + 도톰한 핑크 귀 속 */
+          L.push({ g: new T.TorusGeometry(0.385, 0.032, 6, 20, 198 * DEG), m: M(PL_HC[0], PL_HC[1], PL_HC[2], 0.35, 0, -0.16), c: c }, { g: Sph(0.032, 6, 4), m: M(0.10, 1.23, 0.22), c: PAL.amber[3] }); },   /* 머리띠 + 작은 금빛 방울 */
+        strawhat: function (L) { L.push({ g: Cyl(0.455, 0.455, 0.058, 18), m: M(0, 1.17, -0.03), c: PLC.straw }, { g: Cyl(0.33, 0.34, 0.18, 14), m: M(0, 1.29, -0.03), c: PLC.straw }, { g: Cyl(0.348, 0.348, 0.058, 14), m: M(0, 1.23, -0.03), c: PAL.rose[1] }, { g: Sph(0.048, 7, 5), m: M(0.31, 1.235, 0.16, 0, 0.4, 0, 1, 0.75, 0.65), c: PAL.rose[1] }, { g: Sph(0.048, 7, 5), m: M(0.34, 1.235, 0.09, 0, 0.4, 0, 1, 0.75, 0.65), c: PAL.rose[1] }, { g: box(0.03, 0.08, 0.02), m: M(0.345, 1.19, 0.14, 0, 0.4, -0.25), c: PAL.rose[1] }); } },   /* 밀짚모자: 넓은 챙 + 크라운 + 리본 띠 + 옆 리본 매듭 */
       eyes: {   /* 눈동자 그림 스타일 6 = 도트 배열 (11-09 얼굴 수술, FACE_V3 §5.3 · 11-10 '동글 + 색 반짝'): 스타일마다 [2×2 (p=3) · 4×4 (1×) · 8×8 (2×)] 세 벌(가로×세로), closed 는 공통 '감은 눈' 세 벌. 크기는 주인 11-09 "너무 땡그래 · 너무 큼" 으로 6×6 → 가로 4 px(머리 폭의 21 %), 주인 11-10 "세로 타원형이라 좀 무섭게 느껴짐 · 동글하고 귀엽게" 로 4×5 → **4×4 정원**(아랫줄 하나를 덜었다 — 윗변 19 px 는 그대로, 볼과 살결 한 줄).
                    기호(plEyePal): . 살결 · I 홍채(eyeColor.hex) · H 밝은 홍채(hi) · * 반짝 점(sh) · P 동공 · S 홍채 그늘 · K 짙은 그늘 · D 어두운 점·호 · L 선.
                    규칙 ① **흰색을 안 쓴다** — 흰자도 흰 글린트도 없다(주인 11-10 "흰자위를 없애고": 옛 흰 글린트 2×2 덩어리가 화면에서 흰자위로 읽혔다). 반짝임은 눈 색을 밝힌 **색 점**(* — 왼쪽 위, 사방 이웃이 그늘·홍채·동공이라 점으로 읽힌다) 하나, '반짝' 눈만 작은 것 하나 더.
@@ -3441,62 +3475,85 @@ var SCENE3D = (function () {
       cheek: { none: null,
         freckle: FA(['. .'], ['F . F', '. . .'], ['. F . . F .', '. . . F . .', '. . . . . .', '. . . . . .'], 14, 3) },   /* 주근깨 (p=3 에선 안 그린다) */
       outfit: {   /* torso(L) 몸통 부품 · arm(L) 소매(손은 공통) · leg 다리 색 · legR 다리 원기둥 반지름 · cuff 접은 단 */
-        dress: { torso: function (L) {   /* 원피스(기본): 흰 깃 + 어두운 A 라인 + 밑단 띠 + 리본 매듭 + 단추 2 — v0 그대로, 치수만 통통 */
-            L.push({ g: Cyl(0.20, 0.245, 0.32), m: M(0, 0.40, 0), c: PAL.navy[3] }, { g: Cyl(0.25, 0.25, 0.035), m: M(0, 0.255, 0), c: PAL.navy[2] }, { g: Cyl(0.21, 0.19, 0.05), m: M(0, 0.54, 0), c: PAL.paper[3] },
-              { g: Sph(0.042, 7, 5), m: M(-0.05, 0.50, 0.205), c: PLC.red }, { g: Sph(0.042, 7, 5), m: M(0.05, 0.50, 0.205), c: PLC.red }, { g: Sph(0.03, 6, 4), m: M(0, 0.50, 0.225), c: PLC.red },
-              { g: Sph(0.022, 5, 4), m: M(0, 0.42, 0.225), c: PAL.paper[3] }, { g: Sph(0.022, 5, 4), m: M(0, 0.35, 0.235), c: PAL.paper[3] }); },
-          arm: function (L) { plPuff(L, PAL.paper[3]); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: PAL.paper[2] },   /* 볼록한 반소매 + 살결 팔 */
-        knit: { torso: function (L) {   /* 니트: 둥근 목 띠 빨간 스웨터 + 허리에서 퍼지는 짧은 회색 플레어 — 종 모양 */
-            L.push({ g: Cyl(0.21, 0.22, 0.20), m: M(0, 0.46, 0), c: PLC.red }, { g: Cyl(0.17, 0.17, 0.04), m: M(0, 0.56, 0), c: PAL.rose[1] }, { g: Cyl(0.19, 0.27, 0.14), m: M(0, 0.31, 0), c: PAL.slate[2] }, { g: Cyl(0.275, 0.275, 0.035), m: M(0, 0.255, 0), c: PAL.slate[1] }); },
-          arm: function (L) { plSleeve(L, PLC.red, PAL.rose[1]); }, leg: PAL.paper[2] },
-        hoodie: { torso: function (L) {   /* 후드: 회색 위아래 + 목 뒤 둥근 후드 + 앞 주머니 선 + 끈 두 가닥 */
-            L.push({ g: Cyl(0.21, 0.23, 0.32), m: M(0, 0.40, 0), c: PAL.slate[3] }, { g: Sph(0.12, 10, 8), m: M(0, 0.58, -0.20), c: PAL.slate[3] }, { g: box(0.20, 0.035, 0.03), m: M(0, 0.33, 0.235), c: PAL.slate[2] },
-              { g: box(0.03, 0.08, 0.03), m: M(-0.04, 0.50, 0.22), c: FIXED.white }, { g: box(0.03, 0.08, 0.03), m: M(0.04, 0.50, 0.22), c: FIXED.white }); },
-          arm: function (L) { plSleeve(L, PAL.slate[3]); }, leg: PAL.navy[3], legR: [0.075, 0.07] },
-        overall: { torso: function (L) {   /* 멜빵 (11-10 다시: 주인 "멜빵처럼 안 생겼다"): 흰 티가 몸통 전체 → 그 위에 **허리까지만 오는 진청 바지 + 좁은 가슴판 + 어깨로 넘어가는 끈 둘** — 끈 사이 · 가슴판 양옆으로 흰 티가 보여야 멜빵으로 읽힌다 (예전엔 가슴판과 바지가 같은 하늘색 한 덩어리 · 끈은 턱 밑에 숨었다).
-                                             턱 아래로 보이는 몸통은 y 0.24~0.53 (화면 9 px): 바지 3 px · 가슴판 3 px · 끈 2 px. 가슴판 위 모서리에 노란 단추 둘, 가운데 주머니, 뒤는 X 자 끈 */
+        dress: { torso: function (L) {   /* 원피스(기본): 둥근 피터팬 칼라 + 허리 리본 새시 + 플레어 레이스 밑단 */
+            L.push({ g: Cyl(0.20, 0.252, 0.32), m: M(0, 0.40, 0), c: PAL.navy[3] },
+              { g: Cyl(0.258, 0.264, 0.036), m: M(0, 0.255, 0), c: PAL.navy[2] }, { g: Cyl(0.265, 0.268, 0.018), m: M(0, 0.238, 0), c: PAL.paper[3] },
+              { g: Cyl(0.222, 0.224, 0.032), m: M(0, 0.395, 0), c: PAL.navy[2] },
+              { g: Cyl(0.214, 0.194, 0.052), m: M(0, 0.542, 0), c: PAL.paper[3] },
+              { g: Sph(0.044, 7, 5), m: M(-0.048, 0.502, 0.208, 0, 0, 0, 1.15, 0.85, 0.65), c: PLC.red }, { g: Sph(0.044, 7, 5), m: M(0.048, 0.502, 0.208, 0, 0, 0, 1.15, 0.85, 0.65), c: PLC.red }, { g: Sph(0.032, 6, 4), m: M(0, 0.502, 0.226), c: PLC.red },
+              { g: Sph(0.022, 5, 4), m: M(0, 0.435, 0.225), c: PAL.paper[3] }, { g: Sph(0.022, 5, 4), m: M(0, 0.35, 0.238), c: PAL.paper[3] }); },
+          arm: function (L) { plPuff(L, PAL.paper[3]); L.push({ g: Cyl(0.056, 0.056, 0.022, 10), m: M(0, -0.072, 0), c: PAL.navy[2] }); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: PAL.paper[2] },
+        knit: { torso: function (L) {   /* 니트: 세로 꽈배기 뜨개 + 셔츠 칼라 레이어드 + 플레어 주름 스커트 + 허리 버클 */
+            L.push({ g: Cyl(0.21, 0.222, 0.20), m: M(0, 0.46, 0), c: PLC.red }, { g: Cyl(0.175, 0.175, 0.042), m: M(0, 0.562, 0), c: PAL.rose[1] },
+              { g: box(0.036, 0.06, 0.024), m: M(-0.036, 0.545, 0.188, 0, 0, -0.45), c: PAL.paper[3] }, { g: box(0.036, 0.06, 0.024), m: M(0.036, 0.545, 0.188, 0, 0, 0.45), c: PAL.paper[3] },
+              { g: box(0.024, 0.15, 0.02), m: M(-0.072, 0.455, 0.208), c: PAL.rose[1] }, { g: box(0.024, 0.15, 0.02), m: M(0.072, 0.455, 0.208), c: PAL.rose[1] },
+              { g: Cyl(0.195, 0.274, 0.14), m: M(0, 0.31, 0), c: PAL.slate[2] }, { g: Cyl(0.278, 0.280, 0.036), m: M(0, 0.255, 0), c: PAL.slate[1] },
+              { g: Cyl(0.226, 0.228, 0.028), m: M(0, 0.365, 0), c: PAL.slate[1] }, { g: box(0.04, 0.028, 0.02), m: M(0, 0.365, 0.226), c: PAL.amber[3] }); },
+          arm: function (L) { plSleeve(L, PLC.red, PAL.rose[1]); L.push({ g: Sph(0.015, 5, 4), m: M(0, -0.172, 0.048), c: PAL.amber[2] }); }, leg: PAL.paper[2] },
+        hoodie: { torso: function (L) {   /* 후드: 투톤 안감 후드 + 입체 캥거루 포켓 + 에글렛 스트링 + 레이어드 티 밑단 */
+            L.push({ g: Cyl(0.21, 0.23, 0.31), m: M(0, 0.405, 0), c: PAL.slate[3] },
+              { g: Sph(0.13, 10, 8), m: M(0, 0.58, -0.19), c: PAL.slate[3] }, { g: Sph(0.095, 8, 6), m: M(0, 0.57, -0.18), c: PAL.paper[3] },
+              { g: Cyl(0.178, 0.186, 0.04, 12), m: M(0, 0.562, 0), c: PAL.slate[2] },
+              { g: box(0.21, 0.075, 0.042), m: M(0, 0.34, 0.222), c: PAL.slate[2] }, { g: Cyl(0.232, 0.234, 0.028), m: M(0, 0.265, 0), c: PAL.paper[3] },
+              { g: box(0.026, 0.09, 0.026), m: M(-0.044, 0.495, 0.222), c: FIXED.white }, { g: box(0.026, 0.09, 0.026), m: M(0.044, 0.495, 0.222), c: FIXED.white },
+              { g: Sph(0.018, 5, 4), m: M(-0.044, 0.448, 0.228), c: PAL.amber[3] }, { g: Sph(0.018, 5, 4), m: M(0.044, 0.448, 0.228), c: PAL.amber[3] }); },
+          arm: function (L) { plSleeve(L, PAL.slate[3], PAL.slate[2]); }, leg: PAL.navy[3], legR: [0.075, 0.07] },
+        overall: { torso: function (L) {   /* 멜빵: 포켓 행커치프 + 황동 단추 + 스티치 허리띠 + 링거 이너티 */
             var D = '#4a78b0', DK = '#33568a';
-            L.push({ g: Cyl(0.20, 0.22, 0.32), m: M(0, 0.40, 0), c: PAL.paper[3] },
+            L.push({ g: Cyl(0.20, 0.22, 0.32), m: M(0, 0.40, 0), c: PAL.paper[3] }, { g: Cyl(0.172, 0.172, 0.03), m: M(0, 0.562, 0), c: PAL.amber[1] },
               { g: Cyl(0.228, 0.25, 0.13), m: M(0, 0.305, 0), c: D }, { g: Cyl(0.236, 0.238, 0.028), m: M(0, 0.378, 0), c: DK },
-              { g: box(0.18, 0.10, 0.05), m: M(0, 0.425, 0.20), c: D }, { g: box(0.07, 0.04, 0.02), m: M(0, 0.415, 0.23), c: DK },
+              { g: box(0.18, 0.10, 0.05), m: M(0, 0.425, 0.20), c: D }, { g: box(0.076, 0.046, 0.024), m: M(0, 0.415, 0.23), c: DK }, { g: box(0.046, 0.022, 0.018), m: M(0.012, 0.442, 0.23), c: PLC.red },
               { g: box(0.042, 0.14, 0.04), m: M(-0.07, 0.535, 0.185, -0.18, 0, 0), c: D }, { g: box(0.042, 0.14, 0.04), m: M(0.07, 0.535, 0.185, -0.18, 0, 0), c: D },
               { g: box(0.042, 0.03, 0.30), m: M(-0.075, 0.588, 0), c: D }, { g: box(0.042, 0.03, 0.30), m: M(0.075, 0.588, 0), c: D },
               { g: box(0.042, 0.27, 0.04), m: M(0, 0.49, -0.212, 0.12, 0, 0.42), c: D }, { g: box(0.042, 0.27, 0.04), m: M(0, 0.49, -0.212, 0.12, 0, -0.42), c: D },
               { g: Sph(0.028, 6, 5), m: M(-0.07, 0.47, 0.232), c: PAL.amber[3] }, { g: Sph(0.028, 6, 5), m: M(0.07, 0.47, 0.232), c: PAL.amber[3] }); },
-          arm: function (L) { plPuff(L, PAL.paper[3]); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: '#4a78b0', legR: [0.078, 0.072], cuff: true },   /* 짧은 소매 + 살결 팔 */
-        hanbok: { torso: function (L) {   /* 한복: 짧은 미색 저고리 + 가슴에서 퍼지는 다홍 치마 + 분홍 고름 두 가닥 + 흰 동정 */
+          arm: function (L) { plPuff(L, PAL.paper[3]); L.push({ g: Cyl(0.046, 0.046, 0.022, 10), m: M(0, -0.068, 0), c: PAL.amber[1] }); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: '#4a78b0', legR: [0.078, 0.072], cuff: true },
+        hanbok: { torso: function (L) {   /* 한복: 흰 동정 + 고운 분홍 고름 + 금빛 노리개 술 + 금박 밑단 치마 */
             var JE = '#f4ecd8', CH = '#d8425a', CD = '#a82f48', GO = '#f08aa8';
-            L.push({ g: Cyl(0.20, 0.215, 0.12), m: M(0, 0.50, 0), c: JE }, { g: Cyl(0.215, 0.33, 0.27), m: M(0, 0.325, 0), c: CH }, { g: Cyl(0.335, 0.338, 0.03), m: M(0, 0.20, 0), c: CD },
-              { g: box(0.03, 0.11, 0.03), m: M(-0.035, 0.515, 0.203, 0, 0, -0.5), c: '#ffffff' }, { g: box(0.03, 0.11, 0.03), m: M(0.035, 0.515, 0.203, 0, 0, 0.5), c: '#ffffff' },
-              { g: box(0.04, 0.16, 0.03), m: M(0.045, 0.40, 0.25, 0, 0, 0.12), c: GO }, { g: box(0.04, 0.12, 0.03), m: M(0.10, 0.42, 0.245, 0, 0, 0.3), c: GO }, { g: Sph(0.03, 6, 5), m: M(0.06, 0.475, 0.225), c: GO }); },
-          arm: function (L) { plPuff(L, '#f4ecd8'); L.push({ g: Cyl(0.045, 0.07, 0.155, 10), m: M(0, -0.108, 0), c: '#f4ecd8' }, { g: Cyl(0.072, 0.072, 0.03, 10), m: M(0, -0.172, 0), c: '#d8425a' }); }, leg: PAL.paper[3] },   /* 넓어지는 소매 + 끝동 */
-        uniform: { torso: function (L) {   /* 교복: 흰 셔츠 + 남색 재킷(앞섶이 열려 셔츠가 보인다) + 빨간 넥타이 + 회색 체크 치마 + 가슴 배지 */
+            L.push({ g: Cyl(0.20, 0.215, 0.12), m: M(0, 0.50, 0), c: JE }, { g: Cyl(0.215, 0.335, 0.27), m: M(0, 0.325, 0), c: CH },
+              { g: Cyl(0.338, 0.342, 0.032), m: M(0, 0.20, 0), c: CD }, { g: Cyl(0.312, 0.318, 0.018), m: M(0, 0.228, 0), c: PAL.amber[3] },
+              { g: box(0.032, 0.115, 0.03), m: M(-0.035, 0.515, 0.203, 0, 0, -0.5), c: '#ffffff' }, { g: box(0.032, 0.115, 0.03), m: M(0.035, 0.515, 0.203, 0, 0, 0.5), c: '#ffffff' },
+              { g: box(0.042, 0.17, 0.03), m: M(0.045, 0.395, 0.252, 0, 0, 0.12), c: GO }, { g: box(0.042, 0.13, 0.03), m: M(0.10, 0.42, 0.246, 0, 0, 0.3), c: GO }, { g: Sph(0.034, 6, 5), m: M(0.06, 0.475, 0.226), c: GO },
+              { g: Sph(0.02, 5, 4), m: M(-0.055, 0.42, 0.242), c: PAL.amber[3] }, { g: box(0.02, 0.075, 0.02), m: M(-0.055, 0.37, 0.255), c: PAL.amber[1] }); },
+          arm: function (L) { plPuff(L, '#f4ecd8'); L.push({ g: Cyl(0.045, 0.068, 0.13, 10), m: M(0, -0.095, 0), c: '#f4ecd8' }, { g: Cyl(0.068, 0.072, 0.028, 10), m: M(0, -0.15, 0), c: PAL.amber[3] }, { g: Cyl(0.074, 0.076, 0.028, 10), m: M(0, -0.176, 0), c: '#d8425a' }); }, leg: PAL.paper[3] },
+        uniform: { torso: function (L) {   /* 교복: 흰 셔츠 + 테일러드 재킷 라펠 + 금장 단추·뱃지 + 이중 줄무늬 치마 */
             var BZ = PAL.navy[3], SK = PAL.slate[2];
             L.push({ g: Cyl(0.20, 0.22, 0.32), m: M(0, 0.40, 0), c: PAL.paper[3] }, { g: new T.CylinderGeometry(0.215, 0.235, 0.21, 14, 1, false, 20 * DEG, 320 * DEG), m: M(0, 0.455, 0), c: BZ },
-              { g: box(0.036, 0.13, 0.03), m: M(0, 0.47, 0.212), c: '#c8323a' }, { g: Sph(0.024, 5, 4), m: M(0.11, 0.51, 0.20), c: PAL.amber[3] },
-              { g: Cyl(0.232, 0.30, 0.12), m: M(0, 0.295, 0), c: SK }, { g: Cyl(0.283, 0.292, 0.022), m: M(0, 0.262, 0), c: PAL.slate[1] }, { g: Cyl(0.252, 0.262, 0.018), m: M(0, 0.315, 0), c: PAL.slate[1] }); },
+              { g: box(0.036, 0.14, 0.024), m: M(-0.056, 0.48, 0.206, 0, 0, -0.26), c: PAL.navy[2] }, { g: box(0.036, 0.14, 0.024), m: M(0.056, 0.48, 0.206, 0, 0, 0.26), c: PAL.navy[2] },
+              { g: box(0.038, 0.135, 0.03), m: M(0, 0.47, 0.212), c: '#c8323a' }, { g: Sph(0.026, 5, 4), m: M(0.112, 0.505, 0.20), c: PAL.amber[3] },
+              { g: Sph(0.016, 5, 4), m: M(-0.022, 0.39, 0.232), c: PAL.amber[3] }, { g: Sph(0.016, 5, 4), m: M(0.022, 0.39, 0.232), c: PAL.amber[3] },
+              { g: Cyl(0.232, 0.305, 0.12), m: M(0, 0.295, 0), c: SK }, { g: Cyl(0.285, 0.294, 0.022), m: M(0, 0.262, 0), c: PAL.slate[1] }, { g: Cyl(0.254, 0.264, 0.018), m: M(0, 0.315, 0), c: PAL.slate[1] }); },
           arm: function (L) { plSleeve(L, PAL.navy[3], PAL.paper[3]); }, leg: PAL.navy[2] },
-        varsity: { torso: function (L) {   /* 야구점퍼: 빨간 몸판 + 흰 소매 · 흰 깃과 밑단 줄 + 가슴 글자 + 청바지 */
+        varsity: { torso: function (L) {   /* 야구점퍼: 빨간 몸판 + 스냅 버튼 + 별 패치 + 주머니 웰트 + 청바지 */
             var RD = '#b8322e', WH = '#f1ede2', DN = '#3f5f8f';
-            L.push({ g: Cyl(0.215, 0.238, 0.25), m: M(0, 0.435, 0), c: RD }, { g: Cyl(0.172, 0.172, 0.035), m: M(0, 0.565, 0), c: WH }, { g: Cyl(0.241, 0.241, 0.035), m: M(0, 0.315, 0), c: WH },
-              { g: box(0.075, 0.085, 0.02), m: M(-0.085, 0.47, 0.222), c: WH }, { g: box(0.02, 0.2, 0.02), m: M(0.01, 0.44, 0.236), c: '#8a2420' },
+            L.push({ g: Cyl(0.215, 0.238, 0.25), m: M(0, 0.435, 0), c: RD }, { g: Cyl(0.175, 0.175, 0.038), m: M(0, 0.565, 0), c: WH }, { g: Cyl(0.242, 0.242, 0.038), m: M(0, 0.315, 0), c: WH },
+              { g: box(0.075, 0.085, 0.02), m: M(-0.085, 0.47, 0.222), c: WH }, { g: Sph(0.022, 5, 4), m: M(-0.085, 0.47, 0.234), c: PAL.amber[3] },
+              { g: box(0.022, 0.2, 0.02), m: M(0.01, 0.44, 0.236), c: '#8a2420' },
+              { g: Sph(0.015, 5, 4), m: M(0.01, 0.49, 0.242), c: WH }, { g: Sph(0.015, 5, 4), m: M(0.01, 0.43, 0.244), c: WH }, { g: Sph(0.015, 5, 4), m: M(0.01, 0.37, 0.244), c: WH },
+              { g: box(0.06, 0.02, 0.022), m: M(-0.125, 0.365, 0.198, 0, -0.45, 0.35), c: WH }, { g: box(0.06, 0.02, 0.022), m: M(0.125, 0.365, 0.198, 0, 0.45, -0.35), c: WH },
               { g: Cyl(0.225, 0.235, 0.07), m: M(0, 0.27, 0), c: DN }); },
           arm: function (L) { plSleeve(L, '#f1ede2', '#b8322e'); }, leg: '#3f5f8f', legR: [0.075, 0.07] },
-        flannel: { torso: function (L) {   /* 체크셔츠: 빨간 플란넬에 어두운 가로줄 둘 · 앞 여밈 줄 + 흰 티 목선 + 청바지 */
+        flannel: { torso: function (L) {   /* 체크셔츠: 플란넬 격자 무늬 + 가슴 포켓 + 접은 셔츠 깃 + 벨트 버클 */
             var RD = '#b4423a', DK = '#5a2a2a', DN = '#3f5f8f';
             L.push({ g: Cyl(0.21, 0.232, 0.28), m: M(0, 0.42, 0), c: RD }, { g: Cyl(0.223, 0.226, 0.028), m: M(0, 0.47, 0), c: DK }, { g: Cyl(0.229, 0.232, 0.028), m: M(0, 0.37, 0), c: DK },
+              { g: Cyl(0.227, 0.229, 0.014), m: M(0, 0.42, 0), c: PAL.amber[2] },
               { g: box(0.03, 0.27, 0.02), m: M(0, 0.42, 0.232), c: DK }, { g: box(0.03, 0.27, 0.02), m: M(0.12, 0.42, 0.195), c: DK }, { g: box(0.03, 0.27, 0.02), m: M(-0.12, 0.42, 0.195), c: DK },
-              { g: Cyl(0.165, 0.165, 0.03), m: M(0, 0.565, 0), c: PAL.paper[3] }, { g: Cyl(0.225, 0.235, 0.06), m: M(0, 0.265, 0), c: DN }); },
+              { g: box(0.068, 0.062, 0.022), m: M(0.09, 0.435, 0.21, 0, 0.42, 0), c: DK }, { g: box(0.044, 0.018, 0.018), m: M(0.09, 0.46, 0.214, 0, 0.42, 0), c: PAL.amber[3] },
+              { g: Cyl(0.168, 0.168, 0.032), m: M(0, 0.565, 0), c: PAL.paper[3] },
+              { g: Cyl(0.233, 0.236, 0.024), m: M(0, 0.295, 0), c: PAL.wood[1] }, { g: box(0.042, 0.028, 0.02), m: M(0, 0.295, 0.232), c: PAL.amber[3] },
+              { g: Cyl(0.225, 0.235, 0.06), m: M(0, 0.265, 0), c: DN }); },
           arm: function (L) { plSleeve(L, '#b4423a', '#5a2a2a'); }, leg: '#3f5f8f', legR: [0.075, 0.07] },
-        raincoat: { torso: function (L) {   /* 비옷: 어깨에서 밑단까지 넓게 퍼지는 주황 사다리꼴 + 후드 + 단추 줄 */
-            L.push({ g: Cyl(0.21, 0.30, 0.36), m: M(0, 0.38, 0), c: PLC.orange }, { g: Sph(0.12, 10, 8), m: M(0, 0.58, -0.20), c: PLC.orange },
-              { g: Sph(0.022, 5, 4), m: M(0, 0.48, 0.24), c: PAL.wood[1] }, { g: Sph(0.022, 5, 4), m: M(0, 0.40, 0.26), c: PAL.wood[1] }, { g: Sph(0.022, 5, 4), m: M(0, 0.32, 0.28), c: PAL.wood[1] }); },
+        raincoat: { torso: function (L) {   /* 비옷: 노란 배색 칼라 + 나무 토글 단추 + 옆 주머니 덮개 + 밑단 띠 */
+            L.push({ g: Cyl(0.21, 0.305, 0.36), m: M(0, 0.38, 0), c: PLC.orange }, { g: Sph(0.13, 10, 8), m: M(0, 0.58, -0.20), c: PLC.orange },
+              { g: Cyl(0.22, 0.23, 0.042), m: M(0, 0.548, 0), c: PAL.amber[1] }, { g: Cyl(0.302, 0.308, 0.03), m: M(0, 0.212, 0), c: PAL.amber[1] },
+              { g: box(0.078, 0.042, 0.028), m: M(-0.145, 0.31, 0.22, 0, -0.5, 0), c: PAL.amber[1] }, { g: box(0.078, 0.042, 0.028), m: M(0.145, 0.31, 0.22, 0, 0.5, 0), c: PAL.amber[1] },
+              { g: box(0.056, 0.02, 0.022), m: M(0, 0.48, 0.238), c: PAL.wood[1] }, { g: box(0.056, 0.02, 0.022), m: M(0, 0.40, 0.258), c: PAL.wood[1] }, { g: box(0.056, 0.02, 0.022), m: M(0, 0.32, 0.278), c: PAL.wood[1] }); },
           arm: function (L) { plSleeve(L, PLC.orange, PAL.amber[1]); }, leg: PAL.paper[2] } },
       shoes: {   /* len = 그 위에 남는 다리 색 원기둥 길이 (엉덩이 y 0 → 바닥 −0.24). 폭 ≤ 0.16 → 두 신발 틈 0.07 (2 px) */
-        flat: { len: 0.18, parts: function (L) { L.push({ g: box(0.16, 0.06, 0.18), m: M(0, -0.21, 0.01), c: PAL.slate[1] }); } },   /* 단화(기본): 어두운 회색 납작 덩어리 (갈색은 바닥 널에 묻힌다) */
-        boot: { len: 0.06, parts: function (L) { L.push({ g: box(0.15, 0.12, 0.18), m: M(0, -0.18, 0.01), c: PAL.navy[1] }, { g: box(0.16, 0.06, 0.19), m: M(0, -0.09, 0.01), c: PAL.navy[3] }); } },   /* 부츠: 통 + 커프, 위에 타이츠 띠 0.06 */
-        sneaker: { len: 0.12, parts: function (L) { L.push({ g: box(0.15, 0.06, 0.18), m: M(0, -0.15, 0.01), c: PLC.red }, { g: box(0.16, 0.06, 0.19), m: M(0, -0.21, 0.01), c: FIXED.white }); } },   /* 운동화: 빨간 몸체 + 밝은 밑창 줄 */
-        loafer: { len: 0.11, parts: function (L) { L.push({ g: box(0.15, 0.06, 0.17), m: M(0, -0.21, 0.015), c: PAL.rose[0] }, { g: Sph(0.065, 7, 5), m: M(0, -0.21, 0.09), c: PAL.rose[0] }, { g: Cyl(0.075, 0.07, 0.07, 8), m: M(0, -0.145, 0), c: FIXED.white }); } } } };   /* 로퍼: 둥근 앞코 + 흰 양말 한 칸 */
+        flat: { len: 0.18, parts: function (L) { L.push({ g: box(0.155, 0.05, 0.18), m: M(0, -0.208, 0.012), c: PAL.slate[1] }, { g: Sph(0.062, 7, 5), m: M(0, -0.208, 0.088), c: PAL.slate[1] }, { g: box(0.158, 0.022, 0.19), m: M(0, -0.229, 0.014), c: PAL.paper[2] }, { g: box(0.152, 0.022, 0.036), m: M(0, -0.185, 0.032), c: PAL.slate[1] }, { g: Sph(0.016, 5, 4), m: M(0.058, -0.185, 0.038), c: PAL.amber[3] }, { g: Cyl(0.074, 0.072, 0.055, 8), m: M(0, -0.158, 0), c: FIXED.white }); } },   /* 메리제인 단화: 발등 스트랩 + 버클 + 크림 밑창 + 흰 양말 */
+        boot: { len: 0.06, parts: function (L) { L.push({ g: box(0.15, 0.115, 0.18), m: M(0, -0.178, 0.012), c: PAL.navy[1] }, { g: Sph(0.065, 7, 5), m: M(0, -0.202, 0.088), c: PAL.navy[1] }, { g: box(0.16, 0.06, 0.19), m: M(0, -0.09, 0.01), c: PAL.navy[3] }, { g: box(0.158, 0.028, 0.196), m: M(0, -0.226, 0.014), c: FIXED.ink }, { g: Sph(0.018, 5, 4), m: M(0.078, -0.092, 0.04), c: PAL.amber[3] }); } },   /* 장화: 둥근 앞코 + 커프 + 금장 버클 + 두꺼운 밑창 */
+        sneaker: { len: 0.12, parts: function (L) { L.push({ g: box(0.15, 0.062, 0.175), m: M(0, -0.154, 0.012), c: PLC.red }, { g: box(0.16, 0.056, 0.19), m: M(0, -0.212, 0.014), c: FIXED.white }, { g: Sph(0.062, 7, 5), m: M(0, -0.20, 0.092), c: FIXED.white }, { g: box(0.09, 0.016, 0.022), m: M(0, -0.152, 0.07), c: FIXED.white }, { g: box(0.09, 0.016, 0.022), m: M(0, -0.168, 0.092), c: FIXED.white }, { g: Cyl(0.075, 0.072, 0.045, 8), m: M(0, -0.105, 0), c: FIXED.white }); } },   /* 운동화: 흰 토캡 + 운동화 끈 + 밑창 + 흰 발목 양말 */
+        loafer: { len: 0.11, parts: function (L) { L.push({ g: box(0.15, 0.056, 0.175), m: M(0, -0.208, 0.015), c: PAL.rose[0] }, { g: Sph(0.064, 7, 5), m: M(0, -0.206, 0.088), c: PAL.rose[0] }, { g: box(0.155, 0.022, 0.188), m: M(0, -0.229, 0.016), c: FIXED.ink }, { g: box(0.11, 0.02, 0.042), m: M(0, -0.178, 0.036), c: PAL.paper[2] }, { g: Sph(0.014, 5, 4), m: M(0, -0.172, 0.042), c: PAL.amber[3] }, { g: Cyl(0.075, 0.07, 0.075, 8), m: M(0, -0.145, 0), c: FIXED.white }); } } } };   /* 페니 로퍼: 발등 새들 스트랩 + 코인 장식 + 굽 + 흰 양말 */
     /* 7 메시의 부품 목록 (cfg 는 normalizePlayer 를 거친 것) */
     function plHeadParts(cfg) {
       var hair = plPart('hairColor', cfg.hairColor).hex;
@@ -3551,10 +3608,30 @@ var SCENE3D = (function () {
     var plArmL = plMesh(plGeo0[3], -0.24, 0.50), plArmR = plMesh(plGeo0[4], 0.24, 0.50), plLegL = plMesh(plGeo0[5], -0.115, 0.24), plLegR = plMesh(plGeo0[6], 0.115, 0.24);   /* 어깨 ±0.24(소매 바깥 2.4 px 가 몸통 밖) · 엉덩이 ±0.115(두 신발 틈 0.07) */
     var plMeshes = [plHead, plEyes, plTorso, plArmL, plArmR, plLegL, plLegR], plLimbs = [plArmL, plArmR, plLegL, plLegR];
     var plDecal = new T.Mesh(keep(new T.PlaneGeometry(0.95, 0.95)), decalMat); plDecal.rotation.x = -Math.PI / 2; plDecal.position.y = 0.012; plDecal.renderOrder = 1; plG.add(plDecal);   /* 접지 그림자 (문어와 같은 데칼) */
-    var PL = { place: 'attic', pos: new T.Vector3(PL_REST.attic[0], 0, PL_REST.attic[2]), yaw: YAW, wantYaw: YAW, faceCam: false, walking: null, pending: '', phase: 0, n: 0, last: new T.Vector3(), moving: false, antic: 0, settleT: 9, t: 0, stick: false, held: false, heldStop: false, pushed: false, dir8: null,
+    var PL = { place: 'attic', pos: new T.Vector3(PL_REST.attic[0], 0, PL_REST.attic[2]), yaw: YAW, wantYaw: YAW, faceCam: false, walking: null, pending: '', phase: 0, n: 0, last: new T.Vector3(), moving: false, antic: 0, settleT: 9, t: 0, stick: false, held: false, heldStop: false, pushed: false, dir8: null, fishState: null, fishT: 0,
       blinkT: 4 + (hash('plblink') % 1000) / 1000 * 3, blinkLeft: 0, shut: false, lod: 1, walks: 0, look: PL_LOOK0 };   /* shut = 눈 uv 가 지금 '감은 눈' 칸인가 · lod = 눈 아틀라스 줄(0 · 1 · 2, plEyeLod) · look = 정규화된 cfg · stick·held·heldStop·pushed·dir8 = 움직이기 상태(아래 '움직이기') */
     plDrawEyes(PL_LOOK0); plEyeLod(); plEyeUV();   /* 첫 눈 그림 + 지금 N 의 LOD 칸 — prewarm(renderer.compile) 전이라 toonEye 가 처음부터 눈 텍스처로 컴파일된다 */
     PL.last.copy(PL.pos); plShoulders(PL_LOOK0);
+    function setFishing(mode) {
+      var m = (mode === 'ready' || mode === 'cast' || mode === 'bite' || mode === 'catch' || mode === 'miss') ? mode : null;
+      PL.fishState = m; PL.fishT = 0;
+      if (plFishG) plFishG.visible = !!m;
+      if (plSplash1) plSplash1.visible = false;
+      if (plSplash2) plSplash2.visible = false;
+      if (plCatchFish) plCatchFish.visible = false;
+      if (m) {
+        if (PL.place === 'yard' && (PL.pos.x + PL.pos.z) * Math.SQRT1_2 > 52) {
+          PL.faceCam = false; PL.wantYaw = Math.PI / 4;
+          if (st.reduced) PL.yaw = Math.PI / 4;
+        }
+      } else {
+        plBody.rotation.set(0, 0, 0);
+        plArmL.rotation.set(0, 0, -0.42);
+        plArmR.rotation.set(0, 0, 0.42);
+      }
+      dither.still = 0;
+      return m;
+    }
     /* ── 움직이기 (주인 11-08 결정: 왼쪽 아래 발자국 손잡이(가상 스틱) + 데스크톱 방향키 · 바닥 톡 없음): 앱이 setPlayerInput({ x, y }) 로 화면 축 벡터(오른쪽 +x · 위 +y · 길이 0..1)를 주면 매 프레임 PL.pos 를 v × 1.2 m/s × dt 만큼 민다.
        화면 → 월드: 카메라 우축 _r 의 수평 성분 = 화면 오른쪽, 그에 수직인 '카메라에서 멀어지는' 수평 방향 = 화면 위 (placeCamera 가 쓰는 _r). 걷는 동안은 plWalkTo 와 같은 걸음 코드(간 거리 위상 · 4프레임 · 8방향 계단 · 디딤 −1 px).
        스틱이 들어오면 가던 길(쉬는 자리 등)은 취소되고 PL.pending 도 지운다. 막는 때 = playerInputAllowed() false: 입장 연출 · 문 작업(DQ.active/pending — 문 앞까지 걷는 동안 포함) · 전환 · 캐릭터가 보이는 방에 없을 때 · 놀이 kit.
@@ -3979,7 +4056,7 @@ var SCENE3D = (function () {
       return plWalkTo(new T.Vector3(a[0], 0, a[2]), PL_FACE[anchor]).then(function (walked) { PL.camGap = 0; return { ok: true, walked: walked, anchor: anchor, at: at }; });
     }
     function plFinish() { if (PL.walking && PL.walking.finish) PL.walking.finish(); if (PL.pending) plRest(true); }   /* 컨텍스트 잃음 · destroy: 걷던 길을 지금 도착시킨다 (Promise 는 푼다) */
-    function plInfo() { return { place: PL.place, at: [+PL.pos.x.toFixed(3), 0, +PL.pos.z.toFixed(3)], walking: !!PL.walking || !!PL.stick, moving: !!PL.moving, run: !!PL.dashing, pending: PL.pending, yaw: +(plG.rotation.y / DEG).toFixed(1), frame: PL.frame | 0, group: plG.parent ? plG.parent.name : '', visible: !!(plG.parent && plG.parent.visible), walks: PL.walks, height: PL_H, look: Object.assign({}, PL.look), input: PL_IN.v ? [+PL_IN.v.x.toFixed(3), +PL_IN.v.y.toFixed(3)] : null, footprints: FP.list.length }; }
+    function plInfo() { return { place: PL.place, at: [+PL.pos.x.toFixed(3), 0, +PL.pos.z.toFixed(3)], walking: !!PL.walking || !!PL.stick, moving: !!PL.moving, run: !!PL.dashing, fishState: PL.fishState, pending: PL.pending, yaw: +(plG.rotation.y / DEG).toFixed(1), frame: PL.frame | 0, group: plG.parent ? plG.parent.name : '', visible: !!(plG.parent && plG.parent.visible), walks: PL.walks, height: PL_H, look: Object.assign({}, PL.look), input: PL_IN.v ? [+PL_IN.v.x.toFixed(3), +PL_IN.v.y.toFixed(3)] : null, footprints: FP.list.length }; }
     function plStand(done) {   /* 소파에서 내려온다 (앉는 쪽 앞 바닥으로 폴짝) · 11-18 식탁이면 내 통로 자리로 */
       if (PL.tbl) { var TA = BOOTH.me.aisle; PL.sit = false; PL.tbl = false; PL.hop = { t: 0, a: PL.pos.clone(), b: new T.Vector3(TA[0], 0, TA[1]), sit: false, done: done }; tableStood(); return; }
       var f = FURN.sofa, a = sofaAx(), lm = plLim(), k = f.hw + 0.4;
@@ -4095,36 +4172,128 @@ var SCENE3D = (function () {
       }
       plG.rotation.y = st.look.style !== 'pixel' ? PL.yaw : PL.dir8 * (Math.PI / 4);
       plSnap();
-      /* 4프레임 걸음: 위상 n.u → 프레임 floor(4u) = 서기 · 왼발 앞 · 서기 · 오른발 앞. 팔은 다리 반대. 보드 탑승 중엔 부드러운 활공 자세 */
-      var u = PL.phase - Math.floor(PL.phase), f = moving && !riding ? Math.floor(u * 4) & 3 : 0, sw = [0, 1, 0, -1][f];
+      if (moving && PL.fishState) setFishing(null);
+      /* 귀여운 4박자/연속 걸음 & 달리기: 토이 스타일에선 부드러운 사인 위상 + 중심(몸통·머리) 바운스·좌우 뒤뚱·회전 트위스트·스쿼시/스트레치 */
+      var isPixel = st.look.style === 'pixel';
+      var u = PL.phase - Math.floor(PL.phase), f = moving && !riding ? Math.floor(u * 4) & 3 : 0;
       if (moving && !riding && (f & 1) && f !== PL.frame) plFoot(f === 1 ? -1 : 1);
       PL.frame = f;
       dash = dash && moving && !riding; PL.dashing = dash;
-      var legA = dash ? 0.95 : PL_LEG_W, armA = dash ? 1.0 : PL_ARM;
+      var ang = u * Math.PI * 2, sw = isPixel ? [0, 1, 0, -1][f] : Math.sin(ang), strideHop = isPixel ? ((f & 1) ? 1 : 0) : Math.abs(Math.sin(ang));
+      var legA = dash ? (isPixel ? 0.68 : 0.60) : (isPixel ? PL_LEG_W : 0.46), armA = dash ? (isPixel ? 0.64 : 0.56) : (isPixel ? PL_ARM : 0.42);
       if (riding) {
         plLegL.rotation.x = 0.14; plLegR.rotation.x = -0.14;
         plArmL.rotation.x = moving ? -0.22 : 0; plArmR.rotation.x = moving ? -0.22 : 0;
         plArmL.rotation.z = -0.52; plArmR.rotation.z = 0.52;
         plBody.rotation.z = clamp(angDiff(PL.wantYaw, PL.yaw) * 0.25, -0.16, 0.16);
-        plBody.rotation.x = moving ? 0.11 : 0;
+        plBody.rotation.x = moving ? 0.11 : 0; plBody.rotation.y = 0;
       } else {
         plLegL.rotation.x = -sw * legA; plLegR.rotation.x = sw * legA;
         if (PL.sit) plLegL.rotation.x = plLegR.rotation.x = -1.35;
         plArmL.rotation.x = sw * armA; plArmR.rotation.x = -sw * armA;
-        var out = dash ? 0.18 : moving ? 0.30 : 0.42; plArmL.rotation.z = -out; plArmR.rotation.z = out;
-        plBody.rotation.z = dash ? 0 : sw * PL_SWAY; plBody.rotation.x = dash ? 0.16 : 0;
+        var out = dash ? (0.34 + 0.08 * strideHop) : moving ? (isPixel ? 0.24 : 0.30) : 0.42; plArmL.rotation.z = -out; plArmR.rotation.z = out;
+        plBody.rotation.z = moving ? -sw * (dash ? (isPixel ? 0.065 : 0.095) : (isPixel ? PL_SWAY : 0.055)) : 0;
+        plBody.rotation.x = moving ? (dash ? (0.11 + 0.04 * strideHop) : (0.03 * strideHop)) : 0;
+        plBody.rotation.y = moving && !red ? -sw * (dash ? 0.10 : 0.045) : 0;
       }
       var sx = 1, sy = 1, by = riding ? 0.165 + (red ? 0 : Math.sin(PL.t * 4.5) * 0.015) : 0, tb = Math.floor(PL.t * 8) / 8;
       if (!red) {
         if (!moving && PL.settleT > 0.3) sy = 1 - 0.012 * (0.5 + 0.5 * Math.sin(tb * Math.PI / 2));
         if (!riding && PL.antic > 0) { sy = 0.94; sx = 1.03; }
         else if (!riding && !moving && PL.settleT < 0.1) { sy = 0.95; sx = 1.02; }
-        if (!riding && moving && (f & 1)) by = dash ? (st.look.style !== 'pixel' ? pxUp() * 0.5 : pxUp()) : -pxUp();
+        if (!riding && moving) {
+          by = isPixel ? ((f & 1) ? (dash ? pxUp() * 1.1 : -pxUp()) : 0) : strideHop * (dash ? 0.068 : 0.036);
+          if (!isPixel) { var sq = Math.cos(ang * 2) * (dash ? 0.032 : 0.016); sy = 1 - sq; sx = 1 + sq * 0.6; }
+        }
         if (PL.blinkLeft > 0) PL.blinkLeft -= dt; else { PL.blinkT -= dt; if (PL.blinkT <= 0) { PL.blinkLeft = 0.12; PL.blinkT = 3 + (hash('plb' + Math.floor(PL.t * 10)) % 1000) / 1000 * 4; } }
       } else PL.blinkLeft = 0;
       var shut = PL.blinkLeft > 0 && PL.look.eyes !== 'smile';
       if (shut !== PL.shut) { PL.shut = shut; plEyeUV(); }
       plBody.scale.set(sx, sy, sx); plBody.position.y = riding || st.look.style !== 'pixel' ? by : snapUp(by);
+      if (PL.fishState && !moving && !riding && !PL.sit && !PL.hop) {
+        PL.fishT += dt;
+        var ft = PL.fishT, fm = PL.fishState;
+        plFishG.visible = true;
+        plSplash1.visible = plSplash2.visible = plCatchFish.visible = false;
+        if (fm === 'ready') {
+          plBody.rotation.x = 0.02; plBody.rotation.y = -0.06;
+          plArmR.rotation.x = -0.84 - Math.sin(ft * 2.2) * 0.04; plArmR.rotation.z = 0.22;
+          plArmL.rotation.x = -0.22; plArmL.rotation.z = -0.34;
+          plRodPivot.rotation.set(0.16, 0, 0);
+        } else if (fm === 'cast') {
+          if (ft < 0.22) {
+            var k0 = ft / 0.22;
+            plBody.rotation.x = -0.18 * k0; plBody.position.y = 0.02 * k0;
+            plArmR.rotation.x = -0.84 - 1.44 * k0; plArmR.rotation.z = 0.22;
+            plArmL.rotation.x = -0.45 * k0;
+            plRodPivot.rotation.set(0.16 - 0.84 * k0, 0, 0);
+          } else if (ft < 0.46) {
+            var k1 = (ft - 0.22) / 0.24, e1 = 1 - Math.pow(1 - k1, 2);
+            plBody.rotation.x = -0.18 + 0.38 * e1; plBody.position.y = Math.sin(k1 * Math.PI) * 0.045;
+            plArmR.rotation.x = -2.28 + 1.36 * e1; plArmR.rotation.z = 0.20;
+            plArmL.rotation.x = -0.45 + 0.25 * e1;
+            plRodPivot.rotation.set(-0.68 + 1.02 * e1, 0, 0);
+          } else {
+            plBody.rotation.x = 0.05; plBody.position.y = 0;
+            plArmR.rotation.x = -1.04 - Math.sin(ft * 2.6) * 0.03; plArmR.rotation.z = 0.20;
+            plArmL.rotation.x = -0.25; plArmL.rotation.z = -0.32;
+            plRodPivot.rotation.set(0.08 + Math.sin(ft * 2.6) * 0.02, 0, 0);
+          }
+        } else if (fm === 'bite') {
+          var vib = Math.sin(ft * 24);
+          plBody.rotation.x = -0.22; plBody.rotation.z = vib * 0.045; plBody.position.y = 0.02;
+          plArmR.rotation.x = -1.48 + Math.sin(ft * 22) * 0.16; plArmR.rotation.z = 0.18;
+          plArmL.rotation.x = -0.95; plArmL.rotation.z = -0.18;
+          plRodPivot.rotation.set(-0.24 + Math.sin(ft * 22) * 0.12, 0, 0);
+        } else if (fm === 'catch') {
+          var hk = Math.min(1, ft * 2.2);
+          plBody.position.y = Math.sin(hk * Math.PI) * 0.11; plBody.rotation.x = -0.14;
+          plArmR.rotation.x = -2.02; plArmR.rotation.z = 0.36;
+          plArmL.rotation.x = -1.72; plArmL.rotation.z = -0.62;
+          plRodPivot.rotation.set(-0.56, 0, 0);
+        } else {
+          plBody.rotation.x = 0.14;
+          plArmR.rotation.x = -0.62; plArmR.rotation.z = 0.24;
+          plRodPivot.rotation.set(0.32, 0, 0);
+        }
+        plBody.updateMatrix(); plArmR.updateMatrix();
+        _ft0.set(0, -0.21, 0.03).applyMatrix4(plArmR.matrix).applyMatrix4(plBody.matrix);
+        plRodPivot.position.copy(_ft0); plRodPivot.updateMatrix();
+        _ft0.set(0, 0.80, 1.02).applyMatrix4(plRodPivot.matrix);
+        if (fm === 'ready' || fm === 'miss' || (fm === 'cast' && ft < 0.22)) {
+          _ft1.set(_ft0.x, _ft0.y - 0.24, _ft0.z + 0.05);
+        } else if (fm === 'cast' && ft < 0.46) {
+          var ac = (ft - 0.22) / 0.24;
+          _ft1.set(_ft0.x * (1 - ac), _ft0.y * (1 - ac) + (-0.18) * ac + Math.sin(ac * Math.PI) * 0.55, _ft0.z * (1 - ac) + 2.30 * ac);
+        } else if (fm === 'cast') {
+          _ft1.set(0, -0.18 + Math.sin(ft * 3.5) * 0.03, 2.30);
+          var spT = ft - 0.46;
+          if (spT >= 0 && spT < 0.65) {
+            var spK = spT / 0.65;
+            plSplash1.visible = true; plSplash1.position.set(0, -0.17, 2.30); plSplash1.scale.setScalar(0.55 + spK * 1.35);
+            if (spT > 0.14) { plSplash2.visible = true; plSplash2.position.set(0, -0.17, 2.30); plSplash2.scale.setScalar(0.4 + (spT - 0.14) / 0.51 * 1.3); }
+          }
+        } else if (fm === 'bite') {
+          _ft1.set(Math.sin(ft * 20) * 0.08, -0.27 - Math.abs(Math.sin(ft * 16)) * 0.06, 2.25);
+          plSplash1.visible = plSplash2.visible = true;
+          var r1 = (ft * 2.4) % 1, r2 = (ft * 2.4 + 0.5) % 1;
+          plSplash1.position.set(_ft1.x, -0.17, _ft1.z); plSplash1.scale.setScalar(0.6 + r1 * 1.25);
+          plSplash2.position.set(_ft1.x, -0.17, _ft1.z); plSplash2.scale.setScalar(0.5 + r2 * 1.35);
+        } else {
+          var ck = Math.min(1, ft / 0.45);
+          _ft1.set(0, -0.15 * (1 - ck) + 1.02 * ck + Math.sin(ck * Math.PI) * 0.48, 2.20 * (1 - ck) + 0.72 * ck);
+          plCatchFish.visible = true;
+          plCatchFish.position.set(_ft1.x, _ft1.y - 0.11, _ft1.z);
+          plCatchFish.rotation.set(-0.35 + ck * 0.55, 0, Math.sin(ft * 14) * 0.22);
+        }
+        plBobberG.position.copy(_ft1);
+        _ftd.subVectors(_ft1, _ft0);
+        var fDist = Math.max(0.01, _ftd.length());
+        plFishLine.position.copy(_ft0).addScaledVector(_ftd, 0.5);
+        plFishLine.scale.set(1, fDist, 1);
+        plFishLine.quaternion.setFromUnitVectors(_ay, _ftd.divideScalar(fDist));
+        dither.still = 0;
+      }
       plPoseStep(dt);
     }
     /* 내 캐릭터 초상 (설정 시트 '내 모습' 미리보기, 64×64): 문어 portrait 과 같은 길 — 레이어 2 전용 3점 조명(문어 rig) · pCam · rtP/rtPN/rtPO · postP · 캐시(키 = cfg + 문어 색 + 팔레트 + 배경).
@@ -4133,14 +4302,14 @@ var SCENE3D = (function () {
     function renderPlayerPortrait(bgHex, fr) {   /* fr = 틀 { y 타깃 높이(m) · hw 반폭(m) · lod 얼굴 아틀라스 줄 · up 화면 위쪽으로 미는 거리(m) } — 없으면 초상 틀. 옷장 샷(playerShot)이 같은 길을 틀만 바꿔 쓴다 */
       fr = fr || { y: PL_HEAD_Y - PPORT.down, hw: PPORT.hw * PL_HEAD_R, lod: 2, up: 0, yaw: PPORT.yaw };
       var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
-      var sv = { sx: plBody.scale.x, sy: plBody.scale.y, sz: plBody.scale.z, py: plBody.position.y, rz: plBody.rotation.z, gy: plG.rotation.y, vis: plG.visible, pvis: plG.parent ? plG.parent.visible : true,
+      var sv = { sx: plBody.scale.x, sy: plBody.scale.y, sz: plBody.scale.z, py: plBody.position.y, rx: plBody.rotation.x, ry: plBody.rotation.y, rz: plBody.rotation.z, gy: plG.rotation.y, vis: plG.visible, pvis: plG.parent ? plG.parent.visible : true,
         limbs: plLimbs.map(function (m) { return [m.rotation.x, m.rotation.z]; }), shut: PL.shut, lod: PL.lod, eem: toonEye.emissive.clone(), ecol: toonEye.color.clone(),
         ovis: octG.visible, opvis: octG.parent ? octG.parent.visible : true, oy: octG.rotation.y, em: toonP.emissive.clone(), col: toonP.color.clone(), bg: scene.background };
       var sc = renderer.getClearColor(_cc).clone(), sa = renderer.getClearAlpha(), octL2 = [];
       octG.traverse(function (o) { if (o.isMesh && (o.layers.mask & 4)) { octL2.push(o); o.layers.disable(2); } });
       plMeshes.forEach(function (m) { m.layers.enable(2); });
       PL.shut = false; PL.lod = fr.lod; plEyeUV();   /* 눈 뜨고 8×8 칸으로: 정면 61 px/m 는 장면 2× (54 px/m) 보다 촘촘해 2× 그림이 텍셀 ≈ 1.1 px 로 열이 안 빠진다 (요 30° 시절엔 먼 눈 조각이 0.84 px 라 4×5 로 찍었다) — 주인이 눈 · 코 · 입 · 볼을 고르는 바로 그 미리보기라 한쪽이 깨지면 안 된다 */
-      plBody.scale.set(1, 1, 1); plBody.position.y = 0; plBody.rotation.z = 0; plBody.rotation.x = 0; plG.rotation.y = -(fr.yaw || 0);   /* 요 = 카메라가 아니라 내 캐릭터를 돌린다 (카메라 · 3점 빛은 그대로 → 돌려 찍어도 앞에서 받는 빛) */
+      plBody.scale.set(1, 1, 1); plBody.position.y = 0; plBody.rotation.set(0, 0, 0); plG.rotation.y = -(fr.yaw || 0);   /* 요 = 카메라가 아니라 내 캐릭터를 돌린다 (카메라 · 3점 빛은 그대로 → 돌려 찍어도 앞에서 받는 빛) */
       plLimbs.forEach(function (m) { m.rotation.x = 0; }); plArmL.rotation.z = -0.42; plArmR.rotation.z = 0.42;
       plG.visible = true; if (plG.parent) plG.parent.visible = true; octG.visible = true; if (octG.parent) octG.parent.visible = true; octG.rotation.y = 0;   /* 숨은 장소 그룹에 있어도 찍힌다 (레이어 2 만 그리므로 장소 내용·조명은 안 들어온다) */
       toonP.emissive.setRGB(0, 0, 0); toonP.color.setScalar(0.8); toonEye.emissive.setRGB(0, 0, 0); toonEye.color.setScalar(0.8);   /* 3점 흰빛 rig 는 장면 필보다 밝아 금발 윗면이 올리브 #d0da91 로 떴다 → 재질 색만 0.8 로 눌러 찍는다 (유니폼, 프로그램 그대로). 눈 재질도 같이 — 안 누르면 흰자가 살결보다 한 칸 떠 번쩍인다 */
@@ -4161,7 +4330,7 @@ var SCENE3D = (function () {
       /* 되돌리기 */
       scene.background = sv.bg; renderer.setClearColor(sc, sa); renderer.setRenderTarget(null);
       plMeshes.forEach(function (m) { m.layers.disable(2); }); octL2.forEach(function (o) { o.layers.enable(2); });
-      plBody.scale.set(sv.sx, sv.sy, sv.sz); plBody.position.y = sv.py; plBody.rotation.z = sv.rz; plBody.rotation.x = PL.dashing ? 0.16 : 0; plG.rotation.y = sv.gy; plG.visible = sv.vis; if (plG.parent) plG.parent.visible = sv.pvis;
+      plBody.scale.set(sv.sx, sv.sy, sv.sz); plBody.position.y = sv.py; plBody.rotation.set(sv.rx, sv.ry, sv.rz); plG.rotation.y = sv.gy; plG.visible = sv.vis; if (plG.parent) plG.parent.visible = sv.pvis;
       plLimbs.forEach(function (m, i) { m.rotation.x = sv.limbs[i][0]; m.rotation.z = sv.limbs[i][1]; });
       PL.shut = sv.shut; PL.lod = sv.lod; plEyeUV(); toonEye.emissive.copy(sv.eem); toonEye.color.copy(sv.ecol);
       octG.visible = sv.ovis; if (octG.parent) octG.parent.visible = sv.opvis; octG.rotation.y = sv.oy; toonP.emissive.copy(sv.em); toonP.color.copy(sv.col);
@@ -6874,23 +7043,32 @@ var SCENE3D = (function () {
 
       var O = PL_PARTS.outfit;
       function hips(L, hex) { L.push({ g: Cyl(0.227, 0.236, 0.07), m: M(0, 0.272, 0), c: hex }); }   /* 바지 허리 (몸통 아래 2 px) */
-      O.octee = { torso: function (L) {   /* 문어 티: 흰 티셔츠 가슴에 작은 빨간 문어 (머리 + 다리 셋 + 눈 두 점) + 청바지 — 새 기본 옷 · 위층 마네킹과 같은 옷 */
-          L.push({ g: Cyl(0.205, 0.232, 0.26), m: M(0, 0.43, 0), c: WH }, { g: Cyl(0.172, 0.172, 0.03), m: M(0, 0.562, 0), c: '#d9d2c0' },
-            { g: Sph(0.058, 8, 6), m: M(0, 0.458, 0.2, 0, 0, 0, 1, 0.85, 0.5), c: PLC.red },
-            { g: box(0.028, 0.04, 0.02), m: M(-0.042, 0.402, 0.222), c: PLC.red }, { g: box(0.028, 0.046, 0.02), m: M(0, 0.399, 0.226), c: PLC.red }, { g: box(0.028, 0.04, 0.02), m: M(0.042, 0.402, 0.222), c: PLC.red },
-            { g: box(0.018, 0.02, 0.01), m: M(-0.022, 0.462, 0.2275), c: WH }, { g: box(0.018, 0.02, 0.01), m: M(0.022, 0.462, 0.2275), c: WH }); hips(L, DN); },
-        arm: function (L) { plPuff(L, WH); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: DN, legR: [0.075, 0.07] };
-      O.shirt = { torso: function (L) {   /* 셔츠: 하늘색 단추 셔츠 (흰 깃 · 여밈 줄) + 허리띠 + 짙은 바지 */
+      O.octee = { torso: function (L) {   /* 문어 티: 링거넥 + 도톰한 문어 마스코트(눈·볼터치·네 다리·별 왕관) + 벨트 청바지 */
+          L.push({ g: Cyl(0.205, 0.232, 0.26), m: M(0, 0.43, 0), c: WH }, { g: Cyl(0.176, 0.176, 0.034), m: M(0, 0.562, 0), c: PLC.red },
+            { g: Sph(0.064, 9, 7), m: M(0, 0.456, 0.198, 0, 0, 0, 1.08, 0.88, 0.52), c: PLC.red },
+            { g: Sph(0.022, 6, 4), m: M(0, 0.514, 0.214), c: PAL.amber[3] },
+            { g: box(0.024, 0.044, 0.02), m: M(-0.056, 0.398, 0.214, 0, 0, -0.25), c: PLC.red }, { g: box(0.024, 0.048, 0.02), m: M(-0.019, 0.396, 0.222, 0, 0, -0.06), c: PLC.red },
+            { g: box(0.024, 0.048, 0.02), m: M(0.019, 0.396, 0.222, 0, 0, 0.06), c: PLC.red }, { g: box(0.024, 0.044, 0.02), m: M(0.056, 0.398, 0.214, 0, 0, 0.25), c: PLC.red },
+            { g: Sph(0.016, 5, 4), m: M(-0.024, 0.464, 0.228), c: WH }, { g: Sph(0.016, 5, 4), m: M(0.024, 0.464, 0.228), c: WH },
+            { g: Sph(0.009, 4, 4), m: M(-0.024, 0.464, 0.238), c: FIXED.ink }, { g: Sph(0.009, 4, 4), m: M(0.024, 0.464, 0.238), c: FIXED.ink },
+            { g: Sph(0.013, 4, 4), m: M(-0.042, 0.442, 0.222), c: PAL.dusk[2] }, { g: Sph(0.013, 4, 4), m: M(0.042, 0.442, 0.222), c: PAL.dusk[2] },
+            { g: Cyl(0.233, 0.236, 0.026), m: M(0, 0.308, 0), c: PAL.wood[1] }, { g: box(0.044, 0.032, 0.022), m: M(0, 0.308, 0.232), c: PAL.amber[3] }); hips(L, DN); },
+        arm: function (L) { plPuff(L, WH); L.push({ g: Cyl(0.056, 0.056, 0.024, 10), m: M(0, -0.072, 0), c: PLC.red }); plArmTube(L, PLC.skin, -0.05, -0.185); }, leg: DN, legR: [0.075, 0.07], cuff: true };
+      O.shirt = { torso: function (L) {   /* 셔츠: 하늘색 단추 셔츠 (둥근 깃 · 단추 여밈 · 가슴 포켓 행커치프 · 벨트 버클) */
           var SB = '#8fb8de', SD = '#6d94bd';
-          L.push({ g: Cyl(0.205, 0.23, 0.25), m: M(0, 0.435, 0), c: SB }, { g: box(0.022, 0.22, 0.02), m: M(0, 0.43, 0.228), c: SD },
-            { g: box(0.035, 0.1, 0.03), m: M(-0.04, 0.53, 0.2, 0, 0, -0.55), c: WH }, { g: box(0.035, 0.1, 0.03), m: M(0.04, 0.53, 0.2, 0, 0, 0.55), c: WH }, { g: Cyl(0.18, 0.18, 0.03), m: M(0, 0.565, 0), c: WH },
-            { g: Cyl(0.233, 0.235, 0.026), m: M(0, 0.312, 0), c: PAL.wood[1] }); hips(L, PAL.slate[1]); },
+          L.push({ g: Cyl(0.205, 0.23, 0.25), m: M(0, 0.435, 0), c: SB }, { g: box(0.024, 0.22, 0.02), m: M(0, 0.43, 0.228), c: SD },
+            { g: Sph(0.014, 5, 4), m: M(0, 0.48, 0.232), c: WH }, { g: Sph(0.014, 5, 4), m: M(0, 0.42, 0.235), c: WH }, { g: Sph(0.014, 5, 4), m: M(0, 0.36, 0.238), c: WH },
+            { g: box(0.068, 0.062, 0.022), m: M(0.095, 0.435, 0.208, 0, 0.42, 0), c: SD }, { g: box(0.044, 0.022, 0.018), m: M(0.095, 0.47, 0.208, 0, 0.42, 0), c: PAL.dusk[2] },
+            { g: box(0.038, 0.1, 0.03), m: M(-0.042, 0.532, 0.202, 0, 0, -0.55), c: WH }, { g: box(0.038, 0.1, 0.03), m: M(0.042, 0.532, 0.202, 0, 0, 0.55), c: WH }, { g: Cyl(0.18, 0.18, 0.032), m: M(0, 0.565, 0), c: WH },
+            { g: Cyl(0.233, 0.235, 0.028), m: M(0, 0.312, 0), c: PAL.wood[1] }, { g: box(0.044, 0.032, 0.022), m: M(0, 0.312, 0.232), c: PAL.amber[3] }); hips(L, PAL.slate[1]); },
         arm: function (L) { plSleeve(L, '#8fb8de', '#6d94bd'); }, leg: PAL.slate[1], legR: [0.074, 0.07] };
-      O.jersey = { torso: function (L) {   /* 운동복: 초록 위아래 + 흰 깃 · 지퍼 줄 + 짙은 밑단 */
+      O.jersey = { torso: function (L) {   /* 운동복: 초록 위아래 + 흰 라글란/가슴 배색 + 별 엠블럼 + 지퍼 줄 */
           var G = '#3f9a6c', GD = '#2f7a54';
-          L.push({ g: Cyl(0.212, 0.234, 0.25), m: M(0, 0.435, 0), c: G }, { g: Cyl(0.18, 0.186, 0.045), m: M(0, 0.56, 0), c: WH }, { g: box(0.022, 0.24, 0.02), m: M(0, 0.435, 0.232), c: WH },
-            { g: Cyl(0.238, 0.238, 0.03), m: M(0, 0.315, 0), c: GD }); hips(L, G); },
-        arm: function (L) { plSleeve(L, '#3f9a6c', WH); }, leg: '#3f9a6c', legR: [0.076, 0.07] };
+          L.push({ g: Cyl(0.212, 0.234, 0.25), m: M(0, 0.435, 0), c: G }, { g: Cyl(0.18, 0.186, 0.045), m: M(0, 0.56, 0), c: WH },
+            { g: Cyl(0.220, 0.223, 0.028), m: M(0, 0.485, 0), c: WH }, { g: box(0.024, 0.24, 0.02), m: M(0, 0.435, 0.232), c: WH },
+            { g: Sph(0.024, 5, 4), m: M(-0.088, 0.44, 0.214), c: PAL.amber[3] },
+            { g: Cyl(0.238, 0.238, 0.032), m: M(0, 0.315, 0), c: GD }); hips(L, G); },
+        arm: function (L) { plSleeve(L, '#3f9a6c', WH); L.push({ g: Cyl(0.056, 0.058, 0.026, 10), m: M(0, -0.095, 0), c: WH }); }, leg: '#3f9a6c', legR: [0.076, 0.07] };
       O.sailor = { torso: function (L) {   /* 세일러: 흰 윗도리 + 남색 넓은 깃 (앞은 V · 뒤는 네모 자락) + 빨간 매듭 + 남색 반바지 */
           var NV = PAL.navy[3];
           L.push({ g: Cyl(0.205, 0.23, 0.22), m: M(0, 0.45, 0), c: WH }, { g: Cyl(0.2, 0.216, 0.04), m: M(0, 0.548, 0), c: NV }, { g: box(0.27, 0.12, 0.03), m: M(0, 0.495, -0.212), c: NV },
@@ -10567,7 +10745,7 @@ var SCENE3D = (function () {
       debugDishSprite: function () { var o = TB.sprObj; if (!o || !o.visible || !TB.sprOn) return null; o.updateMatrixWorld(true); var pa = o.geometry.attributes.position.array, pts = []; for (var i = 0; i < (TB.sprN || 0); i++) { _tbw.set(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]).applyMatrix4(o.matrixWorld).project(camera); pts.push([(_tbw.x * 0.5 + 0.5) * S.rw, (1 - (_tbw.y * 0.5 + 0.5)) * S.rh]); } return { n: TB.sprN || 0, pts: pts, rw: S.rw, rh: S.rh, eaten: TB.eaten.slice() }; },
 
       /* [7-P] */
-      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace,
+      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace, setFishing: setFishing,
 
       /* [7-W] */
       area: wideArea, goPlace: wideGo, beachShells: wideShells, beachShellNear: wideShellNear, beachShellGo: wideShellGo, groundY: function (x, z) { return YARD_WIDE ? wideGroundY(+x || 0, +z || 0) : 0; },   /* 11-21 7차 바깥 한 장: 선 곳 · 빠른 이동 · 조개 · 땅 높이 */

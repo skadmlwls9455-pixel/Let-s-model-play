@@ -10277,6 +10277,265 @@ var APP = (function () {
   function gDay() { return todayKey(); }
   function gSeason() { try { if (scene && typeof scene.season === 'function') { var s = scene.season(); if (s) return s; } } catch (e) { console.warn('[app] season', e); } return GA ? GA.seasonOfMonth(new Date().getMonth() + 1) : 'winter'; }
   function gFastOn() { return gFast || reduced(); }
+  var gStageRaf = 0, gStepAt = 0, gDialogOpen = false;
+  var G_HAIR_HEX = { blonde: '#e6ae42', brown: '#7a4b32', ink: '#1e2030', silver: '#cfcac2', pink: '#e89bb4', lime: '#98c456', scarlet: '#c84840', tangerine: '#e47a38', sky: '#5ca4dc', violet: '#8c60b8', pine: '#366e4c', plum: '#7a3c68' };
+  var G_SKIN_HEX = { peach: '#ffd096', fair: '#ffe2c2', tan: '#e2a874', deep: '#b67a4e', rose: '#f7c5b4' };
+  var G_OUTFIT_HEX = { octee: '#f1ede2', dress: '#26385a', knit: '#c04040', hoodie: '#7d8896', overall: '#4a78b0', raincoat: '#e89030', hanbok: '#d8425a', uniform: '#243456', varsity: '#b8322e', flannel: '#b4423a', shirt: '#8fb8de', jersey: '#3f9a6c', sailor: '#f1ede2', fisher: '#ece4d0', windbreak: '#e8b23a', cardigan: '#d684b0', suit: '#343a48' };
+  function gPlColors() {
+    var pl = (S && S.settings && S.settings.player) || {};
+    var u = userState();
+    var outId = pl.outfit || 'octee';
+    var dyed = u && u.dyed && u.dyed.outfit && u.dyed.outfit[outId];
+    return {
+      hair: G_HAIR_HEX[pl.hairColor] || '#7a4b32',
+      skin: G_SKIN_HEX[pl.skin] || '#ffd096',
+      outfit: dyed || G_OUTFIT_HEX[outId] || '#f1ede2'
+    };
+  }
+  function gSyncScene() {
+    try {
+      if (!scene || typeof scene.setFishing !== 'function') return;
+      if (!gDialogOpen || gAct !== 'fish' || gStep === 'codex') { scene.setFishing(null); return; }
+      if (gStep === 'cast') scene.setFishing('cast');
+      else if (gStep === 'bite') scene.setFishing('bite');
+      else if (gStep === 'result') scene.setFishing(gRes && gRes.ok ? 'catch' : 'miss');
+      else scene.setFishing('ready');
+    } catch (e) {}
+  }
+  function gStageStop() { if (gStageRaf) { cancelAnimationFrame(gStageRaf); gStageRaf = 0; } }
+  function gDrawChibi(g, cx, gy, cols, tilt, hopY, armL, armR) {
+    g.save();
+    g.fillStyle = 'rgba(28, 32, 46, 0.22)';
+    g.beginPath(); g.ellipse(cx, gy + 1, 10, 3, 0, 0, Math.PI * 2); g.fill();
+    g.translate(cx, gy + (hopY || 0));
+    g.rotate(tilt || 0);
+    /* legs */
+    g.fillStyle = '#334668';
+    g.fillRect(-5, -8, 4, 8); g.fillRect(1, -8, 4, 8);
+    g.fillStyle = '#1f2330';
+    g.fillRect(-6, -3, 5, 3); g.fillRect(1, -3, 6, 3);
+    /* torso */
+    g.fillStyle = cols.outfit;
+    g.beginPath(); g.roundRect(-7, -20, 14, 13, 3); g.fill();
+    g.strokeStyle = '#241812'; g.lineWidth = 1.2; g.stroke();
+    /* left arm (back) */
+    g.save(); g.translate(-7, -18); g.rotate(armL || 0.25);
+    g.fillStyle = cols.outfit; g.fillRect(-2, 0, 4, 7);
+    g.fillStyle = cols.skin; g.beginPath(); g.arc(0, 8, 2.3, 0, Math.PI * 2); g.fill();
+    g.restore();
+    /* head + hair */
+    g.fillStyle = cols.skin;
+    g.beginPath(); g.arc(0, -28, 9.5, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#241812'; g.lineWidth = 1.2; g.stroke();
+    g.fillStyle = cols.hair;
+    g.beginPath(); g.arc(0, -29.5, 10.2, Math.PI * 0.92, Math.PI * 2.08); g.lineTo(7, -25); g.lineTo(2, -28); g.lineTo(-2, -25); g.lineTo(-8, -28); g.closePath(); g.fill();
+    g.beginPath(); g.arc(-8.5, -26, 3.2, 0, Math.PI * 2); g.fill();
+    /* eye & blush */
+    g.fillStyle = '#1f1b24';
+    g.fillRect(3, -29, 2, 2.4);
+    g.fillStyle = 'rgba(232, 120, 128, 0.55)';
+    g.fillRect(1, -25.5, 3, 1.5);
+    /* right arm (holding rod/tool) */
+    g.save(); g.translate(6, -18); g.rotate(armR || -0.7);
+    g.fillStyle = cols.outfit; g.fillRect(-2, 0, 4, 7);
+    g.fillStyle = cols.skin; g.beginPath(); g.arc(0, 8, 2.3, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.restore();
+  }
+  function gStageDraw(now) {
+    var cv = $('gather-cv');
+    if (!cv || !gDialogOpen || gStep === 'codex') { gStageRaf = 0; return; }
+    var g = cv.getContext && cv.getContext('2d');
+    if (!g) return;
+    var W = cv.width, H = cv.height, t = now / 1000, dt = Math.max(0, (now - (gStepAt || now)) / 1000);
+    var cols = gPlColors();
+    g.clearRect(0, 0, W, H);
+    if (gAct === 'fish') {
+      var sky = g.createLinearGradient(0, 0, 0, 62);
+      sky.addColorStop(0, '#cfe8f6'); sky.addColorStop(1, '#eaf6fb');
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      /* clouds */
+      g.fillStyle = 'rgba(255, 255, 255, 0.85)';
+      [0, 1].forEach(function (i) {
+        var cx = ((i * 155 + 60 + t * 6) % (W + 60)) - 30, cy = 16 + i * 11;
+        g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.arc(cx + 9, cy + 1, 7, 0, Math.PI * 2); g.arc(cx - 9, cy + 2, 6, 0, Math.PI * 2); g.fill();
+      });
+      /* sea */
+      var sea = g.createLinearGradient(0, 56, 0, H);
+      sea.addColorStop(0, '#5ea4cf'); sea.addColorStop(1, '#3b739c');
+      g.fillStyle = sea; g.fillRect(68, 58, W - 68, H - 58);
+      g.strokeStyle = 'rgba(255, 255, 255, 0.55)'; g.lineWidth = 1.4;
+      for (var w = 0; w < 5; w++) {
+        var wx = 104 + w * 46 + Math.sin(t * 2 + w) * 6, wy = 68 + (w % 2) * 10;
+        g.beginPath(); g.moveTo(wx, wy); g.quadraticCurveTo(wx + 9, wy - 3, wx + 18, wy); g.stroke();
+      }
+      /* pier */
+      g.fillStyle = '#6c4226';
+      g.fillRect(18, 58, 7, H - 58); g.fillRect(68, 58, 7, H - 58);
+      g.fillStyle = '#9c6844'; g.fillRect(0, 52, 86, 8);
+      g.fillStyle = '#c48f62'; g.fillRect(0, 52, 86, 3);
+      g.strokeStyle = '#3b2416'; g.lineWidth = 1.2; g.strokeRect(-1, 52, 87, 8);
+      /* motion variables */
+      var tilt = 0, hopY = 0, armR = -0.78, armL = 0.25;
+      var bx = 94, by = 44, tipX = 94, tipY = 26, ctrlX = 78, ctrlY = 22, showSplash = 0, showAlert = false, showFish = null;
+      if (gStep === 'main') {
+        armR = -0.82 - Math.sin(t * 2.2) * 0.04;
+        var hpx = 50 + 6, hpy = 52 - 18;
+        tipX = hpx + Math.cos(armR + 0.15) * 38; tipY = hpy - Math.sin(-armR - 0.15) * 28;
+        ctrlX = (hpx + tipX) / 2; ctrlY = (hpy + tipY) / 2 - 4;
+        bx = tipX; by = tipY + 14 + Math.sin(t * 2.5) * 1.5;
+      } else if (gStep === 'cast') {
+        if (dt < 0.18) {
+          var p0 = dt / 0.18;
+          tilt = -0.26 * p0; armR = -0.82 - 1.55 * p0; armL = -0.2 * p0;
+          tipX = 48 - p0 * 24; tipY = 28 - p0 * 14; ctrlX = 52; ctrlY = 24;
+          bx = tipX - 4; by = tipY + 11;
+        } else if (dt < 0.40) {
+          var p1 = (dt - 0.18) / 0.22, e1 = 1 - Math.pow(1 - p1, 2);
+          tilt = -0.26 + 0.50 * e1; armR = -2.37 + 1.55 * e1; armL = -0.2 + 0.45 * e1;
+          tipX = 24 + e1 * 72; tipY = 14 + e1 * 18; ctrlX = (54 + tipX) / 2; ctrlY = Math.min(20, tipY - 6);
+          bx = 78 + e1 * 150; by = 22 + e1 * 42 - Math.sin(e1 * Math.PI) * 24;
+          /* white cast arc streak */
+          g.strokeStyle = 'rgba(255, 255, 255, 0.72)'; g.lineWidth = 2;
+          g.beginPath(); g.arc(54, 34, 34, -Math.PI * 0.85, -Math.PI * 0.15); g.stroke();
+        } else {
+          tilt = 0.08; armR = -0.92 - Math.sin(t * 2.5) * 0.03;
+          tipX = 96; tipY = 30 + Math.sin(t * 2.5) * 1.2; ctrlX = 76; ctrlY = 24;
+          bx = 228; by = 64 + Math.sin(t * 4) * 2.4;
+          if (dt < 0.82) showSplash = (dt - 0.40) / 0.42;
+          /* approaching fish shadow under waves */
+          var swim = Math.min(1, (dt - 0.35) / 0.75);
+          showFish = { x: 290 - swim * 48, y: 76 + Math.sin(t * 3) * 1.5, silhouette: true };
+        }
+      } else if (gStep === 'bite') {
+        var vib = Math.sin(t * 26);
+        tilt = -0.24 + vib * 0.04; hopY = -1; armR = -1.45 + Math.sin(t * 22) * 0.15; armL = -0.95;
+        tipX = 112 + vib * 3; tipY = 44 + Math.sin(t * 20) * 3;
+        ctrlX = 82; ctrlY = 12;
+        bx = 228 + vib * 2.5; by = 72 + Math.abs(Math.sin(t * 18)) * 4;
+        showSplash = ((t * 2.4) % 1);
+        showAlert = true;
+        showFish = { x: 228, y: 78 + vib * 1.2, silhouette: true };
+      } else if (gStep === 'result') {
+        if (gRes && gRes.ok) {
+          var rk = Math.min(1, dt * 2.2);
+          hopY = -Math.sin(Math.min(1, dt * 2.5) * Math.PI) * 9;
+          tilt = -0.18; armR = -1.85; armL = -1.55;
+          tipX = 78; tipY = 14; ctrlX = 64; ctrlY = 16;
+          bx = 228 * (1 - rk) + 114 * rk;
+          by = 66 * (1 - rk) + 28 * rk - Math.sin(rk * Math.PI) * 26;
+          showFish = { x: bx, y: by + 4, silhouette: false };
+          /* celebratory sparkles */
+          for (var sp = 0; sp < 4; sp++) {
+            var sx = bx + Math.cos(t * 5 + sp * 1.6) * 14, sy = by + Math.sin(t * 5 + sp * 1.6) * 10;
+            g.fillStyle = sp % 2 ? '#fff4b8' : '#73bed3';
+            g.fillRect(sx - 1.5, sy - 1.5, 3, 3);
+          }
+        } else {
+          tilt = 0.16; armR = -0.58;
+          tipX = 92; tipY = 38; ctrlX = 74; ctrlY = 32;
+          bx = 96; by = 52;
+          var away = Math.min(1, dt * 1.8);
+          showFish = { x: 240 + away * 95, y: 78, silhouette: true };
+        }
+      }
+      gDrawChibi(g, 48, 52, cols, tilt, hopY, armL, armR);
+      /* rod curved from hand to tip */
+      var handX = 48 + Math.cos(tilt) * 7 + Math.sin(tilt) * 10, handY = 52 + (hopY || 0) - 10;
+      g.strokeStyle = '#7c4e2d'; g.lineWidth = 2.4; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(handX, handY); g.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY); g.stroke();
+      /* fishing line */
+      g.strokeStyle = 'rgba(255, 252, 244, 0.85)'; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(tipX, tipY); g.lineTo(bx, by); g.stroke();
+      /* underwater / caught fish */
+      if (showFish) {
+        g.save(); g.translate(showFish.x, showFish.y);
+        g.fillStyle = showFish.silhouette ? 'rgba(24, 46, 70, 0.65)' : '#5ba4d6';
+        g.beginPath(); g.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.moveTo(8, 0); g.lineTo(15, -5); g.lineTo(15, 5); g.closePath(); g.fill();
+        if (!showFish.silhouette) { g.fillStyle = '#ffffff'; g.beginPath(); g.arc(-5, -1, 1.5, 0, Math.PI * 2); g.fill(); }
+        g.restore();
+      }
+      /* bobber (hidden once caught fish arcs up) */
+      if (!(gStep === 'result' && gRes && gRes.ok)) {
+        g.fillStyle = '#d44238';
+        g.beginPath(); g.arc(bx, by, 4, Math.PI, 0); g.fill();
+        g.fillStyle = '#fbf6ea';
+        g.beginPath(); g.arc(bx, by, 4, 0, Math.PI); g.fill();
+        g.strokeStyle = '#2c1d18'; g.lineWidth = 1;
+        g.beginPath(); g.arc(bx, by, 4, 0, Math.PI * 2); g.stroke();
+      }
+      /* splash ripples & droplets */
+      if (showSplash > 0) {
+        g.strokeStyle = 'rgba(255, 255, 255, ' + (1 - showSplash * 0.7).toFixed(2) + ')'; g.lineWidth = 1.4;
+        g.beginPath(); g.ellipse(228, 66, 7 + showSplash * 18, 2.5 + showSplash * 5, 0, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#e6f6ff';
+        for (var dr = -2; dr <= 2; dr++) {
+          if (dr === 0) continue;
+          var dx = 228 + dr * (4 + showSplash * 8), dy = 63 - Math.sin(showSplash * Math.PI) * (10 + Math.abs(dr) * 3);
+          g.beginPath(); g.arc(dx, dy, 1.8, 0, Math.PI * 2); g.fill();
+        }
+      }
+      if (showAlert) {
+        g.fillStyle = '#d8453a';
+        g.beginPath(); g.roundRect(218, 24, 20, 20, 6); g.fill();
+        g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.stroke();
+        g.fillStyle = '#ffffff';
+        g.fillRect(226.8, 28, 2.6, 8);
+        g.fillRect(226.8, 38, 2.6, 2.6);
+      }
+    } else if (gAct === 'bug') {
+      g.fillStyle = '#dfefd2'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#90be6d'; g.fillRect(0, 56, W, H - 56);
+      var sway = gStep === 'cast' ? Math.sin(t * 9) * 3 : (gStep === 'bite' ? Math.sin(t * 24) * 4 : Math.sin(t * 2) * 1.5);
+      for (var fl = 0; fl < 5; fl++) {
+        var fx = 160 + fl * 28, fy = 62 + (fl % 2) * 8;
+        g.strokeStyle = '#538234'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(fx, fy + 16); g.lineTo(fx + sway * 0.5, fy); g.stroke();
+        g.fillStyle = fl % 2 ? '#f4a2b8' : '#ffd166';
+        g.beginPath(); g.arc(fx + sway * 0.5, fy, 4.5, 0, Math.PI * 2); g.fill();
+      }
+      var cX = gStep === 'cast' ? 70 + Math.min(1, dt) * 42 : (gStep === 'bite' || gStep === 'result' ? 118 : 66);
+      var netAng = gStep === 'bite' ? -0.25 : (gStep === 'result' && gRes && gRes.ok ? 0.42 : -1.0);
+      gDrawChibi(g, cX, 66, cols, gStep === 'cast' ? 0.14 : 0, gStep === 'result' && gRes && gRes.ok ? -5 : 0, 0.25, netAng);
+      var nx = cX + 28, ny = gStep === 'result' && gRes && gRes.ok ? 46 : 30;
+      g.strokeStyle = '#7c4e2d'; g.lineWidth = 2.2; g.beginPath(); g.moveTo(cX + 6, 48); g.lineTo(nx, ny); g.stroke();
+      g.strokeStyle = '#b88a58'; g.lineWidth = 2; g.beginPath(); g.ellipse(nx + 6, ny - 4, 8, 5, -0.3, 0, Math.PI * 2); g.stroke();
+      var bfx = gStep === 'result' && gRes && gRes.ok ? nx + 6 : 210 + Math.sin(t * 3.5) * 16;
+      var bfy = gStep === 'result' && gRes && gRes.ok ? ny - 4 : (gStep === 'result' ? 14 : 36 + Math.cos(t * 4.5) * 7);
+      g.fillStyle = '#e8a93a';
+      g.beginPath(); g.ellipse(bfx - 4, bfy, 4.5, 3, -0.4, 0, Math.PI * 2); g.ellipse(bfx + 4, bfy, 4.5, 3, 0.4, 0, Math.PI * 2); g.fill();
+      if (gStep === 'bite') { g.fillStyle = '#d8453a'; g.fillRect(209, 14, 3, 9); g.fillRect(209, 25, 3, 3); }
+    } else if (gAct === 'fruit') {
+      g.fillStyle = '#f8ecd4'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#9cc069'; g.fillRect(0, 62, W, H - 62);
+      var trSh = gStep === 'cast' ? Math.sin(t * 16) * 2.5 : (gStep === 'bite' ? Math.sin(t * 28) * 3.5 : 0);
+      g.fillStyle = '#784c2e'; g.fillRect(202 + trSh * 0.4, 36, 18, 42);
+      g.fillStyle = '#5a8f3d';
+      g.beginPath(); g.arc(211 + trSh, 28, 28, 0, Math.PI * 2); g.arc(185 + trSh, 34, 18, 0, Math.PI * 2); g.arc(238 + trSh, 34, 18, 0, Math.PI * 2); g.fill();
+      gDrawChibi(g, gStep === 'cast' || gStep === 'bite' ? 170 : 122, 68, cols, gStep === 'cast' ? 0.14 : 0, 0, 0.2, gStep === 'cast' || gStep === 'bite' ? -1.4 : -0.4);
+      /* basket */
+      g.fillStyle = '#a87c4f'; g.fillRect(142, 60, 26, 12); g.strokeStyle = '#4e331a'; g.lineWidth = 1.2; g.strokeRect(142, 60, 26, 12);
+      var fy = gStep === 'result' && gRes && gRes.ok ? Math.min(60, 32 + dt * 90) : 30 + (gStep === 'bite' ? Math.sin(t * 30) * 2 : 0);
+      g.fillStyle = '#d84a36'; g.beginPath(); g.arc(gStep === 'result' && gRes && gRes.ok ? 155 : 204 + trSh, fy, 5, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(224 + trSh, 24, 5, 0, Math.PI * 2); g.fill();
+      if (gStep === 'bite') { g.fillStyle = '#d8453a'; g.fillRect(178, 8, 3, 9); g.fillRect(178, 19, 3, 3); }
+    } else {
+      g.fillStyle = '#efe0ca'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#88aa58'; g.fillRect(0, 62, W, H - 62);
+      g.fillStyle = '#7a4d2c'; g.fillRect(204, 52, 32, 22);
+      g.fillStyle = '#e0be8e'; g.beginPath(); g.ellipse(220, 52, 16, 5, 0, 0, Math.PI * 2); g.fill();
+      var axAng = gStep === 'cast' ? -1.9 : (gStep === 'bite' ? -2.2 + Math.sin(t * 24) * 0.1 : -0.35);
+      gDrawChibi(g, 174, 68, cols, gStep === 'result' && gRes && gRes.ok ? 0.18 : 0, 0, 0.25, axAng);
+      g.strokeStyle = '#6c4226'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(180, 52); g.lineTo(gStep === 'result' ? 210 : 162, gStep === 'result' ? 50 : 28); g.stroke();
+      if (gStep === 'bite') { g.fillStyle = '#d8453a'; g.fillRect(218, 22, 3, 9); g.fillRect(218, 33, 3, 3); }
+    }
+    if (gDialogOpen && gStep !== 'codex' && !reduced()) gStageRaf = requestAnimationFrame(gStageDraw);
+  }
+  function gStageStart() {
+    gStageStop();
+    gStageDraw((typeof performance !== 'undefined' && performance.now) ? performance.now() : 0);
+  }
   function gClearTimer() { if (gTimer) { clearTimeout(gTimer); gTimer = 0; } }
   function gBarStop() { if (gBarRaf) { cancelAnimationFrame(gBarRaf); gBarRaf = 0; } }
   function gActInfo(act) { return act === 'wood' ? (GA && GA.WOOD) : (GA && GA.ACT[act]); }
@@ -10318,7 +10577,7 @@ var APP = (function () {
     if (!GA || !S.octopus.name) return false;
     var sh = $('gather-sheet'); if (!sh) return false;
     if (act === 'wood' || (act && GA.ACT[act])) gAct = act;
-    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gClearTimer(); gBarStop();
+    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gDialogOpen = true; gClearTimer(); gBarStop();
     var bag = $('bag-sheet'), fr = $('friend-sheet'), fm = $('farm-sheet'), cs = $('cal-sheet');
     if (bag && bag.open) bag.close();
     if (fr && fr.open) fr.close();
@@ -10329,7 +10588,7 @@ var APP = (function () {
   function gatherCast() {
     if (!GA || gStep !== 'main' || gActLeft(gAct) <= 0) return false;
     gStep = 'cast'; gRes = null; gClearTimer(); gBarStop(); renderGather();
-    var wait = gFastOn() ? 40 : (gAct === 'wood' ? 420 + (GA.hash('wood|' + gDay() + '|' + gActLeft('wood')) % 280) : 640 + (GA.hash('cast|' + gDay() + '|' + gAct) % 620));
+    var wait = gFastOn() ? 40 : (gAct === 'wood' ? 520 + (GA.hash('wood|' + gDay() + '|' + gActLeft('wood')) % 280) : 880 + (GA.hash('cast|' + gDay() + '|' + gAct) % 520));
     gTimer = setTimeout(function () { gTimer = 0; gatherBite(); }, wait);
     return true;
   }
@@ -10429,6 +10688,7 @@ var APP = (function () {
   function renderGather() {
     var body = $('gather-body'); if (!body || !GA) return;
     var T = GA.TEXT, frag = document.createDocumentFragment(), info = gActInfo(gAct), left = gActLeft(gAct);
+    gStepAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var tabs = h('div', { class: 'gather-tabs', role: 'group', 'aria-label': T.head });
     GA.IDS.forEach(function (a) {
       var on = a === gAct, b = h('button', { type: 'button', class: 'fchip gather-tab pressable' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: GA.ACT[a].name });
@@ -10445,6 +10705,7 @@ var APP = (function () {
     }
     frag.appendChild(tabs);
     if (gStep === 'codex') {
+      gStageStop(); gSyncScene();
       renderCodex(frag);
       var back = h('button', { type: 'button', class: 'btn wide pressable', id: 'gather-back', text: T.codexClose });
       back.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
@@ -10453,6 +10714,7 @@ var APP = (function () {
     }
     frag.appendChild(gRow(gAct));
     var stage = h('div', { class: 'g-stage', id: 'gather-stage', 'data-act': gAct, 'data-step': gStep });
+    stage.appendChild(h('canvas', { class: 'g-act-cv', id: 'gather-cv', width: 320, height: 96, 'aria-hidden': 'true' }));
     if (gStep === 'main') {
       stage.appendChild(h('p', { class: 'g-stage-cue', text: gAct === 'fish' ? '물결을 지켜보다가 중심 칸에 맞춰 잡자. 잡은 물고기는 관찰하고 놓아줘.' : (gAct === 'bug' ? '풀숲이 흔들릴 때 금빛 칸에 맞춰 살며시 잡자.' : (gAct === 'wood' ? '나이테 중심 금빛 칸에 맞춰 찍으면 장작 2개와 보너스가 나와.' : '가지가 흔들릴 때 금빛 칸에 맞춰 따면 보너스 조개를 얻어.')) }));
       var go = h('button', { type: 'button', class: 'btn wide pressable gather-go', id: 'gather-go', text: (info.verb || T.cast) });
@@ -10461,7 +10723,6 @@ var APP = (function () {
       stage.appendChild(go);
       stage.appendChild(h('p', { class: 'set-note', id: 'gather-note', text: left > 0 ? info.wait + (gAct === 'wood' ? ' 신호가 오면 [찍기!]를 눌러.' : ' 입질이 오면 [잡기]를 눌러.') : T.left(0) + (gAct === 'wood' ? '' : ' ' + T.gift + '.') }));
     } else if (gStep === 'cast') {
-      stage.appendChild(h('div', { class: 'g-ripple', 'aria-hidden': 'true' }, [h('span'), h('span'), h('span')]));
       stage.appendChild(h('p', { class: 'gather-say', id: 'gather-say', text: info.wait }));
       stage.appendChild(h('p', { class: 'set-note', text: '신호가 올 때까지 잠깐 기다려.' }));
     } else if (gStep === 'bite') {
@@ -10514,6 +10775,8 @@ var APP = (function () {
     cb.addEventListener('click', function () { gStep = 'codex'; gRes = null; gClearTimer(); gBarStop(); renderGather(); });
     if (gStep !== 'cast' && gStep !== 'bite') frag.appendChild(cb);
     body.textContent = ''; body.appendChild(frag);
+    gSyncScene();
+    gStageStart();
     gLive(gSay());
   }
   function gSay() {   /* 화면 낭독기가 읽을 한 줄 (창 안의 live 영역은 지우지 않고 글자만 바뀐다) */
@@ -10554,7 +10817,7 @@ var APP = (function () {
         e.preventDefault(); gatherTake(true);
       }
     });
-    sh.addEventListener('close', function () { gClearTimer(); gBarStop(); gStep = 'main'; gRes = null; });
+    sh.addEventListener('close', function () { gDialogOpen = false; gClearTimer(); gBarStop(); gStageStop(); gSyncScene(); gStep = 'main'; gRes = null; });
     [['btn-gather-fish', 'fish'], ['btn-gather-bug', 'bug'], ['btn-gather-fruit', 'fruit']].forEach(function (q) {
       var b = $(q[0]); if (b) b.addEventListener('click', function () { openGather(q[1], 'main'); });
     });
