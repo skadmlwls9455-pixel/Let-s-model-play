@@ -17,8 +17,10 @@
  *     함수 몇은 몸통을 글에서 잘라 가짜 화면에서 진짜로 돌린다: 생일 한마디 분기 (npcBirthday — 진짜 그날 한 번 칸 · 진짜 달력) ·
  *     더 둘러볼 곳의 지금 형편 (tutMoreCtx — 진짜 텃밭 · 채집 · 달력 모듈) · 완료 연출의 알림 줄 서기 (tutCheer) ·
  *     입장 화면이 걷힌 뒤에 알리기 · 위쪽 띠 다시 그리기 (tutFanfare · tutIntroWatch)
- *  6. credits.html (글꼴 라이선스 줄 · 지켜야 할 두 줄 · 죽은 링크 없음) · manifest.webmanifest (설치에 필요한 칸 · 아이콘 진짜 크기)
- *  7. 한글 글자는 Galmuri 서브셋 네 벌에 다 있다 (js · css · index.html — vendor/fonts/galmuri.css 의 unicode-range 로 본다)
+ *  6. credits.html (글꼴 라이선스 줄 · 지켜야 할 두 줄 · 죽은 링크 없음 · '저작권이 끝난 곡' 칸: 카페 레코드 (js/cafe-music.js) 와 같은 곡 · 같은 차례 ·
+ *     악보를 옮겨 적은 분 이름은 악보 파일 (wip/round7/cafe-src/*.ly) 그대로 · 작곡가가 떠난 해 · 브라우저 검사 (tools/test-cook-audio.js 장면 G) 의 글자 규칙을 여기서 먼저 · 글자 16px 바닥) ·
+ *     manifest.webmanifest (설치에 필요한 칸 · 아이콘 진짜 크기)
+ *  7. 한글 글자는 Galmuri 서브셋 네 벌에 다 있다 (js · css · index.html — vendor/fonts/galmuri.css 의 unicode-range 로 본다) · credits.html 은 보이는 글자 전부
  */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm');
@@ -41,7 +43,7 @@ var CLAIM_RX = rxFrom(brainSrc, 'CLAIM_RX', 'tools/test-brain.js'), TAP_BAN = rx
 var PRESS_RX = rxFrom(npcTestSrc, 'PRESS_RX', 'tools/test-npc.js'), MODEL_RX = rxFrom(npcTestSrc, 'MODEL_RX', 'tools/test-npc.js');
 var BAD_GLYPH = rxFrom(tutTestSrc, 'BAD_GLYPH', 'tools/test-tutorial.js');
 ok(CLAIM_RX.test('좋아') && TAP_BAN.test('단골') && PRESS_RX.test('빨리 와') && MODEL_RX.test('인공지능') && BAD_GLYPH.test('a*b') && !CLAIM_RX.test('조개 받았어.'), '금지 낱말 식을 제대로 읽었다');
-function rxSoft(file, name, fallback) {   /* 브라우저 검사 (tools/smoke.js) 의 식 — 그 파일은 다른 손이 고치는 중일 수 있어, 못 읽으면 12-16 에 베낀 식으로 본다 */
+function rxSoft(file, name, fallback) {   /* 브라우저 검사 (tools/smoke.js · tools/test-cook-audio.js) 의 식 — 그 파일은 다른 손이 고치는 중일 수 있어, 못 읽으면 베낀 식으로 본다 */
   try { var m = read(file).match(new RegExp('var ' + name + ' = (\\/[^\\n]+?\\/)([a-z]*)[,;]')); if (m) return new RegExp(m[1].slice(1, -1), m[2]); } catch (e) { /* 베낀 식으로 */ }
   return fallback;
 }
@@ -987,7 +989,79 @@ function launchPart() {
   ok(ccNames.length >= 4 && ccNames.every(function (nm) { return body.indexOf('href="https://creativecommons.org/licenses/' + nm.replace(/^CC /, '').replace(/ /, '/').toLowerCase() + '/"') >= 0; }), 'credits.html: CC BY · CC BY-SA 를 적은 곳마다 그 라이선스 글 주소가 걸려 있다 (' + ccNames.join(', ') + ')');
   ok(/위키백과 \(<a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/"[^>]*>CC BY-SA 4\.0<\/a>\)/.test(body), "credits.html '산책에서 읽는 글': 위키백과의 CC BY-SA 4.0 에 라이선스 글 주소");
   var outs = body.match(/<a\s[^>]*href="https?:[^>]*>/g) || [];
-  ok(outs.length >= 20 && outs.every(function (a) { return /target="_blank"/.test(a) && /rel="noopener"/.test(a); }), 'credits.html: 바깥으로 가는 링크는 새 창 + rel="noopener" (' + outs.length + '개)');
+  ok(outs.length >= 25 && outs.every(function (a) { return /target="_blank"/.test(a) && /rel="noopener"/.test(a); }), 'credits.html: 바깥으로 가는 링크는 새 창 + rel="noopener" (' + outs.length + '개 — 25 밑이면 이 식이 링크를 못 찾았거나 링크가 빠졌다. 일부러 뺐으면 바닥 25 를 내린다)');
+  /* ── '저작권이 끝난 곡' 칸 (12-17): 카페 레코드 (js/cafe-music.js) 의 곡과 그 악보의 출처. 두 겹을 섞지 않는다 —
+     곡은 오래되어 저작권이 끝났고, 악보는 요즘 사람들이 옮겨 적어 누구나 쓰도록 내놓은 것이다 (Mutopia Project · wip/round7/cafe-src/*.ly 의
+     license · copyright 줄이 "Public Domain"). 자장가는 옮겨 적은 분이 새로 편곡한 악보다 (source = "Arranged by typesetter") — 끝난 것이 아니라 내놓은 것이다.
+     이름은 악보가 스스로 찍는 이름 그대로다 ("Typeset using LilyPond by" 뒤의 maintainer · 편곡은 arranger 줄의 이름). ── */
+  try {   /* 이 칸은 js/cafe-music.js · tools/build-cafe-music.js · wip/ 의 악보 · docs/ 의 장부도 읽는다 — 거기서 던져도 아래 글자 규칙 · 16px 바닥 · manifest 검사는 돈다 */
+    var PD_HEAD = '저작권이 끝난 곡', PD_SITE = 'https://www.mutopiaproject.org/';   /* www 가 있어야 열린다 (12-17: 맨 주소 mutopiaproject.org 에는 A · AAAA 기록이 없다) */
+    function crSec(hd) { var mm = body.match(new RegExp('<h2>' + hd + '<\\/h2>([\\s\\S]*?)(<h2>|<\\/main>)')); return mm ? mm[1] : null; }
+    function crText(s) { return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
+    var pdSec = crSec(PD_HEAD), pd = pdSec || '', pdText = crText(pd), crH2 = (body.match(/<h2>[^<]*<\/h2>/g) || []).map(crText);
+    ok(pdSec !== null && body.split('<h2>' + PD_HEAD + '</h2>').length === 2, "credits.html: '" + PD_HEAD + "' 칸이 한 번 있다");
+    ok(crH2.indexOf(PD_HEAD) === crH2.indexOf('음악') + 1 && crH2.indexOf('음악') >= 0 && crH2[crH2.length - 1] === '이 게임', "credits.html: 새 칸은 '음악' 바로 아래 · '이 게임' 이 맨 아래 칸 (" + crH2.join(' · ') + ')');
+    ok(/<h2>이 게임<\/h2>\s*<p>위에 적은 것 말고,/.test(body) && /<p class="cr-own" lang="en">Copyright 2026 Katherine Nahm\. All rights reserved\.<\/p>\s*<\/main>/.test(body), "credits.html: '이 게임' 은 '위에 적은 것 말고,' 로 시작하고 저작권 줄이 main 의 마지막 요소 (위 칸들은 제 라이선스 그대로)");
+    ok((body.match(/<h2[\s>]/g) || []).length === (body.match(/<h2>/g) || []).length && (body.match(/<h1[\s>]/g) || []).length === 1 && !/<h[3-6][\s>]/.test(body), 'credits.html: h2 는 모두 속성 없는 <h2> · h1 하나 · h3~h6 없음 (위의 글꼴 칸 자르기 · 브라우저 검사의 .cr h2 · h1 이 기대는 모양)');
+    /* 칸의 모양: 머리말 <p> · 곡 <ul> · 악보 출처 <p> · 고마운 분들 <ul lang="en"> 한 줄뿐. 다른 요소 · 속성 · 맨 글이 끼면 아래 글 검사들이 그 글을 못 본다
+       (덧붙인 글월 · hidden · template · 둘로 나눈 고마운 분들 줄 · 이름표의 title). 브라우저는 --!> · <!--> 에서도 주석을 닫는다 — 이 쪽은 --> 로만 닫는다 */
+    ok(/^\s*<p>[^<]+<\/p>\s*<ul>(?:\s*<li>[^<]+<\/li>)+\s*<\/ul>\s*<p>[^<]+<\/p>\s*<ul lang="en">\s*<li><a [^>]+>[^<]+<\/a>[^<]+<\/li>\s*<\/ul>\s*$/.test(pd) && !/--!>|<!---?>/.test(cr), "credits.html: 새 칸은 <p> 머리말 · <ul> 곡 줄 · <p> 악보 출처 · <ul lang=\"en\"> 고마운 분들 한 줄뿐 · 주석은 --> 로만 닫는다 (" + pd.replace(/<li>[^<]*<\/li>\s*/g, '<li>').replace(/<a [^>]*>/g, '<a>').replace(/>\s+</g, '><').replace(/>[^<]+</g, '>…<').replace(/\s+/g, ' ').trim().slice(0, 300) + ')');
+    /* 곡 줄: 레코드 선반과 같은 차례 · 게임이 레코드 이름표에 쓰는 글 (js/app.js 의 name + ' · ' + by) 그대로 — 레코드를 더하거나 빼면 여기도 같이 */
+    var pdTunes = require(path.join(ROOT, 'js/cafe-music.js')).list(), pdLists = pd.match(/<ul[^>]*>[\s\S]*?<\/ul>/g) || [];
+    var pdLis = ((pdLists[0] || '').match(/<li[^>]*>[\s\S]*?<\/li>/g) || []).map(crText);
+    ok(pdTunes.length >= 1 && pdLis.length === pdTunes.length && pdLists.length === 2 && /^<ul>/.test(pdLists[0] || '') && /^<ul lang="en">/.test(pdLists[1] || ''), 'credits.html: 곡 줄 수 = 카페 레코드 수 (' + pdLis.length + ' / ' + pdTunes.length + ') · 목록은 둘 — 속성 없는 <ul> 곡 · <ul lang="en"> 고마운 분들 (' + pdLists.map(function (u) { return u.match(/^<ul[^>]*>/)[0]; }).join(' ') + ')');
+    pdTunes.forEach(function (t, i) { ok(pdLis[i] === t.name + ' · ' + t.by, "credits.html: " + (i + 1) + "째 곡 줄은 레코드 이름표 그대로 '" + t.name + ' · ' + t.by + "' (" + pdLis[i] + ')'); });
+    /* 악보: 파일마다 라이선스 줄 · 옮겨 적은 분 이름 (편곡한 악보면 편곡한 분 이름으로 한 번만) */
+    var pdSpec = require(path.join(ROOT, 'tools/build-cafe-music.js')).SPEC, pdThanks = crText(pdLists[1] || ''), pdWho = [], pdArr = [];
+    ok(pdSpec.length === pdTunes.length && pdSpec.every(function (s, i) { return s.id === pdTunes[i].id; }), '카페 곡 표 (tools/build-cafe-music.js 의 SPEC) 와 레코드 (js/cafe-music.js) 가 같은 차례');
+    pdSpec.forEach(function (s) {
+      var ly = 'wip/round7/cafe-src/' + s.file.replace(/\.mid$/, '.ly'), src = has(ly) ? read(ly) : '';
+      function field(k) { return (src.match(new RegExp('^\\s*' + k + '\\s*=\\s*"([^"]*)"', 'm')) || [])[1] || ''; }
+      var licL = ['license', 'copyright'].map(field).filter(Boolean);   /* 둘 다 있으면 둘 다 본다 */
+      ok(licL.length >= 1 && licL.every(function (v) { return v === 'Public Domain'; }), ly + ': 악보 파일의 라이선스 줄 (license · copyright) 이 모두 Public Domain (' + licL.join(' / ') + ')');
+      var who = field('maintainer'), arr = field('arranger').replace(/^Arreglo por /, '');
+      if (/^Arranged by typesetter$/.test(field('source'))) { ok(!!arr && arr.split(' ')[0] === who.split(' ')[0], ly + ': 편곡한 분 = 옮겨 적은 분 (' + arr + ' / ' + who + ')'); who = arr; pdArr.push({ tune: s.name, who: arr }); }
+      ok(!!who && pdThanks.indexOf(who) >= 0, "credits.html: '" + s.name + "' 악보를 옮겨 적은 분 (" + who + ') 이 고마운 분들 줄에 있다');
+      if (who && pdWho.indexOf(who) < 0) pdWho.push(who);
+    });
+    var pdNames = (pdThanks.split(' · ')[1] || '').split(', ');
+    ok(pdThanks.split(' · ').length === 3 && pdThanks.split(' · ')[0] === 'Mutopia Project' && pdThanks.split(' · ')[2] === 'Public Domain' && pdNames.join('|') === pdWho.join('|'), 'credits.html: 고마운 분들 줄 = Mutopia Project · 옮겨 적은 분들 (곡 차례 · 한 번씩 · 더도 덜도 없이) · Public Domain (' + pdNames.join(', ') + ' / ' + pdWho.join(', ') + ')');
+    var pdLead = crText((pd.match(/<\/ul>\s*(<p>[\s\S]*?<\/p>)\s*<ul lang="en">/) || ['', ''])[1]);
+    function rxEsc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+    ok((pdText.match(/편곡/g) || []).length === pdArr.length && pdArr.every(function (a) { return new RegExp(rxEsc(a.tune) + '.{0,12}' + rxEsc(a.who) + '.{0,12}편곡').test(pdLead); }), 'credits.html: 편곡한 악보 (' + pdArr.map(function (a) { return a.tune + ' — ' + a.who; }).join(', ') + ') 는 편곡이라고 따로 말한다 · 편곡이라는 말은 편곡한 악보 수만큼만 (' + pdLead + ')');
+    var pdMix = pdText.match(/악보[^.]{0,12}(?:저작권|만료)|(?:저작권|만료)[^.,]{0,10}악보|(?:옛|오래된|백 년 넘은|백 년이 넘은) 악보/g) || [];
+    ok(/누구나 쓰도록 내놓은/.test(pdText) && pdMix.length === 0, "credits.html: 악보는 끝난 것이 아니라 내놓은 것이라고 말한다 — '누구나 쓰도록 내놓은' 이 있고, 악보에 저작권 · 만료 · 옛 · 백 년 을 붙이지 않는다 (곡과 악보를 섞지 않는다) " + pdMix.join(' | '));
+    /* 녹음은 쓰지 않는다는 말 — js/cafe-music.js 가 소리 파일을 하나도 받지 않는 동안만 참이다 */
+    var cmSrc = read('js/cafe-music.js');
+    var pdHit = (cmSrc.match(/\bfetch\s*\(|XMLHttpRequest|decodeAudioData|\bAudio\s*\(|createMediaElementSource|\bAUDIO\./) || cmSrc.match(/createElement\(\s*['"]audio|<audio|\.(?:ogg|oga|m4a|mp3|mp4|aac|wav|opus|flac|webm|weba)\b/i) || [''])[0];
+    ok(/녹음은 쓰지 않/.test(pdText) && !pdHit && /createOscillator/.test(cmSrc), "credits.html: '녹음은 쓰지 않' 는다고 말하고, js/cafe-music.js 는 소리 파일을 받지 않는다 (신시사이저가 음표를 낸다)" + (pdHit ? ' — 걸린 것 ' + pdHit : ''));
+    /* '세상을 떠난 지 백 년이 넘었' 다는 말 — 작곡가가 떠난 해 (12-17 에 Mutopia · 위키백과 · IMSLP 를 맞춰 봤다). 새 레코드의 작곡가는 여기에 해를 적어야 지나간다.
+       기준 해는 쪽 맨 아래 저작권 줄의 해 (오늘 날짜를 읽지 않는다). 악보 파일 · 곡 장부 (docs/CAFE_MUSIC.md) 에 해가 적혀 있으면 그것과도 같아야 한다 */
+    var PD_DIED = { '브람스': 1897, '드뷔시': 1918, '슈만': 1856, '바흐': 1750, '조플린': 1917, '베토벤': 1827, '쇼팽': 1849 };
+    var pdYear = +((cr.match(/Copyright (\d{4}) Katherine Nahm/) || [])[1] || 0), pdLedger = has('docs/CAFE_MUSIC.md') ? read('docs/CAFE_MUSIC.md') : '';
+    pdSpec.forEach(function (s) {
+      var died = PD_DIED[s.by] || 0, ly = 'wip/round7/cafe-src/' + s.file.replace(/\.mid$/, '.ly'), src = has(ly) ? read(ly) : '';
+      var printed = +((src.match(/^\s*composer\s*=\s*"[^"]*\(\d{4}-(\d{4})\)"/m) || [])[1] || 0);
+      var row = (pdLedger.match(new RegExp('^\\|\\s*' + s.id + '\\s*\\|[^\\n]*$', 'm')) || [''])[0], ledger = +((row.match(new RegExp(s.by + '\\s*\\((?:\\d{4}\\s*[-–~]\\s*)?(\\d{4})')) || [])[1] || 0);   /* 칸 사이 빈칸 · (태어난 해-떠난 해) · (떠난 해년) 도 읽는다 */
+      ok(died > 0 && pdYear - died > 100 && (!printed || printed === died) && (!ledger || ledger === died), "'" + s.name + "' 의 작곡가 (" + s.by + ') 가 떠난 해 ' + (died || '? — 이 파일의 PD_DIED 에 적는다') + ' — ' + pdYear + ' 년에서 백 년이 넘는다 (악보 파일 ' + (printed || '안 적힘') + ' · 장부 ' + (ledger || '안 적힘') + ')');
+    });
+    ok(/작곡가는 모두 세상을 떠난 지 백 년이 넘었어\./.test(pdText) && !/\d{4}/.test(pdText), "credits.html: '작곡가는 모두 세상을 떠난 지 백 년이 넘었어.' — 해는 적지 않는다 (조플린이 태어난 해는 책마다 다르다)");
+    var crMusic = crSec('음악');
+    ok(crMusic !== null && crText(crMusic) === '음악은 카페 레코드만 빼고, 효과음은 부엌 소리만 빼고 이 게임을 위해 새로 만들었어.' && crH2.indexOf('부엌 소리') >= 0 && crH2.indexOf('부엌 소리') < crH2.indexOf('음악'), "credits.html '음악' 칸: 남의 것 둘 (카페 레코드 · 위의 부엌 소리) 을 빼고 말한다 (" + crText(crMusic || '') + ')');
+    var pdOut = pd.match(/<a\s[^>]*>/g) || [], pdRef = pd.match(/(?:href|src)="[^"]*"/g) || [];
+    ok(pdOut.length === 1 && pdRef.length === 1 && pdOut[0] === '<a href="' + PD_SITE + '" target="_blank" rel="noopener">' && />Mutopia Project<\/a>/.test(pd), 'credits.html: 새 칸의 링크는 Mutopia Project 하나 (' + PD_SITE + ' · 새 창 · rel="noopener") · 저장소 안을 가리키는 링크 없음 (docs/ · wip/ 는 배포에 안 나간다) ' + pdOut.join(' '));
+    ok(!/CC BY|CC0/.test(pd) && (body.match(/class="[^"]*\bcr-line\b[^"]*"/g) || []).length === 2 && !/class="/.test(pd), 'credits.html: 새 칸은 CC 라이선스를 말하지 않는다 · class 없음 · .cr-line 은 (다른 class 와 같이 써도) 둘뿐');
+  } catch (ePd) { ok(false, "6. '저작권이 끝난 곡' 검사가 던졌다: " + (ePd && ePd.stack || ePd)); }
+  /* 브라우저 검사 (tools/test-cook-audio.js 장면 G) 의 글자 규칙을 여기서 먼저 — 위의 EMOJI_RX 는 악센트 글자 · & · # · 엔티티를 못 잡는다 */
+  var GLYPH_SRC = rxSoft('tools/test-cook-audio.js', 'BAD', /[^\sA-Za-z0-9.,!?:;'"()\/%+~\-ᄀ-ᇿ㄰-㆏가-힣·…‘’“”—–]/gu).source;
+  ok(!new RegExp(GLYPH_SRC, 'u').test('가 A1 · (x) – "y"') && ('a_b&c#d©é♪→'.match(new RegExp(GLYPH_SRC, 'gu')) || []).join('') === '_&#©é♪→', '글자 규칙 식 (tools/test-cook-audio.js 의 BAD) 을 읽었고 12-17 에 베낀 식과 같은 글자를 거른다 — 그 식을 일부러 바꿨으면 이 줄의 자기 시험 글과 rxSoft 의 베낀 식도 같이 고친다');
+  var crGlyphBad = body.replace(/<p class="cr-line"[^>]*>[\s\S]*?<\/p>/g, function (mm) { return mm.replace(/_/g, ''); }).replace(/<[^>]+>/g, ' ').match(new RegExp(GLYPH_SRC, 'gu')) || [];
+  ok(crGlyphBad.length === 0, 'credits.html 보이는 글은 허용 글자만 (브라우저 검사와 같은 식 — & 가 안 되므로 엔티티도 걸린다) ' + Array.from(new Set(crGlyphBad)).map(function (c) { return c + ' U+' + c.codePointAt(0).toString(16).toUpperCase(); }).join(' '));
+  /* 글자 크기 바닥 16px: 기본 글꼴 (Pretendard) 화면은 어느 브라우저 검사도 재지 않는다 — 모양으로 지킨다. 이 쪽 안의 <style> 만 본다 (css/style.css 가 .cr 글을 줄이면 여기서는 못 본다) */
+  ok(!/<(small|sub|sup|code|kbd|samp|pre|table|img|iframe|b|strong|i|em|font|big)[\s>]/i.test(body) && !/<[^>]+\sstyle\s*=/i.test(body), 'credits.html 몸통: 글자가 작아지는 · 굵게 · 기울임 · 넘치는 요소 없음 · style 속성 없음');
+  var crStyle = (cr.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).join('\n').replace(/<\/?style[^>]*>/g, '').replace(/\/\*[\s\S]*?\*\//g, '');   /* style 요소 모두 */
+  var crSizes = (crStyle.match(/(?:^|[\s;{])font(?:-size)?\s*:\s*[^;}]+/gi) || []).map(function (s) { var v = s.replace(/^[\s;{]*font(?:-size)?\s*:\s*/i, '').trim(), mm = /^(\d+(?:\.\d+)?)px$/.exec(v) || /^var\(--fs-[a-z0-9]+,\s*(\d+(?:\.\d+)?)px\)$/.exec(v); return { v: v, px: mm ? +mm[1] : NaN }; });
+  ok(crSizes.length >= 9 && crSizes.every(function (s) { return s.px >= 16; }), 'credits.html 쪽 안 스타일의 글자 크기는 모두 16px 이상 (font 줄임 꼴은 크기를 못 읽어 늘 걸린다 · 읽은 크기 ' + crSizes.length + '개, 바닥 9) ' + crSizes.filter(function (s) { return !(s.px >= 16); }).map(function (s) { return s.v; }).join(' | '));
 
   var raw = read('manifest.webmanifest'), M = null;
   try { M = JSON.parse(raw); } catch (e) { M = null; }
@@ -1037,6 +1111,11 @@ function fontPart(NPC, TUT) {
   ok(!!absent && missing('문어 ' + absent).join('') === absent && missing('문어가 산책을 갔어').length === 0, '검사 함수가 없는 글자는 잡고 (' + absent + ') 있는 글자는 안 잡는다');
   var files = fs.readdirSync(path.join(ROOT, 'js')).filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return 'js/' + f; }).concat(fs.readdirSync(path.join(ROOT, 'css')).filter(function (f) { return /\.css$/.test(f); }).map(function (f) { return 'css/' + f; }), ['index.html']);
   files.forEach(function (f) { var ms = missing(read(f)); ok(ms.length === 0, f + ': 한글이 Galmuri 서브셋 네 벌에 다 있다' + (ms.length ? ' — 없는 글자 ' + ms.join(' ') + ' (python3 tools/subset-fonts.py 로 다시 굽는다)' : '')); });
+  /* credits.html (12-17): 위 목록에 없고 tools/subset-fonts.py 도 이 쪽은 읽지 않는다 — 보이는 글자 전부 (한글 · 영문 · 숫자 · 문장 부호) 를 네 벌에서 찾는다.
+     하나라도 없으면 브라우저가 그 굵기의 온 글꼴 (167~505 KB) 을 그 한 글자 때문에 받아 온다 */
+  var crVis = read('credits.html').replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
+  var crMiss = Array.from(new Set(crVis)).filter(function (ch) { var cp = ch.codePointAt(0); return /\S/.test(ch) && faces.some(function (f) { return !inFace(f, cp); }); });
+  ok(/만든 것들/.test(crVis) && crMiss.length === 0, 'credits.html: 보이는 글자 (한글 · 영문 · 기호 전부) 가 Galmuri 서브셋 네 벌에 다 있다' + (crMiss.length ? ' — 없는 글자 ' + crMiss.map(function (c) { return c + ' U+' + c.codePointAt(0).toString(16).toUpperCase(); }).join(' ') + ' (tools/subset-fonts.py 는 이 쪽을 읽지 않는다: 글을 바꾸거나, 그 스크립트가 credits.html 도 읽게 고친 뒤 다시 굽는다)' : ''));
   /* 이번에 더한 플레이어 글 (생일 한마디 · 첫 걸음 글) 은 따로 한 번 더 */
   var mine = NPC.allText().filter(function (t) { return / birthday /.test(t.where); }).map(function (t) { return t.text; }).concat(Object.keys(TUT.TEXT).map(function (k) { return TUT.TEXT[k]; })).join('\n');
   ok(missing(mine).length === 0 && /생일/.test(mine), '생일 한마디 · 첫 걸음 글의 한글 누락 0' + (missing(mine).length ? ' — ' + missing(mine).join(' ') : ''));

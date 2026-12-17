@@ -14,7 +14,13 @@
      heading and a lead-in so it cannot be read as a claim over the parts listed above, which keep their own licences
      (the notice used to sit as the last line under the Wikipedia heading). It spells "Copyright": the sign is a symbol
      character (the page's glyph rule) and is not in the font subset.
-     '색': the four community palettes in js/palettes.js (Lospec). They state no licence; naming the author is the norm. -->
+     '색': the four community palettes in js/palettes.js (Lospec). They state no licence; naming the author is the norm.
+     '저작권이 끝난 곡': the cafe records (js/cafe-music.js), listed apart from the licensed parts. Two layers, and the
+     wording keeps them apart: the pieces are out of copyright by age; the scores are present-day typesets from the
+     Mutopia Project that their typesetters placed in the public domain (the lullaby is one typesetter's own
+     arrangement), so the scores are thanked for, not called expired. No recording is used: the game plays the notes.
+     Names are spelled as the score files print them; tools/test-launch-polish.js checks the list against the records
+     and the names against those files. -->
 <!-- 11-15 (UI 점검): 게임과 같은 글꼴 설정 (픽셀 글꼴을 껐으면 Pretendard) · 크기는 기기 px 에 맞춘 --fs-* (js/fs-snap.js, index.html 과 같이 쓴다) -->
 <script>try { var raw = localStorage.getItem('ppolppol_v2') || ''; if (!/[?&]style=pixel(&|$)/.test(location.search || '') && raw.indexOf('"style":"pixel"') === -1 && (raw.indexOf('"pixelFont":false') !== -1 || raw.indexOf('"font":"system"') !== -1)) document.documentElement.removeAttribute('data-font'); } catch (e) { /* 저장소 없음 → 기본(픽셀 글꼴) */ }</script>
 <script src="js/fs-snap.js"></script>
@@ -26,7 +32,7 @@
 .cr-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; }
 .cr h1 { margin: 0; font-size: 24px; line-height: 36px; }
 .cr h2 { margin: 32px 0 8px; font-size: 20px; line-height: 30px; }
-.cr p, .cr li { margin: 0 0 12px; font-size: 16px; line-height: 24px; overflow-wrap: anywhere; word-break: keep-all; }
+.cr p, .cr li { margin: 0 0 12px; font-size: 16px; line-height: 24px; overflow-wrap: anywhere; word-break: keep-all; text-wrap: pretty; }   /* 12-17: 360 px 에서 '고마운 / 분들:' · '직접 / 연주해.' 처럼 끝 낱말 하나만 내려가지 않게 (style.css 의 .week-txt 와 같은 방법 · 모르는 브라우저는 그냥 지나간다) */
 .cr ul { list-style: none; margin: 0; padding: 0; }
 .cr .cr-by { margin: 0 0 12px; padding: 12px; border: 2px solid var(--line, var(--rim)); background: var(--panel); }
 .cr .cr-by .cr-line { margin: 0 0 4px; word-break: normal; }
@@ -104,7 +110,24 @@
   </ul>
 
   <h2>음악</h2>
-  <p>음악과 다른 효과음은 이 게임을 위해 새로 만들었어.</p>
+  <p>음악은 카페 레코드만 빼고, 효과음은 부엌 소리만 빼고 이 게임을 위해 새로 만들었어.</p>
+
+  <h2>저작권이 끝난 곡</h2>
+  <p>카페 레코드에 담긴 곡이야. 작곡가는 모두 세상을 떠난 지 백 년이 넘었어. 녹음은 쓰지 않고, 악보의 음표를 게임이 직접 연주해.</p>
+  <ul>
+    <li>자장가 · 브람스</li>
+    <li>달빛 · 드뷔시</li>
+    <li>트로이메라이 · 슈만</li>
+    <li>전주곡 다장조 · 바흐</li>
+    <li>디 엔터테이너 · 조플린</li>
+    <li>엘리제를 위하여 · 베토벤</li>
+    <li>아라베스크 1번 · 드뷔시</li>
+    <li>전주곡 마단조 · 쇼팽</li>
+  </ul>
+  <p>악보는 Mutopia Project 에서 받았어. 옮겨 적은 분들이 누구나 쓰도록 내놓은 악보야. 자장가는 Diego F. Guillen 편곡이야. 고마운 분들:</p>
+  <ul lang="en">
+    <li><a href="https://www.mutopiaproject.org/" target="_blank" rel="noopener">Mutopia Project</a> · Diego F. Guillen, Keith OHara, Ying-Chun Liu, Tobias Erbsland, Chris Sawer, Stelios Samelis, Magnus Lewis-Smith · Public Domain</li>
+  </ul>
 
   <h2>산책에서 읽는 글</h2>
   <p>위키백과 (<a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>). 출처는 글마다 그 자리에 적어.</p>
