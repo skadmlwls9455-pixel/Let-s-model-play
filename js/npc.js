@@ -175,6 +175,19 @@ var NPC = (function () {
     'salon.short': [['조개가 모자라. 병은 선반에 둘게.'], ['뚜껑 닫을게. 병은 제자리.'], ['조개 {need}개 더. 병은 선반에 둘게.']],
     'salon.leave': [['문턱 있어. 발 들어.'], ['빗 꽂고, 의자 닦고, 끝.'], ['잘 가. 천은 내가 털게.']]
   };
+  /* 12-16 (출시 손질): 생일 한마디 — 그 이웃의 생일 (js/festival.js NPC_BDAYS · 달력의 그날 메모) 에 그 이웃을 누르면 맨 먼저 하는 말. 그날 한 번 (아래 GATE_DAY).
+     LINES 밖에 따로 둔다 — 열쇠 묶음 계약 (tools/test-npc.js 의 C7 · C14 · C15) 은 그대로다. 규칙은 LINES 와 같다: 풍선 1~2개 · 28자 · 마음 낱말 없음 · 말투 표지는 제 것만 ·
+     선물을 조르지 않는다 (tools/test-launch-polish.js 가 본다). 갈래마다 '생일' 낱말이 든다. 날짜는 여기서 보지 않는다 — 그날인지는 부르는 쪽이 본다 */
+  var BDAY = {
+    clothes: [['새 원단에 가위를 댄다. 생일 재단이다.'], ['생일이다. 나이는 안 잰다.', '새 원단만 잰다. 두 번 잰다.'], ['흠. 생일 초가 반 푼 기울었다. 세웠다.']],
+    goods: [['장부는 폈어. 내 생일 줄도 찾았어.', '별표 적을 연필만 없어 없어.'], ['생일 별표 하나, 획은 다섯.', '하나, 둘, 셋, 넷, 다섯. 맞아 맞아.'], ['생일 초 하나. 하나라 한 번만 셌어 셌어.']],
+    cafe: [['생일엔 창가 찻잔부터 데워지는데…', '데우는 건 나고.'], ['찻잔에서 김이 오르는데.', '이름은 생일 구름이고.'], ['내 생일 초는 없는데…', '찻잔 김을 후 불어도 되고.']],
+    'sleep-1': [['있잖아, 우체통이 꽃을 물고 있대.', '아, 내 우체통이야. 생일이라 그래.'], ['있잖아, 우체통 꽃이 다섯 송이래.', '모아가 세 번 셌대. 내 생일 꽃이래.'], ['내 생일 소식이 마을을 한 바퀴 돌았대.', '아, 돌린 건 나야.']],
+    'sleep-2': [['톱밥 안 쓸었어. 공방에 나무 향 돌아.', '생일이야. 툭.'], ['생일 케이크 잘랐어. 다 네모야. 툭.'], ['내 생일상 짰어. 다리 넷 달았어. 안 흔들려.']],
+    'sleep-3': [['생일 바닷가. 흰 거품, 흰 입김, 흰 돌.'], ['흰 돌, 더 흰 돌, 제일 흰 돌.', '생일 줄. 색 차례.'], ['내 생일. 흰 돌 줍는 날.', '그 발. 생일에 온 발.']],
+    'sleep-4': [['어이. 새 밧줄은 풀면 수평선까지 가지.', '생일이라 부두에 다 감았지.'], ['어이. 등대가 내 생일 초지.', '불어도 안 꺼지지. 산만 한 초지.'], ['부두 새 밧줄에 생일 리본을 묶었지.', '묶고 보니 또 옭매듭이지.']],
+    stylist: [['가만. 생일 병 열게.', '새 물감이야. 병목까지 찼어. 봐.'], ['생일 초 꽂고, 켜고, 한 번에 불고, 끝.'], ['생일 머리 할게. 빗 차례만 바꿀게.', '머리카락은 올해도 없어.']]
+  };
 
   /* 세계관의 흔적 (docs/STORY.md). 게시판의 낡은 쪽지 넷 (차례대로) · 처음 한 번 보는 세 줄 */
   var NOTICES = [
@@ -221,6 +234,13 @@ var NPC = (function () {
     var n = pool[(typeof seed === 'number' && isFinite(seed) ? Math.abs(Math.floor(seed)) : hash(String(seed) + id + key)) % pool.length];
     return { id: id, key: key, name: r.name, tag: tag(id), by: 'script', n: n, bubbles: all[n].map(function (s) { return fill(s, vars); }) };
   }
+  /* 12-16: 생일 한마디. birthdayVariants(id) → 그 이웃의 갈래들 ([] = 모르는 이웃) · birthday(id, seed) → line() 과 같은 모양 (key 는 'birthday') | null */
+  function birthdayVariants(id) { return Object.prototype.hasOwnProperty.call(BDAY, id) ? BDAY[id] : []; }
+  function birthday(id, seed) {
+    var r = who(id), all = birthdayVariants(id); if (!r || !all.length) return null;
+    var n = (typeof seed === 'number' && isFinite(seed) ? Math.abs(Math.floor(seed)) : hash(String(seed) + id + 'birthday')) % all.length;
+    return { id: id, key: 'birthday', name: r.name, tag: tag(id), by: 'script', n: n, bubbles: all[n].slice() };
+  }
   /* list(dateKey, hour) → 장면의 npcSet 에 줄 목록 (계약 C6 · C14). 날짜는 받아만 둔다.
      가게 문어 셋은 장면 (V) 이 가게 앞과 그 방 안 keeper 칸에 그린다. 집에 사는 넷은 room · slot 없이 넘긴다 — 자리는 장면의 시간표 (VILLAGE.where).
      자세만 시각으로: 밤 (21~7) 엔 'sleep', 그 밖엔 'stand'. 미용사는 장면이 미용실 안에 그린다. hour 를 안 주면 낮 (12 시) */
@@ -233,9 +253,9 @@ var NPC = (function () {
     return out;
   }
   /* 12-01 (P0-6 · 주인 "UI 피로"): 직원 말 줄이기 — 플레이어 행동 하나에 직원 줄 하나, 같은 문어 · 같은 열쇠는 들름마다 한 번 (방에 들고 날 때 새로 센다).
-     정보가 든 줄 (cafe.gift · salon.short · shop.none) · 누른 문어의 한마디 (talk · 집 문어의 home.*) 는 세지 않는다. cafe.hello 는 그날 처음 한 번만.
+     정보가 든 줄 (cafe.gift · salon.short · shop.none) · 누른 문어의 한마디 (talk · 집 문어의 home.*) 는 세지 않는다. cafe.hello 는 그날 처음 한 번만 (12-16: 생일 한마디 birthday 도 그날 한 번).
      gate(st, id, key, dateKey) → 말해도 되나 (되면 st 에 적는다). st = { visit: {}, day: '', daySaid: {} } (앱이 쥔다 — 방에 들고 나면 visit 을 비운다) */
-  var GATE_FREE = { 'cafe.gift': 1, 'salon.short': 1, 'shop.none': 1, talk: 1, 'home.first': 1, 'home.again': 1, 'home.in': 1 }, GATE_DAY = { 'cafe.hello': 1 };
+  var GATE_FREE = { 'cafe.gift': 1, 'salon.short': 1, 'shop.none': 1, talk: 1, 'home.first': 1, 'home.again': 1, 'home.in': 1 }, GATE_DAY = { 'cafe.hello': 1, birthday: 1 };
   function gate(st, id, key, dateKey) {
     if (!isObj(st)) return true;
     if (!isObj(st.visit)) st.visit = {};
@@ -277,6 +297,7 @@ var NPC = (function () {
     KEEPERS.concat(RESIDENTS, ['stylist']).forEach(function (id) {
       out.push({ where: id + ' name', text: ROSTER[id].name });
       keys(id).forEach(function (k) { LINES[id][k].forEach(function (v, i) { v.forEach(function (s, j) { out.push({ where: id + ' ' + k + ' ' + i + '.' + j, text: s, npc: id }); }); }); });
+      birthdayVariants(id).forEach(function (v, i) { v.forEach(function (s, j) { out.push({ where: id + ' birthday ' + i + '.' + j, text: s, npc: id }); }); });
     });
     NOTICES.forEach(function (x) { out.push({ where: 'notice ' + x.id, text: x.text }); });
     INTRO.forEach(function (s, i) { out.push({ where: 'intro ' + i, text: s }); });
@@ -286,7 +307,7 @@ var NPC = (function () {
 
   return {
     LABEL: LABEL, roster: ROSTER, keepers: KEEPERS, residents: RESIDENTS, phase: phase, residentKey: residentKey, gate: gate, sleepers: SLEEPERS, lines: LINES, notices: NOTICES, intro: INTRO, SLEEP_SAY: SLEEP_SAY,
-    who: who, tag: tag, keys: keys, variants: variants, line: line, list: list, normalize: normalize, seeNotices: seeNotices, allText: allText, hash: hash
+    who: who, tag: tag, keys: keys, variants: variants, line: line, birthday: birthday, birthdayVariants: birthdayVariants, list: list, normalize: normalize, seeNotices: seeNotices, allText: allText, hash: hash
   };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = NPC;

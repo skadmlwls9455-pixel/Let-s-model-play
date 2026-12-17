@@ -91,6 +91,26 @@
   var STEP_MAP = {};
   STEPS.forEach(function (st, idx) { st.index = idx; STEP_MAP[st.id] = st; });
 
+  /* 12-16 완료 연출 · 그 뒤의 길 (글만 여기 — 소리 · 진동 · 띠 반짝임은 js/app.js 가 맡는다)
+     · 다섯째~일곱째 걸음 (채집 · 가게 · 선물) 을 마치면 sync 가 cheer 를 돌려준다. 일곱을 다 마친 순간엔 TEXT.allDone 한 줄을 더.
+     · 첫 걸음을 다 뗀 뒤 하루 일거리 셋은 그대로 세고 (doneCount · total), 그 아래 '더 둘러볼 곳' 셋 (마당 텃밭 · 숲길 나무 베기 · 마을 달력) 을
+       dailyPlan().more 로 잇는다 — 세지 않는다. 지금 형편은 ctx.more = { farm, wood, cal } 로 받는다 (없으면 소개 글). */
+  var CHEER_IDS = ['gather', 'shop', 'gift'];
+  var TEXT = {
+    allDone: '첫 걸음 일곱을 다 뗐어 · 이제 위쪽 띠에서 하루 일거리를 볼 수 있어',
+    moreTitle: '더 둘러볼 곳',
+    look: '둘러보기',
+    over: '마침',
+    farmT: '마당 텃밭', farmGo: '텃밭 열기',
+    woodT: '숲길 나무 베기', woodGo: '나무 베러 가기',
+    calT: '마을 달력', calGo: '달력 펼치기',
+    farmIntro: '씨앗을 심고 물을 주면 작물이 자라. 거둔 것은 팔거나 이웃에게 건넬 수 있어',
+    woodIntro: '나이테에 맞춰 누르면 장작이 생겨. 장작은 텃밭을 넓히는 데 쓰여',
+    calIntro: '이웃 생일과 철 축제, 일요일 장터 날짜가 적혀 있어'
+  };
+  function nat(v) { v = Math.floor(Number(v)); return isFinite(v) && v > 0 ? v : 0; }
+  function word(v) { return typeof v === 'string' ? v.replace(/[^가-힣0-9 ·]/g, '').replace(/ +/g, ' ').trim().slice(0, 16).trim() : ''; }   /* 남이 넘긴 이름 (이웃 · 축제) 은 한글 · 숫자만 남긴다 */
+
   function hash(str) {
     str = String(str || '');
     var h = 2166136261;
@@ -146,16 +166,22 @@
       hits.yard = true; hits.shop = true;
     }
 
-    var fr = u.friend && isObj(u.friend) ? u.friend : null;
-    if (fr && isObj(fr.n)) {
-      var fids = Object.keys(fr.n);
-      for (var j = 0; j < fids.length; j++) {
-        var fn = fr.n[fids[j]];
-        if (!fn) continue;
-        if (fn.talk || (fn.p | 0) >= 1) hits.meet = true;
-        if (fn.gift || (fn.gk && String(fn.gk).length > 0)) hits.gift = true;
+    /* 이웃 장부는 S.user.story.friends 에 있다 (js/friendship.js). 12-16: 예전엔 S.user.friend 만 읽어서 진짜 저장에선 넷째 (이웃 만나기) · 일곱째 (선물) 걸음이
+       끝나지 않았다 — 진짜 자리를 먼저 읽고, 옛 자리도 그대로 받는다 */
+    var books = [isObj(u.story) ? u.story.friends : null, u.friend];
+    for (var b = 0; b < books.length; b++) {
+      var fr = isObj(books[b]) ? books[b] : null;
+      if (!fr) continue;
+      if (isObj(fr.n)) {
+        var fids = Object.keys(fr.n);
+        for (var j = 0; j < fids.length; j++) {
+          var fn = fr.n[fids[j]];
+          if (!isObj(fn)) continue;
+          if (fn.talk || (fn.p | 0) >= 1) hits.meet = true;
+          if (fn.gift || (fn.gk && String(fn.gk).length > 0)) hits.gift = true;
+        }
       }
-      if (fr.fav && fr.fav.paid) hits.gift = true;
+      if (isObj(fr.fav) && fr.fav.paid) hits.gift = true;
     }
 
     var g = u.gather && isObj(u.gather) ? u.gather : null;
@@ -214,12 +240,52 @@
       }
     }
 
+    var allNow = false;
     if (!t.welcomeDone && IDS.every(function (id) { return !!t.done[id]; })) {
       t.welcomeDone = true;
       changed = true;
+      allNow = true;
     }
     if (!reward.shells && !reward.seeds) reward = null;
-    return { changed: changed, reward: reward, completedNow: completedNow };
+    /* 12-16: 다섯째~일곱째 걸음을 방금 마쳤으면 축하할 거리 (cheer) — steps = 방금 마친 그 걸음들, all = 일곱을 다 마친 순간, line = 그때 덧붙일 한 줄 */
+    var cheerSteps = completedNow.filter(function (id) { return CHEER_IDS.indexOf(id) >= 0; });
+    var cheer = (cheerSteps.length || allNow) ? { steps: cheerSteps, all: allNow, line: allNow ? TEXT.allDone : null } : null;
+    return { changed: changed, reward: reward, completedNow: completedNow, cheer: cheer };
+  }
+
+  /* 하루 일거리 아래 '더 둘러볼 곳' 셋 — 세지 않는다 (doneCount · total 은 그대로). m = ctx.more:
+     farm { ripe 거둘 칸, ripeCrop 그 가운데 작물 칸 (나머지는 꽃), dry 물 줄 칸, empty 빈 칸, seeds 씨앗, stock 거둬 둔 작물 } · wood { left 남은 도끼질, have 가진 장작 } ·
+     cal { bday 생일인 이웃 이름, festival 축제 이름, market 일요일 장터 날인가, next { name, diff } 다가오는 날 } — 칸이 없으면 소개 글 */
+  function morePlan(m) {
+    m = isObj(m) ? m : {};
+    var f = isObj(m.farm) ? m.farm : null, w = isObj(m.wood) ? m.wood : null, c = isObj(m.cal) ? m.cal : null;
+    var farm = { id: 'farm', title: TEXT.farmT, tag: TEXT.look, desc: TEXT.farmIntro, action: 'farm', go: TEXT.farmGo, hot: false, done: false };
+    if (f) {
+      var ripe = nat(f.ripe), dry = nat(f.dry), empty = nat(f.empty), seeds = nat(f.seeds), stock = nat(f.stock);
+      var crop = typeof f.ripeCrop === 'number' ? Math.min(ripe, nat(f.ripeCrop)) : ripe;   /* 다 자란 칸 가운데 작물 칸 — 안 주면 다 작물로 본다 */
+      if (ripe) { farm.tag = '거둘 칸 ' + ripe; farm.desc = '텃밭 ' + ripe + '칸이 다 자랐어' + (stock ? '' : crop ? '. 거둔 것은 팔거나 이웃에게 건넬 수 있어' : '. 꽃은 거두면 염료가 돼'); farm.hot = true; }   /* 꽃만 자랐으면 파는 말은 뺀다 (염료는 못 판다) */
+      else if (dry) { farm.tag = '물 줄 칸 ' + dry; farm.desc = '텃밭 ' + dry + '칸에 아직 물을 안 줬어'; }
+      else if (empty && seeds) { farm.tag = '빈 칸 ' + empty; farm.desc = '씨앗 ' + Math.min(seeds, empty) + '개를 심을 자리가 있어'; }   /* 씨앗 하나가 한 칸 — 들어갈 만큼만 센다 */
+      else if (empty) { farm.tag = '빈 칸 ' + empty; farm.desc = '씨앗은 텃밭에서 사거나 장작과 바꿀 수 있어'; }
+      else { farm.tag = TEXT.over; farm.desc = '이번 하루 텃밭 물은 다 줬어' + (stock ? '' : '. 작물이 자라는 중이야'); farm.done = true; }
+      if (stock) farm.desc += ' · 거둬 둔 작물 ' + stock + '개' + (c && c.market ? '는 장터 날이라 조개가 하나씩 더 붙어' : '');
+      if (stock && c && c.market && farm.done) { farm.tag = '장터 날'; farm.hot = true; farm.done = false; }   /* 팔 것이 있는 장터 날은 마침이 아니다 */
+    }
+    var wood = { id: 'wood', title: TEXT.woodT, tag: TEXT.look, desc: TEXT.woodIntro, action: 'wood', go: TEXT.woodGo, hot: false, done: false };
+    if (w) {
+      var left = nat(w.left), have = nat(w.have);
+      if (left) { wood.tag = left + '번 남음'; wood.desc = '나이테에 맞춰 누르면 장작이 생겨' + (have ? ' · 가진 장작 ' + have + '개' : ''); }
+      else { wood.tag = TEXT.over; wood.desc = '이번 하루 도끼질은 다 했어' + (have ? ' · 가진 장작 ' + have + '개' : ''); wood.done = true; }
+    }
+    var cal = { id: 'cal', title: TEXT.calT, tag: TEXT.look, desc: TEXT.calIntro, action: 'cal', go: TEXT.calGo, hot: false, done: false };
+    if (c) {
+      var bday = word(c.bday), fest = word(c.festival), market = !!c.market, nx = isObj(c.next) ? c.next : null, nxName = nx ? word(nx.name) : '', nxDiff = nx ? nat(nx.diff) : 0;
+      if (bday) { cal.tag = bday + ' 생일'; cal.desc = bday + '의 생일날이야. 선물을 건네면 사이가 더 올라' + (market ? ' · 일요일 장터도 서' : ''); cal.hot = true; }
+      else if (fest) { cal.tag = '축제 날'; cal.desc = fest + (/날$/.test(fest) ? '이야' : ' 날이야') + (market ? ' · 일요일 장터도 서' : ''); cal.hot = true; }   /* 축제 이름은 '○○ 드는 날' — '날 날이야' 가 되지 않게 */
+      else if (market) { cal.tag = '장터 날'; cal.desc = '일요일 바닷가 장터가 서는 날이야. 텃밭 작물을 내면 조개가 하나씩 더 붙어'; cal.hot = true; }
+      else if (nxName && nxDiff) { cal.tag = nxDiff + '일 뒤'; cal.desc = '다가오는 날 · ' + nxName; }
+    }
+    return [farm, wood, cal];
   }
 
   function dailyPlan(S, ctx) {
@@ -283,7 +349,7 @@
 
     var doneCount = 0;
     for (var k = 0; k < tasks.length; k++) if (tasks[k].done) doneCount++;
-    return { tasks: tasks, doneCount: doneCount, total: tasks.length, hasReady: favReady };
+    return { tasks: tasks, doneCount: doneCount, total: tasks.length, hasReady: favReady, more: morePlan(ctx.more) };
   }
 
   function view(S, ctx) {
@@ -337,6 +403,8 @@
     VERSION: VERSION,
     IDS: IDS,
     STEPS: STEPS,
+    CHEER_IDS: CHEER_IDS,
+    TEXT: TEXT,
     hash: hash,
     normalize: normalize,
     isEnabled: isEnabled,
