@@ -17,7 +17,7 @@
  *     함수 몇은 몸통을 글에서 잘라 가짜 화면에서 진짜로 돌린다: 생일 한마디 분기 (npcBirthday — 진짜 그날 한 번 칸 · 진짜 달력) ·
  *     더 둘러볼 곳의 지금 형편 (tutMoreCtx — 진짜 텃밭 · 채집 · 달력 모듈) · 완료 연출의 알림 줄 서기 (tutCheer) ·
  *     입장 화면이 걷힌 뒤에 알리기 · 위쪽 띠 다시 그리기 (tutFanfare · tutIntroWatch)
- *  6. credits.html (글꼴 라이선스 줄 · 지켜야 할 두 줄 · 죽은 링크 없음 · '저작권이 끝난 곡' 칸: 카페 레코드 (js/cafe-music.js) 와 같은 곡 · 같은 차례 ·
+ *  6. credits.html (글꼴 라이선스 줄 · 지켜야 할 두 줄 · 죽은 링크 없음 · '저작권 만료' 칸: 카페 레코드 (js/cafe-music.js) 와 같은 곡 · 같은 차례 ·
  *     악보를 옮겨 적은 분 이름은 악보 파일 (wip/round7/cafe-src/*.ly) 그대로 · 작곡가가 떠난 해 · 브라우저 검사 (tools/test-cook-audio.js 장면 G) 의 글자 규칙을 여기서 먼저 · 글자 16px 바닥) ·
  *     manifest.webmanifest (설치에 필요한 칸 · 아이콘 진짜 크기)
  *  7. 한글 글자는 Galmuri 서브셋 네 벌에 다 있다 (js · css · index.html — vendor/fonts/galmuri.css 의 unicode-range 로 본다) · credits.html 은 보이는 글자 전부
@@ -990,12 +990,12 @@ function launchPart() {
   ok(/위키백과 \(<a href="https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\/"[^>]*>CC BY-SA 4\.0<\/a>\)/.test(body), "credits.html '산책에서 읽는 글': 위키백과의 CC BY-SA 4.0 에 라이선스 글 주소");
   var outs = body.match(/<a\s[^>]*href="https?:[^>]*>/g) || [];
   ok(outs.length >= 25 && outs.every(function (a) { return /target="_blank"/.test(a) && /rel="noopener"/.test(a); }), 'credits.html: 바깥으로 가는 링크는 새 창 + rel="noopener" (' + outs.length + '개 — 25 밑이면 이 식이 링크를 못 찾았거나 링크가 빠졌다. 일부러 뺐으면 바닥 25 를 내린다)');
-  /* ── '저작권이 끝난 곡' 칸 (12-17): 카페 레코드 (js/cafe-music.js) 의 곡과 그 악보의 출처. 두 겹을 섞지 않는다 —
+  /* ── '저작권 만료' 칸 (12-17): 카페 레코드 (js/cafe-music.js) 의 곡과 그 악보의 출처. 두 겹을 섞지 않는다 —
      곡은 오래되어 저작권이 끝났고, 악보는 요즘 사람들이 옮겨 적어 누구나 쓰도록 내놓은 것이다 (Mutopia Project · wip/round7/cafe-src/*.ly 의
      license · copyright 줄이 "Public Domain"). 자장가는 옮겨 적은 분이 새로 편곡한 악보다 (source = "Arranged by typesetter") — 끝난 것이 아니라 내놓은 것이다.
      이름은 악보가 스스로 찍는 이름 그대로다 ("Typeset using LilyPond by" 뒤의 maintainer · 편곡은 arranger 줄의 이름). ── */
   try {   /* 이 칸은 js/cafe-music.js · tools/build-cafe-music.js · wip/ 의 악보 · docs/ 의 장부도 읽는다 — 거기서 던져도 아래 글자 규칙 · 16px 바닥 · manifest 검사는 돈다 */
-    var PD_HEAD = '저작권이 끝난 곡', PD_SITE = 'https://www.mutopiaproject.org/';   /* www 가 있어야 열린다 (12-17: 맨 주소 mutopiaproject.org 에는 A · AAAA 기록이 없다) */
+    var PD_HEAD = '저작권 만료', PD_SITE = 'https://www.mutopiaproject.org/';   /* www 가 있어야 열린다 (12-17: 맨 주소 mutopiaproject.org 에는 A · AAAA 기록이 없다) */
     function crSec(hd) { var mm = body.match(new RegExp('<h2>' + hd + '<\\/h2>([\\s\\S]*?)(<h2>|<\\/main>)')); return mm ? mm[1] : null; }
     function crText(s) { return s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); }
     var pdSec = crSec(PD_HEAD), pd = pdSec || '', pdText = crText(pd), crH2 = (body.match(/<h2>[^<]*<\/h2>/g) || []).map(crText);
@@ -1051,7 +1051,7 @@ function launchPart() {
     var pdOut = pd.match(/<a\s[^>]*>/g) || [], pdRef = pd.match(/(?:href|src)="[^"]*"/g) || [];
     ok(pdOut.length === 1 && pdRef.length === 1 && pdOut[0] === '<a href="' + PD_SITE + '" target="_blank" rel="noopener">' && />Mutopia Project<\/a>/.test(pd), 'credits.html: 새 칸의 링크는 Mutopia Project 하나 (' + PD_SITE + ' · 새 창 · rel="noopener") · 저장소 안을 가리키는 링크 없음 (docs/ · wip/ 는 배포에 안 나간다) ' + pdOut.join(' '));
     ok(!/CC BY|CC0/.test(pd) && (body.match(/class="[^"]*\bcr-line\b[^"]*"/g) || []).length === 2 && !/class="/.test(pd), 'credits.html: 새 칸은 CC 라이선스를 말하지 않는다 · class 없음 · .cr-line 은 (다른 class 와 같이 써도) 둘뿐');
-  } catch (ePd) { ok(false, "6. '저작권이 끝난 곡' 검사가 던졌다: " + (ePd && ePd.stack || ePd)); }
+  } catch (ePd) { ok(false, "6. '저작권 만료' 검사가 던졌다: " + (ePd && ePd.stack || ePd)); }
   /* 브라우저 검사 (tools/test-cook-audio.js 장면 G) 의 글자 규칙을 여기서 먼저 — 위의 EMOJI_RX 는 악센트 글자 · & · # · 엔티티를 못 잡는다 */
   var GLYPH_SRC = rxSoft('tools/test-cook-audio.js', 'BAD', /[^\sA-Za-z0-9.,!?:;'"()\/%+~\-ᄀ-ᇿ㄰-㆏가-힣·…‘’“”—–]/gu).source;
   ok(!new RegExp(GLYPH_SRC, 'u').test('가 A1 · (x) – "y"') && ('a_b&c#d©é♪→'.match(new RegExp(GLYPH_SRC, 'gu')) || []).join('') === '_&#©é♪→', '글자 규칙 식 (tools/test-cook-audio.js 의 BAD) 을 읽었고 12-17 에 베낀 식과 같은 글자를 거른다 — 그 식을 일부러 바꿨으면 이 줄의 자기 시험 글과 rxSoft 의 베낀 식도 같이 고친다');
