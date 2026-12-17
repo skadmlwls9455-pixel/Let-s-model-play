@@ -29,6 +29,9 @@ var CAVE_UI = (function () {
     wood:    '<rect x="3.5" y="8" width="15" height="6.5" rx="3" fill="#a86d42" stroke="#422614" stroke-width="1.5"/><ellipse cx="16.2" cy="11.2" rx="2.2" ry="3.1" fill="#e6c89e" stroke="#422614" stroke-width="1.3"/>',
     crystal: '<path d="M11 3L16 8.5L13.5 18.5H8.5L6 8.5L11 3Z" fill="#72d2e2" stroke="#244a58" stroke-width="1.5" stroke-linejoin="round"/><path d="M11 3V18.5" stroke="#d4f6fc" stroke-width="1.2"/>',
     lantern: '<rect x="7" y="6.5" width="8" height="10" rx="2" fill="#f8cf68" stroke="#4a2e16" stroke-width="1.5"/><path d="M6 6.5H16M6.5 16.5H15.5M9 4.5C9.5 3.5 12.5 3.5 13 4.5" stroke="#4a2e16" stroke-width="1.6" stroke-linecap="round"/>',
+    lamp:    '<rect x="6.5" y="7" width="9" height="9.5" rx="2.5" fill="#fae290" stroke="#4a2e16" stroke-width="1.5"/><path d="M5.5 7H16.5M6.5 16.5H15.5M11 4V7" stroke="#4a2e16" stroke-width="1.6" stroke-linecap="round"/><circle cx="11" cy="11.8" r="2.2" fill="#fff8d6"/>',
+    card:    '<rect x="5" y="3.5" width="12" height="15" rx="2" fill="#fff4d8" stroke="#4a2e16" stroke-width="1.5"/><rect x="7" y="5.5" width="8" height="7" rx="1" fill="#82cfe0" stroke="#2d5564" stroke-width="1.2"/><path d="M11 7.2L11.8 8.8L13.5 9L12.2 10.1L12.5 11.8L11 10.9L9.5 11.8L9.8 10.1L8.5 9L10.2 8.8Z" fill="#f8d264"/><path d="M7.5 15H14.5" stroke="#6c4628" stroke-width="1.5" stroke-linecap="round"/>',
+    album:   '<rect x="3.5" y="5" width="15" height="12" rx="1.8" fill="#f8ecd2" stroke="#4a2e1a" stroke-width="1.5"/><path d="M5.5 14.5l3.5-3.5 3 2.5 2.5-1.8 2 2.8" fill="none" stroke="#c87852" stroke-width="1.4" stroke-linejoin="round"/><circle cx="14.5" cy="8.5" r="1.2" fill="#e8b24c"/>',
     skull:   '<path d="M5.5 10.5C5.5 6.6 8 4.2 11 4.2C14 4.2 16.5 6.6 16.5 10.5C16.5 12.6 15.5 14 14.5 14.6V17H7.5V14.6C6.5 14 5.5 12.6 5.5 10.5Z" fill="#f4ead6" stroke="#3b281c" stroke-width="1.5"/><circle cx="8.8" cy="10.4" r="1.4" fill="#3b281c"/><circle cx="13.2" cy="10.4" r="1.4" fill="#3b281c"/>',
     crown:   '<path d="M3.5 16L5 7.5L9 11L11 5.5L13 11L17 7.5L18.5 16H3.5Z" fill="#f4c44e" stroke="#5a3812" stroke-width="1.5" stroke-linejoin="round"/>',
     flame:   '<path d="M11.5 3.2C14.8 6.4 16.5 9.2 16.5 12.4C16.5 15.6 14 18.2 11 18.2C8 18.2 5.5 15.8 5.5 12.6C5.5 10.2 6.8 8.2 8.2 6.8C8.3 8.4 9.1 9.4 10 9.4C10 6.8 10.4 4.8 11.5 3.2Z" fill="#ec6e48" stroke="#622012" stroke-width="1.5" stroke-linejoin="round"/>',
@@ -46,7 +49,23 @@ var CAVE_UI = (function () {
     return s;
   }
 
-  /* 개별 동굴 재료·장비·음식별 직관적 색상 아이콘 배지 SVG */
+  function compAvatarSvg(comp, sz) {
+    var s = document.createElementNS(SVG_NS, 'svg');
+    s.setAttribute('viewBox', '0 0 28 28');
+    s.setAttribute('width', String(sz || 28));
+    s.setAttribute('height', String(sz || 28));
+    s.setAttribute('aria-hidden', 'true');
+    var col = (comp && comp.color) || '#e8463c';
+    var acc = (comp && comp.accent) || '#f6c28c';
+    s.innerHTML = '<circle cx="14" cy="13" r="9" fill="' + col + '" stroke="#3b2214" stroke-width="1.7"/>'
+      + '<ellipse cx="10" cy="8.5" rx="3.2" ry="1.8" transform="rotate(-24 10 8.5)" fill="' + acc + '" opacity="0.85"/>'
+      + '<path d="M7.5 19.5C7 22.5 9.5 23.5 10.5 20.5M12.5 20.5C12.5 23.8 15.5 23.8 15.5 20.5M17.5 20.5C18.5 23.5 21 22.5 20.5 19.5" fill="none" stroke="' + col + '" stroke-width="2.6" stroke-linecap="round"/>'
+      + '<circle cx="11" cy="13.5" r="2" fill="#fff8ea"/><circle cx="17" cy="13.5" r="2" fill="#fff8ea"/>'
+      + '<circle cx="11.2" cy="13.7" r="1.1" fill="#241612"/><circle cx="17.2" cy="13.7" r="1.1" fill="#241612"/>';
+    return s;
+  }
+
+  /* 개별 동굴 재료·장비·음식·다락 소품별 직관적 색상 아이콘 배지 SVG */
   function itemIcon(kind, id, sz) {
     var C = window.CAVE;
     var s = document.createElementNS(SVG_NS, 'svg');
@@ -54,11 +73,25 @@ var CAVE_UI = (function () {
     s.setAttribute('width', String(sz || 28));
     s.setAttribute('height', String(sz || 28));
     s.setAttribute('aria-hidden', 'true');
-    var obj = kind === 'gear' ? (C && C.GEAR[id]) : (kind === 'food' ? (C && C.FOODS[id]) : (C && C.MATERIALS[id]));
+    var obj = kind === 'gear' ? (C && C.GEAR[id]) : (kind === 'food' ? (C && C.FOODS[id]) : (kind === 'curio' ? (C && C.CURIOS && C.CURIOS[id]) : (C && C.MATERIALS[id])));
     var col = (obj && obj.color) || '#d8c4a0';
     var acc = (obj && obj.accent) || '#fff4dc';
     var body = '';
-    if (kind === 'gear' && obj) {
+    if (kind === 'curio' && obj) {
+      if (id === 'coral_orgel') {
+        body = '<rect x="6" y="15" width="16" height="8" rx="2" fill="#b47848" stroke="#3b2214" stroke-width="1.6"/>'
+          + '<path d="M14 15V7M14 11L9 7.5M14 10.5L19 7" stroke="' + col + '" stroke-width="3.2" stroke-linecap="round"/>'
+          + '<circle cx="22.5" cy="19" r="2" fill="' + acc + '" stroke="#3b2214" stroke-width="1.2"/>';
+      } else if (id === 'star_lantern') {
+        body = '<path d="M8 13C8 8.5 20 8.5 20 13V19H8V13Z" fill="' + col + '" stroke="#284252" stroke-width="1.6"/>'
+          + '<circle cx="14" cy="13.5" r="3" fill="' + acc + '"/>'
+          + '<path d="M14 5V9M10 19V23M14 19V23.5M18 19V23" stroke="#64b8d0" stroke-width="1.6" stroke-linecap="round"/>';
+      } else {
+        body = '<path d="M9 7H19L21 13V22H7V13L9 7Z" fill="#d8f2f4" stroke="#2c4a46" stroke-width="1.6" stroke-linejoin="round"/>'
+          + '<path d="M14 18L11 11L17 12Z" fill="' + col + '"/>'
+          + '<path d="M14 10L17 15L14 20L11 15Z" fill="' + acc + '" stroke="#285848" stroke-width="1.2"/>';
+      }
+    } else if (kind === 'gear' && obj) {
       if (obj.slot === 'weapon') {
         body = '<path d="M20 5L23 8L11.5 19.5L8.5 16.5L20 5Z" fill="' + col + '" stroke="#352014" stroke-width="1.8" stroke-linejoin="round"/>'
           + '<path d="M18 7.5L11.5 14" stroke="' + acc + '" stroke-width="1.6" stroke-linecap="round"/>'
@@ -112,11 +145,11 @@ var CAVE_UI = (function () {
     getState: null,
     onSave: null,
     onToast: null,
-    tab: 'play',   /* 'play' | 'forge' | 'book' */
+    tab: 'play',   /* 'play' | 'ally' | 'forge' | 'book' */
     run: null,
     slotA: null,
     slotB: null,
-    fx: { shake: 0, heroLunge: 0, enemyHit: 0, heroHit: 0, floats: [], t: 0 },
+    fx: { shake: 0, heroLunge: 0, compCast: 0, enemyHit: 0, heroHit: 0, floats: [], t: 0 },
     raf: 0,
     canvas: null
   };
@@ -181,8 +214,43 @@ var CAVE_UI = (function () {
     var hs = C.heroStats(S);
     var node = C.curNode(run);
 
-    /* 좌측 플레이어(부두 + 장착 검·방패 반영!) */
-    var hx = 78 + UI.fx.heroLunge * 48;
+    /* 좌측 동료 (문어 또는 8인 이웃 카드 동행!) */
+    var compId = run.companion || (S && S.user && S.user.cave && S.user.cave.companion) || 'octopus';
+    var compTpl = (C.COMPANIONS && C.COMPANIONS[compId]) || { color: '#e8463c', accent: '#f6c28c' };
+    var compCol = (compId === 'octopus' && S && S.octopus && S.octopus.color) ? S.octopus.color : compTpl.color;
+    var cx = 34 + UI.fx.compCast * 14;
+    var cy = 109 + Math.sin(t * 4.2 + 1.2) * 2.8 - UI.fx.compCast * 10;
+    g.save();
+    g.translate(cx, cy);
+    g.fillStyle = 'rgba(0,0,0,0.28)';
+    g.beginPath(); g.ellipse(0, 21, 14, 4.5, 0, 0, Math.PI * 2); g.fill();
+    if (UI.fx.compCast > 0.05) {
+      g.strokeStyle = 'rgba(255, 232, 130, ' + (UI.fx.compCast * 0.85).toFixed(2) + ')';
+      g.lineWidth = 2.4;
+      g.beginPath(); g.arc(0, 0, 17 + (1 - UI.fx.compCast) * 10, 0, Math.PI * 2); g.stroke();
+    }
+    g.fillStyle = compCol;
+    g.strokeStyle = '#261812'; g.lineWidth = 1.5;
+    [-7, 0, 7].forEach(function (tx) {
+      g.beginPath();
+      g.moveTo(tx - 2.5, 9);
+      g.quadraticCurveTo(tx + Math.sin(t * 6 + tx) * 2.5, 16, tx, 19);
+      g.quadraticCurveTo(tx + 3, 16, tx + 2.5, 9);
+      g.closePath(); g.fill(); g.stroke();
+    });
+    g.beginPath(); g.arc(0, 0, 12.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = compTpl.accent;
+    g.globalAlpha = 0.72;
+    g.beginPath(); g.ellipse(-4.5, -5.5, 3.6, 2, -0.4, 0, Math.PI * 2); g.fill();
+    g.globalAlpha = 1;
+    g.fillStyle = '#fff8ea';
+    g.beginPath(); g.arc(-3.5, 1, 2.5, 0, Math.PI * 2); g.arc(4.5, 1, 2.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#241816';
+    g.beginPath(); g.arc(-3, 1.3, 1.35, 0, Math.PI * 2); g.arc(5, 1.3, 1.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    /* 좌측 플레이어(모험가 + 장착 검·방패 반영!) */
+    var hx = 86 + UI.fx.heroLunge * 44;
     var hy = 104 + Math.sin(t * 3.6) * 2.5;
     g.save();
     g.translate(hx, hy);
@@ -316,17 +384,17 @@ var CAVE_UI = (function () {
       g.fillStyle = icBg; g.strokeStyle = '#fff3d6'; g.lineWidth = 1.6;
       g.beginPath(); g.roundRect(-17, iy - 10, 34, 18, 5); g.fill(); g.stroke();
       g.fillStyle = '#fff8ea'; g.font = 'bold 10.5px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      var icTxt = intent === 'heavy' ? '!!' : (intent === 'guard' ? 'DEF' : (intent === 'stun' ? 'ZZ' : 'ATK'));
+      var icTxt = intent === 'heavy' ? '!!' : (intent === 'guard' ? 'DEF' : (intent === 'stun' ? 'ZZ' : 'WAVE'));
       g.fillText(icTxt, 0, iy - 1);
       g.restore();
     }
 
-    /* 데미지·패링·회복 팝업 숫자 */
+    /* 공명·합 맞춤·회복 팝업 숫자 */
     UI.fx.floats = UI.fx.floats.filter(function (f) { return f.life > 0; });
     UI.fx.floats.forEach(function (f) {
       g.save();
       g.globalAlpha = Math.max(0, Math.min(1, f.life * 1.4));
-      g.font = '800 15px Pretendard, sans-serif';
+      g.font = '800 14px Pretendard, sans-serif';
       g.textAlign = 'center';
       g.strokeStyle = '#24140a'; g.lineWidth = 3.5;
       g.strokeText(f.txt, f.x, f.y);
@@ -347,6 +415,7 @@ var CAVE_UI = (function () {
     UI.fx.t += 0.04;
     UI.fx.shake *= 0.84; if (UI.fx.shake < 0.04) UI.fx.shake = 0;
     UI.fx.heroLunge *= 0.80; if (UI.fx.heroLunge < 0.02) UI.fx.heroLunge = 0;
+    UI.fx.compCast *= 0.84; if (UI.fx.compCast < 0.02) UI.fx.compCast = 0;
     UI.fx.enemyHit = Math.max(0, UI.fx.enemyHit - 0.14);
     UI.fx.heroHit = Math.max(0, UI.fx.heroHit - 0.14);
     drawArena();
@@ -363,32 +432,47 @@ var CAVE_UI = (function () {
       UI.fx.heroLunge = 1.0;
       UI.fx.enemyHit = 1.0;
       UI.fx.shake = res.crit ? 1.0 : 0.45;
-      addFloat((res.crit ? 'CRIT -' : '-') + res.dmg, 186, 76, res.crit ? '#ffe26a' : '#fff6e4');
-      if (res.heal > 0) addFloat('+' + res.heal, 56, 62, '#8cf0a8');
+      addFloat((res.crit ? '공명 -' : '-') + res.dmg, 214, 76, res.crit ? '#ffe26a' : '#fff6e4');
+      if (res.heal > 0) addFloat('+' + res.heal, 78, 62, '#8cf0a8');
+      if (res.killed) addFloat('등불 깨어남!', 214, 52, '#fde896');
     } else if (res.type === 'guard') {
       if (res.parried) {
         UI.fx.shake = 0.85;
-        addFloat('PARRY!', 155, 58, '#8ef4e0');
-        if (res.dmg > 0) addFloat('-' + res.dmg, 186, 82, '#9ce8ff');
+        addFloat('합 맞춤!', 155, 58, '#8ef4e0');
+        if (res.dmg > 0) addFloat('-' + res.dmg, 214, 82, '#9ce8ff');
       } else {
-        addFloat('GUARD', 62, 62, '#b8dcff');
+        addFloat('방어', 78, 62, '#b8dcff');
       }
+    } else if (res.type === 'companion') {
+      UI.fx.compCast = 1.0;
+      UI.fx.shake = 0.45;
+      addFloat(res.cardName || '동료 응원!', 48, 68, '#ffe694');
+      if (res.dmg > 0) {
+        UI.fx.enemyHit = 0.9;
+        addFloat('-' + res.dmg, 214, 76, '#ffe26a');
+      }
+      if (res.heal > 0) addFloat('+' + res.heal, 84, 58, '#8cf0a8');
+      if (res.stunned) addFloat('잠잠!', 214, 54, '#a6e8ff');
+      if (res.bonusMat && window.CAVE && CAVE.MATERIALS[res.bonusMat]) {
+        addFloat('+' + CAVE.MATERIALS[res.bonusMat].name, 140, 44, '#96f2e8');
+      }
+      if (res.killed) addFloat('등불 깨어남!', 214, 38, '#fde896');
     } else if (res.type === 'food') {
-      addFloat('+' + res.heal, 62, 62, '#8cf0a8');
+      addFloat('+' + res.heal, 78, 62, '#8cf0a8');
     } else if (res.type === 'mine') {
       UI.fx.heroLunge = 0.7;
       UI.fx.enemyHit = 0.8;
       UI.fx.shake = res.cracked ? 0.8 : 0.35;
-      addFloat(res.cracked ? '+' + res.drops.length : 'HIT', 186, 74, '#96f2e8');
+      addFloat(res.cracked ? '+' + res.drops.length : '채굴', 214, 74, '#96f2e8');
     }
     if (res.enemyDmg > 0) {
       UI.fx.heroHit = 1.0;
       UI.fx.shake = Math.max(UI.fx.shake, 0.55);
-      addFloat('-' + res.enemyDmg, 56, 80, '#ff8e7c');
+      addFloat('-' + res.enemyDmg, 78, 82, '#ff8e7c');
     }
   }
 
-  /* ── 탭 1: 탐험(전투 · 광맥 채굴 · 엘리베이터) 렌더 ── */
+  /* ── 탭 1: 탐험(수호 인형 대련 · 광맥 채굴 · 동료 카드 · 엘리베이터) 렌더 ── */
   function renderPlayTab(wrap, S) {
     var C = window.CAVE, st = C.state(S), hs = C.heroStats(S);
     if (!UI.run) UI.run = C.startRun(S, st.elevators[st.elevators.length - 1] || 1);
@@ -423,14 +507,28 @@ var CAVE_UI = (function () {
     var nodesBar = h('div', { class: 'cv-nodes', 'aria-label': run.floor + '층 진행' });
     nodesBar.appendChild(h('span', { class: 'cv-fl-tag', text: run.floor + 'F' }));
     run.nodes.forEach(function (nd, idx) {
-      var ic = nd.kind === 'mine' ? 'pick' : (nd.kind === 'boss' ? 'crown' : 'skull');
+      var ic = nd.kind === 'mine' ? 'pick' : (nd.kind === 'boss' ? 'crown' : 'lamp');
       var cls = 'cv-nd' + (nd.done ? ' done' : '') + (idx === run.nodeIdx && run.status === 'active' ? ' cur' : '');
       nodesBar.appendChild(h('span', { class: cls }, [svgEl(ic, 'cv-i', 14)]));
     });
     top.appendChild(nodesBar);
     wrap.appendChild(top);
 
-    /* 절차적 애니메이션 전투/광맥 캔버스 */
+    /* 동행 중인 동료 상태 띠 */
+    var comps = C.companionList ? C.companionList(S) : [];
+    var curComp = comps.filter(function (x) { return x.id === (run.companion || st.companion); })[0] || comps[0];
+    if (curComp) {
+      var cbar = h('div', { class: 'cv-comp-strip' }, [
+        compAvatarSvg(curComp, 22),
+        h('span', { class: 'cv-comp-who', text: curComp.name + ' · ' + curComp.cardName }),
+        h('span', { class: 'cv-comp-lv', text: '유대 Lv.' + curComp.bond }),
+        h('button', { type: 'button', class: 'cv-comp-sw pressable', id: 'cv-comp-switch', text: '교체' })
+      ]);
+      cbar.querySelector('#cv-comp-switch').addEventListener('click', function () { UI.tab = 'ally'; render(); });
+      wrap.appendChild(cbar);
+    }
+
+    /* 절차적 애니메이션 대련/광맥 캔버스 */
     var cvWrap = h('div', { class: 'cv-arena-wrap' });
     var cv = h('canvas', { class: 'cv-arena', width: '640', height: '328' });
     UI.canvas = cv;
@@ -446,7 +544,7 @@ var CAVE_UI = (function () {
     }
     wrap.appendChild(cvWrap);
 
-    /* 시각 게이지 바 (HP · 필살 · 적 HP — 글자 최소, 아이콘 + 숫자) */
+    /* 시각 게이지 바 (체력 · 공명 · 수호 인형) */
     var bars = h('div', { class: 'cv-bars' });
     var hpPct = Math.round((run.hp / Math.max(1, run.maxHp)) * 100);
     var spPct = Math.min(100, run.sp | 0);
@@ -479,12 +577,12 @@ var CAVE_UI = (function () {
         h('span', { class: 'cv-num', text: node.hitsLeft + '/' + node.maxHits })
       ]));
     } else {
-      enemyCol.appendChild(h('div', { class: 'cv-en-name', text: run.status === 'floor_clear' ? run.floor + 'F 완료' : '귀환 준비' }));
+      enemyCol.appendChild(h('div', { class: 'cv-en-name', text: run.status === 'floor_clear' ? run.floor + 'F 등불 점화' : '귀환 준비' }));
     }
     bars.appendChild(enemyCol);
     wrap.appendChild(bars);
 
-    /* 액션 영역 (핀과 해골들식 큰 아이콘 버튼 4종) */
+    /* 액션 영역 (비폭력 수호 인형 대련 4버튼 + 동료 카드 버튼) */
     if (run.status === 'active') {
       if (node && node.kind === 'mine') {
         var mineBtn = h('button', { type: 'button', class: 'btn primary wide pressable cv-mine-btn' }, [
@@ -503,7 +601,7 @@ var CAVE_UI = (function () {
         var acts = h('div', { class: 'cv-acts' });
         var bAtk = h('button', { type: 'button', class: 'cv-act atk pressable', id: 'cv-act-atk' }, [
           svgEl('sword', 'cv-act-ico', 24),
-          h('span', { text: '공격' })
+          h('span', { text: '울림' })
         ]);
         bAtk.addEventListener('click', function () {
           var r = C.actAttack(S, run);
@@ -514,7 +612,7 @@ var CAVE_UI = (function () {
 
         var bGrd = h('button', { type: 'button', class: 'cv-act grd pressable' + (heavyWarn ? ' pulse' : ''), id: 'cv-act-grd' }, [
           svgEl('shield', 'cv-act-ico', 24),
-          h('span', { text: heavyWarn ? '패링!' : '막기' })
+          h('span', { text: heavyWarn ? '합 맞춤!' : '막기' })
         ]);
         bGrd.addEventListener('click', function () {
           var r = C.actGuard(S, run);
@@ -524,8 +622,8 @@ var CAVE_UI = (function () {
         });
 
         var bSkl = h('button', { type: 'button', class: 'cv-act skl pressable' + (run.sp >= 100 ? ' ready' : ''), id: 'cv-act-skl' }, [
-          svgEl('star', 'cv-act-ico', 24),
-          h('span', { text: '필살' })
+          svgEl('lamp', 'cv-act-ico', 24),
+          h('span', { text: '등불 공명' })
         ]);
         if (run.sp < 100) bSkl.disabled = true;
         bSkl.addEventListener('click', function () {
@@ -552,11 +650,34 @@ var CAVE_UI = (function () {
         acts.appendChild(bAtk); acts.appendChild(bGrd); acts.appendChild(bSkl); acts.appendChild(bHeal);
         wrap.appendChild(acts);
       }
+
+      /* 동료 카드 1회 발동 바 (문어 · 8인 이웃의 고유 도움 카드) */
+      if (curComp && typeof C.actCompanion === 'function') {
+        var cardLeft = run.cardUses | 0;
+        var bComp = h('button', {
+          type: 'button',
+          class: 'cv-comp-btn pressable' + (cardLeft > 0 ? ' ready' : ''),
+          id: 'cv-act-comp'
+        }, [
+          svgEl('card', 'cv-i', 20),
+          h('span', { class: 'cv-comp-bt', text: curComp.name + ' · ' + curComp.cardName }),
+          h('span', { class: 'cv-comp-bcnt', text: '×' + cardLeft })
+        ]);
+        if (cardLeft <= 0) bComp.disabled = true;
+        bComp.addEventListener('click', function () {
+          var r = C.actCompanion(S, run);
+          triggerFx(r);
+          if (UI.onSave) UI.onSave();
+          if (UI.onToast && r) UI.onToast(r.compName + ' · ' + r.cardName + ' (유대 Lv.' + r.bond + ')');
+          render();
+        });
+        wrap.appendChild(bComp);
+      }
     } else if (run.status === 'floor_clear') {
       var clr = h('div', { class: 'cv-clear-row' });
       if (run.floor < C.MAX_FLOOR) {
         var bNext = h('button', { type: 'button', class: 'btn primary pressable', id: 'cv-next-fl' }, [
-          svgEl('sword', 'cv-i', 16),
+          svgEl('lamp', 'cv-i', 16),
           h('span', { text: (run.floor + 1) + 'F 내려가기' })
         ]);
         bNext.addEventListener('click', function () {
@@ -568,7 +689,7 @@ var CAVE_UI = (function () {
       }
       var bForge = h('button', { type: 'button', class: 'btn pressable' }, [
         svgEl('anvil', 'cv-i', 16),
-        h('span', { text: '조합 · 강화' })
+        h('span', { text: '조합 · 공방' })
       ]);
       bForge.addEventListener('click', function () { UI.tab = 'forge'; render(); });
       clr.appendChild(bForge);
@@ -576,7 +697,7 @@ var CAVE_UI = (function () {
     } else {
       var retry = h('div', { class: 'cv-clear-row' });
       var bRe = h('button', { type: 'button', class: 'btn primary pressable' }, [
-        svgEl('sword', 'cv-i', 16),
+        svgEl('lamp', 'cv-i', 16),
         h('span', { text: '다시 탐험' })
       ]);
       bRe.addEventListener('click', function () {
@@ -606,7 +727,60 @@ var CAVE_UI = (function () {
     startAnim();
   }
 
-  /* ── 탭 2: 핀과 해골들식 2슬롯 조합 · 직접 장비 강화대 ── */
+  /* ── 탭 2: 문어 & 8인 이웃 동료 카드 선택 ── */
+  function renderAllyTab(wrap, S) {
+    var C = window.CAVE;
+    var list = C.companionList ? C.companionList(S) : [];
+    wrap.appendChild(h('p', { class: 'cv-ally-note', text: '다락 문어나 마을에서 인사한 이웃을 동료로 데려가면 고유 카드와 능력치 보너스를 보태 줘.' }));
+    var grid = h('div', { class: 'cv-ally-list' });
+    list.forEach(function (cp) {
+      var stLine = [];
+      if (cp.atk) stLine.push('공격 +' + cp.atk);
+      if (cp.def) stLine.push('방어 +' + cp.def);
+      if (cp.luck) stLine.push('행운 +' + cp.luck + '%');
+      if (cp.hp) stLine.push('체력 +' + cp.hp);
+      var card = h('div', { class: 'cv-ally-card' + (cp.selected ? ' on' : '') + (cp.unlocked ? '' : ' locked') }, [
+        h('div', { class: 'cv-ally-top' }, [
+          compAvatarSvg(cp, 32),
+          h('div', { class: 'cv-ally-meta' }, [
+            h('div', { class: 'cv-ally-name' }, [
+              h('span', { text: cp.name }),
+              h('small', { text: cp.role })
+            ]),
+            h('div', { class: 'cv-ally-stats', text: stLine.join(' · ') + (cp.unlocked ? ' · 유대 Lv.' + cp.bond : '') })
+          ])
+        ]),
+        h('div', { class: 'cv-ally-skill' }, [
+          svgEl('card', 'cv-i', 15),
+          h('span', { class: 'cv-ally-sn', text: cp.cardName }),
+          h('span', { class: 'cv-ally-sd', text: cp.desc })
+        ])
+      ]);
+      if (cp.unlocked) {
+        var btn = h('button', {
+          type: 'button',
+          class: 'btn sm pressable ' + (cp.selected ? 'primary' : ''),
+          text: cp.selected ? '함께 가는 중' : '함께 가기'
+        });
+        if (cp.selected) btn.disabled = true;
+        btn.addEventListener('click', function () {
+          if (C.selectCompanion(S, cp.id)) {
+            if (UI.run && UI.run.status === 'active') UI.run.companion = cp.id;
+            if (UI.onSave) UI.onSave();
+            if (UI.onToast) UI.onToast(cp.name + '와 동굴에 함께 가기');
+            render();
+          }
+        });
+        card.appendChild(btn);
+      } else {
+        card.appendChild(h('span', { class: 'cv-ally-lock' }, [svgEl('lock', 'cv-i', 13), h('span', { text: '마을에서 첫 인사 후 해금' })]));
+      }
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+  }
+
+  /* ── 탭 3: 핀과 해골들식 2슬롯 조합 · 직접 장비 강화대 · 다락방 바다 수정 공방 ── */
   function renderForgeTab(wrap, S) {
     var C = window.CAVE, st = C.state(S), hs = C.heroStats(S);
 
@@ -646,7 +820,7 @@ var CAVE_UI = (function () {
     var prev = C.previewMix(S, UI.slotA, UI.slotB);
     var resBox = h('div', { class: 'cv-slot-box res' + (prev.ok ? ' ok' : '') });
     if (prev.ok) {
-      if (prev.mode === 'recipe') {
+      if (prev.mode === 'recipe' || prev.mode === 'curio') {
         resBox.appendChild(itemIcon(prev.outKind, prev.outId, 30));
         resBox.appendChild(h('span', { class: 'cv-slot-nm', text: prev.name }));
       } else {
@@ -666,7 +840,7 @@ var CAVE_UI = (function () {
     mixBtn.addEventListener('click', function () {
       var r = C.mix(S, UI.slotA, UI.slotB);
       if (r && r.ok) {
-        if (r.mode === 'recipe') { UI.slotA = null; UI.slotB = null; }
+        if (r.mode === 'recipe' || r.mode === 'curio') { UI.slotA = null; UI.slotB = null; }
         else { UI.slotB = null; }
         if (UI.onSave) UI.onSave();
         if (UI.onToast) UI.onToast(r.name + (r.mode === 'infuse' ? ' 강화 완료' : ' 완성'));
@@ -748,6 +922,44 @@ var CAVE_UI = (function () {
       grid.appendChild(tile);
     });
     wrap.appendChild(grid);
+
+    /* 다락방 '바다 수정 공방' 소품 3종 & 문어의 관찰 일기 */
+    if (C.CURIOS && C.CURIO_ORDER && typeof C.craftCurio === 'function') {
+      var cSec = h('div', { class: 'cv-curio-sec' });
+      cSec.appendChild(h('h3', { class: 'cv-curio-h', text: '다락방 바다 수정 공방 · 문어 관찰 소품' }));
+      C.CURIO_ORDER.forEach(function (cid) {
+        var cr = C.CURIOS[cid];
+        var cnt = (st.curios && st.curios[cid]) | 0;
+        var canMake = (st.mats[cr.a] | 0) >= 1 && (st.mats[cr.b] | 0) >= 1;
+        var mA = C.MATERIALS[cr.a] ? C.MATERIALS[cr.a].name : cr.a;
+        var mB = C.MATERIALS[cr.b] ? C.MATERIALS[cr.b].name : cr.b;
+        var row = h('div', { class: 'cv-curio-card' + (cnt > 0 ? ' made' : '') }, [
+          h('div', { class: 'cv-curio-top' }, [
+            itemIcon('curio', cr.id, 30),
+            h('div', { class: 'cv-curio-meta' }, [
+              h('div', { class: 'cv-curio-ti', text: cr.name + (cnt > 0 ? ' · 보유 ' + cnt : '') }),
+              h('div', { class: 'cv-curio-req', text: mA + ' 1 + ' + mB + ' 1' })
+            ]),
+            h('button', { type: 'button', class: 'btn sm pressable ' + (canMake ? 'primary' : ''), text: canMake ? '만들기' : '재료 부족' })
+          ])
+        ]);
+        var mkBtn = row.querySelector('button');
+        if (!canMake) mkBtn.disabled = true;
+        mkBtn.addEventListener('click', function () {
+          var r = C.craftCurio(S, cr.id);
+          if (r && r.ok) {
+            if (UI.onSave) UI.onSave();
+            if (UI.onToast) UI.onToast(cr.name + ' 완성 · 다락방 문어가 다가와 살펴봐');
+            render();
+          }
+        });
+        if (cnt > 0) {
+          row.appendChild(h('p', { class: 'cv-curio-note', text: '관찰 기록 · ' + cr.note }));
+        }
+        cSec.appendChild(row);
+      });
+      wrap.appendChild(cSec);
+    }
   }
 
   function pickForgeSlot(ref) {
@@ -757,7 +969,7 @@ var CAVE_UI = (function () {
     render();
   }
 
-  /* ── 탭 3: 핀과 해골들식 시각 조합 도감 ── */
+  /* ── 탭 4: 핀과 해골들식 시각 조합 도감 ── */
   function renderBookTab(wrap, S) {
     var C = window.CAVE, st = C.state(S);
     var list = h('div', { class: 'cv-book-grid' });
@@ -785,15 +997,124 @@ var CAVE_UI = (function () {
     wrap.appendChild(list);
   }
 
+  /* ── 스토리 진행 자동 포토앨범 (폴라로이드 캔버스 + 추억 다시보기) ── */
+  function drawPolaroid(cv, snap, S) {
+    if (!cv || !snap) return;
+    var g = cv.getContext('2d');
+    var W = 200, H = 132;
+    cv.width = W * 2; cv.height = H * 2;
+    g.save();
+    g.scale(2, 2);
+
+    var sc = snap.scene || 'attic';
+    var skyTop = sc === 'cave' ? '#1e2c44' : (sc === 'walk' ? '#82b8e2' : (sc === 'curio' ? '#4a3832' : '#7cb8dc'));
+    var skyBot = sc === 'cave' ? '#364d68' : (sc === 'walk' ? '#e8d8b0' : (sc === 'curio' ? '#7a5c46' : '#f2e8cc'));
+    var gr = g.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, skyTop); gr.addColorStop(0.65, skyBot); gr.addColorStop(1, sc === 'cave' ? '#24202a' : '#d6b488');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+
+    /* 배경 소품 */
+    if (sc === 'attic' || sc === 'curio') {
+      g.fillStyle = '#c89e72'; g.fillRect(0, 92, W, 40);
+      g.fillStyle = '#a87d52'; g.fillRect(0, 92, W, 3);
+      /* 창문 */
+      g.fillStyle = '#a8d8f0'; g.fillRect(130, 18, 44, 48);
+      g.strokeStyle = '#5a3a22'; g.lineWidth = 3; g.strokeRect(130, 18, 44, 48);
+      g.beginPath(); g.moveTo(152, 18); g.lineTo(152, 66); g.moveTo(130, 42); g.lineTo(174, 42); g.stroke();
+      /* 등불 */
+      g.fillStyle = '#f8d264'; g.beginPath(); g.arc(46, 36, 12, 0, Math.PI * 2); g.fill();
+    } else if (sc === 'cave') {
+      g.fillStyle = '#62d0de';
+      [[30, 26, 10], [170, 32, 14], [100, 22, 8]].forEach(function (c) {
+        g.beginPath(); g.arc(c[0], c[1], c[2], 0, Math.PI * 2); g.fill();
+      });
+      g.fillStyle = '#332e3c'; g.fillRect(0, 94, W, 38);
+    } else {
+      /* 바닷가/마을 */
+      g.fillStyle = '#6cb6d8'; g.fillRect(0, 68, W, 28);
+      g.fillStyle = '#ecd8a8'; g.fillRect(0, 94, W, 38);
+      g.fillStyle = '#fff8dc'; g.beginPath(); g.arc(160, 28, 13, 0, Math.PI * 2); g.fill();
+    }
+
+    /* 중심 문어/이웃 캐릭터 */
+    var whoCol = snap.color || (S && S.octopus && S.octopus.color) || '#e8463c';
+    g.save();
+    g.translate(100, 82);
+    g.fillStyle = 'rgba(0,0,0,0.22)';
+    g.beginPath(); g.ellipse(0, 18, 22, 6, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = whoCol; g.strokeStyle = '#2c1812'; g.lineWidth = 2;
+    [-10, 0, 10].forEach(function (tx) {
+      g.beginPath(); g.arc(tx, 14, 5.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    });
+    g.beginPath(); g.arc(0, 0, 19, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#fff8ea';
+    g.beginPath(); g.arc(-6, 1, 3.6, 0, Math.PI * 2); g.arc(6, 1, 3.6, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#241612';
+    g.beginPath(); g.arc(-5.2, 1.4, 2, 0, Math.PI * 2); g.arc(6.8, 1.4, 2, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    /* 오른쪽 하단 작은 별빛 마크 */
+    g.fillStyle = '#ffe896';
+    g.beginPath(); g.arc(178, 112, 4, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function renderStoryPolaroids(host, S) {
+    if (!host || !window.CAVE || typeof CAVE.storySnaps !== 'function') return;
+    var snaps = CAVE.storySnaps(S);
+    host.textContent = '';
+    if (!snaps.length) return;
+
+    var sec = h('div', { class: 'pa-story-box' });
+    sec.appendChild(h('div', { class: 'pa-story-head' }, [
+      svgEl('album', 'cv-i', 16),
+      h('span', { class: 'pa-story-ti', text: '스토리 추억 사진첩 · ' + snaps.length + '장' })
+    ]));
+
+    var replayBox = h('div', { class: 'pa-replay', hidden: 'true' });
+    var grid = h('div', { class: 'pa-story-grid' });
+
+    function showReplay(sn) {
+      replayBox.textContent = '';
+      replayBox.hidden = false;
+      var cv = h('canvas', { class: 'pa-replay-cv', width: '400', height: '264' });
+      drawPolaroid(cv, sn, S);
+      replayBox.appendChild(cv);
+      replayBox.appendChild(h('div', { class: 'pa-replay-ti', text: sn.title }));
+      replayBox.appendChild(h('div', { class: 'pa-replay-sub', text: (sn.day ? sn.day + ' · ' : '') + sn.sub }));
+      (sn.lines || []).forEach(function (ln) {
+        replayBox.appendChild(h('p', { class: 'pa-replay-ln', text: ln }));
+      });
+      var clsBtn = h('button', { type: 'button', class: 'btn sm pressable', text: '다시보기 닫기' });
+      clsBtn.addEventListener('click', function () { replayBox.hidden = true; });
+      replayBox.appendChild(clsBtn);
+    }
+
+    snaps.slice().reverse().forEach(function (sn) {
+      var card = h('button', { type: 'button', class: 'pa-pol pressable' });
+      var cv = h('canvas', { class: 'pa-pol-cv', width: '400', height: '264' });
+      drawPolaroid(cv, sn, S);
+      card.appendChild(cv);
+      card.appendChild(h('span', { class: 'pa-pol-ti', text: sn.title }));
+      card.appendChild(h('span', { class: 'pa-pol-sub', text: sn.day || sn.sub }));
+      card.addEventListener('click', function () { showReplay(sn); });
+      grid.appendChild(card);
+    });
+
+    sec.appendChild(replayBox);
+    sec.appendChild(grid);
+    host.appendChild(sec);
+  }
+
   function render() {
     var body = document.getElementById('cave-body');
     if (!body || !window.CAVE || !UI.getState) return;
     var S = UI.getState();
     var frag = document.createDocumentFragment();
 
-    /* 상단 3탭 (아이콘 + 짧은 2글자) */
+    /* 상단 4탭 (탐험 · 동료 · 조합 · 도감) */
     var tabs = h('div', { class: 'cv-tabs', role: 'tablist' });
-    [['play', 'sword', '탐험'], ['forge', 'anvil', '조합'], ['book', 'book', '도감']].forEach(function (t) {
+    [['play', 'sword', '탐험'], ['ally', 'heart', '동료'], ['forge', 'anvil', '조합'], ['book', 'book', '도감']].forEach(function (t) {
       var b = h('button', {
         type: 'button',
         class: 'cv-tab pressable' + (UI.tab === t[0] ? ' on' : ''),
@@ -807,6 +1128,7 @@ var CAVE_UI = (function () {
 
     var panel = h('div', { class: 'cv-panel' });
     if (UI.tab === 'play') renderPlayTab(panel, S);
+    else if (UI.tab === 'ally') renderAllyTab(panel, S);
     else if (UI.tab === 'forge') renderForgeTab(panel, S);
     else renderBookTab(panel, S);
     frag.appendChild(panel);
@@ -842,6 +1164,8 @@ var CAVE_UI = (function () {
     itemIcon: itemIcon,
     open: open,
     close: close,
-    render: render
+    render: render,
+    drawPolaroid: drawPolaroid,
+    renderStoryPolaroids: renderStoryPolaroids
   };
 })();

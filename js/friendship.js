@@ -36,7 +36,8 @@ var FRIENDSHIP = (function () {
     souvenir: { name: '기념품', need: 1, p: 1 },
     catch: { name: '잡은 것', need: 1, p: 2 },   /* 12-14 동숲식 2단계: 낚시 · 곤충 · 열매 (js/gathering.js) */
     crop: { name: '텃밭 작물', need: 1, p: 3 },  /* Phase 3: 마당에서 직접 기른 계절 작물 (js/garden.js) */
-    wood: { name: '장작', need: 1, p: 2 }        /* Phase 3: 숲길 나무 베기 통나무 (소금이 특히 아낌) */
+    wood: { name: '장작', need: 1, p: 2 },       /* Phase 3: 숲길 나무 베기 통나무 (소금이 특히 아낌) */
+    mineral: { name: '동굴 광물', need: 1, p: 2 } /* Phase 4: 해식동굴 광물 · 수정 선물 */
   };
   /* 성격마다 받는 것 하나 (docs/NPC_BIBLE.md 4절의 일 · 버릇에서) — 해양 생물 동족상잔(물고기 먹기) 없음 */
   var LIKE = { clothes: 'dye', goods: 'seed', cafe: 'dish', 'sleep-1': 'souvenir', 'sleep-2': 'shell', 'sleep-3': 'dye', 'sleep-4': 'dish', stylist: 'dye' };
@@ -486,12 +487,14 @@ var FRIENDSHIP = (function () {
     return info.act === 'fish' || !!(info.id && FISH_IDS[info.id]);
   }
   var FAV_CROP_IDS = { cafe: 1, goods: 1, 'sleep-4': 1 };
+  var FAV_MINERAL_IDS = { goods: 1, stylist: 1, clothes: 1, 'sleep-3': 1 };
   function isFavGift(id, kind, info) {
     if (IDS.indexOf(id) < 0 || !GIFT[kind]) return false;
     if (isFishGift(kind, info)) return false;
     if (LIKE[id] === kind) return true;
     if (kind === 'wood' && id === 'sleep-2') return true;
     if (kind === 'crop' && FAV_CROP_IDS[id]) return true;
+    if (kind === 'mineral' && FAV_MINERAL_IDS[id]) return true;
     if (kind === 'catch' && isObj(info) && info.id && Array.isArray(FAV_CATCH[id])) {
       return FAV_CATCH[id].indexOf(info.id) >= 0;
     }
@@ -661,6 +664,10 @@ var FRIENDSHIP = (function () {
     (Array.isArray(inv.crops) ? inv.crops : []).forEach(function (cp) {
       if (!cp || !cp.id || !(cp.n | 0)) return;
       out.push(markKnown({ kind: 'crop', id: cp.id, name: cp.name || cp.id, label: (cp.name || cp.id) + ' 1', have: cp.n | 0, p: giftPoint(id, 'crop', cp) }, 'crop:' + cp.id));
+    });
+    (Array.isArray(inv.minerals) ? inv.minerals : []).forEach(function (mn) {
+      if (!mn || !mn.id || !(mn.n | 0)) return;
+      out.push(markKnown({ kind: 'mineral', id: mn.id, name: mn.name || mn.id, label: (mn.name || mn.id) + ' 1', have: mn.n | 0, p: giftPoint(id, 'mineral', mn) }, 'mineral:' + mn.id));
     });
     if ((inv.wood | 0) > 0) out.push(markKnown({ kind: 'wood', name: '장작', label: '장작 1', have: inv.wood | 0, p: giftPoint(id, 'wood') }, 'wood'));
     if (inv.dish && inv.dish.name) out.push(markKnown({ kind: 'dish', label: inv.dish.name, name: inv.dish.name, have: 1, p: giftPoint(id, 'dish'), id: inv.dish.id }, 'dish' + (inv.dish.id ? ':' + inv.dish.id : '')));

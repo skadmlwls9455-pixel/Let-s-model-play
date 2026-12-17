@@ -262,6 +262,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" id="btn-gather-fish" class="scene-spot" aria-label="낚시" aria-haspopup="dialog" hidden></button>
   <button type="button" id="btn-gather-bug" class="scene-spot" aria-label="곤충 채집" aria-haspopup="dialog" hidden></button>
   <button type="button" id="btn-gather-fruit" class="scene-spot" aria-label="열매 따기" aria-haspopup="dialog" hidden></button>
+  <button type="button" id="btn-cave-arch" class="scene-spot" aria-label="해식동굴" aria-haspopup="dialog" hidden></button>
+  <button type="button" id="btn-sunday-stall" class="scene-spot" aria-label="바닷가 장터" aria-haspopup="dialog" hidden></button>
 
   <!-- [7-V] 단추 -->
   <!-- 11-21 마을 (docs/VILLAGE.md): 그림 위의 보이지 않는 단추 — 자리 · hidden 은 장면 (등록부 WIDE_REG.spots) 이 쥔다. 이름은 aria-label 뿐 (title 없음) -->
@@ -666,7 +668,7 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <div class="handle" aria-hidden="true"></div>
   <h2 id="story-h" class="story-h dlg-top" tabindex="-1">게시판</h2>
   <div class="story-board"><ol id="story-notes" class="story-notes"></ol></div>
-  <div class="story-btns"><button type="button" class="btn pressable" id="story-close">닫기</button></div>
+  <div class="story-btns"><button type="button" class="btn sm pressable" id="story-cal-open">마을 달력 · 생일 보기</button><button type="button" class="btn pressable" id="story-close">닫기</button></div>
 </dialog>
 <!-- 11-21 처음 한 번 보는 세 줄 (app.js storyIntro · js/intro.js 가 타이틀 뒤에 부른다). 12-15: 건너뛰기 단추 대신 꾹 누르면 2배속 — 누르는 동안 #story-fast 가 뜬다 -->
 <div id="story-intro" class="story-intro" role="group" aria-label="이야기" hidden>

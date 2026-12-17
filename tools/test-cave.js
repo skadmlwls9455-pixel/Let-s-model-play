@@ -179,5 +179,78 @@ function ok(cond, msg) {
   });
 }
 
+/* 9. 비폭력 수호자 톤 검증 */
+{
+  const S = { user: { shells: 0 } };
+  const run = CAVE.startRun(S, 1);
+  const nd = CAVE.curNode(run);
+  ok(nd && nd.enemy && !/(괴물|사망|살해|시체)/.test(nd.enemy.name), '1F 적 이름 비폭력 톤: ' + (nd && nd.enemy && nd.enemy.name));
+  [5, 10, 15].forEach(f => {
+    ok(CAVE.BOSSES[f] && /수호/.test(CAVE.BOSSES[f].name), f + 'F 보스 수호자 명칭');
+  });
+}
+
+/* 10. 내 문어 & 주민 동료 선택 · 카드 발동 · 유대 성장 */
+{
+  const S = { octopus: { name: '보라' }, user: { shells: 20, story: { friends: { n: { goods: { p: 3, met: true } } } } } };
+  const list = CAVE.companionList(S);
+  ok(list.length === 9 && list[0].id === 'octopus' && list[0].unlocked, '동료 목록 9종 & 내 문어 기본 합류');
+  ok(CAVE.isCompanionUnlocked(S, 'goods'), '이웃 친밀도 보유 시 잡화점 주민 동료 해금');
+  ok(CAVE.selectCompanion(S, 'goods') && CAVE.state(S).companion === 'goods', '잡화점 주민 동료 선택');
+  const run = CAVE.startRun(S, 1);
+  const uses0 = run.cardUses | 0;
+  const res = CAVE.actCompanion(S, run);
+  ok(uses0 >= 1 && res && res.type === 'companion' && res.companion === 'goods' && res.bond === 2, '동료 카드 발동 및 유대 +1 성장');
+  ok((run.cardUses | 0) === uses0 - 1, '동료 카드 발동 후 사용 횟수 차감');
+}
+
+/* 11. 다락방 해수결정 공방 장식품 3종 & 12개 조합식 보존 */
+{
+  ok(Object.keys(CAVE.RECIPES).length === 12, '장비 조합식 12개 보존');
+  const S = { octopus: { name: '보라' }, user: { shells: 10 } };
+  const st = CAVE.state(S);
+  st.mats.coral = 1; st.mats.brass = 1; st.mats.ice_shard = 1; st.mats.pearl_core = 1;
+  const pv = CAVE.previewMix(S, { kind: 'mat', id: 'coral' }, { kind: 'mat', id: 'brass' });
+  ok(pv.ok && pv.mode === 'curio' && pv.curioId === 'coral_orgel', '산호+황동 다락방 오르골 조합 미리보기');
+  const mx = CAVE.mix(S, { kind: 'mat', id: 'coral' }, { kind: 'mat', id: 'brass' });
+  ok(mx.ok && mx.outKind === 'curio' && (st.curios.coral_orgel | 0) === 1, '2칸 조합으로 다락방 장식품 제작');
+  const cc = CAVE.craftCurio(S, 'star_lantern');
+  ok(cc.ok && (st.curios.star_lantern | 0) === 1, 'craftCurio 직접 제작 성공');
+  const empty = CAVE.craftCurio(S, 'star_lantern');
+  ok(!empty.ok && empty.why === 'missing', '재료 소진 후 추가 제작 시 missing 반환');
+}
+
+/* 12. 동굴 광물 주민 선물 연계 (friendship.js) */
+{
+  const prevNpc = global.NPC;
+  global.NPC = require('../js/npc.js');
+  const FS = require('../js/friendship.js');
+  const S = { octopus: { name: '보라' }, user: { shells: 5 } };
+  const st = CAVE.state(S);
+  st.mats.crystal = 3;
+  const glist = FS.giftList(S, 'goods', { minerals: CAVE.giftables(S) });
+  const mItem = glist.find(x => x.kind === 'mineral' && x.id === 'crystal');
+  ok(!!mItem && mItem.p === 3, '잡화점 주민 선물 목록에 바다수정(+3 아끼는 선물) 노출');
+  const gr = FS.gift(S, 'goods', 'mineral', mItem, '2026-12-17');
+  ok(gr.ok && gr.like && gr.added === 3, '광물 선물 성공 및 호감도 +3 반영');
+  const taken = CAVE.takeMat(S, 'crystal', 1);
+  ok(taken.ok && CAVE.countMat(S, 'crystal') === 2, '선물 후 광물 재고 1개 차감');
+  if (prevNpc === undefined) delete global.NPC; else global.NPC = prevNpc;
+}
+
+/* 13. 스토리 폴라로이드 자동 앨범(storySnaps) 생성 */
+{
+  const S = { octopus: { name: '보라' }, user: { shells: 5, days: ['2026-12-15'], story: { friends: { n: { goods: { p: 18, met: true } } } } } };
+  const st = CAVE.state(S);
+  st.mats.coral = 1; st.mats.brass = 1;
+  CAVE.craftCurio(S, 'coral_orgel');
+  const run = CAVE.startRun(S, 1);
+  CAVE.actCompanion(S, run);
+  const snaps = CAVE.storySnaps(S);
+  ok(snaps.some(x => x.id === 'meet_oct') && snaps.some(x => /^cave_comp_/.test(x.id)) && snaps.some(x => x.id === 'curio_coral_orgel'), '이름·동료·다락방 장식품 추억 카드 자동 생성');
+  ok(snaps.every(x => !!(x.title && x.sub && x.scene && Array.isArray(x.lines) && x.lines.length)), '모든 추억 카드 제목·부제·대사·장면키 구비');
+  ok(!S.photos && !S.user.photos, 'storySnaps가 S.photos를 변경하지 않음');
+}
+
 console.log(`test-cave: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

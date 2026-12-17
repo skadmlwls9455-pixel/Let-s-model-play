@@ -7858,6 +7858,23 @@ var SCENE3D = (function () {
       out.push({ g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.36), ty0 + 0.16, snapPos(tq[1] + 0.36)), c: FR[0] },
         { g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.48), ty0 + 0.16, snapPos(tq[1] + 0.43)), c: FR[1] },
         { g: new T.SphereGeometry(0.062, 6, 5), m: M(snapPos(tq[0] + 0.42), ty0 + 0.16, snapPos(tq[1] + 0.3)), c: FR[2] });
+      /* Phase 4 — 바닷가 해식동굴 바위 아치 입구 (수정 + 황동 등불) */
+      var cq2 = wideXZ(53.2, -10.4), cy0 = wideGroundY(cq2[0], cq2[1]);
+      out.push({ g: new T.DodecahedronGeometry(0.56, 0), m: M(snapPos(cq2[0] - 0.48), cy0 + 0.42, snapPos(cq2[1] - 0.2)), c: '#5e6b78' },
+        { g: new T.DodecahedronGeometry(0.54, 0), m: M(snapPos(cq2[0] + 0.48), cy0 + 0.4, snapPos(cq2[1] + 0.2)), c: '#53606e' },
+        { g: new T.DodecahedronGeometry(0.62, 0), m: M(snapPos(cq2[0]), cy0 + 0.96, snapPos(cq2[1])), c: '#6a7888' },
+        { g: box(0.62, 0.72, 0.36), m: M(snapPos(cq2[0]), cy0 + 0.36, snapPos(cq2[1])), c: '#1f2836' },
+        { g: new T.OctahedronGeometry(0.16, 0), m: M(snapPos(cq2[0] - 0.46), cy0 + 0.92, snapPos(cq2[1] - 0.05)), c: '#6fd2e4' },
+        { g: new T.OctahedronGeometry(0.13, 0), m: M(snapPos(cq2[0] + 0.44), cy0 + 0.88, snapPos(cq2[1] + 0.1)), c: '#e87c94' },
+        { g: new T.BoxGeometry(0.14, 0.2, 0.14), m: M(snapPos(cq2[0] + 0.34), cy0 + 0.62, snapPos(cq2[1] + 0.34)), c: '#f6cf6c' });
+      /* Phase 4 — 바닷가 일요 장터 천막 가판대 */
+      var mq2 = wideXZ(52.5, 4.8), my0 = wideGroundY(mq2[0], mq2[1]);
+      out.push({ g: box(0.06, 1.08, 0.06), m: M(snapPos(mq2[0] - 0.44), my0 + 0.54, snapPos(mq2[1] - 0.26)), c: '#8a5a34' },
+        { g: box(0.06, 1.08, 0.06), m: M(snapPos(mq2[0] + 0.44), my0 + 0.54, snapPos(mq2[1] + 0.26)), c: '#8a5a34' },
+        { g: box(1.06, 0.08, 0.64), m: M(snapPos(mq2[0]), my0 + 1.08, snapPos(mq2[1]), 0.12, 0.42, 0), c: '#e26c58' },
+        { g: box(0.86, 0.38, 0.42), m: M(snapPos(mq2[0]), my0 + 0.19, snapPos(mq2[1]), 0, 0.42, 0), c: '#b88250' },
+        { g: new T.SphereGeometry(0.09, 7, 6), m: M(snapPos(mq2[0] - 0.16), my0 + 0.45, snapPos(mq2[1])), c: '#e8b64c' },
+        { g: new T.SphereGeometry(0.09, 7, 6), m: M(snapPos(mq2[0] + 0.14), my0 + 0.45, snapPos(mq2[1] + 0.08)), c: '#df5664' });
       var m = vilMesh(out); m.name = 'vilGather'; g.add(m);
       return out.length;
     }
@@ -8381,14 +8398,17 @@ var SCENE3D = (function () {
         if (dt && o.reactT > 0) o.reactT = Math.max(0, o.reactT - dt);
         var gx = o.bx != null ? o.bx : o.m.position.x, gz = o.bz != null ? o.bz : o.m.position.z, yaw = o.face != null ? o.face : o.m.rotation.y;
         o._walkStep = false;
-        /* 토리(sleep-4) 는 평평한 모래 해변에서 가볍게 오간다 (플레이어가 가까이 오면 멈춰 인사) */
-        if (id === 'sleep-4' && o.pose === 'stand' && canRoam && !(o.reactT > 0)) {
+        /* 토리(sleep-4) 및 야외 주민(sleep-1 · sleep-2 · sleep-3) 이 평지에서 가볍게 산책한다 (플레이어가 가까이 오면 멈춰 인사) */
+        if ((id === 'sleep-4' || id === 'sleep-1' || id === 'sleep-2' || id === 'sleep-3') && o.pose === 'stand' && canRoam && !(o.reactT > 0)) {
           var pd = PL && PL.place === 'yard' && PL.pos ? Math.hypot(PL.pos.x - o.m.position.x, PL.pos.z - o.m.position.z) : 9;
           if (pd >= 2.6) {
-            var rt = (t - 1.2) * 0.35, prog = 0.5 - 0.5 * Math.cos(rt), dir = Math.sin(rt);
-            var nq = wideXZ(-0.9 * prog, -1.1 * prog);
+            var rAmp = id === 'sleep-4' ? [-0.9, -1.1] : (id === 'sleep-1' ? [0.55, 0.25] : (id === 'sleep-2' ? [0.32, -0.22] : [-0.45, 0.4]));
+            var rSpd = id === 'sleep-4' ? 0.35 : (id === 'sleep-1' ? 0.28 : (id === 'sleep-2' ? 0.24 : 0.26));
+            var rPh = id === 'sleep-4' ? 0 : (id === 'sleep-1' ? 1.1 : (id === 'sleep-2' ? 2.4 : 3.7));
+            var rt = (t - 1.2) * rSpd + rPh, prog = 0.5 - 0.5 * Math.cos(rt), dir = Math.sin(rt);
+            var nq = wideXZ(rAmp[0] * prog, rAmp[1] * prog);
             gx = o.bx + nq[0]; gz = o.bz + nq[1];
-            var vq = wideXZ(-0.45 * dir, -0.55 * dir);
+            var vq = wideXZ(rAmp[0] * 0.5 * dir, rAmp[1] * 0.5 * dir);
             if (Math.hypot(vq[0], vq[1]) > 0.05) { yaw = Math.atan2(vq[0], vq[1]); o._walkStep = Math.abs(dir) > 0.25; }
           } else { gx = o.m.position.x; gz = o.m.position.z; }
         }
@@ -8462,7 +8482,7 @@ var SCENE3D = (function () {
     function vilCafeCup(on) { vilSeatSync(); var cm = vilCupM(); if (!cm) return false; cm.visible = !!on && VIL.cafe.seated; dither.still = 0; return cm.visible; }
 
     /* ── 누르는 자리까지 걷기: 단추를 먼 데서 누르면 (1.5 m 밖) 그 자리 앞 (stand) 까지 걸어간 뒤 누른다 — js/app.js 의 [7-V] 가 click 을 잡아 villageGo 를 부른다 ── */
-    function vilSpotPts(key) { var sp = VIL.on ? VILLAGE.spot(key) : null; if (!sp && VIL.on) VILLAGE.DOORS.forEach(function (d) { if (d.key === key || d.btn === key) sp = d; }); if (!sp) return null; var q = vilXZ(sp.s, sp.t), a = vilXZ(sp.stand[0], sp.stand[1]); return { sp: sp, x: q[0], z: q[1], ax: a[0], az: a[1] }; }
+    function vilSpotPts(key) { var sp = VIL.on ? VILLAGE.spot(key) : null; if (!sp && VIL.on) VILLAGE.DOORS.forEach(function (d) { if (d.key === key || d.btn === key) sp = d; }); if (!sp && VIL.on) { if (key === 'caveArch' || key === 'btn-cave-arch') sp = { key: 'caveArch', btn: 'btn-cave-arch', s: 53.2, t: -10.4, y: 0.9, r: 0.65, stand: [53.2, -9.2] }; else if (key === 'sundayStall' || key === 'btn-sunday-stall') sp = { key: 'sundayStall', btn: 'btn-sunday-stall', s: 52.5, t: 4.8, y: 0.85, r: 0.6, stand: [52.5, 3.8] }; } if (!sp) return null; var q = vilXZ(sp.s, sp.t), a = vilXZ(sp.stand[0], sp.stand[1]); return { sp: sp, x: q[0], z: q[1], ax: a[0], az: a[1] }; }
     function vilCols() {   /* 길 찾기가 돌아갈 것 = 내 캐릭터가 바깥에서 부딪히는 것 모두 (plBoxes · plCircles 의 바깥 몫과 같은 목록: 마당 네모의 것 + 등록부의 숲길 · 마을 · 해변 — 몸 반지름은 VILLAGE.route 가 더한다) */
       var cs = [], bs = [];
       if (YROOM) { YROOM.circles.forEach(function (c) { cs.push(c); }); YROOM.boxes.forEach(function (q) { bs.push([q[0], q[2], q[1], q[3]]); }); }
@@ -9007,6 +9027,9 @@ var SCENE3D = (function () {
       VILLAGE.BOXES.forEach(function (b) { WIDE_REG.boxes.push(b.slice()); });
       WIDE_REG.builders.push(vilBuild); WIDE_REG.frame.push(vilFrameStep);
       VILLAGE.DOORS.forEach(function (sp) { var q = vilXZ(sp.s, sp.t); WIDE_REG.spots.push({ key: sp.key, btn: sp.btn, x: q[0], y: sp.y, z: q[1], r: sp.r }); });   /* 가게 문 (들어가는 단추) */
+      var qCave = vilXZ(53.2, -10.4), qStall = vilXZ(52.5, 4.8);
+      WIDE_REG.spots.push({ key: 'caveArch', btn: 'btn-cave-arch', x: qCave[0], y: 0.9, z: qCave[1], r: 0.65 });
+      WIDE_REG.spots.push({ key: 'sundayStall', btn: 'btn-sunday-stall', x: qStall[0], y: 0.85, z: qStall[1], r: 0.6 });
       vilRoomReg();
     }
 
