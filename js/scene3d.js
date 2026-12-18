@@ -719,8 +719,10 @@ var SCENE3D = (function () {
         var kx = _wideKeep.x * S.N, ky = _wideKeep.y * S.N;   /* 11-21 7차: 카메라 높이가 그대로라 (placeCamera) 세로도 맞춘 값 그대로 품는다 */
         return [Math.min(x0, x1, 0, Math.floor(kx + 1e-6) / S.N), Math.max(x0, x1, 0, Math.ceil(kx - 1e-6) / S.N), Math.min(y0, y1, 0, Math.floor(ky + 1e-6) / S.N), Math.max(y0, y1, 0, Math.ceil(ky - 1e-6) / S.N)];
       }
+      if (mineCam()) { x0 -= 1.2; x1 += 1.2; y0 -= 1.2; y1 += 2.6; }   /* 광산: 위쪽 HUD 아래에 캐릭터가 오도록 방 가장자리 너머(어둠)까지 화면이 따라간다 */
       return [Math.min(x0, x1, 0) * s, Math.max(x0, x1, 0) * s, Math.min(y0, y1, 0) * s, Math.max(y0, y1, 0) * s];
     }
+    function mineCam() { return typeof MINE3D !== 'undefined' && MINE3D.on && PLACE.vis === 'inside' && IN.key === 'cave'; }
     var _widePts = null, _wideKeep = { on: false, x: 0, y: 0 };   /* _wideKeep = 돌려 보기가 마지막으로 맞춘 밀기 값 (m) — 걸으면 화면이 지나온 데까지로 줄어든다 (plFollow) */
     function widePts() {
       if (!_widePts) { _widePts = []; for (var i = 0; i < 8; i++) { var q = wideXZ(i & 1 ? WIDE.PAN_S1 : WIDE.PAN_S0, i & 2 ? WIDE.PAN_T : -WIDE.PAN_T); _widePts.push([q[0], 0, q[1]]); } }
@@ -779,6 +781,7 @@ var SCENE3D = (function () {
       var atFoot = arrive && PL.place === 'attic' && PL.pos.x < STAIR.x1 + 0.7 && PL.pos.z > STAIR.z0 - 0.3;   /* 위층에서 막 내려와 계단 발치에 서 있다 → 계단 몸까지 보이게 (1.5 m) */
       var ox = _fw.dot(_r), oy = _fw.dot(_u), hx = Math.max(0, S.rw / 2 / S.N - (auto ? PL.camGap : atFoot ? 1.5 : arrive ? 0.5 : 1.1)), hy = Math.max(0, S.rh / 2 / S.N - 1.4);   /* 도착은 몸이 화면 안이면 됨 (0.5 m — 0° 기본 구도는 안 민다) */
       if ((PLACE.vis === 'yard' || PLACE.vis === 'inside') && !arrive && (!auto || (wideAuto && !(PL.camGap > 0)))) { hx = Math.min(hx, YARD_FOLLOW[0]); hy = Math.min(hy, YARD_FOLLOW[1]); if (YARD_WIDE && !auto) { ox += WSTATE.la[0]; oy += WSTATE.la[1]; } }   /* 11-21 7차: 넓은 바깥은 가는 쪽을 조금 더 보여 준다 (앞보기 — wideStep 이 천천히 옮긴다) */   /* 11-18 마당 (바깥): 캐릭터를 화면 가운데 가까이 두고 따라간다 (가운데에서 0.8 · 1.0 m 벗어나면 민다) — 방은 가장자리에 닿을 때만 미는 예전 그대로. 넓은 바깥의 첫 단계 */
+      if (mineCam()) { hx = Math.min(hx, 0.9); hy = Math.min(hy, 0.7); oy += 0.7; }   /* 광산: 캐릭터를 화면 가운데 조금 아래 (위쪽은 HUD 자리) */
       var tx = clamp(PAN.x, ox - hx, ox + hx), ty = clamp(PAN.y, oy - hy, oy + hy);
       if (arrive) { tx = Math.round(tx * S.N) / S.N; ty = Math.round(ty * S.N) / S.N; }   /* [7-W] 다섯째 바퀴: 걷는 동안의 목표는 반올림하지 않는다 — 계단처럼 뛰는 목표를 쫓으면 카메라 속도가 프레임마다 출렁였다. 쉴 때는 followStep 이 격자에 맞춘다 */
       tx = clamp(tx, b[0], b[1]); ty = clamp(ty, b[2], b[3]);
@@ -4255,6 +4258,7 @@ var SCENE3D = (function () {
       }
       if (v && PL.sit && !PL.hop) plStand();   /* 앉아 있다가 스틱 · 방향키를 밀면 일어난다 */
       if (PL.hop || PL.sit) v = null;
+      if (v && typeof MINE3D !== 'undefined' && MINE3D.on && MINE3D.lockT > 0 && PL.place === 'inside') v = null;   /* 동굴: 검 · 곡괭이를 휘두르는 짧은 동안은 선 채로 (몸짓이 끊기지 않게) */
       if (v) {   /* 스틱 · 방향키: 가던 길(쉬는 자리 등)은 취소, 화면 축 → 월드 수평 축, 범위·장애물 보정 뒤 적용. 막혀서 한 발짝도 못 가면 서서 그쪽을 본다 */
         if (PL.walking) plStop(); PL.pending = ''; PL.antic = 0; PL.heldStop = false; PL.lift = 0; PL.clearStep = false;
         PL_IN.rh.set(_r.x, 0, _r.z).normalize(); PL_IN.fh.set(PL_IN.rh.z, 0, -PL_IN.rh.x);   /* 화면 오른쪽 · 화면 위 = 카메라에서 멀어지는 수평 방향 */
@@ -9672,256 +9676,471 @@ var SCENE3D = (function () {
       var r = vilRoomBuild(key, g); r.cuts.forEach(function (c) { if (c.nx > 0 || c.nz > 0) { c.full.visible = false; c.low.visible = true; } });
       dither.still = 0; return true;
     }
-    var CAVE3D = {
-      built: false, g: null, t: 0,
-      targetG: null, tgtEnemy: null, tgtBoss: null, tgtCrystal: null, tgtRest: null, tgtPortal: null,
-      allyG: null, allyMesh: null, allyKey: '',
-      anvilG: null, forgeEmbers: null, forgeSparks: null, crystals: [],
-      enemyHitT: 0, enemyAtkT: 0, mineT: 0, forgeT: 0, allyFxT: 0,
-      state: { open: false, tab: 'play', floor: 1, active: false, type: 'enemy', kind: 'enemy', name: '', hp: 0, maxHp: 0, allyId: '', allyColor: '#e86a4c', allyHat: 'none', allyBody: 'basic', allyName: '' }
+    /* ── 바닷가 동굴 (실시간 탐험) ──
+       층마다 js/mine.js 가 지형 · 바위 · 동굴 친구들을 만들고, 여기서는 그 상태를 그대로 그린다.
+       방 등록부 ROOM_REG.cave 의 부딪힘 상자 (boxes) 는 벽 · 남은 바위로 매 층 · 바위가 깨질 때마다 다시 채운다.
+       카메라는 +x · +z 쪽에서 내려다보므로 그쪽 벽은 낮게 (뒤의 바닥을 가리지 않게) 쌓는다 */
+    var MINE3D = {
+      on: false, run: null, g: null, root: null, fxG: null, allyG: null, allyMesh: null, allyKey: '',
+      rockG: [], monG: [], dropM: {}, ladderG: null, entryG: null, chestG: null,
+      fx: [], lockT: 0, knock: null, tgt: undefined, geo: {}, t: 0, blink: false,
+      state: { allyId: '', allyColor: '#e86a4c', allyHat: 'none', allyBody: 'basic' }
     };
-    function caveApplyState() {
-      if (!CAVE3D.built || !CAVE3D.targetG) return;
-      var s = CAVE3D.state || {};
-      var ty = s.tab === 'forge' ? 'forge' : (s.kind || s.type || (s.active ? 'enemy' : 'portal'));
-      if (CAVE3D.tgtEnemy) CAVE3D.tgtEnemy.visible = (ty === 'enemy');
-      if (CAVE3D.tgtBoss) CAVE3D.tgtBoss.visible = (ty === 'boss');
-      if (CAVE3D.tgtCrystal) CAVE3D.tgtCrystal.visible = (ty === 'crystal' || ty === 'mine');
-      if (CAVE3D.tgtRest) CAVE3D.tgtRest.visible = (ty === 'rest');
-      if (CAVE3D.tgtPortal) CAVE3D.tgtPortal.visible = (ty === 'portal' || ty === 'forge' || ty === 'idle' || !ty);
-      if (CAVE3D.allyG) {
-        var ak = (s.allyId || '') + '|' + (s.allyColor || '') + '|' + (s.allyHat || 'none') + '|' + (s.allyBody || 'basic');
-        CAVE3D.allyG.visible = !!s.allyId;
-        if (s.allyId && ak !== CAVE3D.allyKey && typeof vilOctGeo === 'function') {
-          if (CAVE3D.allyMesh) {
-            CAVE3D.allyG.remove(CAVE3D.allyMesh);
-            CAVE3D.allyMesh.geometry.dispose();
-            CAVE3D.allyMesh = null;
+    var MINE_BIO = {
+      tide:    { fl: ['#2f3c48', '#34434f', '#3a4853'], sand: '#4a5661', wall: '#1e2731', top: '#3d4f5e', low: '#35444f', rock: ['#5f7382', '#4c5e6c', '#7c90a0'], glow: '#8bd8d2', glow2: '#d8f4ff', ore: '#f2da7c', gem: '#8bd8d2', kelp: '#e66c48', kelp2: '#f6b856', puddle: '#2b6683' },
+      coral:   { fl: ['#382a42', '#3e2f49', '#45344f'], sand: '#53405c', wall: '#241a2d', top: '#5a4064', low: '#4a3654', rock: ['#7d5776', '#634560', '#9c7494'], glow: '#f298a8', glow2: '#ffe0ea', ore: '#f08aa0', gem: '#b98ae8', kelp: '#e66c48', kelp2: '#ffb0c0', puddle: '#4a3a7a' },
+      lantern: { fl: ['#222a3a', '#273042', '#2d3649'], sand: '#384259', wall: '#141a26', top: '#34425c', low: '#2b374e', rock: ['#4b5a74', '#3a4760', '#68799c'], glow: '#f4c868', glow2: '#fff2c4', ore: '#d8a64e', gem: '#9ed2f6', kelp: '#7cc8f0', kelp2: '#e6f6ff', puddle: '#1f3f6a' }
+    };
+    var MINE_MON_COL = {
+      tide:    { jelly: ['#7fd6e8', '#c4f0f8'], urchin: ['#56688a', '#c8d6e4'], flyer: ['#a8e4f4', '#e8fbff'] },
+      coral:   { jelly: ['#f29bb0', '#ffd6e0'], urchin: ['#785a98', '#d2a8f0'], flyer: ['#f6b8d8', '#fff0f6'] },
+      lantern: { jelly: ['#ffe27a', '#fff6c8'], urchin: ['#7a5a32', '#f2c868'], flyer: ['#ffd27a', '#fff4d0'] }
+    };
+    function mineH01(i, j, s) { var x = Math.sin(i * 127.1 + j * 311.7 + (s || 0) * 74.7) * 43758.5453; return x - Math.floor(x); }
+    function mineMesh(parts, mat, cast) { var m = new T.Mesh(mergeParts(parts), mat || lambert); m.castShadow = cast !== false; m.receiveShadow = true; return m; }
+    function mineGeo(key, fn) { if (!MINE3D.geo[key]) MINE3D.geo[key] = keep(mergeParts(fn())); return MINE3D.geo[key]; }
+    function mineClear() {
+      if (!MINE3D.root) return;
+      MINE3D.root.traverse(function (o) { if (o.isMesh && o.geometry && !o.geometry.userData.mineShared) o.geometry.dispose(); });
+      if (MINE3D.root.parent) MINE3D.root.parent.remove(MINE3D.root);
+      MINE3D.root = null; MINE3D.rockG = []; MINE3D.monG = []; MINE3D.dropM = {}; MINE3D.ladderG = null; MINE3D.entryG = null; MINE3D.chestG = null; MINE3D.rockBake = null; MINE3D.gemBake = null;
+    }
+    function mineShared(g) { g.userData.mineShared = true; return g; }
+    function mineBakeGeo(list) {   /* [공유 지오메트리, x, z] 목록을 한 버퍼로 (원본은 그대로 둔다) */
+      var n = 0, o = 0, i;
+      list.forEach(function (l) { n += l[0].attributes.position.count; });
+      var pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2), col = new Float32Array(n * 3);
+      list.forEach(function (l) {
+        var g = l[0], c = g.attributes.position.count, pa = g.attributes.position.array;
+        for (i = 0; i < c; i++) { pos[(o + i) * 3] = pa[i * 3] + l[1]; pos[(o + i) * 3 + 1] = pa[i * 3 + 1]; pos[(o + i) * 3 + 2] = pa[i * 3 + 2] + l[2]; }
+        nor.set(g.attributes.normal.array, o * 3); col.set(g.attributes.color.array, o * 3);
+        if (g.attributes.uv) uv.set(g.attributes.uv.array, o * 2);
+        o += c;
+      });
+      var out = new T.BufferGeometry();
+      out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3));
+      out.setAttribute('uv', new T.BufferAttribute(uv, 2)); out.setAttribute('color', new T.BufferAttribute(col, 3));
+      return out;
+    }
+    function mineRockBake() {   /* 살아 있고 흔들리지 않는 바위 · 보석을 한 메시씩으로 다시 굽는다 (깨지거나 맞을 때만) */
+      var run = MINE3D.run; if (!run || !MINE3D.rockBake) return;
+      var rl = [], gl = [];
+      run.rocks.forEach(function (rk, ri) {
+        var rg = MINE3D.rockG[ri]; if (!rk.alive || (rg && rg.userData.loose)) return;
+        var p = MINE.cellToWorld(rk.i, rk.j);
+        rl.push([mineRockGeo(rk.kind, run.bio, rk.v), p.x, p.z]);
+        if (rk.kind === 'gem') gl.push([mineGemGeo(run.bio, rk.v), p.x, p.z]);
+      });
+      [[MINE3D.rockBake, rl], [MINE3D.gemBake, gl]].forEach(function (q) {
+        var m = q[0]; m.geometry.dispose(); m.geometry = mineBakeGeo(q[1]); m.visible = q[1].length > 0;
+      });
+    }
+    function mineRockGeo(kind, bio, v) {
+      var B = MINE_BIO[bio], rc = B.rock, ry = v * 0.8, s = 0.9 + (v % 2) * 0.14;
+      return mineShared(mineGeo('rock|' + kind + '|' + bio + '|' + v, function () {
+        if (kind === 'drift') return [
+          { g: box(0.5, 0.12, 0.14), m: M(0, 0.07, 0, 0, ry, 0.08), c: '#c9b490' },
+          { g: box(0.42, 0.11, 0.13), m: M(0.02, 0.17, 0.02, 0, ry + 1.2, -0.06), c: '#efe3c8' },
+          { g: box(0.12, 0.1, 0.12), m: M(-0.16, 0.06, 0.12, 0, ry, 0), c: '#a8916c' }
+        ];
+        if (kind === 'kelp') {
+          var ps = [{ g: box(0.3, 0.08, 0.3), m: M(0, 0.04, 0, 0, ry, 0), c: rc[1] }];
+          for (var k = 0; k < 4; k++) {
+            var a = ry + k * 1.6, r = 0.08, h = 0.32 + ((k * 37 + v * 11) % 5) * 0.05;
+            ps.push({ g: box(0.06, h, 0.06), m: M(Math.cos(a) * r, h / 2 + 0.06, Math.sin(a) * r, Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2), c: k % 2 ? B.kelp : B.kelp2 });
           }
-          var col = /^#[0-9a-f]{6}$/i.test(s.allyColor || '') ? s.allyColor : '#e86a4c';
-          var hat = s.allyHat && VILLAGE && VILLAGE.HATS && VILLAGE.HATS.indexOf(s.allyHat) >= 0 ? s.allyHat : 'none';
-          var body = s.allyBody || 'basic';
-          var am = new T.Mesh(vilOctGeo(col, hat, false, body), lambert);
-          var sc = (VIL && VIL.R) || 0.46;
-          am.castShadow = true; am.receiveShadow = true;
-          am.scale.set(sc, sc, sc);
-          am.name = 'cave-ally';
-          CAVE3D.allyG.add(am);
-          CAVE3D.allyMesh = am;
-          CAVE3D.allyKey = ak;
+          return ps;
         }
+        var base = [
+          { g: box(0.44 * s, 0.3, 0.4 * s), m: M(0, 0.15, 0, 0, ry, 0), c: rc[0] },
+          { g: box(0.34 * s, 0.14, 0.3 * s), m: M(0.02, 0.36, -0.02, 0, ry + 0.4, 0), c: rc[2] },
+          { g: box(0.2, 0.16, 0.18), m: M(-0.17, 0.08, 0.14, 0, ry + 0.9, 0), c: rc[1] }
+        ];
+        if (kind === 'ore') {
+          base.push({ g: box(0.1, 0.08, 0.06), m: M(0.12, 0.24, 0.2, 0, ry, 0), c: B.ore }, { g: box(0.08, 0.07, 0.06), m: M(-0.08, 0.38, 0.13, 0, ry, 0), c: B.ore }, { g: box(0.07, 0.06, 0.08), m: M(0.22, 0.12, -0.04, 0, ry, 0), c: B.ore });
+        }
+        return base;
+      }));
+    }
+    function mineGemGeo(bio, v) {
+      var B = MINE_BIO[bio];
+      return mineShared(mineGeo('gem|' + bio + '|' + v, function () {
+        return [
+          { g: new T.OctahedronGeometry(0.12, 0), m: M(0.04, 0.5, 0, 0.1, v, 0.1, 0.8, 1.7, 0.8), c: B.gem },
+          { g: new T.OctahedronGeometry(0.08, 0), m: M(-0.12, 0.42, 0.1, 0.3, v, 0.4, 0.8, 1.6, 0.8), c: B.glow2 },
+          { g: new T.OctahedronGeometry(0.07, 0), m: M(0.15, 0.36, 0.1, -0.3, v, -0.4, 0.8, 1.5, 0.8), c: B.gem }
+        ];
+      }));
+    }
+    function mineEyes(ps, y, z, w, sz) {
+      sz = sz || 1;
+      ps.push({ g: box(0.05 * sz, 0.07 * sz, 0.02), m: M(-w, y, z), c: '#1b1522' }, { g: box(0.05 * sz, 0.07 * sz, 0.02), m: M(w, y, z), c: '#1b1522' });
+      ps.push({ g: box(0.02 * sz, 0.02 * sz, 0.01), m: M(-w + 0.012 * sz, y + 0.02 * sz, z + 0.012), c: '#ffffff' }, { g: box(0.02 * sz, 0.02 * sz, 0.01), m: M(w + 0.012 * sz, y + 0.02 * sz, z + 0.012), c: '#ffffff' });
+      ps.push({ g: box(0.06 * sz, 0.025 * sz, 0.01), m: M(-w - 0.045 * sz, y - 0.055 * sz, z), c: '#f49ab0' }, { g: box(0.06 * sz, 0.025 * sz, 0.01), m: M(w + 0.045 * sz, y - 0.055 * sz, z), c: '#f49ab0' });
+    }
+    function mineMonGroup(m, bio) {
+      var g = new T.Group(), body = new T.Group(), col = (MINE_MON_COL[bio] || MINE_MON_COL.tide)[m.type] || ['#7fd6e8', '#ffffff'];
+      g.add(body); g.userData.body = body;
+      var ps, glow;
+      if (m.boss === 'turtle') {
+        ps = [
+          { g: box(0.86, 0.34, 0.74), m: M(0, 0.32, 0), c: '#e07a8a' },
+          { g: box(0.66, 0.16, 0.56), m: M(0, 0.56, 0), c: '#f29bb0' },
+          { g: box(0.36, 0.1, 0.3), m: M(0, 0.68, 0), c: '#ffd0d8' },
+          { g: box(0.3, 0.26, 0.28), m: M(0, 0.3, 0.5), c: '#5fb8a8' },
+          { g: box(0.18, 0.18, 0.2), m: M(-0.32, 0.1, 0.28), c: '#4a9c8e' }, { g: box(0.18, 0.18, 0.2), m: M(0.32, 0.1, 0.28), c: '#4a9c8e' },
+          { g: box(0.18, 0.18, 0.2), m: M(-0.32, 0.1, -0.28), c: '#4a9c8e' }, { g: box(0.18, 0.18, 0.2), m: M(0.32, 0.1, -0.28), c: '#4a9c8e' },
+          { g: box(0.06, 0.22, 0.06), m: M(-0.2, 0.74, -0.12, 0, 0, 0.3), c: '#f6b8c0' }, { g: box(0.06, 0.18, 0.06), m: M(0.18, 0.72, 0.1, 0.2, 0, -0.3), c: '#f6b8c0' }
+        ];
+        mineEyes(ps, 0.36, 0.645, 0.07, 1.1);
+        glow = [{ g: new T.OctahedronGeometry(0.07, 0), m: M(-0.2, 0.88, -0.12), c: '#7ce2f0' }, { g: new T.OctahedronGeometry(0.06, 0), m: M(0.2, 0.84, 0.1), c: '#7ce2f0' }];
+      } else if (m.boss === 'angler') {
+        ps = [
+          { g: box(0.7, 0.56, 0.62), m: M(0, 0, 0), c: '#465884' },
+          { g: box(0.56, 0.12, 0.5), m: M(0, 0.32, -0.02), c: '#5a6c9c' },
+          { g: box(0.6, 0.12, 0.08), m: M(0, -0.12, 0.31), c: '#2a3350' },
+          { g: box(0.05, 0.07, 0.04), m: M(-0.2, -0.05, 0.33), c: '#fff6e0' }, { g: box(0.05, 0.07, 0.04), m: M(0, -0.05, 0.33), c: '#fff6e0' }, { g: box(0.05, 0.07, 0.04), m: M(0.2, -0.05, 0.33), c: '#fff6e0' },
+          { g: box(0.3, 0.24, 0.06), m: M(0, 0.05, -0.36, 0, 0, 0), c: '#38476e' },
+          { g: box(0.14, 0.22, 0.04), m: M(-0.38, 0, 0, 0, 0.4, 0.3), c: '#5a6c9c' }, { g: box(0.14, 0.22, 0.04), m: M(0.38, 0, 0, 0, -0.4, -0.3), c: '#5a6c9c' },
+          { g: box(0.035, 0.36, 0.035), m: M(0, 0.48, 0.12, 0.5, 0, 0), c: '#38476e' }
+        ];
+        mineEyes(ps, 0.14, 0.315, 0.13, 1.3);
+        glow = [{ g: new T.OctahedronGeometry(0.1, 0), m: M(0, 0.66, 0.32), c: '#f6c858' }, { g: new T.OctahedronGeometry(0.05, 0), m: M(0, 0.66, 0.32), c: '#ffffff' }];
+        body.position.y = 0.6;
+      } else if (m.type === 'urchin') {
+        ps = [{ g: box(0.3, 0.28, 0.3), m: M(0, 0, 0), c: col[0] }, { g: box(0.22, 0.34, 0.22), m: M(0, 0, 0), c: col[0] }];
+        var dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, -1], [0.7, 0.7, 0], [-0.7, 0.7, 0], [0, 0.7, -0.7], [0.7, 0, -0.7], [-0.7, 0, -0.7], [0.6, 0.5, 0.6], [-0.6, 0.5, 0.6], [0.7, -0.5, 0], [-0.7, -0.5, 0]];
+        dirs.forEach(function (d) {
+          var q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), new T.Vector3(d[0], d[1], d[2]).normalize()), e = new T.Euler().setFromQuaternion(q);
+          ps.push({ g: box(0.05, 0.16, 0.05), m: M(d[0] * 0.2, d[1] * 0.2, d[2] * 0.2, e.x, e.y, e.z), c: col[1] });
+        });
+        mineEyes(ps, 0.03, 0.155, 0.06);
+        body.position.y = 0.19;
+      } else if (m.type === 'flyer') {
+        ps = [
+          { g: box(0.36, 0.18, 0.36), m: M(0, 0, 0), c: col[0] },
+          { g: box(0.26, 0.1, 0.26), m: M(0, 0.13, 0), c: col[1] },
+          { g: box(0.4, 0.04, 0.4), m: M(0, -0.08, 0), c: col[0] }
+        ];
+        mineEyes(ps, 0.0, 0.185, 0.07);
+        glow = [];
+        [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]].forEach(function (p, k) { glow.push({ g: box(0.035, 0.22 + (k % 2) * 0.06, 0.035), m: M(p[0], -0.22, p[1]), c: col[1] }); });
+        glow.push({ g: box(0.14, 0.06, 0.14), m: M(0, -0.04, 0), c: '#ffffff' });
+        body.position.y = 0.55;
+      } else {
+        var big = m.boss === 'king_jelly';
+        ps = [
+          { g: box(0.4, 0.26, 0.4), m: M(0, 0.13, 0), c: col[0] },
+          { g: box(0.32, 0.1, 0.32), m: M(0, 0.31, 0), c: col[0] },
+          { g: box(0.44, 0.06, 0.44), m: M(0, 0.03, 0), c: col[0] },
+          { g: box(0.08, 0.06, 0.04), m: M(-0.1, 0.3, 0.12), c: col[1] }
+        ];
+        mineEyes(ps, 0.18, 0.205, 0.075);
+        if (big) {
+          ps.push({ g: box(0.24, 0.05, 0.24), m: M(0, 0.385, 0), c: '#e8b654' });
+          [[-0.09, -0.09], [0.09, -0.09], [-0.09, 0.09], [0.09, 0.09]].forEach(function (p) { ps.push({ g: box(0.05, 0.08, 0.05), m: M(p[0], 0.44, p[1]), c: '#f4c868' }); });
+          glow = [{ g: new T.OctahedronGeometry(0.035, 0), m: M(0, 0.44, 0.12), c: '#f298a8' }];
+        }
+        if (big) body.scale.setScalar(2.1);
+      }
+      body.add(mineMesh(ps, lambert, true));
+      if (glow && glow.length) body.add(mineMesh(glow, basicV, false));
+      g.position.set(m.x, 0, m.z);
+      return g;
+    }
+    function mineDropGeo(kind, id) {
+      return mineShared(mineGeo('drop|' + kind + '|' + id, function () {
+        if (kind === 'shell') return [{ g: box(0.16, 0.05, 0.13), m: M(0, 0, 0), c: '#f8d8c8' }, { g: box(0.12, 0.06, 0.04), m: M(0, 0.01, -0.06), c: '#f2b8a8' }, { g: box(0.03, 0.055, 0.12), m: M(-0.04, 0.005, 0), c: '#ffffff' }];
+        if (kind === 'food') return [{ g: box(0.1, 0.14, 0.1), m: M(0, 0, 0), c: id === 'sea_pie' ? '#e4a258' : '#78ccf0' }, { g: box(0.05, 0.05, 0.05), m: M(0, 0.09, 0), c: '#f8dcb0' }];
+        var mt = (typeof CAVE !== 'undefined' && CAVE.MATERIALS && CAVE.MATERIALS[id]) || { color: '#c8d6e4', accent: '#ffffff' };
+        return [{ g: new T.OctahedronGeometry(0.085, 0), m: M(0, 0, 0, 0, 0, 0, 1, 1.25, 1), c: mt.color }, { g: new T.OctahedronGeometry(0.04, 0), m: M(0.02, 0.04, 0.05), c: mt.accent }];
+      }));
+    }
+    function mineCols() {   /* 부딪힘 상자: 바닥과 맞닿은 벽 칸 + 남은 바위 */
+      var run = MINE3D.run, R = typeof ROOM_REG !== 'undefined' && ROOM_REG ? ROOM_REG.cave : null; if (!run || !R) return;
+      var W1 = run.W, H1 = run.H, out = [], i, j, k;
+      for (j = 0; j < H1; j++) for (i = 0; i < W1; i++) {
+        var id = j * W1 + i, p = MINE.cellToWorld(i, j), hc = run.CELL / 2;
+        if (run.tiles[id]) {
+          var touch = false;
+          for (k = 0; k < 4 && !touch; k++) { var a = i + [1, -1, 0, 0][k], b = j + [0, 0, 1, -1][k]; if (a >= 0 && b >= 0 && a < W1 && b < H1 && !run.tiles[b * W1 + a]) touch = true; }
+          if (touch) out.push([p.x - hc + 0.05, p.z - hc + 0.05, p.x + hc - 0.05, p.z + hc - 0.05]);
+        } else if (run.rockGrid[id] >= 0) out.push([p.x - hc + 0.06, p.z - hc + 0.06, p.x + hc - 0.06, p.z + hc - 0.06]);
+      }
+      R.boxes = out;
+    }
+    function mineBuild() {   /* 지금 run 으로 층 하나를 짓는다 (그룹 g 가 있을 때) */
+      var run = MINE3D.run, g = MINE3D.g; if (!run || !g) return;
+      mineClear();
+      var root = new T.Group(); root.name = 'mine-floor'; g.add(root); MINE3D.root = root;
+      var B = MINE_BIO[run.bio] || MINE_BIO.tide, W1 = run.W, H1 = run.H, CL = run.CELL, i, j, a, b;
+      var fl = [{ g: box(16, 0.2, 16), m: M(0, -0.16, 0), c: '#0c0f16' }], wl = [], dc = [], gl = [];
+      function open(x, y) { return x >= 0 && y >= 0 && x < W1 && y < H1 && !run.tiles[y * W1 + x]; }
+      for (j = 0; j < H1; j++) for (i = 0; i < W1; i++) {
+        var p = MINE.cellToWorld(i, j), h = mineH01(i, j, run.seed);
+        if (!run.tiles[j * W1 + i]) {
+          fl.push({ g: box(CL, 0.06, CL), m: M(p.x, -0.03, p.z), c: h < 0.12 ? B.sand : B.fl[(i + j) % 2 + (h > 0.8 ? 1 : 0)] });
+          if (run.rockGrid[j * W1 + i] < 0 && Math.abs(i - run.entry.i) + Math.abs(j - run.entry.j) > 1) {
+            if (h > 0.9) dc.push({ g: box(0.08, 0.04, 0.07), m: M(p.x - 0.12, 0.02, p.z + 0.1, 0, h * 6, 0), c: B.rock[2] }, { g: box(0.06, 0.03, 0.05), m: M(p.x + 0.1, 0.015, p.z - 0.08, 0, h * 9, 0), c: B.rock[1] });
+            else if (h > 0.84) gl.push({ g: box(0.03, 0.1, 0.03), m: M(p.x + 0.12, 0.05, p.z - 0.12), c: B.rock[1] }, { g: box(0.09, 0.05, 0.09), m: M(p.x + 0.12, 0.12, p.z - 0.12), c: B.glow }, { g: box(0.025, 0.07, 0.025), m: M(p.x + 0.02, 0.035, p.z - 0.04), c: B.rock[1] }, { g: box(0.06, 0.035, 0.06), m: M(p.x + 0.02, 0.085, p.z - 0.04), c: B.glow2 });
+            else if (h < 0.05) dc.push({ g: box(0.4, 0.012, 0.32), m: M(p.x, 0.006, p.z), c: B.puddle });
+          }
+          continue;
+        }
+        var front = false;   /* 이 벽 칸 뒤 (−x · −z 쪽) 에 바닥이 있으면 카메라를 가리므로 낮게 */
+        for (a = 0; a <= 3 && !front; a++) for (b = 0; b <= 3 && !front; b++) if ((a || b) && open(i - a, j - b)) front = true;
+        var near = false;
+        for (a = -1; a <= 1 && !near; a++) for (b = -1; b <= 1 && !near; b++) if (open(i + a, j + b)) near = true;
+        if (front) {
+          wl.push({ g: box(CL, 0.2, CL), m: M(p.x, 0.1, p.z), c: B.low }, { g: box(CL * 0.9, 0.04, CL * 0.9), m: M(p.x, 0.22, p.z), c: B.top });
+        } else {
+          var th = near ? 0.85 + h * 0.5 : 1.1 + h * 0.4;
+          wl.push({ g: box(CL, th, CL), m: M(p.x, th / 2, p.z), c: B.wall }, { g: box(CL + 0.02, 0.07, CL + 0.02), m: M(p.x, th + 0.035, p.z), c: B.top });
+          if (near && h > 0.72) gl.push({ g: new T.OctahedronGeometry(0.07, 0), m: M(p.x + 0.2, th * 0.55, p.z + 0.31, 0.2, h * 3, 0, 0.8, 1.6, 0.8), c: B.glow });
+        }
+      }
+      root.add(mineMesh(fl, lambert, false));
+      if (dc.length) root.add(mineMesh(dc, lambert, false));
+      var wm = mineMesh(wl, lambert, false); root.add(wm);
+      if (gl.length) root.add(mineMesh(gl, basicV, false));
+      /* 바위: 가만히 있는 바위는 한 덩어리로 구워 그린다 (바위마다 그리면 그리기 호출 예산 150 을 넘는다) · 맞아서 흔들리는 바위만 따로 */
+      MINE3D.rockG = run.rocks.map(function (rk) {
+        var rg = new T.Group(), p = MINE.cellToWorld(rk.i, rk.j);
+        var rm = new T.Mesh(mineRockGeo(rk.kind, run.bio, rk.v), lambert); rm.castShadow = true; rm.receiveShadow = true; rg.add(rm);
+        if (rk.kind === 'gem') { var gm = new T.Mesh(mineGemGeo(run.bio, rk.v), basicV); rg.add(gm); }
+        rg.position.set(p.x, 0, p.z); rg.visible = false; rg.userData.loose = false; root.add(rg); return rg;
+      });
+      var rbm = new T.Mesh(new T.BufferGeometry(), lambert); rbm.castShadow = true; rbm.receiveShadow = true; root.add(rbm);
+      var gbm = new T.Mesh(new T.BufferGeometry(), basicV); root.add(gbm);
+      MINE3D.rockBake = rbm; MINE3D.gemBake = gbm; mineRockBake();
+      /* 동굴 친구들 */
+      MINE3D.monG = run.mons.map(function (m) { var mg = mineMonGroup(m, run.bio); root.add(mg); return mg; });
+      /* 들어온 줄사다리 (입구 칸 뒤쪽) */
+      var e = run.entryPos, eg = new T.Group();
+      eg.add(mineMesh([
+        { g: box(0.04, 1.7, 0.04), m: M(-0.14, 0.85, 0), c: '#b88450' }, { g: box(0.04, 1.7, 0.04), m: M(0.14, 0.85, 0), c: '#b88450' },
+        { g: box(0.3, 0.03, 0.04), m: M(0, 0.3, 0), c: '#e6c28e' }, { g: box(0.3, 0.03, 0.04), m: M(0, 0.62, 0), c: '#e6c28e' }, { g: box(0.3, 0.03, 0.04), m: M(0, 0.94, 0), c: '#e6c28e' }, { g: box(0.3, 0.03, 0.04), m: M(0, 1.26, 0), c: '#e6c28e' }
+      ], lambert, true));
+      eg.add(mineMesh([{ g: box(0.56, 0.01, 0.56), m: M(0, 0.005, 0.18), c: '#f6e0a8' }], basicV, false));
+      eg.position.set(e.x - 0.18, 0, e.z - 0.22); eg.rotation.y = Math.PI / 4; root.add(eg); MINE3D.entryG = eg;
+      /* 내려가는 사다리 (찾기 전엔 숨김) */
+      var lg = new T.Group();
+      lg.add(mineMesh([
+        { g: box(0.5, 0.02, 0.5), m: M(0, 0.01, 0), c: '#07090e' },
+        { g: box(0.58, 0.04, 0.08), m: M(0, 0.02, -0.27), c: '#6e4532' }, { g: box(0.58, 0.04, 0.08), m: M(0, 0.02, 0.27), c: '#6e4532' },
+        { g: box(0.08, 0.04, 0.46), m: M(-0.27, 0.02, 0), c: '#6e4532' }, { g: box(0.08, 0.04, 0.46), m: M(0.27, 0.02, 0), c: '#6e4532' },
+        { g: box(0.04, 0.42, 0.04), m: M(-0.13, 0.17, -0.05, -0.3, 0, 0), c: '#b88450' }, { g: box(0.04, 0.42, 0.04), m: M(0.13, 0.17, -0.05, -0.3, 0, 0), c: '#b88450' },
+        { g: box(0.26, 0.03, 0.04), m: M(0, 0.18, -0.01, -0.3, 0, 0), c: '#e6c28e' }, { g: box(0.26, 0.03, 0.04), m: M(0, 0.34, -0.06, -0.3, 0, 0), c: '#e6c28e' }
+      ], lambert, true));
+      var ring = mineMesh([{ g: box(0.66, 0.012, 0.06), m: M(0, 0.006, -0.33), c: B.glow }, { g: box(0.66, 0.012, 0.06), m: M(0, 0.006, 0.33), c: B.glow }, { g: box(0.06, 0.012, 0.6), m: M(-0.33, 0.006, 0), c: B.glow }, { g: box(0.06, 0.012, 0.6), m: M(0.33, 0.006, 0), c: B.glow }], basicV, false);
+      lg.add(ring); lg.userData.ring = ring;
+      lg.visible = false; root.add(lg); MINE3D.ladderG = lg;
+      if (run.ladder) { lg.position.set(run.ladder.x, 0, run.ladder.z); lg.visible = true; }
+      /* 바닥 보물 상자 (15층) */
+      var cg = new T.Group();
+      cg.add(mineMesh([{ g: box(0.5, 0.3, 0.36), m: M(0, 0.15, 0), c: '#8a5a3a' }, { g: box(0.52, 0.12, 0.38), m: M(0, 0.36, 0), c: '#a86e48' }, { g: box(0.54, 0.04, 0.06), m: M(0, 0.2, 0.17), c: '#e8b654' }, { g: box(0.08, 0.1, 0.04), m: M(0, 0.26, 0.19), c: '#f4c868' }], lambert, true));
+      cg.visible = false; root.add(cg); MINE3D.chestG = cg;
+      mineCols();
+      if (typeof ROOM_REG !== 'undefined' && ROOM_REG && ROOM_REG.cave) ROOM_REG.cave.door = [e.x, e.z];
+      MINE3D.tgt = undefined;
+      dither.still = 0;
+    }
+    function mineFx(x, y, z, col, n, sp, up) {   /* 작은 조각 · 반짝이 */
+      if (!MINE3D.fxG || st.reduced) return;
+      for (var k = 0; k < n; k++) {
+        var f = null;
+        for (var q = 0; q < MINE3D.fx.length; q++) if (!MINE3D.fx[q].visible) { f = MINE3D.fx[q]; break; }
+        if (!f) {
+          if (MINE3D.fx.length >= 48) return;
+          f = new T.Mesh(mineShared(MINE3D.geo.fx || (MINE3D.geo.fx = keep(box(0.07, 0.07, 0.07)))), keep(new T.MeshBasicMaterial({ color: 0xffffff })));
+          f.visible = false; MINE3D.fxG.add(f); MINE3D.fx.push(f);
+        }
+        var a = Math.random() * Math.PI * 2, s = (sp || 1.4) * (0.5 + Math.random() * 0.6);
+        f.material.color.copy(C(col)); f.position.set(x, y, z); f.visible = true; f.scale.setScalar(0.7 + Math.random() * 0.6);
+        f.userData = { vx: Math.cos(a) * s, vz: Math.sin(a) * s, vy: (up || 2.2) * (0.6 + Math.random() * 0.6), life: 0.45 + Math.random() * 0.3 };
+      }
+    }
+    function mineStart(floor, opts) {   /* 앱: 층 하나 시작 (들어가기 전 · 안에서 내려갈 때) → Promise<info> */
+      if (typeof MINE === 'undefined') return Promise.resolve(null);
+      opts = opts || {};
+      var run = MINE.createRun(floor, opts.seed, opts.hs || {}, opts.hp);
+      var put = function () {
+        MINE3D.run = run; MINE3D.on = true; MINE3D.lockT = 0; MINE3D.knock = null; MINE3D.pause = false;
+        mineBuild();
+        if (PLACE.vis === 'inside' && IN.key === 'cave') {
+          plStop(); PL.pos.set(run.entryPos.x, 0, run.entryPos.z); PL.faceCam = false; PL.yaw = PL.wantYaw = Math.PI / 4; PL.moving = false; plSnap(); PAN.arrive = true;
+          setPlayerAction(null);
+          if (MINE3D.allyG) MINE3D.allyG.position.set(run.entryPos.x + 0.4, 0, run.entryPos.z + 0.1);
+        }
+      };
+      var inside = PLACE.vis === 'inside' && IN.key === 'cave' && MINE3D.g;
+      if (inside) return coverRun(put).then(function () { return mineInfo(); });
+      put();
+      return Promise.resolve(mineInfo());
+    }
+    function mineStop() {
+      MINE3D.on = false; MINE3D.run = null; MINE3D.lockT = 0; MINE3D.pause = false;
+      if (MINE3D.blink && plG) { plG.visible = true; MINE3D.blink = false; }
+      dither.still = 0; return true;
+    }
+    function mineSwing() {
+      var run = MINE3D.run; if (!MINE3D.on || !run || run.over || PLACE.vis !== 'inside' || IN.key !== 'cave' || WSTATE.jump) return 'none';
+      var yaw = PL.wantYaw != null ? PL.wantYaw : PL.yaw, P = { x: PL.pos.x, z: PL.pos.z, dx: Math.sin(yaw), dz: Math.cos(yaw) };
+      var res = MINE.swing(run, P);
+      if (res.kind === 'sword') { setPlayerAction('sword_slash', { face: Math.atan2(res.fx || P.dx, res.fz || P.dz), dur: 0.42 }); MINE3D.lockT = 0.28; }
+      else if (res.kind === 'pick') { setPlayerAction('pick_mine', { face: Math.atan2(res.fx, res.fz), dur: 0.5 }); MINE3D.lockT = 0.36; }
+      dither.still = 0;
+      return res.kind;
+    }
+    function mineHeal(n) {
+      var run = MINE3D.run; if (!run || run.over) return 0;
+      var got = MINE.heal(run, n);
+      if (got > 0) { setPlayerAction('heal_sip', {}); mineFx(PL.pos.x, 0.8, PL.pos.z, '#9ff0b8', 8, 0.8, 1.6); emit('mine', { type: 'hp', hp: run.hp, maxHp: run.maxHp }); }
+      return got;
+    }
+    function mineInfo() {
+      var run = MINE3D.run; if (!run) return null;
+      var boss = null; run.mons.forEach(function (m) { if (m.boss) boss = { name: m.name, hp: Math.max(0, m.hp), maxHp: m.maxHp, alive: m.alive }; });
+      return { floor: run.floor, bio: run.bio, hp: run.hp, maxHp: run.maxHp, rocks: MINE.aliveRocks(run), mons: MINE.aliveMons(run), ladder: !!run.ladder, boss: boss, over: run.over, inv: run.inv, entry: run.entryPos, pos: PL ? { x: PL.pos.x, z: PL.pos.z } : null };
+    }
+    function caveApplyState() {   /* 동료 문어 (따라다니는 모습만) */
+      var s = MINE3D.state || {};
+      if (!MINE3D.allyG) return;
+      var ak = (s.allyId || '') + '|' + (s.allyColor || '') + '|' + (s.allyHat || 'none') + '|' + (s.allyBody || 'basic');
+      MINE3D.allyG.visible = !!s.allyId;
+      if (s.allyId && ak !== MINE3D.allyKey && typeof vilOctGeo === 'function') {
+        if (MINE3D.allyMesh) { MINE3D.allyG.remove(MINE3D.allyMesh); MINE3D.allyMesh.geometry.dispose(); MINE3D.allyMesh = null; }
+        var col = /^#[0-9a-f]{6}$/i.test(s.allyColor || '') ? s.allyColor : '#e86a4c';
+        var hat = s.allyHat && VILLAGE && VILLAGE.HATS && VILLAGE.HATS.indexOf(s.allyHat) >= 0 ? s.allyHat : 'none';
+        var am = new T.Mesh(vilOctGeo(col, hat, false, s.allyBody || 'basic'), lambert), sc = ((VIL && VIL.R) || 0.46) * 0.8;
+        am.castShadow = true; am.receiveShadow = true; am.scale.set(sc, sc, sc); am.name = 'cave-ally';
+        MINE3D.allyG.add(am); MINE3D.allyMesh = am; MINE3D.allyKey = ak;
       }
       dither.still = 0;
     }
-    function setCaveScene(state) {
+    function setCaveScene(state) {   /* 예전 이름 그대로 (앱이 부른다) — 이제는 동료 문어 모습만 받는다 */
       if (!state || typeof state !== 'object') return false;
-      var prev = CAVE3D.state || {};
-      var hpDrop = (state.hp != null && prev.hp != null && state.hp < prev.hp && state.kind === prev.kind && state.floor === prev.floor);
-      CAVE3D.state = Object.assign({}, prev, state);
-      if (state.hitT || hpDrop) CAVE3D.enemyHitT = 0.48;
-      if (state.atkT) CAVE3D.enemyAtkT = 0.46;
-      if (state.mineT) CAVE3D.mineT = 0.58;
-      if (state.forgeT) CAVE3D.forgeT = 0.72;
-      if (state.allyFxT) CAVE3D.allyFxT = 0.65;
+      MINE3D.state = Object.assign({}, MINE3D.state, state);
       caveApplyState();
       return true;
     }
     function vilRoomCaveBuild(g) {
-      CAVE3D.built = true; CAVE3D.g = g; CAVE3D.crystals = [];
-      CAVE3D.allyKey = '';
-      function mkC(parts, mat, sh) {
-        var m = new T.Mesh(mergeParts(parts), mat || lambert);
-        m.castShadow = sh !== false; m.receiveShadow = true;
-        return m;
-      }
-      var flPs = [
-        { g: box(6.6, 0.24, 5.8), m: M(0, -0.12, 0), c: '#262d3d' },
-        { g: box(5.8, 0.04, 5.0), m: M(0, 0.01, 0), c: '#313a4e' },
-        { g: new T.CylinderGeometry(1.15, 1.25, 0.03, 12), m: M(0.4, 0.022, 0.2), c: '#3a4660' },
-        { g: new T.CylinderGeometry(0.95, 1.0, 0.032, 12), m: M(0.4, 0.024, 0.2), c: '#283248' },
-        { g: new T.CylinderGeometry(1.3, 1.35, 0.02, 10), m: M(1.6, 0.016, 1.35), c: '#214c6b' },
-        { g: new T.CylinderGeometry(0.85, 0.9, 0.024, 8), m: M(1.65, 0.020, 1.4), c: '#367598' }
-      ];
-      g.add(mkC(flPs, lambert, false));
-      var wPs = [
-        { g: box(6.6, 2.75, 0.45), m: M(0, 1.36, -2.78), c: '#2b3347' },
-        { g: box(0.45, 2.75, 5.8), m: M(-3.18, 1.36, 0), c: '#252c3f' },
-        { g: box(1.8, 2.25, 0.55), m: M(-2.1, 1.12, -2.42), c: '#353e56' },
-        { g: box(2.1, 2.45, 0.58), m: M(0.3, 1.22, -2.45), c: '#303950' },
-        { g: box(1.9, 2.15, 0.55), m: M(2.25, 1.07, -2.38), c: '#39445c' },
-        { g: box(0.6, 2.05, 1.8), m: M(-2.82, 1.02, -1.3), c: '#323b52' },
-        { g: box(0.65, 1.75, 1.7), m: M(-2.78, 0.87, 0.9), c: '#2c3449' },
-        { g: box(0.85, 1.05, 0.65), m: M(-2.55, 0.52, 2.2), c: '#38425a' },
-        { g: box(0.95, 0.72, 0.75), m: M(2.55, 0.36, -1.75), c: '#374159' },
-        { g: box(0.75, 0.52, 0.65), m: M(2.65, 0.26, 0.45), c: '#303950' },
-        { g: box(0.42, 0.78, 0.36), m: M(-0.62, 0.39, 2.68), c: '#39445e' },
-        { g: box(0.42, 0.78, 0.36), m: M(0.62, 0.39, 2.68), c: '#39445e' }
-      ];
-      g.add(mkC(wPs, lambert, true));
-      [[-2.25, -2.05, 1.15, '#73bed3'], [2.25, -1.95, 1.0, '#b584e2'], [-2.35, -0.55, 0.85, '#73bed3']].forEach(function (cr) {
-        var cg = new T.Group();
-        cg.position.set(cr[0], 0, cr[1]);
-        cg.add(mkC([
-          { g: new T.CylinderGeometry(0.16, 0.24, cr[2] * 0.6, 5), m: M(0, cr[2] * 0.3, 0, 0.1, 0.2, -0.1), c: '#2e4d69' },
-          { g: new T.OctahedronGeometry(0.18, 0), m: M(0, cr[2] * 0.65, 0, 0, 0.3, 0, 0.8, 1.8, 0.8), c: cr[3] }
-        ], basicV, false));
-        g.add(cg);
-        CAVE3D.crystals.push(cg);
-      });
-      var anvilG = new T.Group();
-      anvilG.position.set(-1.65, 0, 0.45);
-      anvilG.add(mkC([
-        { g: new T.CylinderGeometry(0.28, 0.32, 0.32, 8), m: M(0, 0.16, 0), c: '#6e4532' },
-        { g: box(0.46, 0.12, 0.24), m: M(0, 0.38, 0), c: '#485064' },
-        { g: box(0.58, 0.14, 0.28), m: M(0.04, 0.50, 0), c: '#606b82' },
-        { g: box(0.22, 0.08, 0.14), m: M(0.36, 0.51, 0), c: '#7a879e' },
-        { g: new T.CylinderGeometry(0.24, 0.28, 0.26, 8), m: M(-0.42, 0.13, -0.45), c: '#384052' }
-      ], lambert, true));
-      var embM = mkC([
-        { g: new T.OctahedronGeometry(0.15, 0), m: M(-0.42, 0.30, -0.45, 0, 0.3, 0, 1.1, 0.8, 1.1), c: '#ff7d3b' },
-        { g: new T.OctahedronGeometry(0.09, 0), m: M(-0.40, 0.36, -0.43), c: '#ffe078' }
-      ], basicV, false);
-      anvilG.add(embM);
-      var spPs = [];
-      for (var fi = 0; fi < 4; fi++) spPs.push({ g: new T.OctahedronGeometry(0.045, 0), m: M((fi - 1.5) * 0.12, 0.62 + (fi % 2) * 0.08, (fi % 2 - 0.5) * 0.14), c: '#ffe078' });
-      var fSpkM = mkC(spPs, basicV, false);
-      fSpkM.visible = false;
-      anvilG.add(fSpkM);
-      CAVE3D.anvilG = anvilG; CAVE3D.forgeEmbers = embM; CAVE3D.forgeSparks = fSpkM;
-      g.add(anvilG);
-      var allyG = new T.Group();
-      allyG.position.set(-0.90, 0, -0.25);
-      allyG.rotation.y = Math.atan2(0.95 - (-0.90), -0.95 - (-0.25));
-      allyG.visible = false;
-      CAVE3D.allyG = allyG;
-      g.add(allyG);
-      var targetG = new T.Group();
-      targetG.position.set(0.95, 0, -0.95);
-      targetG.rotation.y = Math.atan2(0.55 - 0.95, 0.55 - (-0.95));
-      var tgtEnemy = new T.Group();
-      tgtEnemy.add(mkC([
-        { g: box(0.68, 0.58, 0.54), m: M(0, 0.44, 0), c: '#c85848' },
-        { g: box(0.54, 0.24, 0.46), m: M(0, 0.80, 0), c: '#485268' },
-        { g: box(0.18, 0.34, 0.22), m: M(-0.44, 0.48, 0.14, -0.2, 0, 0.15), c: '#e0725c' },
-        { g: box(0.18, 0.34, 0.22), m: M(0.44, 0.48, 0.14, -0.2, 0, -0.15), c: '#e0725c' },
-        { g: box(0.18, 0.16, 0.18), m: M(-0.20, 0.08, 0), c: '#384054' },
-        { g: box(0.18, 0.16, 0.18), m: M(0.20, 0.08, 0), c: '#384054' },
-        { g: box(0.10, 0.08, 0.04), m: M(-0.14, 0.54, 0.28), c: '#1b1522' },
-        { g: box(0.10, 0.08, 0.04), m: M(0.14, 0.54, 0.28), c: '#1b1522' }
-      ], lambert, true));
-      tgtEnemy.add(mkC([
-        { g: box(0.16, 0.16, 0.06), m: M(0, 0.34, 0.28), c: '#73bed3' },
-        { g: box(0.05, 0.05, 0.05), m: M(-0.14, 0.55, 0.29), c: '#ffe078' },
-        { g: box(0.05, 0.05, 0.05), m: M(0.14, 0.55, 0.29), c: '#ffe078' }
-      ], basicV, false));
-      var tgtBoss = new T.Group();
-      tgtBoss.add(mkC([
-        { g: box(0.88, 0.78, 0.72), m: M(0, 0.56, 0), c: '#8e2d38' },
-        { g: box(0.70, 0.30, 0.58), m: M(0, 1.06, 0), c: '#363c54' },
-        { g: box(0.20, 0.26, 0.20), m: M(-0.26, 1.28, 0.10, 0, 0, 0.2), c: '#e8a93a' },
-        { g: box(0.20, 0.26, 0.20), m: M(0.26, 1.28, 0.10, 0, 0, -0.2), c: '#e8a93a' },
-        { g: box(0.14, 0.34, 0.14), m: M(0, 1.32, 0.12), c: '#ffe078' },
-        { g: box(0.24, 0.44, 0.28), m: M(-0.58, 0.62, 0.18, -0.25, 0, 0.2), c: '#b8424a' },
-        { g: box(0.24, 0.44, 0.28), m: M(0.58, 0.62, 0.18, -0.25, 0, -0.2), c: '#b8424a' },
-        { g: box(0.24, 0.20, 0.24), m: M(-0.26, 0.10, 0), c: '#2b3244' },
-        { g: box(0.24, 0.20, 0.24), m: M(0.26, 0.10, 0), c: '#2b3244' }
-      ], lambert, true));
-      tgtBoss.add(mkC([
-        { g: box(0.12, 0.10, 0.05), m: M(-0.18, 0.70, 0.37), c: '#73bed3' },
-        { g: box(0.12, 0.10, 0.05), m: M(0.18, 0.70, 0.37), c: '#73bed3' },
-        { g: new T.OctahedronGeometry(0.18, 0), m: M(0, 0.44, 0.38), c: '#ffe078' }
-      ], basicV, false));
-      var tgtCrystal = new T.Group();
-      tgtCrystal.add(mkC([
-        { g: new T.CylinderGeometry(0.52, 0.64, 0.34, 7), m: M(0, 0.17, 0), c: '#384158' }
-      ], lambert, true));
-      tgtCrystal.add(mkC([
-        { g: new T.OctahedronGeometry(0.26, 0), m: M(0, 0.68, 0, 0, 0.4, 0, 0.85, 2.0, 0.85), c: '#73bed3' },
-        { g: new T.OctahedronGeometry(0.20, 0), m: M(-0.26, 0.48, 0.14, 0.2, 0, 0.4, 0.8, 1.7, 0.8), c: '#9fe6fa' },
-        { g: new T.OctahedronGeometry(0.18, 0), m: M(0.28, 0.44, -0.08, -0.2, 0, -0.35, 0.8, 1.6, 0.8), c: '#c48de8' }
-      ], basicV, true));
-      var tgtRest = new T.Group();
-      tgtRest.add(mkC([
-        { g: new T.CylinderGeometry(0.68, 0.76, 0.18, 10), m: M(0, 0.09, 0), c: '#48546e' }
-      ], lambert, true));
-      tgtRest.add(mkC([
-        { g: new T.CylinderGeometry(0.56, 0.56, 0.05, 10), m: M(0, 0.19, 0), c: '#4fa8d2' },
-        { g: new T.OctahedronGeometry(0.15, 0), m: M(0, 0.42, 0), c: '#ffe078' }
-      ], basicV, false));
-      var tgtPortal = new T.Group();
-      tgtPortal.add(mkC([
-        { g: box(0.22, 1.25, 0.22), m: M(-0.48, 0.62, 0), c: '#404b64' },
-        { g: box(0.22, 1.25, 0.22), m: M(0.48, 0.62, 0), c: '#404b64' },
-        { g: box(1.22, 0.20, 0.26), m: M(0, 1.30, 0), c: '#4e5b78' }
-      ], lambert, true));
-      tgtPortal.add(mkC([
-        { g: box(0.68, 1.05, 0.06), m: M(0, 0.64, 0), c: '#5cc8ec' },
-        { g: new T.OctahedronGeometry(0.14, 0), m: M(0, 0.64, 0.05), c: '#ffffff' }
-      ], basicV, false));
-      CAVE3D.targetG = targetG;
-      CAVE3D.tgtEnemy = tgtEnemy; CAVE3D.tgtBoss = tgtBoss; CAVE3D.tgtCrystal = tgtCrystal; CAVE3D.tgtRest = tgtRest; CAVE3D.tgtPortal = tgtPortal;
-      targetG.add(tgtEnemy, tgtBoss, tgtCrystal, tgtRest, tgtPortal);
-      g.add(targetG);
+      MINE3D.g = g; MINE3D.allyKey = '';
+      var fxG = new T.Group(); fxG.name = 'mine-fx'; g.add(fxG); MINE3D.fxG = fxG;
+      var allyG = new T.Group(); allyG.visible = false; g.add(allyG); MINE3D.allyG = allyG;
+      if (MINE3D.run) mineBuild();
       caveApplyState();
     }
     function vilRoomCaveFrame(dt) {
-      if (!CAVE3D.built) return;
-      CAVE3D.t += dt;
-      var t = CAVE3D.t, red = !!st.reduced;
-      var anyFx = CAVE3D.enemyHitT > 0 || CAVE3D.enemyAtkT > 0 || CAVE3D.mineT > 0 || CAVE3D.forgeT > 0 || CAVE3D.allyFxT > 0;
-      if (CAVE3D.enemyHitT > 0) CAVE3D.enemyHitT = Math.max(0, CAVE3D.enemyHitT - dt);
-      if (CAVE3D.enemyAtkT > 0) CAVE3D.enemyAtkT = Math.max(0, CAVE3D.enemyAtkT - dt);
-      if (CAVE3D.mineT > 0) CAVE3D.mineT = Math.max(0, CAVE3D.mineT - dt);
-      if (CAVE3D.forgeT > 0) CAVE3D.forgeT = Math.max(0, CAVE3D.forgeT - dt);
-      if (CAVE3D.allyFxT > 0) CAVE3D.allyFxT = Math.max(0, CAVE3D.allyFxT - dt);
-      if (CAVE3D.forgeEmbers && !red) {
-        var es = 1 + Math.sin(t * 7) * 0.08 + (CAVE3D.forgeT > 0 ? 0.35 : 0);
-        CAVE3D.forgeEmbers.scale.set(1, es, 1);
+      var run = MINE3D.run; if (!MINE3D.on || !run || !MINE3D.root) return;
+      MINE3D.t += dt; var t = MINE3D.t, red = !!st.reduced;
+      dither.still = 0;
+      var G = IN.groups.cave;
+      if (G) {   /* 등 하나는 주인공을 따라다니는 손등불 · 하나는 사다리 (찾기 전엔 입구) */
+        G.lA.position.set(PL.pos.x + 0.2, 1.4, PL.pos.z + 0.2); G.lA.intensity = 1.5; G.lA.distance = 5.2; G.lA.color.set('#ffc887');
+        var lt = run.ladder || run.entryPos; G.lB.position.set(lt.x, 0.9, lt.z); G.lB.intensity = run.ladder ? 1.1 : 0.6; G.lB.distance = 3.2; G.lB.color.set(run.ladder ? (MINE_BIO[run.bio] || MINE_BIO.tide).glow : '#ffe0a8');
       }
-      if (CAVE3D.forgeSparks) {
-        CAVE3D.forgeSparks.visible = CAVE3D.forgeT > 0;
-        if (CAVE3D.forgeSparks.visible) {
-          var fk = 1 - CAVE3D.forgeT / 0.72;
-          CAVE3D.forgeSparks.position.y = Math.sin(fk * Math.PI) * 0.35;
-          CAVE3D.forgeSparks.rotation.y = fk * 6;
+      if (MINE3D.lockT > 0) MINE3D.lockT -= dt;
+      var busy = !!WSTATE.jump || IN.busy || !!MINE3D.pause;
+      if (!busy) {
+        var k = MINE.step(run, dt, { x: PL.pos.x, z: PL.pos.z });
+        if (k.kx || k.kz) MINE3D.knock = { x: k.kx, z: k.kz, t: 0.12 };
+      }
+      if (MINE3D.knock) {
+        var kn = MINE3D.knock, kd = Math.min(dt, kn.t) / 0.12;
+        plMove(kn.x * kd, kn.z * kd); kn.t -= dt; if (kn.t <= 0) MINE3D.knock = null;
+      }
+      var B = MINE_BIO[run.bio] || MINE_BIO.tide;
+      MINE.drain(run).forEach(function (ev) {
+        if (ev.type === 'rock') {
+          var rg = MINE3D.rockG[ev.idx]; if (rg) { rg.visible = false; rg.userData.loose = false; }
+          mineRockBake();
+          mineFx(ev.x, 0.25, ev.z, B.rock[ev.kind === 'gem' ? 2 : 0], 7, 1.5, 2.4);
+          if (ev.kind === 'gem' || ev.kind === 'ore') mineFx(ev.x, 0.35, ev.z, ev.kind === 'gem' ? B.gem : B.ore, 5, 1.2, 2.6);
+          mineCols();
+        } else if (ev.type === 'rockHit') mineFx(ev.x, 0.3, ev.z, B.rock[2], 3, 1.0, 1.8);
+        else if (ev.type === 'hit') mineFx(ev.x, 0.4, ev.z, ev.crit ? '#ffe078' : '#ffffff', ev.crit ? 7 : 4, 1.6, 1.8);
+        else if (ev.type === 'calm') mineFx(ev.x, 0.4, ev.z, '#fff2a6', 10, 1.0, 2.8);
+        else if (ev.type === 'ladder' && MINE3D.ladderG) { MINE3D.ladderG.position.set(ev.x, 0, ev.z); MINE3D.ladderG.visible = true; mineFx(ev.x, 0.3, ev.z, B.glow, 10, 1.2, 3); }
+        else if (ev.type === 'bottom' && MINE3D.chestG) { MINE3D.chestG.position.set(ev.x, 0, ev.z); MINE3D.chestG.visible = true; mineFx(ev.x, 0.4, ev.z, '#f4c868', 12, 1.2, 3); }
+        else if (ev.type === 'split') { MINE3D.run.mons.forEach(function (m, mi) { if (!MINE3D.monG[mi]) { var mg = mineMonGroup(m, run.bio); MINE3D.root.add(mg); MINE3D.monG[mi] = mg; } }); }
+        else if (ev.type === 'pickup') mineFx(PL.pos.x, 0.7, PL.pos.z, '#fff2a6', 3, 0.6, 1.4);
+        else if (ev.type === 'hurt') mineFx(PL.pos.x, 0.6, PL.pos.z, '#ff8a8a', 5, 1.2, 1.6);
+        emit('mine', ev);
+      });
+      if (!MINE3D.run) return;   /* 앱이 이벤트를 받고 멈췄다 (기절 · 나가기) */
+      /* 행동 단추 표시 */
+      var yaw = PL.wantYaw != null ? PL.wantYaw : PL.yaw, tg = MINE.target(run, { x: PL.pos.x, z: PL.pos.z, dx: Math.sin(yaw), dz: Math.cos(yaw) });
+      if (tg !== MINE3D.tgt) { MINE3D.tgt = tg; emit('mine', { type: 'target', target: tg }); }
+      /* 바위 흔들림: 맞은 바위만 구운 덩어리에서 빼서 따로 흔든다 */
+      var rebake = false;
+      run.rocks.forEach(function (rk, ri) {
+        var rg = MINE3D.rockG[ri]; if (!rg || !rk.alive) return;
+        var loose = rk.hitT > 0 && !red;
+        if (loose !== rg.userData.loose) { rg.userData.loose = loose; rg.visible = loose; rebake = true; }
+        if (!loose) return;
+        var p = MINE.cellToWorld(rk.i, rk.j);
+        rg.position.x = p.x + Math.sin(rk.hitT * 70) * 0.03; rg.scale.set(1.06, 0.94, 1.06);
+        if (rk.kind === 'gem' && rg.children[1]) rg.children[1].rotation.y = t * 0.6 + ri;
+      });
+      if (rebake) mineRockBake();
+      /* 동굴 친구들 */
+      run.mons.forEach(function (m, mi) {
+        var mg = MINE3D.monG[mi]; if (!mg) return;
+        var bd = mg.userData.body;
+        if (!m.alive) {
+          var ck = Math.min(1, m.calmT / 0.8);
+          if (ck >= 1) { mg.visible = false; return; }
+          mg.position.set(m.x, ck * 0.9, m.z); mg.rotation.y += dt * 8; var cs = 1 - ck * 0.9; mg.scale.set(cs, cs, cs);
+          return;
         }
-      }
-      if (CAVE3D.targetG) {
-        var s = CAVE3D.state || {}, dead = (s.kind === 'enemy' || s.kind === 'boss') && s.hp != null && s.hp <= 0;
-        var tx = 0.95, ty = 0, tz = -0.95, sx = 1, sy = 1, sz = 1, rz = 0;
-        if (dead) { sy = 0.28; sx = 1.18; sz = 1.18; }
-        else if (!red) {
-          var bob = Math.sin(t * 2.5);
-          ty = bob * 0.03;
-          if (CAVE3D.enemyHitT > 0) {
-            var hk = CAVE3D.enemyHitT / 0.48;
-            tx += Math.sin(hk * Math.PI) * 0.18;
-            tz -= Math.sin(hk * Math.PI) * 0.18;
-            rz = Math.sin(hk * 24) * 0.22 * hk;
-            sx = 1.12; sy = 0.88;
-          } else if (CAVE3D.enemyAtkT > 0) {
-            var ak = Math.sin((1 - CAVE3D.enemyAtkT / 0.46) * Math.PI);
-            tx -= ak * 0.32; tz += ak * 0.52; ty += ak * 0.14;
-          } else if (CAVE3D.mineT > 0) {
-            var mk2 = CAVE3D.mineT / 0.58;
-            rz = Math.sin(mk2 * 28) * 0.14 * mk2;
-            sy = 1 - Math.abs(Math.sin(mk2 * 14)) * 0.08;
+        mg.position.set(m.x, 0, m.z);
+        var dy = mg.rotation.y, want = m.face || 0, df = Math.atan2(Math.sin(want - dy), Math.cos(want - dy));
+        mg.rotation.y = dy + df * Math.min(1, dt * 10);
+        var sx = 1, sy = 1, y = 0, rz = 0;
+        if (!red) {
+          if (m.type === 'jelly') {
+            if (m.st === 'hop') { var hk = m.hop; y = Math.sin(Math.PI * hk) * (m.boss ? 0.45 : 0.32); sy = 1 + Math.sin(Math.PI * hk) * 0.18; sx = 1 - Math.sin(Math.PI * hk) * 0.1; }
+            else { var br = Math.sin(t * 5 + m.seed); sy = 1 + br * 0.06; sx = 1 - br * 0.04; }
+          } else if (m.type === 'urchin') {
+            if (m.st === 'tele') { mg.position.x += Math.sin(t * 60) * 0.025; sx = sy = 1 + Math.abs(Math.sin(t * 18)) * 0.12; }
+            else if (m.st === 'charge' || m.st === 'wander') bd.rotation.x += dt * (m.st === 'charge' ? 14 : 4);
+          } else {
+            y = Math.sin(t * 2.4 + m.seed) * 0.08;
+            if (m.st === 'tele') { sx = sy = 1 + Math.abs(Math.sin(t * 16)) * 0.1; }
+            sy *= 1 + Math.sin(t * 4 + m.seed) * 0.08;
           }
+          if (m.hitT > 0) { sx *= 1.15; sy *= 0.82; rz = Math.sin(m.hitT * 50) * 0.2; }
         }
-        CAVE3D.targetG.position.set(tx, ty, tz);
-        CAVE3D.targetG.rotation.z = rz;
-        CAVE3D.targetG.scale.set(sx, sy, sz);
+        mg.position.y = y; mg.rotation.z = rz;
+        var bs = m.boss === 'king_jelly' ? 1 : 1;
+        mg.scale.set(sx * bs, sy * bs, sx * bs);
+      });
+      /* 떨어진 것들 */
+      var seen = {};
+      run.drops.forEach(function (d) {
+        seen[d.uid] = true;
+        var dm = MINE3D.dropM[d.uid];
+        if (!dm) { dm = new T.Mesh(mineDropGeo(d.kind, d.id), d.kind === 'mat' ? basicV : lambert); dm.castShadow = true; MINE3D.root.add(dm); MINE3D.dropM[d.uid] = dm; }
+        dm.position.set(d.x, d.y + (red ? 0 : Math.sin(t * 4 + d.uid) * 0.03) + 0.06, d.z); if (!red) dm.rotation.y = t * 2 + d.uid;
+      });
+      Object.keys(MINE3D.dropM).forEach(function (u) { if (!seen[u]) { MINE3D.root.remove(MINE3D.dropM[u]); delete MINE3D.dropM[u]; } });
+      if (MINE3D.ladderG && MINE3D.ladderG.visible && MINE3D.ladderG.userData.ring && !red) { var rs = 1 + Math.sin(t * 4) * 0.06; MINE3D.ladderG.userData.ring.scale.set(rs, 1, rs); }
+      /* 조각 · 반짝이 */
+      MINE3D.fx.forEach(function (f) {
+        if (!f.visible) return; var u = f.userData; u.life -= dt; if (u.life <= 0) { f.visible = false; return; }
+        u.vy -= 7 * dt; f.position.x += u.vx * dt; f.position.y = Math.max(0.03, f.position.y + u.vy * dt); f.position.z += u.vz * dt; f.scale.setScalar(Math.max(0.2, u.life * 2));
+      });
+      /* 맞은 뒤 깜빡임 */
+      var blink = run.iT > 0 && !red && Math.floor(run.iT * 12) % 2 === 1;
+      if (blink !== MINE3D.blink) { MINE3D.blink = blink; plG.visible = !blink; }
+      /* 동료 문어: 주인공 뒤를 졸졸 */
+      if (MINE3D.allyG && MINE3D.allyG.visible) {
+        var ag = MINE3D.allyG, bx = PL.pos.x - Math.sin(yaw) * 0.55, bz = PL.pos.z - Math.cos(yaw) * 0.55, adx = bx - ag.position.x, adz = bz - ag.position.z, al = Math.hypot(adx, adz);
+        if (al > 0.15) { var mv = Math.min(al, dt * (al > 1.2 ? 4 : 2.6)); ag.position.x += adx / al * mv; ag.position.z += adz / al * mv; ag.rotation.y = Math.atan2(adx, adz); }
+        if (al > 3) { ag.position.x = bx; ag.position.z = bz; }
+        ag.position.y = red ? 0 : Math.abs(Math.sin(t * 5)) * 0.04;
       }
-      if (CAVE3D.allyG && CAVE3D.allyG.visible) {
-        var ay = red ? 0 : Math.abs(Math.sin(t * 3.1)) * 0.035;
-        var ax = -0.90, az = -0.25;
-        if (CAVE3D.allyFxT > 0 && !red) {
-          var al = Math.sin((1 - CAVE3D.allyFxT / 0.65) * Math.PI);
-          ax += al * 0.55; az -= al * 0.25; ay += al * 0.24;
-        }
-        CAVE3D.allyG.position.set(ax, ay, az);
-      }
-      if (anyFx) dither.still = 0;
     }
     function vilRoomReg() {   /* 갈래 W 의 ROOM_REG 가 있으면 방 셋을 올린다 (없으면 아무 일도 없다 — 방은 vilRoomDebug 로만 볼 수 있다) */
       if (typeof ROOM_REG === 'undefined' || !ROOM_REG) return false;
@@ -9932,22 +10151,19 @@ var SCENE3D = (function () {
           spots: R.spots.map(function (sp) { var o = { key: key + '.' + sp.key, btn: sp.btn, x: sp.x, y: sp.y, z: sp.z, r: sp.r, stand: sp.stand.slice() }; if (sp.key === 'roomResident') { o.on = false; (VR.resSpot || (VR.resSpot = {}))[key] = o; } if (sp.key === 'roomKeeper') { o.on = false; (VR.keepSpot || (VR.keepSpot = {}))[key] = o; } return o; }),   /* 사는 문어 단추는 vilRoomGuests 가 옮기고 켠다 */
           build: function (g) { return vilRoomBuild(key, g); }, frame: function (dt) { vilRoomFrame(key, dt); } };
       });
-      ROOM_REG.cave = {
+      ROOM_REG.cave = {   /* 바닷가 동굴: 층마다 mineBuild 가 바닥 · 벽 · 부딪힘 상자 (boxes) · 들어선 자리 (door) 를 새로 채운다 */
         shell: false,
-        half: [3.2, 2.8],
-        wallH: 2.8,
-        door: [0, 2.55],
-        face: Math.PI,
+        half: [typeof MINE !== 'undefined' ? MINE.HALF : 5.1, typeof MINE !== 'undefined' ? MINE.HALF : 5.1],
+        wallH: 1.6,
+        door: [0, 0],
+        face: Math.PI / 4,
         outside: [52.2, -9.8],
+        pushOut: false,
         slots: {},
-        lights: [[-1.6, 1.8, -1.6], [1.6, 1.4, -0.6]],
-        boxes: [[-2.15, 0.15, -1.25, 0.75], [0.45, -1.45, 1.45, -0.55]],
-        circles: [[-0.90, -0.25, 0.35]],
-        spots: [
-          { key: 'cave.exit', btn: 'btn-room-exit', x: 0, y: 0.85, z: 2.55, r: 0.72, stand: [0, 2.0] },
-          { key: 'cave.anvil', btn: 'btn-cave-forge', x: -1.65, y: 0.75, z: 0.45, r: 0.65, stand: [-0.85, 0.45] },
-          { key: 'cave.target', btn: 'btn-cave-interact', x: 0.95, y: 0.85, z: -0.95, r: 0.75, stand: [0.45, -0.35] }
-        ],
+        lights: [[0, 1.4, 0], [0, 0.9, 0]],
+        boxes: [],
+        circles: [],
+        spots: [],
         build: vilRoomCaveBuild,
         frame: vilRoomCaveFrame
       };
@@ -9973,7 +10189,7 @@ var SCENE3D = (function () {
        모션 줄이기면 물결은 멈춘다. 주소에 ?vista=0 이면 끈다 (예전 하늘 띠 그대로) */
     var VST = { on: !/[?&]vista=0(&|$)/.test((typeof location !== 'undefined' && location.search) || ''), M: 20, tex: null, w: 0, h: 0, key: '', frame: -1, paints: 0 };
     post.uniforms.tVista = { value: null }; post.uniforms.uVista = { value: 0 }; post.uniforms.uVistaRes = { value: new T.Vector2(1, 1) }; post.uniforms.uVistaOff = { value: new T.Vector2(0, 0) }; post.needsUpdate = true;
-    function vistaShown() { return VST.on && typeof VISTA !== 'undefined' && hasDepthTex && !outdoorP(PLACE.vis) && !INTRO.on; }
+    function vistaShown() { return VST.on && typeof VISTA !== 'undefined' && hasDepthTex && !outdoorP(PLACE.vis) && !INTRO.on && !(PLACE.vis === 'inside' && IN.key === 'cave'); }   /* 동굴 안에는 하늘이 없다 */
     function vistaStep() {   /* draw() 가 후처리 바로 앞에서 부른다 */
       var u = post.uniforms;
       if (!vistaShown()) { u.uVista.value = 0; return; }
@@ -11478,7 +11694,7 @@ var SCENE3D = (function () {
       debugDishSprite: function () { var o = TB.sprObj; if (!o || !o.visible || !TB.sprOn) return null; o.updateMatrixWorld(true); var pa = o.geometry.attributes.position.array, pts = []; for (var i = 0; i < (TB.sprN || 0); i++) { _tbw.set(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]).applyMatrix4(o.matrixWorld).project(camera); pts.push([(_tbw.x * 0.5 + 0.5) * S.rw, (1 - (_tbw.y * 0.5 + 0.5)) * S.rh]); } return { n: TB.sprN || 0, pts: pts, rw: S.rw, rh: S.rh, eaten: TB.eaten.slice() }; },
 
       /* [7-P] */
-      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace, setFishing: setFishing, setFishingLive: setFishingLive, setPlayerAction: setPlayerAction, setCaveScene: setCaveScene,
+      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace, setFishing: setFishing, setFishingLive: setFishingLive, setPlayerAction: setPlayerAction, setCaveScene: setCaveScene, mineStart: mineStart, mineStop: mineStop, mineSwing: mineSwing, mineHeal: mineHeal, mineInfo: mineInfo, minePause: function (on) { MINE3D.pause = !!on; return MINE3D.pause; },
 
       /* [7-W] */
       area: wideArea, goPlace: wideGo, beachShells: wideShells, beachShellNear: wideShellNear, beachShellGo: wideShellGo, groundY: function (x, z) { return YARD_WIDE ? wideGroundY(+x || 0, +z || 0) : 0; },   /* 11-21 7차 바깥 한 장: 선 곳 · 빠른 이동 · 조개 · 땅 높이 */

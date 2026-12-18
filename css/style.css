@@ -5934,7 +5934,9 @@ html.cave-live #invite,
 html.cave-live #stick-zone,
 html.cave-live #stick,
 html.farm-live #btn-ride,
-html.farm-live #invite {
+html.farm-live #invite,
+html.mine-live #btn-ride,
+html.mine-live #invite {
   display: none !important;
 }
 .inworld-hud {
@@ -6495,6 +6497,68 @@ html.farm-live #invite {
   cursor: pointer;
 }
 .ch-comp:disabled { opacity: .45; cursor: default; }
+
+/* ── 2-b) 실시간 광산 HUD (#cave-hud · html.mine-live) — 왼쪽 아래 조이스틱, 오른쪽 아래 큰 단추 ── */
+.mh-fl { gap: 5px; padding: 5px 8px; }
+.mh-bio { font-size: 10.5px; font-weight: 700; color: #bfe4ef; white-space: nowrap; }
+.mh-top .ch-row { flex-wrap: nowrap; }
+.mh-top .ch-row .gh-mini-btn { padding-left: 7px; padding-right: 7px; }
+.mh-loot { font-size: 10.5px; font-weight: 700; color: #f2dcb8; opacity: .9; }
+.ch-meter.low > span { background: linear-gradient(90deg, #e05b4c, #ffb070); }
+.mh-floats { top: 34%; }
+.mh-bottom {
+  position: absolute;
+  right: 14px;
+  bottom: calc(22px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+.mh-bottom > button { pointer-events: auto; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.mh-act {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  border: 3px solid #ffe6a8;
+  background: radial-gradient(circle at 35% 30%, #f6c672, #d48a34 70%, #a8621e);
+  color: #2a1606;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  box-shadow: 0 6px 0 #6a3a12, 0 10px 22px rgba(6, 10, 18, .5);
+  cursor: pointer;
+}
+.mh-act:active { transform: translateY(4px); box-shadow: 0 2px 0 #6a3a12, 0 6px 14px rgba(6, 10, 18, .5); }
+.mh-act.sword { background: radial-gradient(circle at 35% 30%, #ffb08a, #e0644c 70%, #a83e2c); border-color: #ffd8c4; box-shadow: 0 6px 0 #6a2416, 0 0 18px rgba(255, 140, 110, .55); }
+.mh-act.pick { background: radial-gradient(circle at 35% 30%, #d4e2ee, #8ca2b4 70%, #5a6e80); border-color: #eef6fc; box-shadow: 0 6px 0 #34424e, 0 10px 22px rgba(6, 10, 18, .5); }
+.mh-act.down { background: radial-gradient(circle at 35% 30%, #b8f6ff, #52c4dc 70%, #2a8ca4); border-color: #e4fcff; box-shadow: 0 6px 0 #1a5464, 0 0 22px rgba(120, 230, 255, .8); animation: mh-glow .7s ease-in-out infinite alternate; }
+@keyframes mh-glow { from { filter: brightness(1); } to { filter: brightness(1.18); } }
+.mh-heal {
+  width: 56px;
+  height: 56px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  border: 2.5px solid #d8f8e2;
+  background: radial-gradient(circle at 35% 30%, #a4ecbc, #48a672 70%, #2c7a4e);
+  color: #0e2a18;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 0 #1c4a30, 0 8px 18px rgba(6, 10, 18, .45);
+  cursor: pointer;
+}
+.mh-heal:disabled { opacity: .45; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .mh-act.down { animation: none; } }
 
 /* ── 3) 인월드 3D 마당 텃밭 툴바 (#farm-hud) ── */
 .fh-bar {

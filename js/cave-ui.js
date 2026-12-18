@@ -35,7 +35,8 @@ var CAVE_UI = (function () {
     skull:   '<path d="M5.5 10.5C5.5 6.6 8 4.2 11 4.2C14 4.2 16.5 6.6 16.5 10.5C16.5 12.6 15.5 14 14.5 14.6V17H7.5V14.6C6.5 14 5.5 12.6 5.5 10.5Z" fill="#f4ead6" stroke="#3b281c" stroke-width="1.5"/><circle cx="8.8" cy="10.4" r="1.4" fill="#3b281c"/><circle cx="13.2" cy="10.4" r="1.4" fill="#3b281c"/>',
     crown:   '<path d="M3.5 16L5 7.5L9 11L11 5.5L13 11L17 7.5L18.5 16H3.5Z" fill="#f4c44e" stroke="#5a3812" stroke-width="1.5" stroke-linejoin="round"/>',
     flame:   '<path d="M11.5 3.2C14.8 6.4 16.5 9.2 16.5 12.4C16.5 15.6 14 18.2 11 18.2C8 18.2 5.5 15.8 5.5 12.6C5.5 10.2 6.8 8.2 8.2 6.8C8.3 8.4 9.1 9.4 10 9.4C10 6.8 10.4 4.8 11.5 3.2Z" fill="#ec6e48" stroke="#622012" stroke-width="1.5" stroke-linejoin="round"/>',
-    lock:    '<rect x="5" y="10" width="12" height="8.5" rx="2" fill="#9a8b7a" stroke="#3b281c" stroke-width="1.5"/><path d="M7.5 10V7.5C7.5 5.4 9 4 11 4C13 4 14.5 5.4 14.5 7.5V10" fill="none" stroke="#3b281c" stroke-width="1.6"/>'
+    lock:    '<rect x="5" y="10" width="12" height="8.5" rx="2" fill="#9a8b7a" stroke="#3b281c" stroke-width="1.5"/><path d="M7.5 10V7.5C7.5 5.4 9 4 11 4C13 4 14.5 5.4 14.5 7.5V10" fill="none" stroke="#3b281c" stroke-width="1.6"/>',
+    ladder:  '<path d="M7 3V19M15 3V19" stroke="#8b5a34" stroke-width="2.2" stroke-linecap="round"/><path d="M7 6.5H15M7 10.5H15M7 14.5H15" stroke="#e0b47a" stroke-width="1.9" stroke-linecap="round"/><path d="M7 3V19M15 3V19" stroke="#3b2618" stroke-width=".6" stroke-linecap="round" opacity=".6"/>'
   };
 
   function svgEl(name, cls, sz) {
@@ -447,6 +448,7 @@ var CAVE_UI = (function () {
         allyName: curComp ? curComp.name : ''
       }, opts || {}));
     }
+    if (UI.mineMode) return;   /* 실시간 광산: 주인공은 플레이어가 직접 걷는다 */
     var inCave = sc.inRoom && sc.inRoom() === 'cave';
     if (opts && opts.walk && inCave) {
       if (UI.tab === 'forge') {
@@ -1228,10 +1230,17 @@ var CAVE_UI = (function () {
     UI.tab = tab;
     render();
     if (UI.onOpenDrawer) UI.onOpenDrawer();
+    if (UI.mineMode) {
+      var msc = mineScene();
+      if (msc && msc.minePause) msc.minePause(true);
+      renderMineHud();
+      return;
+    }
     syncScene3D(null, { walk: true });
   }
 
   function renderHud() {
+    if (UI.mineMode) { renderMineHud(); return; }
     var hud = document.getElementById('cave-hud');
     var C = window.CAVE;
     if (!hud || !C || !UI.getState || !UI.hudOpen) return;
@@ -1443,6 +1452,14 @@ var CAVE_UI = (function () {
 
   function closeHud(fromRoomLeave) {
     var wasOpen = UI.hudOpen;
+    if (UI.mineMode) {
+      UI.mineMode = false;
+      var msc = mineScene();
+      if (msc) msc.mineStop();
+      document.documentElement.classList.remove('mine-live');
+      if (UI.mineSaveT) { clearTimeout(UI.mineSaveT); UI.mineSaveT = 0; }
+      if (UI.onSave) UI.onSave();
+    }
     UI.hudOpen = false;
     UI.inWorld = false;
     var hud = document.getElementById('cave-hud');
@@ -1509,10 +1526,320 @@ var CAVE_UI = (function () {
     }
   }
 
+  /* ── 실시간 광산 모드 ──
+   * 3D 동굴 안을 조이스틱으로 직접 걷고, 큰 단추 하나로 검(몹) · 곡괭이(바위) · 내려가기(사다리)를 한다.
+   * 규칙은 js/mine.js (전역 MINE), 그림은 js/scene3d.js (mineStart · mineSwing · mineHeal), 이 파일은 HUD 와 저장만. */
+  var MINE_FOODS = ['sea_pie', 'spring_water', 'guard_tonic', 'power_tonic'];
+  var MINE_ACT = { down: ['ladder', '내려가기'], sword: ['sword', '검'], pick: ['pick', '곡괭이'] };
+
+  function mineScene() {
+    var sc = window.APP && window.APP.scene;
+    return sc && typeof sc.mineStart === 'function' ? sc : null;
+  }
+  function canMine() { return !!(mineScene() && typeof window.MINE !== 'undefined'); }
+  function josa(word, a, b) {
+    var c = String(word || '').charCodeAt(String(word || '').length - 1) - 0xAC00;
+    return (c >= 0 && c <= 11171 && c % 28 !== 0) ? a : b;
+  }
+  function mineSaveSoon() {
+    if (UI.mineSaveT) return;
+    UI.mineSaveT = setTimeout(function () { UI.mineSaveT = 0; if (UI.onSave) UI.onSave(); }, 700);
+  }
+  function mineBestFood(st) {
+    for (var i = 0; i < MINE_FOODS.length; i++) if ((st.foods[MINE_FOODS[i]] | 0) > 0) return MINE_FOODS[i];
+    return null;
+  }
+  function mineToast(msg) { if (UI.onToast) UI.onToast(msg); }
+
+  function mineGo(floor, keepHp) {
+    var sc = mineScene(), C = window.CAVE, S = UI.getState ? UI.getState() : null;
+    if (!sc || !C || !S) return;
+    var hs = C.heroStats(S);
+    UI.mine.floor = floor;
+    UI.mine.maxHp = hs.maxHp;
+    UI.mine.hp = keepHp ? Math.max(1, Math.min(hs.maxHp, UI.mine.hp | 0)) : hs.maxHp;
+    UI.mine.target = null;
+    UI.mine.boss = null;
+    var p = sc.mineStart(floor, { hs: hs, hp: UI.mine.hp });
+    renderMineHud();
+    if (p && p.then) p.then(function (info) {
+      if (!UI.mineMode || !info || info.floor !== UI.mine.floor) return;
+      UI.mine.boss = info.boss && info.boss.alive ? info.boss : null;
+      UI.mine.hp = info.hp; UI.mine.maxHp = info.maxHp;
+      renderMineHud();
+    });
+  }
+
+  function openMine(opts) {
+    opts = opts || {};
+    ['getState', 'onSave', 'onToast', 'onOpenDrawer', 'onCloseDrawer', 'onExit'].forEach(function (k) { if (opts[k]) UI[k] = opts[k]; });
+    if (!canMine() || !UI.getState || !window.CAVE) return false;
+    var S = UI.getState(), st = CAVE.state(S);
+    UI.tab = 'play';
+    UI.inWorld = true;
+    UI.hudOpen = true;
+    UI.mineMode = true;
+    UI.run = null;
+    UI.mine = { floor: 1, hp: 0, maxHp: 0, target: null, boss: null, shells: 0, mats: 0 };
+    var fl = (opts.floor && st.elevators.indexOf(opts.floor) >= 0) ? opts.floor : (st.elevators[st.elevators.length - 1] || 1);
+    st.runs = (st.runs | 0) + 1;
+    document.documentElement.classList.add('mine-live');
+    syncScene3D();   /* 동료 문어 모습만 맞춘다 */
+    mineGo(fl, false);
+    if (!UI.mineKey) {
+      UI.mineKey = function (e) {
+        if (!UI.mineMode || e.repeat) return;
+        var tg = e.target && e.target.tagName;
+        if (tg === 'INPUT' || tg === 'TEXTAREA' || tg === 'SELECT') return;
+        var sh = document.getElementById('cave-sheet');
+        if (sh && sh.open) return;
+        if (e.code === 'KeyJ' || e.code === 'KeyK') { e.preventDefault(); mineAct(); }
+        else if (e.code === 'KeyH') { e.preventDefault(); mineHealAct(); }
+      };
+      document.addEventListener('keydown', UI.mineKey);
+    }
+    return true;
+  }
+
+  function mineAct() {
+    var sc = mineScene();
+    if (!sc || !UI.mineMode) return;
+    sc.mineSwing();
+  }
+
+  function mineHealAct() {
+    var sc = mineScene(), C = window.CAVE;
+    if (!sc || !UI.mineMode || !C || !UI.getState) return;
+    var S = UI.getState(), st = C.state(S), id = mineBestFood(st);
+    if (!id || UI.mine.hp >= UI.mine.maxHp) return;
+    var got = sc.mineHeal(C.FOODS[id].heal);
+    if (got > 0) {
+      st.foods[id] = (st.foods[id] | 0) - 1;
+      if (st.foods[id] <= 0) delete st.foods[id];
+      addFloat('+' + got, 0, 0, '#8cf0a8');
+      if (UI.onSave) UI.onSave();
+      renderMineHud();
+    }
+  }
+
+  function mineDescend(fl) {
+    var C = window.CAVE;
+    if (!UI.mineMode || !C || !UI.getState) return;
+    if (fl > C.MAX_FLOOR) return;
+    var S = UI.getState(), st = C.state(S);
+    if (fl > st.bestFloor) st.bestFloor = fl;
+    if (C.ELEVATORS.indexOf(fl) >= 0 && st.elevators.indexOf(fl) < 0) {
+      st.elevators.push(fl);
+      st.elevators.sort(function (a, b) { return a - b; });
+      mineToast(fl + 'F 승강기가 열렸어. 다음엔 여기서 바로 시작할 수 있어');
+    } else if (MINE.BOSS_FLOORS[fl]) {
+      mineToast(fl + 'F · 커다란 친구가 기다리고 있어');
+    }
+    if (UI.onSave) UI.onSave();
+    mineGo(fl, true);
+  }
+
+  function mineFaint() {
+    if (!UI.mineMode) return;
+    mineToast('기운이 다 빠졌어. 동굴 입구에서 정신을 차렸어. 주운 건 그대로야');
+    closeHud(false);
+  }
+
+  function mineLevelUp(S) {
+    var hs = CAVE.heroStats(S);
+    mineToast('레벨이 올랐어! Lv.' + hs.lv);
+    UI.mine.maxHp = hs.maxHp;
+  }
+
+  function onMine(ev) {
+    if (!UI.mineMode || !ev || !UI.getState || !window.CAVE) return;
+    var C = window.CAVE, S = UI.getState(), st = C.state(S);
+    switch (ev.type) {
+      case 'target':
+        UI.mine.target = ev.target || null;
+        mineUpdateAct();
+        break;
+      case 'hp':
+      case 'hurt':
+        UI.mine.hp = ev.hp; UI.mine.maxHp = Math.max(UI.mine.maxHp, ev.maxHp | 0);
+        if (ev.type === 'hurt') addFloat('-' + ev.dmg, 0, 0, '#ff9c8a');
+        mineUpdateHp();
+        break;
+      case 'hit':
+        if (ev.boss) { UI.mine.boss = { name: ev.name, hp: ev.hp, maxHp: ev.maxHp, alive: ev.hp > 0 }; mineUpdateBoss(); }
+        addFloat((ev.crit ? '공명 -' : '-') + ev.dmg, 0, 0, ev.crit ? '#ffe26a' : '#fff6e4');
+        break;
+      case 'whiff':
+        break;
+      case 'calm':
+        st.kills = (st.kills | 0) + 1;
+        addFloat(ev.name + ' 진정', 0, 0, '#fde896');
+        if (C.grantXp(S, ev.xp | 0)) mineLevelUp(S);
+        if (ev.boss) {
+          UI.mine.boss = null;
+          mineToast(ev.name + josa(ev.name, '이', '가') + ' 얌전해졌어. 선물을 두고 갔어');
+          renderMineHud();
+        }
+        mineSaveSoon();
+        break;
+      case 'rock':
+        if (ev.xp && C.grantXp(S, ev.xp)) mineLevelUp(S);
+        mineSaveSoon();
+        break;
+      case 'pickup':
+        if (ev.kind === 'mat') { st.mats[ev.id] = (st.mats[ev.id] | 0) + (ev.n | 0); UI.mine.mats += ev.n | 0; }
+        else if (ev.kind === 'shell') { S.user.shells = (S.user.shells | 0) + (ev.n | 0); UI.mine.shells += ev.n | 0; }
+        else if (ev.kind === 'food') st.foods[ev.id] = (st.foods[ev.id] | 0) + (ev.n | 0);
+        var nm = ev.kind === 'mat' ? (C.MATERIALS[ev.id] && C.MATERIALS[ev.id].name) : (ev.kind === 'food' ? (C.FOODS[ev.id] && C.FOODS[ev.id].name) : '조개');
+        addFloat('+' + (nm || '') + (ev.n > 1 ? ' ' + ev.n : ''), 0, 0, ev.kind === 'shell' ? '#ffd6c8' : '#bff4d2');
+        mineUpdateLoot();
+        mineSaveSoon();
+        break;
+      case 'ladder':
+        addFloat('사다리를 찾았어', 0, 0, '#a8f0ff');
+        break;
+      case 'descend':
+        setTimeout(function () { mineDescend(ev.floor); }, 0);
+        break;
+      case 'bottom':
+        st.bestFloor = C.MAX_FLOOR;
+        mineToast('동굴 맨 아래에 닿았어. 보물상자가 나타났어');
+        mineSaveSoon();
+        break;
+      case 'faint':
+        setTimeout(mineFaint, 700);
+        break;
+    }
+  }
+
+  function mineUpdateHp() {
+    var f = document.getElementById('mh-hp-fill'), t = document.getElementById('mh-hp-txt');
+    var pct = Math.round((Math.max(0, UI.mine.hp) / Math.max(1, UI.mine.maxHp)) * 100);
+    if (f) { f.style.width = pct + '%'; f.parentNode.classList.toggle('low', pct <= 30); }
+    if (t) t.textContent = 'HP ' + Math.max(0, UI.mine.hp | 0) + '/' + UI.mine.maxHp;
+    var hb = document.getElementById('mh-heal');
+    if (hb) hb.disabled = !!hb.dataset.none || UI.mine.hp >= UI.mine.maxHp;
+  }
+  function mineUpdateBoss() {
+    var b = UI.mine.boss, f = document.getElementById('mh-boss-fill'), t = document.getElementById('mh-boss-txt');
+    if (!b) return;
+    if (!f) { renderMineHud(); return; }
+    f.style.width = Math.round((Math.max(0, b.hp) / Math.max(1, b.maxHp)) * 100) + '%';
+    if (t) t.textContent = Math.max(0, b.hp) + '/' + b.maxHp;
+  }
+  function mineUpdateLoot() {
+    var el = document.getElementById('mh-loot');
+    if (el) el.textContent = '조개 +' + UI.mine.shells + ' · 재료 +' + UI.mine.mats;
+  }
+  function mineUpdateAct() {
+    var b = document.getElementById('mh-act');
+    if (!b) return;
+    var a = MINE_ACT[UI.mine.target] || ['sword', '휘두르기'];
+    b.className = 'mh-act pressable' + (UI.mine.target ? ' ' + UI.mine.target : '');
+    b.textContent = '';
+    b.appendChild(svgEl(a[0], 'cv-i', 30));
+    b.appendChild(h('span', { text: a[1] }));
+    b.setAttribute('aria-label', a[1]);
+  }
+
+  function renderMineHud() {
+    var hud = document.getElementById('cave-hud');
+    var C = window.CAVE;
+    if (!hud || !C || !UI.getState || !UI.hudOpen || !UI.mineMode) return;
+    var S = UI.getState(), st = C.state(S), hs = C.heroStats(S);
+    var sh = document.getElementById('cave-sheet');
+    var drawerOpen = !!(sh && sh.open);
+    var sc = mineScene();
+    if (!drawerOpen && sc && sc.minePause) sc.minePause(false);
+    var fl = UI.mine.floor;
+    var bio = C.biomeOf(fl);
+    var comps = C.companionList ? C.companionList(S) : [];
+    var curComp = comps.filter(function (x) { return x.id === st.companion; })[0] || comps[0];
+
+    var frag = document.createDocumentFragment();
+    var top = h('div', { class: 'ch-top mh-top' });
+    var row1 = h('div', { class: 'ch-row' });
+
+    /* 좌상단: 지금 층 · 동굴 이름 · 승강기 */
+    var flPill = h('div', { class: 'ch-pill mh-fl' });
+    flPill.appendChild(h('span', { class: 'ch-fl', text: fl + 'F' }));
+    flPill.appendChild(h('span', { class: 'mh-bio', text: bio ? bio.name : '' }));
+    if (st.elevators.length > 1) C.ELEVATORS.forEach(function (ef) {   /* 승강기가 둘 이상 열렸을 때만 */
+      if (st.elevators.indexOf(ef) < 0) return;
+      var eb = h('button', { type: 'button', class: 'ch-elev-chip pressable' + (fl === ef ? ' on' : ''), text: ef + 'F', 'aria-label': ef + '층 승강기' });
+      eb.addEventListener('click', function () { if (UI.mine.floor !== ef) mineGo(ef, true); });
+      flPill.appendChild(eb);
+    });
+    row1.appendChild(flPill);
+
+    /* 우상단: 동료 · 공방 · 도감 · 밖으로 */
+    var utilPill = h('div', { class: 'ch-pill' });
+    [['ally', '동료'], ['forge', '공방'], ['book', '도감']].forEach(function (u) {
+      var ub = h('button', { type: 'button', class: 'gh-mini-btn pressable', id: 'cv-hud-' + u[0], text: u[1] });
+      ub.addEventListener('click', function () { openDrawerTab(u[0]); });
+      utilPill.appendChild(ub);
+    });
+    var exBtn = h('button', { type: 'button', class: 'gh-mini-btn exit pressable', id: 'cv-hud-exit', text: '밖으로' });
+    exBtn.addEventListener('click', function () { closeHud(false); });
+    utilPill.appendChild(exBtn);
+    row1.appendChild(utilPill);
+    top.appendChild(row1);
+
+    /* 2줄: 내 체력 · (보스 층이면) 보스 체력 */
+    var row2 = h('div', { class: 'ch-bars-row' });
+    var hpPct = Math.round((Math.max(0, UI.mine.hp) / Math.max(1, UI.mine.maxHp)) * 100);
+    row2.appendChild(h('div', { class: 'ch-unit' }, [
+      h('div', { class: 'ch-uname' }, [
+        h('span', { text: 'Lv.' + hs.lv + (curComp ? ' · ' + curComp.name + josa(curComp.name, '과', '와') + ' 함께' : '') }),
+        h('span', { id: 'mh-hp-txt', text: 'HP ' + Math.max(0, UI.mine.hp | 0) + '/' + UI.mine.maxHp })
+      ]),
+      h('div', { class: 'ch-meter hp' + (hpPct <= 30 ? ' low' : '') }, [h('span', { id: 'mh-hp-fill', style: 'width:' + hpPct + '%' })]),
+      h('div', { class: 'mh-loot', id: 'mh-loot', text: '조개 +' + UI.mine.shells + ' · 재료 +' + UI.mine.mats })
+    ]));
+    var b = UI.mine.boss;
+    if (b && b.alive !== false && b.hp > 0) {
+      row2.appendChild(h('div', { class: 'ch-unit tgt' }, [
+        h('div', { class: 'ch-uname' }, [h('span', { text: b.name }), h('span', { id: 'mh-boss-txt', text: Math.max(0, b.hp) + '/' + b.maxHp })]),
+        h('div', { class: 'ch-meter ehp' }, [h('span', { id: 'mh-boss-fill', style: 'width:' + Math.round((Math.max(0, b.hp) / Math.max(1, b.maxHp)) * 100) + '%' })])
+      ]));
+    }
+    top.appendChild(row2);
+    frag.appendChild(top);
+
+    var oldFloats = document.getElementById('ch-floats');
+    frag.appendChild(oldFloats || h('div', { class: 'ch-floats mh-floats', id: 'ch-floats', 'aria-hidden': 'true' }));
+
+    /* 오른쪽 아래: 큰 행동 단추 하나 + 회복 (왼쪽 아래는 조이스틱 자리) */
+    if (!drawerOpen) {
+      var bot = h('div', { class: 'mh-bottom', id: 'ch-bottom' });
+      var food = mineBestFood(st), fCnt = food ? (st.foods[food] | 0) : 0;
+      var bHeal = h('button', { type: 'button', class: 'mh-heal pressable', id: 'mh-heal', 'aria-label': '회복' }, [
+        svgEl('potion', 'cv-i', 22), h('span', { text: '×' + fCnt })
+      ]);
+      if (!food) bHeal.dataset.none = '1';
+      bHeal.disabled = !food || UI.mine.hp >= UI.mine.maxHp;
+      bHeal.addEventListener('click', mineHealAct);
+      var bAct = h('button', { type: 'button', class: 'mh-act pressable', id: 'mh-act' });
+      bAct.addEventListener('pointerdown', function (e) { e.preventDefault(); mineAct(); });
+      bAct.addEventListener('click', function (e) { if (e.detail === 0) mineAct(); });   /* 키보드 Enter */
+      bot.appendChild(bHeal);
+      bot.appendChild(bAct);
+      frag.appendChild(bot);
+    }
+    hud.textContent = ''; hud.appendChild(frag);
+    hud.hidden = false;
+    mineUpdateAct();
+  }
+
   return {
     svg: svgEl,
     itemIcon: itemIcon,
     open: open,
+    openMine: openMine,
+    openTab: openDrawerTab,
+    mining: function () { return !!UI.mineMode; },
+    canMine: canMine,
+    onMine: onMine,
     close: close,
     render: render,
     renderHud: renderHud,
