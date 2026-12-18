@@ -5884,5 +5884,682 @@ html.contest-live #btn-ride,
   margin: 0 0 8px;
 }
 
+/* ── 3D 장면 연동 보조 시트 (도감 · 공방 · 상점 전용 컴팩트 하단 드로어) ── */
+#cave-sheet[open],
+#gather-sheet[open],
+#farm-sheet[open] {
+  inset: auto 0 0 0;
+  margin: 0 auto;
+  max-height: min(62dvh, 520px);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  animation: fade-only var(--t-ui) var(--ease-enter) backwards;
+  box-shadow: 0 -8px 28px rgba(14, 10, 8, .36);
+}
+#cave-sheet.cv-3d[open] {
+  max-height: min(48dvh, 410px);
+}
+#cave-sheet::backdrop,
+#gather-sheet::backdrop,
+#farm-sheet::backdrop {
+  background: rgba(16, 18, 28, .16);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#gather-sheet .g-stage { padding: 8px 10px; }
+#gather-sheet .g-act-cv { height: 74px; }
+#cave-sheet.cv-3d .cv-arena-wrap { display: none; }
+#cave-sheet.cv-3d .cv-play { gap: 6px; }
+#cave-sheet.cv-3d .cv-act { min-height: 50px; padding: 5px 4px; }
+@media (max-width: 639px) {
+  #cave-sheet[open],
+  #gather-sheet[open],
+  #farm-sheet[open] {
+    inset: auto 0 0 0;
+    margin: 0 auto;
+    max-height: min(64dvh, 540px);
+  }
+  #cave-sheet.cv-3d[open] {
+    max-height: min(50dvh, 420px);
+  }
+}
 
+/* ── 인월드 3D 현장 HUD 공통 (창·모달 없이 실제 3D 게임 화면 위에 직접 뜬다) ── */
+html.gather-live #btn-ride,
+html.gather-live #invite,
+html.gather-live #stick-zone,
+html.gather-live #stick,
+html.cave-live #btn-ride,
+html.cave-live #invite,
+html.cave-live #stick-zone,
+html.cave-live #stick,
+html.farm-live #btn-ride,
+html.farm-live #invite {
+  display: none !important;
+}
+.inworld-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 26;
+  pointer-events: none;
+  font-family: inherit;
+}
+.inworld-hud[hidden] { display: none !important; }
+.inworld-hud button,
+.inworld-hud .gh-side,
+.inworld-hud .gh-top,
+.inworld-hud .gh-result,
+.inworld-hud .ch-top,
+.inworld-hud .ch-bottom,
+.inworld-hud .fh-bar {
+  pointer-events: auto;
+}
+
+/* ── 1) 세로형 인월드 낚시 · 채집 HUD (#gather-hud) ── */
+.gh-top {
+  position: absolute;
+  top: 90px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  pointer-events: none !important;
+}
+.gh-tabs,
+.gh-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(20, 30, 42, .80);
+  border: 1.5px solid rgba(226, 194, 134, .65);
+  box-shadow: 0 4px 14px rgba(10, 14, 22, .32);
+  pointer-events: auto;
+}
+.gh-tab {
+  border: 0;
+  background: transparent;
+  color: #e7decb;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gh-tab.on {
+  background: #e6b85c;
+  color: #251a10;
+}
+.gh-tab:disabled { opacity: .45; cursor: default; }
+.gh-left {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f7e6bf;
+  padding: 0 6px;
+  white-space: nowrap;
+}
+.gh-mini-btn {
+  border: 1px solid rgba(240, 214, 162, .45);
+  background: rgba(255, 246, 224, .12);
+  color: #fff6e4;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.gh-mini-btn:hover { background: rgba(255, 246, 224, .24); }
+.gh-mini-btn.exit { background: rgba(196, 74, 58, .75); border-color: rgba(255, 190, 175, .6); }
+
+/* 오른쪽 세로형 낚시/채집 조작 칼럼 */
+.gh-side {
+  position: absolute;
+  right: 12px;
+  top: 52%;
+  transform: translateY(-50%);
+  width: 90px;
+  padding: 10px 8px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(24, 38, 54, .88), rgba(15, 25, 38, .92));
+  border: 2px solid #d9b574;
+  box-shadow: 0 10px 26px rgba(8, 12, 20, .44), inset 0 1px 0 rgba(255, 244, 214, .25);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #fff6e4;
+  touch-action: none;
+  user-select: none;
+}
+.gh-side-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: #fde4a4;
+  line-height: 1.2;
+}
+.gh-alert {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #df4d3d;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  animation: gh-pulse .5s ease-in-out infinite alternate;
+}
+@keyframes gh-pulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.09); }
+}
+
+/* 세로형 스타듀식 낚시 바 (물기둥 + 초록/금색 조절 바 + 진행 게이지) */
+.gh-fish-rig {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 7px;
+  height: 214px;
+  width: 100%;
+  touch-action: none;
+}
+.gh-water-col {
+  position: relative;
+  width: 40px;
+  height: 214px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, #3c98c6 0%, #1d5b86 48%, #0e2e4c 100%);
+  border: 2px solid #9bd8f2;
+  box-shadow: inset 0 0 12px rgba(6, 20, 36, .65);
+  overflow: hidden;
+  cursor: pointer;
+}
+.gh-water-col::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(180deg, rgba(255, 255, 255, .10) 0 1px, transparent 1px 22px);
+  pointer-events: none;
+}
+.gh-zone {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: 24%;
+  height: 32%;
+  border-radius: 8px;
+  background: rgba(114, 224, 146, .66);
+  border: 2px solid #e6ffb8;
+  box-shadow: 0 0 8px rgba(114, 224, 146, .45);
+  transition: background .12s, border-color .12s, box-shadow .12s;
+  pointer-events: none;
+}
+.gh-zone.hit {
+  background: rgba(146, 245, 134, .88);
+  border-color: #fff6a8;
+  box-shadow: 0 0 14px rgba(255, 232, 118, .85);
+}
+.gh-fish-ico {
+  position: absolute;
+  left: 50%;
+  bottom: 45%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, 50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 3px rgba(6, 16, 28, .65));
+  pointer-events: none;
+}
+.gh-prog-col {
+  position: relative;
+  width: 12px;
+  height: 214px;
+  border-radius: 999px;
+  background: rgba(8, 16, 26, .8);
+  border: 1.5px solid rgba(246, 220, 166, .55);
+  overflow: hidden;
+}
+.gh-prog-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 34%;
+  border-radius: 999px;
+  background: linear-gradient(0deg, #df6d3c 0%, #f5c852 46%, #6be39b 100%);
+  transition: filter .12s;
+}
+.gh-prog-fill.hit { filter: brightness(1.18); }
+
+/* 세로형 던지기 힘 게이지 (낚시 대기) */
+.gh-power {
+  position: relative;
+  width: 24px;
+  height: 128px;
+  border-radius: 999px;
+  background: rgba(8, 18, 30, .82);
+  border: 2px solid rgba(170, 218, 242, .65);
+  overflow: hidden;
+}
+.gh-power-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 70%;
+  border-radius: 999px;
+  background: linear-gradient(0deg, #4ca8d8, #7be0a8 55%, #ffd966 100%);
+}
+.gh-wave-box {
+  width: 54px;
+  height: 112px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(56, 134, 178, .35), rgba(14, 42, 68, .75));
+  border: 1.5px solid rgba(155, 216, 242, .5);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.gh-bob-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #dc483c 50%, #fbf5e6 50%);
+  border: 1.5px solid #2b1d14;
+  animation: gh-bob 1.2s ease-in-out infinite;
+}
+@keyframes gh-bob {
+  0%, 100% { transform: translateY(-4px); }
+  50% { transform: translateY(5px); }
+}
+
+/* 세로형 타이밍 바 (곤충 · 열매 · 나무) */
+.gh-vtiming {
+  position: relative;
+  width: 30px;
+  height: 196px;
+  border-radius: 12px;
+  background: rgba(16, 24, 34, .86);
+  border: 2px solid #d9b574;
+  overflow: hidden;
+}
+.gh-vsweet {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  background: linear-gradient(180deg, #ffe27a, #e8a93a);
+  border-radius: 6px;
+  box-shadow: 0 0 10px rgba(255, 216, 98, .65);
+}
+.gh-vpin {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 10px;
+  border-radius: 5px;
+  background: #fffdf5;
+  border: 2px solid #2c1e16;
+  transform: translateY(50%);
+  box-shadow: 0 0 8px rgba(255, 255, 255, .85);
+}
+.gh-vpin.in-sweet {
+  background: #fff28a;
+  border-color: #c8442a;
+}
+
+/* 세로 HUD 하단 조작 버튼 */
+.gh-btn {
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  border: 2px solid #f7dfa4;
+  background: linear-gradient(180deg, #f3c868, #d48e32);
+  color: #24160a;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 10px rgba(8, 12, 20, .4);
+  touch-action: none;
+  user-select: none;
+  line-height: 1.15;
+}
+.gh-btn.reel {
+  background: linear-gradient(180deg, #7be6a6, #329e67);
+  border-color: #dcfce8;
+  color: #0e2618;
+}
+.gh-btn.holding,
+.gh-btn:active {
+  transform: scale(.96);
+  filter: brightness(1.12);
+}
+.gh-btn:disabled { opacity: .45; cursor: default; }
+.gh-hint {
+  font-size: 10px;
+  line-height: 1.25;
+  text-align: center;
+  color: rgba(242, 234, 214, .82);
+}
+
+/* 비모달 현장 결과 배너 */
+.gh-result {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  width: min(340px, calc(100% - 24px));
+  padding: 12px 14px;
+  border-radius: 18px;
+  background: rgba(24, 34, 46, .90);
+  border: 2px solid #dfb974;
+  color: #fff6e4;
+  box-shadow: 0 10px 26px rgba(8, 12, 20, .46);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gh-res-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: #ffe394;
+}
+.gh-res-sub {
+  margin: 0;
+  font-size: 12px;
+  color: #e4ebf2;
+  line-height: 1.4;
+}
+.gh-res-tag {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #8eeeb4;
+}
+.gh-res-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+.gh-res-acts button {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 11px;
+  border: 1.5px solid rgba(244, 216, 160, .65);
+  background: rgba(255, 248, 232, .14);
+  color: #fff6e4;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.gh-res-acts button.pri {
+  background: #ebb958;
+  color: #24160a;
+  border-color: #ffe6a8;
+}
+
+/* ── 2) 인월드 3D 해식동굴 RPG HUD (#cave-hud) ── */
+.ch-top {
+  position: absolute;
+  top: 90px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none !important;
+}
+.ch-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ch-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 14px;
+  background: rgba(18, 26, 38, .82);
+  border: 1.5px solid rgba(154, 206, 228, .48);
+  color: #f4f7fb;
+  font-size: 12px;
+  box-shadow: 0 4px 12px rgba(6, 10, 18, .35);
+  pointer-events: auto;
+}
+.ch-fl { font-weight: 800; color: #ffe18c; }
+.ch-elev-chip {
+  border: 1px solid rgba(255, 232, 178, .35);
+  background: rgba(255, 255, 255, .08);
+  color: #dfe9f4;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.ch-elev-chip.on { background: #6fd2e4; color: #10202e; border-color: #b4f0fc; }
+.ch-elev-chip:disabled { opacity: .35; cursor: default; }
+.ch-bars-row {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ch-unit {
+  flex: 1;
+  max-width: 210px;
+  padding: 6px 9px;
+  border-radius: 14px;
+  background: rgba(16, 22, 34, .80);
+  border: 1.5px solid rgba(220, 194, 142, .45);
+  color: #f7f3e8;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: auto;
+}
+.ch-unit.tgt { border-color: rgba(132, 212, 238, .55); }
+.ch-uname {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 800;
+}
+.ch-warn {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #de513d;
+  color: #fff;
+  font-size: 10px;
+  animation: gh-pulse .55s ease-in-out infinite alternate;
+}
+.ch-meter {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .14);
+  overflow: hidden;
+}
+.ch-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  transition: width .2s ease;
+}
+.ch-meter.hp > span { background: linear-gradient(90deg, #52c87e, #8af0a6); }
+.ch-meter.sp > span { background: linear-gradient(90deg, #52b8e4, #ffe178); }
+.ch-meter.ehp > span { background: linear-gradient(90deg, #e05b4c, #ff9f70); }
+.ch-floats {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.ch-float {
+  font-size: 17px;
+  font-weight: 900;
+  text-shadow: 0 2px 6px rgba(8, 12, 20, .9), 0 0 2px #000;
+  animation: ch-rise .95s ease-out forwards;
+}
+@keyframes ch-rise {
+  0% { opacity: 0; transform: translateY(10px) scale(.9); }
+  20% { opacity: 1; transform: translateY(0) scale(1.06); }
+  100% { opacity: 0; transform: translateY(-28px) scale(1); }
+}
+.ch-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(440px, calc(100% - 16px));
+  padding: 8px;
+  border-radius: 18px;
+  background: rgba(16, 24, 36, .86);
+  border: 2px solid rgba(218, 186, 126, .72);
+  box-shadow: 0 10px 28px rgba(6, 10, 18, .48);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ch-acts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.ch-act {
+  min-height: 50px;
+  padding: 5px 4px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(235, 212, 168, .55);
+  background: rgba(255, 248, 232, .12);
+  color: #fff6e4;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.ch-act.atk { background: linear-gradient(180deg, rgba(224, 152, 68, .85), rgba(182, 104, 36, .9)); }
+.ch-act.grd { background: linear-gradient(180deg, rgba(74, 146, 198, .85), rgba(46, 98, 148, .9)); }
+.ch-act.grd.pulse { box-shadow: 0 0 14px rgba(120, 224, 255, .9); border-color: #fff29a; }
+.ch-act.skl.ready { background: linear-gradient(180deg, rgba(242, 198, 76, .92), rgba(206, 134, 34, .95)); color: #241608; }
+.ch-act.heal { background: linear-gradient(180deg, rgba(72, 166, 114, .85), rgba(44, 120, 78, .9)); }
+.ch-act:disabled { opacity: .4; cursor: default; }
+.ch-comp {
+  width: 100%;
+  min-height: 36px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(138, 224, 240, .65);
+  background: linear-gradient(90deg, rgba(42, 92, 124, .88), rgba(62, 124, 142, .88));
+  color: #f4fbff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+.ch-comp:disabled { opacity: .45; cursor: default; }
+
+/* ── 3) 인월드 3D 마당 텃밭 툴바 (#farm-hud) ── */
+.fh-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(450px, calc(100% - 16px));
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: rgba(24, 36, 28, .88);
+  border: 2px solid #d7b674;
+  box-shadow: 0 10px 26px rgba(8, 14, 10, .44);
+  color: #f6f2e4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.fh-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.fh-seeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.fh-chip {
+  border: 1px solid rgba(235, 212, 164, .45);
+  background: rgba(255, 250, 236, .12);
+  color: #f6f2e4;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fh-chip.on { background: #8ed67c; color: #162614; border-color: #d6f8cc; }
+.fh-act {
+  border: 1.5px solid rgba(242, 216, 162, .65);
+  background: rgba(255, 248, 228, .15);
+  color: #fff6e4;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 6px 10px;
+  border-radius: 11px;
+  cursor: pointer;
+}
+.fh-act.pri { background: #5fb8d8; color: #0e222e; border-color: #b6ebff; }
+.fh-act.gold { background: #ebb958; color: #24160a; border-color: #ffe6a8; }
+.fh-act.exit { background: rgba(196, 74, 58, .78); border-color: rgba(255, 190, 175, .6); }
+.fh-tip {
+  margin: 0;
+  font-size: 11px;
+  color: rgba(234, 242, 228, .84);
+}
+@media (min-width: 720px) {
+  .gh-top, .ch-top { top: 76px; }
+  .gh-side { right: 18px; width: 100px; padding: 12px 10px; }
+  .gh-fish-rig, .gh-water-col, .gh-prog-col { height: 244px; }
+  .gh-water-col { width: 44px; }
+}
 

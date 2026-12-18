@@ -311,6 +311,8 @@ html:not(.booted) #oct-svg { visibility: hidden; }
   <button type="button" id="btn-shelf-3" class="scene-spot" aria-label="넷째 선반" hidden></button>
   <button type="button" id="btn-shelf-4" class="scene-spot" aria-label="다섯째 선반" hidden></button>
   <button type="button" id="btn-shelf-5" class="scene-spot" aria-label="여섯째 선반" hidden></button>
+  <button type="button" id="btn-cave-forge" class="scene-spot" aria-label="모루" aria-haspopup="dialog" hidden></button>
+  <button type="button" id="btn-cave-interact" class="scene-spot" aria-label="해식동굴 탐험" aria-haspopup="dialog" hidden></button>
 
   <!-- [7-S] 단추 -->
 
@@ -370,6 +372,10 @@ html:not(.booted) #oct-svg { visibility: hidden; }
       </div>
     </div>
   </div>
+  <!-- 인월드 3D 현장 HUD (창 없이 실제 3D 맵 위 세로형 낚시/채집 · 해식동굴 RPG · 텃밭 툴바) -->
+  <div id="gather-hud" class="inworld-hud gather-hud" role="region" aria-label="현장 채집" hidden></div>
+  <div id="cave-hud" class="inworld-hud cave-hud" role="region" aria-label="해식동굴 현장" hidden></div>
+  <div id="farm-hud" class="inworld-hud farm-hud" role="region" aria-label="텃밭 현장" hidden></div>
 </section>
 
 <!-- ══ STATUS (§7.2) — 한 줄: 이름 [데모] · 방 제목 | 등불 ■■□□□□□□ n/8.

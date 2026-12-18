@@ -463,6 +463,12 @@ var SCENE3D = (function () {
     /* ── 렌더러 · 타깃 · 후처리 ── */
     var renderer = new T.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'low-power' });
     var glCtx = renderer.getContext();
+    var isSoftGL = false;
+    try {
+      var dbgR = glCtx && glCtx.getExtension && glCtx.getExtension('WEBGL_debug_renderer_info');
+      var renStr = glCtx && glCtx.getParameter ? String(glCtx.getParameter(dbgR ? dbgR.UNMASKED_RENDERER_WEBGL : glCtx.RENDERER) || '') : '';
+      isSoftGL = /SwiftShader|llvmpipe|Software/i.test(renStr);
+    } catch (e) { /* noop */ }
     function ctxLost() { return st.lost || !!(glCtx && glCtx.isContextLost && glCtx.isContextLost()); }   /* 잃음 이벤트는 한 틱 늦게 온다 — 그 사이 렌더하면 셰이더 컴파일이 null 로그에서 터진다 */
     renderer.setPixelRatio(1); renderer.outputEncoding = T.LinearEncoding;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
@@ -925,7 +931,7 @@ var SCENE3D = (function () {
         ? (st.look.pixelSizeExplicit ? clamp(st.look.pixelSize | 0 || 1, 1, 4) : 1)
         : Math.max(st.look.pixelSize | 0 || DEF_P, Math.ceil(W / 480));
       var rw = Math.max(8, Math.floor(W / p)), rh = Math.max(8, Math.floor(H / p));
-      var dpr = (toy && !st.look.pixelSizeExplicit) ? clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 2) : 1;
+      var dpr = (toy && !st.look.pixelSizeExplicit && !isSoftGL) ? clamp((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 1, 2) : 1;
       var rtW = Math.max(8, Math.round(rw * dpr)), rtH = Math.max(8, Math.round(rh * dpr));
       S.W = W; S.H = H; S.p = p; S.rw = rw; S.rh = rh; S.rtW = rtW; S.rtH = rtH; S.cw = rw * p; S.ch = rh * p; S.offX = Math.floor((W - S.cw) / 2); S.offY = Math.floor((H - S.ch) / 2);
       renderer.setPixelRatio(dpr);
@@ -3335,26 +3341,104 @@ var SCENE3D = (function () {
       ];
       var rodM = new T.Mesh(keep(mergeParts(rodPs)), toonP); rodM.castShadow = true;
       plRodPivot.add(rodM);
-      plFishLine = new T.Mesh(keep(mergeParts([{ g: new T.CylinderGeometry(0.009, 0.009, 1, 5), m: M(0, 0, 0), c: '#f2eee4' }])), toonP);
+      plFishLine = new T.Mesh(keep(mergeParts([{ g: new T.CylinderGeometry(0.014, 0.014, 1, 5), m: M(0, 0, 0), c: '#faf6ec' }])), toonP);
       var bobPs = [
-        { g: new T.SphereGeometry(0.054, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#c84238' },
-        { g: new T.SphereGeometry(0.054, 8, 6, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#f5efe2' },
-        { g: new T.CylinderGeometry(0.009, 0.009, 0.085, 5), m: M(0, 0.06, 0), c: '#e8b64c' }
+        { g: new T.SphereGeometry(0.078, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#d84238' },
+        { g: new T.SphereGeometry(0.078, 8, 6, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55), m: M(0, 0.01, 0), c: '#fbf5e6' },
+        { g: new T.CylinderGeometry(0.013, 0.013, 0.11, 5), m: M(0, 0.08, 0), c: '#f2c250' }
       ];
       var bobM = new T.Mesh(keep(mergeParts(bobPs)), toonP); bobM.castShadow = true;
       plBobberG.add(bobM);
-      plSplash1 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.18, 0.012, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#ebf4f8' }])), toonP);
-      plSplash2 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.28, 0.01, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#c8e4f0' }])), toonP);
+      plSplash1 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.24, 0.018, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#f4fbff' }])), basicV);
+      plSplash2 = new T.Mesh(keep(mergeParts([{ g: new T.TorusGeometry(0.36, 0.015, 4, 14), m: M(0, 0, 0, Math.PI / 2, 0, 0), c: '#bce6fa' }])), basicV);
       plSplash1.visible = plSplash2.visible = false;
       var fPs = [
-        { g: new T.SphereGeometry(0.09, 8, 6), m: M(0, 0, 0, 0, 0, 0, 0.72, 0.82, 1.45), c: '#6fa8d6' },
-        { g: new T.ConeGeometry(0.065, 0.11, 5), m: M(0, 0, -0.14, Math.PI / 2, 0, 0), c: '#4c80ad' },
-        { g: new T.SphereGeometry(0.018, 5, 4), m: M(0.052, 0.02, 0.07), c: '#1b1b1b' },
-        { g: new T.SphereGeometry(0.018, 5, 4), m: M(-0.052, 0.02, 0.07), c: '#1b1b1b' }
+        { g: new T.SphereGeometry(0.125, 8, 6), m: M(0, 0, 0, 0, 0, 0, 0.72, 0.82, 1.45), c: '#5ea4dc' },
+        { g: new T.ConeGeometry(0.088, 0.145, 5), m: M(0, 0, -0.18, Math.PI / 2, 0, 0), c: '#3f76a6' },
+        { g: new T.SphereGeometry(0.024, 5, 4), m: M(0.072, 0.025, 0.095), c: '#1b1b1b' },
+        { g: new T.SphereGeometry(0.024, 5, 4), m: M(-0.072, 0.025, 0.095), c: '#1b1b1b' }
       ];
       plCatchFish = new T.Mesh(keep(mergeParts(fPs)), toonP); plCatchFish.castShadow = true; plCatchFish.visible = false;
       plFishG.add(plRodPivot, plFishLine, plBobberG, plSplash1, plSplash2, plCatchFish);
       plG.add(plFishG);
+    })();
+    var plToolG = new T.Group(), plHandR = new T.Group(), plHandL = new T.Group(), plFxG = new T.Group();
+    var plSwordM = null, plPickM = null, plHammerM = null, plNetM = null, plAxeM = null, plWaterCanM = null, plShieldM = null;
+    var plSlashM = null, plGuardRingM = null, plDropM = null, plSparks = [];
+    (function buildPlTools() {
+      plToolG.visible = false;
+      plToolG.add(plHandR, plHandL, plFxG);
+      function mkT(parts, mat) {
+        var m = new T.Mesh(keep(mergeParts(parts)), mat || toonP);
+        m.castShadow = true; m.visible = false;
+        return m;
+      }
+      plSwordM = mkT([
+        { g: new T.CylinderGeometry(0.022, 0.022, 0.14, 6), m: M(0, 0.0, 0), c: '#5a3b2e' },
+        { g: box(0.055, 0.045, 0.055), m: M(0, -0.075, 0), c: '#e8a93a' },
+        { g: box(0.14, 0.12, 0.036), m: M(0, 0.02, 0.07), c: '#e8a93a' },
+        { g: box(0.055, 0.045, 0.34), m: M(0, 0.02, 0.255), c: '#cce4f2' },
+        { g: box(0.03, 0.035, 0.10), m: M(0, 0.02, 0.45), c: '#ffffff' }
+      ]);
+      plPickM = mkT([
+        { g: new T.CylinderGeometry(0.02, 0.022, 0.48, 6), m: M(0, 0.0, 0.18, Math.PI / 2, 0, 0), c: '#7a4d36' },
+        { g: box(0.055, 0.20, 0.065), m: M(0, 0.0, 0.39), c: '#4c5870' },
+        { g: box(0.045, 0.12, 0.045), m: M(0, 0.14, 0.36, -0.25, 0, 0), c: '#73bed3' },
+        { g: box(0.045, 0.12, 0.045), m: M(0, -0.14, 0.36, 0.25, 0, 0), c: '#73bed3' }
+      ]);
+      plHammerM = mkT([
+        { g: new T.CylinderGeometry(0.022, 0.024, 0.42, 6), m: M(0, 0.0, 0.16, Math.PI / 2, 0, 0), c: '#6e4532' },
+        { g: box(0.13, 0.22, 0.13), m: M(0, 0.0, 0.36), c: '#4c5468' },
+        { g: box(0.145, 0.04, 0.145), m: M(0, 0.09, 0.36), c: '#e8a93a' },
+        { g: box(0.145, 0.04, 0.145), m: M(0, -0.09, 0.36), c: '#e8a93a' }
+      ]);
+      plAxeM = mkT([
+        { g: new T.CylinderGeometry(0.021, 0.024, 0.48, 6), m: M(0, 0.0, 0.18, Math.PI / 2, 0, 0), c: '#7a4d36' },
+        { g: box(0.05, 0.08, 0.09), m: M(0, -0.02, 0.39), c: '#4a5266' },
+        { g: box(0.035, 0.13, 0.11), m: M(0, -0.09, 0.39), c: '#c4d8e4' },
+        { g: box(0.025, 0.06, 0.12), m: M(0, -0.15, 0.39), c: '#f0f7fa' }
+      ]);
+      plNetM = mkT([
+        { g: new T.CylinderGeometry(0.018, 0.02, 0.56, 6), m: M(0, 0.0, 0.22, Math.PI / 2, 0, 0), c: '#b88c52' },
+        { g: new T.TorusGeometry(0.14, 0.018, 5, 10), m: M(0, 0.0, 0.63, Math.PI / 2, 0, 0), c: '#d8a65a' },
+        { g: new T.CylinderGeometry(0.125, 0.03, 0.24, 8), m: M(0, -0.12, 0.63), c: '#e6f2ef' }
+      ]);
+      plWaterCanM = mkT([
+        { g: new T.CylinderGeometry(0.09, 0.105, 0.16, 8), m: M(0, -0.04, 0.11), c: '#4f8fba' },
+        { g: new T.CylinderGeometry(0.095, 0.095, 0.025, 8), m: M(0, 0.04, 0.11), c: '#3c5e8b' },
+        { g: new T.CylinderGeometry(0.018, 0.026, 0.18, 6), m: M(0, -0.01, 0.25, 1.05, 0, 0), c: '#73bed3' },
+        { g: new T.CylinderGeometry(0.036, 0.02, 0.03, 7), m: M(0, 0.035, 0.34, 1.05, 0, 0), c: '#e8a93a' },
+        { g: box(0.03, 0.08, 0.10), m: M(0, 0.07, 0.08), c: '#d4ebf7' }
+      ]);
+      plHandR.add(plSwordM, plPickM, plHammerM, plAxeM, plNetM, plWaterCanM);
+      plShieldM = mkT([
+        { g: new T.CylinderGeometry(0.17, 0.17, 0.04, 8), m: M(-0.04, 0.0, 0.06, Math.PI / 2, 0, Math.PI / 2), c: '#3c5e8b' },
+        { g: new T.TorusGeometry(0.165, 0.022, 4, 8), m: M(-0.04, 0.0, 0.07, Math.PI / 2, 0, Math.PI / 2), c: '#e8a93a' },
+        { g: new T.SphereGeometry(0.055, 6, 5), m: M(-0.055, 0.0, 0.08), c: '#fff0c8' }
+      ]);
+      plHandL.add(plShieldM);
+      plSlashM = mkT([
+        { g: box(0.18, 0.035, 0.12), m: M(-0.34, 0.0, 0.44, 0, -0.5, 0), c: '#8ce2ff' },
+        { g: box(0.24, 0.04, 0.14), m: M(0.0, 0.02, 0.56, 0, 0, 0), c: '#e9fbff' },
+        { g: box(0.18, 0.035, 0.12), m: M(0.34, 0.0, 0.44, 0, 0.5, 0), c: '#8ce2ff' }
+      ], basicV);
+      var grPs = [];
+      for (var ri = 0; ri < 8; ri++) {
+        var ra = ri * Math.PI / 4;
+        grPs.push({ g: box(0.32, 0.03, 0.06), m: M(Math.sin(ra) * 0.44, 0.03, Math.cos(ra) * 0.44, 0, ra, 0), c: ri % 2 ? '#73bed3' : '#ffe082' });
+      }
+      plGuardRingM = mkT(grPs, basicV);
+      plDropM = mkT([
+        { g: new T.SphereGeometry(0.095, 7, 6), m: M(0, 0, 0), c: '#e85a4a' },
+        { g: box(0.02, 0.05, 0.02), m: M(0, 0.10, 0), c: '#5a3b2e' },
+        { g: box(0.08, 0.02, 0.04), m: M(0.04, 0.11, 0, 0, 0, 0.35), c: '#65ad45' }
+      ], toonP);
+      plFxG.add(plSlashM, plGuardRingM, plDropM);
+      ['#ffe082', '#73bed3', '#ff9e70', '#ffffff'].forEach(function (sc) {
+        var sm = mkT([{ g: new T.OctahedronGeometry(0.055, 0), c: sc }], basicV);
+        plSparks.push(sm); plFxG.add(sm);
+      });
+      plG.add(plToolG);
     })();
     atticG.add(plG);
     function plTaper(list, a, b, r0, r1, hex, sides) { list.push({ g: new T.CylinderGeometry(r1, r0, Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), sides || 8), m: segM(a, b), c: hex }); }   /* a→b 테이퍼 원기둥 (r0 가 a 쪽) */
@@ -3609,28 +3693,104 @@ var SCENE3D = (function () {
     var plMeshes = [plHead, plEyes, plTorso, plArmL, plArmR, plLegL, plLegR], plLimbs = [plArmL, plArmR, plLegL, plLegR];
     var plDecal = new T.Mesh(keep(new T.PlaneGeometry(0.95, 0.95)), decalMat); plDecal.rotation.x = -Math.PI / 2; plDecal.position.y = 0.012; plDecal.renderOrder = 1; plG.add(plDecal);   /* 접지 그림자 (문어와 같은 데칼) */
     var PL = { place: 'attic', pos: new T.Vector3(PL_REST.attic[0], 0, PL_REST.attic[2]), yaw: YAW, wantYaw: YAW, faceCam: false, walking: null, pending: '', phase: 0, n: 0, last: new T.Vector3(), moving: false, antic: 0, settleT: 9, t: 0, stick: false, held: false, heldStop: false, pushed: false, dir8: null, fishState: null, fishT: 0,
+      fishLive: { reeling: false, tension: 0.3, progress: 0.34, hit: false, power: 0.72 },
+      act: null, actT: 0, actDur: 0, actLoop: false, actOpts: null,
       blinkT: 4 + (hash('plblink') % 1000) / 1000 * 3, blinkLeft: 0, shut: false, lod: 1, walks: 0, look: PL_LOOK0 };   /* shut = 눈 uv 가 지금 '감은 눈' 칸인가 · lod = 눈 아틀라스 줄(0 · 1 · 2, plEyeLod) · look = 정규화된 cfg · stick·held·heldStop·pushed·dir8 = 움직이기 상태(아래 '움직이기') */
     plDrawEyes(PL_LOOK0); plEyeLod(); plEyeUV();   /* 첫 눈 그림 + 지금 N 의 LOD 칸 — prewarm(renderer.compile) 전이라 toonEye 가 처음부터 눈 텍스처로 컴파일된다 */
     PL.last.copy(PL.pos); plShoulders(PL_LOOK0);
+    var _actQ = new T.Quaternion();
+    function hidePlTools() {
+      if (!plToolG) return;
+      [plSwordM, plPickM, plHammerM, plAxeM, plNetM, plWaterCanM, plShieldM, plSlashM, plGuardRingM, plDropM].forEach(function (m) { if (m) m.visible = false; });
+      for (var si = 0; si < plSparks.length; si++) plSparks[si].visible = false;
+      plToolG.visible = false;
+    }
+    var ACT_SPEC = {
+      sword_idle: { r: 'sword', l: true, loop: true },
+      sword_slash: { r: 'sword', l: true, dur: 0.56 },
+      guard: { r: 'sword', l: true, dur: 0.85 },
+      shield: { r: 'sword', l: true, dur: 0.85 },
+      skill_slam: { r: 'sword', l: true, dur: 0.72 },
+      pick_mine: { r: 'pick', dur: 0.78 },
+      forge_hammer: { r: 'hammer', dur: 0.82 },
+      heal_sip: { dur: 0.68 },
+      companion: { r: 'sword', l: true, dur: 0.75 },
+      bug_wait: { r: 'net', loop: true },
+      bug_bite: { r: 'net', loop: true },
+      bug_pull: { r: 'net', dur: 0.72 },
+      bug_catch: { r: 'net', dur: 0.72 },
+      fruit_wait: { loop: true },
+      fruit_bite: { loop: true },
+      fruit_shake: { dur: 0.78 },
+      fruit_catch: { dur: 0.78 },
+      wood_wait: { r: 'axe', loop: true },
+      wood_bite: { r: 'axe', loop: true },
+      wood_chop: { r: 'axe', dur: 0.76 },
+      wood_catch: { r: 'axe', dur: 0.76 },
+      farm_idle: { r: 'can', loop: true },
+      farm_plant: { dur: 0.66 },
+      farm_water: { r: 'can', dur: 0.86 },
+      farm_harvest: { dur: 0.72 }
+    };
+    function setPlayerAction(kind, opts) {
+      opts = opts || {};
+      if (!kind || kind === 'idle') {
+        PL.act = null; PL.actT = 0; PL.actDur = 0; PL.actLoop = false; PL.actOpts = null;
+        hidePlTools();
+        plBody.position.set(0, 0, 0); plBody.rotation.set(0, 0, 0);
+        plArmL.rotation.set(0, 0, -0.42); plArmR.rotation.set(0, 0, 0.42);
+        dither.still = 0; return false;
+      }
+      var sp = ACT_SPEC[kind]; if (!sp) return false;
+      if (PL.fishState) setFishing(null);
+      if (opts.face != null && isFinite(+opts.face)) { PL.wantYaw = +opts.face; if (st.reduced) PL.yaw = PL.wantYaw; }
+      PL.act = kind; PL.actT = 0; PL.actLoop = !!(opts.loop != null ? opts.loop : sp.loop);
+      PL.actDur = PL.actLoop ? 0 : (opts.dur > 0 ? +opts.dur : sp.dur || 0.7);
+      PL.actOpts = opts;
+      hidePlTools();
+      plToolG.visible = true;
+      if (sp.r === 'sword' && plSwordM) plSwordM.visible = true;
+      else if (sp.r === 'pick' && plPickM) plPickM.visible = true;
+      else if (sp.r === 'hammer' && plHammerM) plHammerM.visible = true;
+      else if (sp.r === 'axe' && plAxeM) plAxeM.visible = true;
+      else if (sp.r === 'net' && plNetM) plNetM.visible = true;
+      else if (sp.r === 'can' && plWaterCanM) plWaterCanM.visible = true;
+      if (sp.l && plShieldM) plShieldM.visible = true;
+      dither.still = 0;
+      return true;
+    }
     function setFishing(mode) {
-      var m = (mode === 'ready' || mode === 'cast' || mode === 'bite' || mode === 'catch' || mode === 'miss') ? mode : null;
+      var m = (mode === 'ready' || mode === 'charge' || mode === 'cast' || mode === 'bite' || mode === 'catch' || mode === 'miss') ? mode : null;
+      if (m && PL.act) setPlayerAction(null);
       PL.fishState = m; PL.fishT = 0;
       if (plFishG) plFishG.visible = !!m;
       if (plSplash1) plSplash1.visible = false;
       if (plSplash2) plSplash2.visible = false;
       if (plCatchFish) plCatchFish.visible = false;
+      if (plToolG && !PL.act) hidePlTools();
       if (m) {
         if (PL.place === 'yard' && (PL.pos.x + PL.pos.z) * Math.SQRT1_2 > 52) {
           PL.faceCam = false; PL.wantYaw = Math.PI / 4;
           if (st.reduced) PL.yaw = Math.PI / 4;
         }
       } else {
+        plBody.position.set(0, 0, 0);
         plBody.rotation.set(0, 0, 0);
         plArmL.rotation.set(0, 0, -0.42);
         plArmR.rotation.set(0, 0, 0.42);
       }
       dither.still = 0;
       return m;
+    }
+    function setFishingLive(info) {
+      if (!info || typeof info !== 'object') return PL.fishLive;
+      if (info.reeling != null) PL.fishLive.reeling = !!info.reeling;
+      if (info.hit != null) PL.fishLive.hit = !!info.hit;
+      if (info.tension != null && isFinite(+info.tension)) PL.fishLive.tension = clamp(+info.tension, 0, 1);
+      if (info.progress != null && isFinite(+info.progress)) PL.fishLive.progress = clamp(+info.progress, 0, 1);
+      if (info.power != null && isFinite(+info.power)) PL.fishLive.power = clamp(+info.power, 0.2, 1);
+      dither.still = 0;
+      return PL.fishLive;
     }
     /* ── 움직이기 (주인 11-08 결정: 왼쪽 아래 발자국 손잡이(가상 스틱) + 데스크톱 방향키 · 바닥 톡 없음): 앱이 setPlayerInput({ x, y }) 로 화면 축 벡터(오른쪽 +x · 위 +y · 길이 0..1)를 주면 매 프레임 PL.pos 를 v × 1.2 m/s × dt 만큼 민다.
        화면 → 월드: 카메라 우축 _r 의 수평 성분 = 화면 오른쪽, 그에 수직인 '카메라에서 멀어지는' 수평 방향 = 화면 위 (placeCamera 가 쓰는 _r). 걷는 동안은 plWalkTo 와 같은 걸음 코드(간 거리 위상 · 4프레임 · 8방향 계단 · 디딤 −1 px).
@@ -4212,47 +4372,79 @@ var SCENE3D = (function () {
       plBody.scale.set(sx, sy, sx); plBody.position.y = riding || st.look.style !== 'pixel' ? by : snapUp(by);
       if (PL.fishState && !moving && !riding && !PL.sit && !PL.hop) {
         PL.fishT += dt;
-        var ft = PL.fishT, fm = PL.fishState;
+        var ft = PL.fishT, fm = PL.fishState, fl = PL.fishLive || {};
+        var fPow = clamp(fl.power || 0.72, 0.2, 1);
+        var fCastZ = 2.65 + fPow * 1.25;
         plFishG.visible = true;
         plSplash1.visible = plSplash2.visible = plCatchFish.visible = false;
+        if (plToolG && !PL.act) {
+          for (var fsi = 0; fsi < plSparks.length; fsi++) plSparks[fsi].visible = false;
+          plToolG.visible = false;
+        }
         if (fm === 'ready') {
-          plBody.rotation.x = 0.02; plBody.rotation.y = -0.06;
-          plArmR.rotation.x = -0.84 - Math.sin(ft * 2.2) * 0.04; plArmR.rotation.z = 0.22;
-          plArmL.rotation.x = -0.22; plArmL.rotation.z = -0.34;
+          plBody.rotation.x = 0.02; plBody.rotation.y = -0.06; plBody.rotation.z = 0;
+          plArmR.rotation.x = -0.86 - Math.sin(ft * 2.2) * 0.04; plArmR.rotation.z = 0.22;
+          plArmL.rotation.x = -0.24; plArmL.rotation.z = -0.34;
           plRodPivot.rotation.set(0.16, 0, 0);
+        } else if (fm === 'charge') {
+          var chK = clamp((fPow - 0.2) / 0.8, 0, 1);
+          plBody.rotation.x = -0.08 - chK * 0.20; plBody.rotation.y = -0.10 * chK; plBody.rotation.z = 0;
+          plBody.position.y = -0.04 * chK;
+          plArmR.rotation.x = -0.95 - chK * 1.38; plArmR.rotation.z = 0.20;
+          plArmL.rotation.x = -0.35 - chK * 0.35; plArmL.rotation.z = -0.28;
+          plRodPivot.rotation.set(0.10 - chK * 0.86, 0, 0);
         } else if (fm === 'cast') {
           if (ft < 0.22) {
             var k0 = ft / 0.22;
-            plBody.rotation.x = -0.18 * k0; plBody.position.y = 0.02 * k0;
-            plArmR.rotation.x = -0.84 - 1.44 * k0; plArmR.rotation.z = 0.22;
+            plBody.rotation.x = -0.20 * k0; plBody.rotation.y = -0.08 * k0; plBody.position.y = 0.02 * k0;
+            plArmR.rotation.x = -0.84 - 1.48 * k0; plArmR.rotation.z = 0.22;
             plArmL.rotation.x = -0.45 * k0;
-            plRodPivot.rotation.set(0.16 - 0.84 * k0, 0, 0);
+            plRodPivot.rotation.set(0.16 - 0.88 * k0, 0, 0);
           } else if (ft < 0.46) {
             var k1 = (ft - 0.22) / 0.24, e1 = 1 - Math.pow(1 - k1, 2);
-            plBody.rotation.x = -0.18 + 0.38 * e1; plBody.position.y = Math.sin(k1 * Math.PI) * 0.045;
-            plArmR.rotation.x = -2.28 + 1.36 * e1; plArmR.rotation.z = 0.20;
+            plBody.rotation.x = -0.20 + 0.42 * e1; plBody.rotation.y = -0.08 * (1 - e1); plBody.position.y = Math.sin(k1 * Math.PI) * 0.05;
+            plArmR.rotation.x = -2.32 + 1.42 * e1; plArmR.rotation.z = 0.20;
             plArmL.rotation.x = -0.45 + 0.25 * e1;
-            plRodPivot.rotation.set(-0.68 + 1.02 * e1, 0, 0);
+            plRodPivot.rotation.set(-0.72 + 1.06 * e1, 0, 0);
           } else {
-            plBody.rotation.x = 0.05; plBody.position.y = 0;
+            plBody.rotation.x = 0.05; plBody.rotation.y = 0; plBody.position.y = 0;
             plArmR.rotation.x = -1.04 - Math.sin(ft * 2.6) * 0.03; plArmR.rotation.z = 0.20;
             plArmL.rotation.x = -0.25; plArmL.rotation.z = -0.32;
             plRodPivot.rotation.set(0.08 + Math.sin(ft * 2.6) * 0.02, 0, 0);
           }
         } else if (fm === 'bite') {
-          var vib = Math.sin(ft * 24);
-          plBody.rotation.x = -0.22; plBody.rotation.z = vib * 0.045; plBody.position.y = 0.02;
-          plArmR.rotation.x = -1.48 + Math.sin(ft * 22) * 0.16; plArmR.rotation.z = 0.18;
-          plArmL.rotation.x = -0.95; plArmL.rotation.z = -0.18;
-          plRodPivot.rotation.set(-0.24 + Math.sin(ft * 22) * 0.12, 0, 0);
+          var reel = !!fl.reeling, fHit = !!fl.hit;
+          var ten = clamp(fl.tension != null ? fl.tension : (reel ? 0.8 : 0.3), 0, 1);
+          var vib = Math.sin(ft * (reel ? 20 : 14));
+          if (reel) {
+            plBody.rotation.x = -0.22 - ten * 0.10;
+            plBody.rotation.z = vib * 0.045;
+            plBody.rotation.y = Math.sin(ft * 10) * 0.06;
+            plBody.position.y = 0.02 + Math.abs(Math.sin(ft * 12)) * 0.015;
+            plArmR.rotation.x = -1.52 + Math.sin(ft * 16) * 0.18;
+            plArmR.rotation.z = 0.16 + Math.cos(ft * 16) * 0.06;
+            plArmL.rotation.x = -1.14 + Math.sin(ft * 16 + 1.2) * 0.08;
+            plArmL.rotation.z = -0.14;
+            plRodPivot.rotation.set(-0.34 - ten * 0.18 + Math.sin(ft * 18) * 0.07, 0, 0);
+          } else {
+            plBody.rotation.x = -0.06;
+            plBody.rotation.z = vib * 0.025;
+            plBody.rotation.y = 0;
+            plBody.position.y = 0.005;
+            plArmR.rotation.x = -1.18 + Math.sin(ft * 12) * 0.08;
+            plArmR.rotation.z = 0.20;
+            plArmL.rotation.x = -0.78;
+            plArmL.rotation.z = -0.22;
+            plRodPivot.rotation.set(-0.08 + Math.sin(ft * 12) * 0.05, 0, 0);
+          }
         } else if (fm === 'catch') {
           var hk = Math.min(1, ft * 2.2);
-          plBody.position.y = Math.sin(hk * Math.PI) * 0.11; plBody.rotation.x = -0.14;
-          plArmR.rotation.x = -2.02; plArmR.rotation.z = 0.36;
-          plArmL.rotation.x = -1.72; plArmL.rotation.z = -0.62;
-          plRodPivot.rotation.set(-0.56, 0, 0);
+          plBody.position.y = Math.sin(hk * Math.PI) * 0.14; plBody.rotation.x = -0.16; plBody.rotation.z = 0;
+          plArmR.rotation.x = -2.06; plArmR.rotation.z = 0.36;
+          plArmL.rotation.x = -1.78; plArmL.rotation.z = -0.62;
+          plRodPivot.rotation.set(-0.62, 0, 0);
         } else {
-          plBody.rotation.x = 0.14;
+          plBody.rotation.x = 0.14; plBody.rotation.z = 0;
           plArmR.rotation.x = -0.62; plArmR.rotation.z = 0.24;
           plRodPivot.rotation.set(0.32, 0, 0);
         }
@@ -4260,31 +4452,51 @@ var SCENE3D = (function () {
         _ft0.set(0, -0.21, 0.03).applyMatrix4(plArmR.matrix).applyMatrix4(plBody.matrix);
         plRodPivot.position.copy(_ft0); plRodPivot.updateMatrix();
         _ft0.set(0, 0.80, 1.02).applyMatrix4(plRodPivot.matrix);
-        if (fm === 'ready' || fm === 'miss' || (fm === 'cast' && ft < 0.22)) {
+        if (fm === 'ready' || fm === 'charge' || fm === 'miss' || (fm === 'cast' && ft < 0.22)) {
           _ft1.set(_ft0.x, _ft0.y - 0.24, _ft0.z + 0.05);
         } else if (fm === 'cast' && ft < 0.46) {
           var ac = (ft - 0.22) / 0.24;
-          _ft1.set(_ft0.x * (1 - ac), _ft0.y * (1 - ac) + (-0.18) * ac + Math.sin(ac * Math.PI) * 0.55, _ft0.z * (1 - ac) + 2.30 * ac);
+          _ft1.set(_ft0.x * (1 - ac), _ft0.y * (1 - ac) + (-0.18) * ac + Math.sin(ac * Math.PI) * 0.62, _ft0.z * (1 - ac) + fCastZ * ac);
         } else if (fm === 'cast') {
-          _ft1.set(0, -0.18 + Math.sin(ft * 3.5) * 0.03, 2.30);
+          _ft1.set(0, -0.18 + Math.sin(ft * 3.5) * 0.03, fCastZ);
           var spT = ft - 0.46;
           if (spT >= 0 && spT < 0.65) {
             var spK = spT / 0.65;
-            plSplash1.visible = true; plSplash1.position.set(0, -0.17, 2.30); plSplash1.scale.setScalar(0.55 + spK * 1.35);
-            if (spT > 0.14) { plSplash2.visible = true; plSplash2.position.set(0, -0.17, 2.30); plSplash2.scale.setScalar(0.4 + (spT - 0.14) / 0.51 * 1.3); }
+            plSplash1.visible = true; plSplash1.position.set(0, -0.17, fCastZ); plSplash1.scale.setScalar(0.55 + spK * 1.45);
+            if (spT > 0.14) { plSplash2.visible = true; plSplash2.position.set(0, -0.17, fCastZ); plSplash2.scale.setScalar(0.4 + (spT - 0.14) / 0.51 * 1.35); }
           }
         } else if (fm === 'bite') {
-          _ft1.set(Math.sin(ft * 20) * 0.08, -0.27 - Math.abs(Math.sin(ft * 16)) * 0.06, 2.25);
+          var fProg = clamp(fl.progress != null ? fl.progress : 0.34, 0, 1);
+          var fHit2 = !!fl.hit;
+          var zDist = fCastZ - fProg * 1.15;
+          var swayX = Math.sin(ft * (fHit2 ? 14 : 9)) * (fHit2 ? 0.16 : 0.10);
+          _ft1.set(swayX, -0.27 - Math.abs(Math.sin(ft * 16)) * (fHit2 ? 0.08 : 0.05), Math.max(1.1, zDist));
           plSplash1.visible = plSplash2.visible = true;
-          var r1 = (ft * 2.4) % 1, r2 = (ft * 2.4 + 0.5) % 1;
-          plSplash1.position.set(_ft1.x, -0.17, _ft1.z); plSplash1.scale.setScalar(0.6 + r1 * 1.25);
-          plSplash2.position.set(_ft1.x, -0.17, _ft1.z); plSplash2.scale.setScalar(0.5 + r2 * 1.35);
+          var r1 = (ft * (fHit2 ? 3.2 : 2.2)) % 1, r2 = (r1 + 0.5) % 1;
+          var spMul = fHit2 ? 1.55 : 1.2;
+          plSplash1.position.set(_ft1.x, -0.17, _ft1.z); plSplash1.scale.setScalar(0.6 + r1 * spMul);
+          plSplash2.position.set(_ft1.x, -0.17, _ft1.z); plSplash2.scale.setScalar(0.5 + r2 * spMul);
+          if (fHit2 && Math.sin(ft * 8.5) > 0.15) {
+            var br = Math.max(0, Math.sin(ft * 8.5));
+            plCatchFish.visible = true;
+            plCatchFish.position.set(_ft1.x + Math.sin(ft * 12) * 0.06, -0.22 + br * 0.24, _ft1.z);
+            plCatchFish.rotation.set(-0.55 + br * 0.4, Math.sin(ft * 10) * 0.4, Math.sin(ft * 20) * 0.28);
+          }
         } else {
           var ck = Math.min(1, ft / 0.45);
-          _ft1.set(0, -0.15 * (1 - ck) + 1.02 * ck + Math.sin(ck * Math.PI) * 0.48, 2.20 * (1 - ck) + 0.72 * ck);
+          _ft1.set(0, -0.15 * (1 - ck) + 1.04 * ck + Math.sin(ck * Math.PI) * 0.52, 2.20 * (1 - ck) + 0.72 * ck);
           plCatchFish.visible = true;
           plCatchFish.position.set(_ft1.x, _ft1.y - 0.11, _ft1.z);
           plCatchFish.rotation.set(-0.35 + ck * 0.55, 0, Math.sin(ft * 14) * 0.22);
+          if (plToolG && ft < 1.6) {
+            plToolG.visible = true;
+            for (var csi = 0; csi < plSparks.length; csi++) {
+              var ca = csi * 1.57 + ft * 6;
+              plSparks[csi].visible = true;
+              plSparks[csi].position.set(_ft1.x + Math.cos(ca) * 0.28, _ft1.y + Math.sin(ft * 5 + csi) * 0.14, _ft1.z + Math.sin(ca) * 0.28);
+              plSparks[csi].rotation.y = ft * 8;
+            }
+          }
         }
         plBobberG.position.copy(_ft1);
         _ftd.subVectors(_ft1, _ft0);
@@ -4293,6 +4505,257 @@ var SCENE3D = (function () {
         plFishLine.scale.set(1, fDist, 1);
         plFishLine.quaternion.setFromUnitVectors(_ay, _ftd.divideScalar(fDist));
         dither.still = 0;
+      }
+      if (PL.act && !PL.fishState && !riding && !PL.sit && !PL.hop) {
+        if (PL.stick && PL.moving && !PL.actLoop) {
+          setPlayerAction(null);
+        } else if (moving) {
+          plToolG.visible = true;
+          plArmR.rotation.x = Math.min(plArmR.rotation.x, -0.42);
+          if (plShieldM && plShieldM.visible) plArmL.rotation.x = Math.min(plArmL.rotation.x, -0.35);
+          if (plSlashM) plSlashM.visible = false;
+          if (plGuardRingM) plGuardRingM.visible = false;
+          if (plDropM) plDropM.visible = false;
+          for (var msi = 0; msi < plSparks.length; msi++) plSparks[msi].visible = false;
+          plHandR.position.set(0, -0.21, 0.04).applyEuler(plArmR.rotation).add(plArmR.position).applyEuler(plBody.rotation).add(plBody.position);
+          plHandR.quaternion.setFromEuler(plBody.rotation).multiply(_actQ.setFromEuler(plArmR.rotation));
+          plHandL.position.set(0, -0.21, 0.04).applyEuler(plArmL.rotation).add(plArmL.position).applyEuler(plBody.rotation).add(plBody.position);
+          plHandL.quaternion.setFromEuler(plBody.rotation).multiply(_actQ.setFromEuler(plArmL.rotation));
+        } else {
+          PL.actT += dt;
+          var actK = PL.act, actDur = PL.actDur || 0.7;
+          var u = PL.actLoop ? PL.actT : clamp(PL.actT / actDur, 0, 1);
+          if (st.reduced && !PL.actLoop) u = 0.55;
+          plToolG.visible = true;
+          if (plSlashM) plSlashM.visible = false;
+          if (plGuardRingM) plGuardRingM.visible = false;
+          if (plDropM) plDropM.visible = false;
+          for (var asi = 0; asi < plSparks.length; asi++) plSparks[asi].visible = false;
+          plBody.position.set(0, 0, 0);
+          plBody.rotation.set(0, 0, 0);
+          plArmL.rotation.set(0, 0, -0.42);
+          plArmR.rotation.set(0, 0, 0.42);
+          if (actK === 'sword_idle') {
+            var swI = st.reduced ? 0 : Math.sin(u * 2.6);
+            plArmR.rotation.set(-0.78 + swI * 0.06, -0.18, 0.14);
+            plArmL.rotation.set(-0.62 - swI * 0.04, 0.42, -0.18);
+            plBody.position.y = Math.max(0, swI) * 0.015;
+          } else if (actK === 'sword_slash') {
+            if (u < 0.28) {
+              var w0 = u / 0.28;
+              plArmR.rotation.set(-0.78 - 1.48 * w0, -0.18 - 0.35 * w0, 0.14);
+              plBody.rotation.y = -0.24 * w0;
+              plArmL.rotation.set(-0.68, 0.45, -0.15);
+            } else if (u < 0.65) {
+              var s0 = (u - 0.28) / 0.37;
+              plArmR.rotation.set(-2.26 + 1.94 * s0, -0.53 + 1.08 * s0, 0.14 - 0.24 * s0);
+              plBody.rotation.y = -0.24 + 0.50 * s0;
+              plBody.position.z = Math.sin(s0 * Math.PI) * 0.16;
+              plArmL.rotation.set(-0.85, 0.55, -0.12);
+              if (plSlashM && s0 > 0.08 && s0 < 0.92) {
+                plSlashM.visible = true;
+                plSlashM.position.set(0, 0.56, 0.12);
+                plSlashM.rotation.set(0.18, -0.4 + s0 * 0.85, -0.28);
+                plSlashM.scale.setScalar(0.92 + s0 * 0.25);
+              }
+            } else {
+              var r0 = (u - 0.65) / 0.35;
+              plArmR.rotation.set(-0.32 - 0.46 * r0, 0.55 - 0.73 * r0, -0.10 + 0.24 * r0);
+              plBody.rotation.y = 0.26 * (1 - r0);
+              plArmL.rotation.set(-0.65, 0.42, -0.18);
+            }
+          } else if (actK === 'guard' || actK === 'shield') {
+            var gdP = Math.sin(Math.min(1, u * (PL.actLoop ? 1 : 1)) * Math.PI);
+            plArmL.rotation.set(-1.34, 0.78, -0.12);
+            plArmR.rotation.set(-0.56, -0.22, 0.26);
+            plBody.position.set(0, -0.04, -0.03);
+            if (plGuardRingM) {
+              plGuardRingM.visible = true;
+              plGuardRingM.position.set(0, 0, 0);
+              plGuardRingM.rotation.y = u * 2.4;
+              plGuardRingM.scale.setScalar(0.84 + gdP * 0.24);
+            }
+          } else if (actK === 'skill_slam') {
+            var skArc = Math.sin(Math.min(1, u / 0.68) * Math.PI);
+            plBody.position.y = skArc * 0.36;
+            plBody.position.z = Math.sin(Math.min(1, u / 0.68) * Math.PI) * 0.14;
+            if (u < 0.46) {
+              plArmR.rotation.set(-2.35, -0.15, 0.08);
+              plArmL.rotation.set(-1.95, 0.25, -0.08);
+            } else {
+              var sl = Math.min(1, (u - 0.46) / 0.24);
+              plArmR.rotation.set(-2.35 + 2.05 * sl, 0.12, 0.08);
+              plArmL.rotation.set(-1.95 + 1.25 * sl, 0.35, -0.12);
+              if (plSlashM && sl > 0.15 && sl < 1) { plSlashM.visible = true; plSlashM.position.set(0, 0.48, 0.15); plSlashM.rotation.set(0.3, 0, 0); plSlashM.scale.setScalar(1.25); }
+              var ex = clamp((u - 0.56) / 0.44, 0, 1);
+              if (plGuardRingM && ex > 0) { plGuardRingM.visible = true; plGuardRingM.position.set(0, 0, 0); plGuardRingM.rotation.y = ex * 3.1; plGuardRingM.scale.setScalar(0.6 + ex * 1.1); }
+              for (var ksi = 0; ksi < plSparks.length && ex > 0; ksi++) {
+                var ka = ksi * Math.PI / 2 + u * 4;
+                plSparks[ksi].visible = ex < 0.92;
+                plSparks[ksi].position.set(Math.cos(ka) * (0.2 + ex * 0.72), 0.18 + Math.sin(ex * Math.PI) * 0.45, Math.sin(ka) * (0.2 + ex * 0.72) + 0.18);
+                plSparks[ksi].rotation.y = u * 10;
+              }
+            }
+          } else if (actK === 'pick_mine' || actK === 'forge_hammer') {
+            var cyc = (u * 2) % 1;
+            var str = cyc < 0.42 ? cyc / 0.42 : (cyc < 0.68 ? 1 - (cyc - 0.42) / 0.26 : (cyc - 0.68) / 0.32 * 0.2);
+            var upA = cyc < 0.42 ? -0.9 - 1.45 * (cyc / 0.42) : (cyc < 0.68 ? -2.35 + 2.0 * ((cyc - 0.42) / 0.26) : -0.35 - 0.55 * ((cyc - 0.68) / 0.32));
+            plArmR.rotation.set(upA, -0.05, 0.10);
+            plArmL.rotation.set(actK === 'forge_hammer' ? upA * 0.65 - 0.35 : -0.45, 0.18, -0.25);
+            plBody.rotation.x = cyc >= 0.42 && cyc < 0.72 ? 0.22 * (1 - str * 0.4) : -0.05;
+            if (cyc >= 0.56 && cyc <= 0.92) {
+              var spk = (cyc - 0.56) / 0.36;
+              for (var psi = 0; psi < plSparks.length; psi++) {
+                var pa = psi * 1.57 + 0.5;
+                plSparks[psi].visible = true;
+                plSparks[psi].position.set(Math.cos(pa) * spk * 0.34, 0.38 + Math.sin(spk * Math.PI) * 0.32, 0.58 + Math.sin(pa) * spk * 0.25);
+                plSparks[psi].rotation.set(spk * 6, spk * 5, 0);
+              }
+            }
+          } else if (actK === 'heal_sip') {
+            var hBob = Math.sin(u * Math.PI);
+            plBody.position.y = hBob * 0.05;
+            plArmR.rotation.set(-1.38 * hBob - 0.35 * (1 - hBob), -0.32, 0.15);
+            plArmL.rotation.set(-1.22 * hBob - 0.35 * (1 - hBob), 0.32, -0.15);
+            if (plGuardRingM) { plGuardRingM.visible = true; plGuardRingM.position.set(0, 0, 0); plGuardRingM.rotation.y = u * 4.2; plGuardRingM.scale.setScalar(0.7 + hBob * 0.42); }
+            for (var hsi = 0; hsi < plSparks.length; hsi++) {
+              var ha = hsi * 1.57 + u * 5;
+              plSparks[hsi].visible = true;
+              plSparks[hsi].position.set(Math.cos(ha) * 0.32, 0.22 + u * 0.85, Math.sin(ha) * 0.32);
+              plSparks[hsi].rotation.y = u * 8;
+            }
+          } else if (actK === 'companion') {
+            var cHop = Math.abs(Math.sin(u * Math.PI * 2));
+            plBody.position.y = cHop * 0.14;
+            plArmR.rotation.set(-2.15 + Math.sin(u * Math.PI * 4) * 0.22, -0.15, 0.24);
+            plArmL.rotation.set(-1.25, 0.4, -0.2);
+            if (plGuardRingM) { plGuardRingM.visible = true; plGuardRingM.position.set(0, 0, 0); plGuardRingM.rotation.y = u * 3.5; plGuardRingM.scale.setScalar(0.85 + cHop * 0.25); }
+            for (var csi = 0; csi < plSparks.length; csi++) {
+              var ca = csi * 1.57 + u * 6;
+              plSparks[csi].visible = true;
+              plSparks[csi].position.set(Math.cos(ca) * 0.38, 0.55 + Math.sin(u * Math.PI * 2 + csi) * 0.22, Math.sin(ca) * 0.38);
+            }
+          } else if (actK === 'bug_wait' || actK === 'bug_bite') {
+            var bx = actK === 'bug_bite' ? Math.sin(u * 18) * 0.045 : Math.sin(u * 2.4) * 0.05;
+            plBody.position.y = actK === 'bug_bite' ? -0.06 : -0.03;
+            plBody.rotation.x = 0.12;
+            plArmR.rotation.set((actK === 'bug_bite' ? -1.42 : -0.92) + bx, -0.35, 0.14);
+            plArmL.rotation.set(-0.55, 0.2, -0.3);
+          } else if (actK === 'bug_pull' || actK === 'bug_catch') {
+            if (u < 0.56) {
+              var sw = u / 0.56;
+              plArmR.rotation.set(-1.28 + Math.sin(sw * Math.PI) * 0.35, -0.82 + sw * 1.68, 0.08);
+              plBody.rotation.y = -0.24 + sw * 0.48;
+            } else {
+              var cu = (u - 0.56) / 0.44;
+              plBody.position.y = Math.sin(cu * Math.PI) * 0.16;
+              plArmR.rotation.set(-1.95, 0.12, 0.18);
+              plArmL.rotation.set(-1.55, 0.1, -0.22);
+              for (var bsi = 0; bsi < plSparks.length; bsi++) {
+                var ba = bsi * 1.57 + cu * 7;
+                plSparks[bsi].visible = true;
+                plSparks[bsi].position.set(Math.cos(ba) * 0.26, 0.88 + Math.sin(cu * 9 + bsi) * 0.14, 0.48 + Math.sin(ba) * 0.26);
+              }
+            }
+          } else if (actK === 'fruit_wait' || actK === 'fruit_bite') {
+            var frW = actK === 'fruit_bite';
+            plBody.position.y = frW ? Math.abs(Math.sin(u * 12)) * 0.04 : 0;
+            plArmR.rotation.set(frW ? -1.55 + Math.sin(u * 14) * 0.18 : -0.52, -0.15, 0.28);
+            plArmL.rotation.set(frW ? -1.55 - Math.sin(u * 14) * 0.18 : -0.52, 0.15, -0.28);
+          } else if (actK === 'fruit_shake' || actK === 'fruit_catch') {
+            plBody.position.z = u < 0.42 ? Math.sin(u / 0.42 * Math.PI) * 0.14 : 0;
+            plBody.position.y = u >= 0.48 ? Math.sin((u - 0.48) / 0.52 * Math.PI) * 0.15 : 0;
+            plArmR.rotation.set(u < 0.42 ? -1.6 + Math.sin(u * 26) * 0.2 : -1.35, -0.22, 0.12);
+            plArmL.rotation.set(u < 0.42 ? -1.6 - Math.sin(u * 26) * 0.2 : -1.35, 0.22, -0.12);
+            if (plDropM && u > 0.18) {
+              var du = clamp((u - 0.18) / 0.45, 0, 1);
+              plDropM.visible = true;
+              plDropM.position.set(0, 1.72 * (1 - du) + 0.58 * du, 0.36);
+              plDropM.rotation.y = du * 4;
+            }
+            for (var fsi = 0; fsi < plSparks.length && u > 0.55; fsi++) {
+              var fa = fsi * 1.57 + u * 5;
+              plSparks[fsi].visible = true;
+              plSparks[fsi].position.set(Math.cos(fa) * 0.26, 0.65 + (u - 0.55) * 0.6, 0.36 + Math.sin(fa) * 0.26);
+            }
+          } else if (actK === 'wood_wait' || actK === 'wood_bite') {
+            var wdB = actK === 'wood_bite';
+            plBody.rotation.y = wdB ? -0.28 : -0.10;
+            plArmR.rotation.set(-0.98, wdB ? -0.85 : -0.45, 0.14);
+            plArmL.rotation.set(-0.82, -0.2, -0.2);
+          } else if (actK === 'wood_chop' || actK === 'wood_catch') {
+            var ch = u < 0.55 ? u / 0.55 : 1 - (u - 0.55) / 0.45 * 0.45;
+            plArmR.rotation.set(-0.88 - Math.sin(ch * Math.PI) * 0.32, -0.95 + ch * 1.65, 0.12);
+            plArmL.rotation.set(-0.78, -0.35 + ch * 0.9, -0.18);
+            plBody.rotation.y = -0.32 + ch * 0.58;
+            if (u > 0.36 && u < 0.88) {
+              var ws = (u - 0.36) / 0.52;
+              for (var wsi = 0; wsi < plSparks.length; wsi++) {
+                var wa = wsi * 1.4 - 0.7;
+                plSparks[wsi].visible = true;
+                plSparks[wsi].position.set(Math.sin(wa) * ws * 0.35, 0.48 + Math.sin(ws * Math.PI) * 0.28, 0.56 + Math.cos(wa) * ws * 0.24);
+              }
+            }
+          } else if (actK === 'farm_idle') {
+            plArmR.rotation.set(-0.34, 0, 0.28);
+            plArmL.rotation.set(-0.2, 0, -0.36);
+          } else if (actK === 'farm_plant') {
+            var pn = Math.sin(u * Math.PI);
+            plBody.position.y = -0.14 * pn;
+            plBody.rotation.x = 0.36 * pn;
+            plArmR.rotation.set(-1.12 * pn - 0.2, -0.18, 0.16);
+            plArmL.rotation.set(-1.05 * pn - 0.2, 0.18, -0.16);
+            if (plDropM && u < 0.72) {
+              plDropM.visible = true;
+              plDropM.position.set(0, 0.44 * (1 - u / 0.72) + 0.04, 0.42);
+            }
+            for (var ppi = 0; ppi < plSparks.length && u > 0.45; ppi++) {
+              plSparks[ppi].visible = true;
+              plSparks[ppi].position.set((ppi - 1.5) * 0.12, 0.1 + Math.sin((u - 0.45) / 0.55 * Math.PI) * 0.24, 0.44);
+            }
+          } else if (actK === 'farm_water') {
+            var wt = Math.sin(u * Math.PI);
+            plBody.rotation.x = 0.16 * wt;
+            plArmR.rotation.set(-0.72 - wt * 0.52 - Math.sin(u * Math.PI * 3) * 0.1, 0.08, 0.14);
+            plArmL.rotation.set(-0.45, 0.25, -0.25);
+            for (var wti = 0; wti < plSparks.length; wti++) {
+              var dp = ((u * 2.2 + wti * 0.25) % 1);
+              plSparks[wti].visible = true;
+              plSparks[wti].position.set(0.18 + (wti % 2 - 0.5) * 0.10, 0.54 * (1 - dp) + 0.04, 0.42 + dp * 0.26);
+              plSparks[wti].rotation.x = dp * 4;
+            }
+          } else if (actK === 'farm_harvest') {
+            if (u < 0.44) {
+              var hq = u / 0.44;
+              plBody.position.y = -0.14 * Math.sin(hq * Math.PI);
+              plBody.rotation.x = 0.25 * Math.sin(hq * Math.PI);
+              plArmR.rotation.set(-0.98 * hq, -0.22, 0.16);
+              plArmL.rotation.set(-0.98 * hq, 0.22, -0.16);
+              if (plDropM) { plDropM.visible = true; plDropM.position.set(0, 0.12, 0.40); }
+            } else {
+              var hj = (u - 0.44) / 0.56;
+              plBody.position.y = Math.sin(hj * Math.PI) * 0.22;
+              plArmR.rotation.set(-2.05, -0.24, 0.18);
+              plArmL.rotation.set(-2.05, 0.24, -0.18);
+              if (plDropM) { plDropM.visible = true; plDropM.position.set(0, 0.92 + Math.sin(hj * Math.PI) * 0.22, 0.22); }
+              for (var hhi = 0; hhi < plSparks.length; hhi++) {
+                var hha = hhi * 1.57 + hj * 6;
+                plSparks[hhi].visible = true;
+                plSparks[hhi].position.set(Math.cos(hha) * 0.3, 0.95, 0.22 + Math.sin(hha) * 0.3);
+              }
+            }
+          }
+          plHandR.position.set(0, -0.21, 0.04).applyEuler(plArmR.rotation).add(plArmR.position).applyEuler(plBody.rotation).add(plBody.position);
+          plHandR.quaternion.setFromEuler(plBody.rotation).multiply(_actQ.setFromEuler(plArmR.rotation));
+          plHandL.position.set(0, -0.21, 0.04).applyEuler(plArmL.rotation).add(plArmL.position).applyEuler(plBody.rotation).add(plBody.position);
+          plHandL.quaternion.setFromEuler(plBody.rotation).multiply(_actQ.setFromEuler(plArmL.rotation));
+          dither.still = 0;
+          if (!PL.actLoop && PL.actT >= actDur) {
+            var nxt = PL.actOpts && PL.actOpts.next;
+            if (nxt) setPlayerAction(nxt);
+            else setPlayerAction(null);
+          }
+        }
       }
       plPoseStep(dt);
     }
@@ -8682,7 +9145,7 @@ var SCENE3D = (function () {
     function vilCafeCup(on) { vilSeatSync(); var cm = vilCupM(); if (!cm) return false; cm.visible = !!on && VIL.cafe.seated; dither.still = 0; return cm.visible; }
 
     /* ── 누르는 자리까지 걷기: 단추를 먼 데서 누르면 (1.5 m 밖) 그 자리 앞 (stand) 까지 걸어간 뒤 누른다 — js/app.js 의 [7-V] 가 click 을 잡아 villageGo 를 부른다 ── */
-    function vilSpotPts(key) { var sp = VIL.on ? VILLAGE.spot(key) : null; if (!sp && VIL.on) VILLAGE.DOORS.forEach(function (d) { if (d.key === key || d.btn === key) sp = d; }); if (!sp && VIL.on) { if (key === 'caveArch' || key === 'btn-cave-arch') sp = { key: 'caveArch', btn: 'btn-cave-arch', s: 53.2, t: -10.4, y: 0.9, r: 0.65, stand: [53.2, -9.2] }; else if (key === 'sundayStall' || key === 'btn-sunday-stall') sp = { key: 'sundayStall', btn: 'btn-sunday-stall', s: 52.5, t: 4.8, y: 0.85, r: 0.6, stand: [52.5, 3.8] }; } if (!sp) return null; var q = vilXZ(sp.s, sp.t), a = vilXZ(sp.stand[0], sp.stand[1]); return { sp: sp, x: q[0], z: q[1], ax: a[0], az: a[1] }; }
+    function vilSpotPts(key) { var sp = VIL.on ? VILLAGE.spot(key) : null; if (!sp && VIL.on) VILLAGE.DOORS.forEach(function (d) { if (d.key === key || d.btn === key) sp = d; }); if (!sp && VIL.on) { if (key === 'caveArch' || key === 'btn-cave-arch') sp = { key: 'caveArch', btn: 'btn-cave-arch', s: 53.2, t: -10.4, y: 0.9, r: 0.65, stand: [52.2, -9.8] }; else if (key === 'sundayStall' || key === 'btn-sunday-stall') sp = { key: 'sundayStall', btn: 'btn-sunday-stall', s: 52.5, t: 4.8, y: 0.85, r: 0.6, stand: [52.5, 3.8] }; } if (!sp) return null; var q = vilXZ(sp.s, sp.t), a = vilXZ(sp.stand[0], sp.stand[1]); return { sp: sp, x: q[0], z: q[1], ax: a[0], az: a[1] }; }
     function vilCols() {   /* 길 찾기가 돌아갈 것 = 내 캐릭터가 바깥에서 부딪히는 것 모두 (plBoxes · plCircles 의 바깥 몫과 같은 목록: 마당 네모의 것 + 등록부의 숲길 · 마을 · 해변 — 몸 반지름은 VILLAGE.route 가 더한다) */
       var cs = [], bs = [];
       if (YROOM) { YROOM.circles.forEach(function (c) { cs.push(c); }); YROOM.boxes.forEach(function (q) { bs.push([q[0], q[2], q[1], q[3]]); }); }
@@ -9209,6 +9672,257 @@ var SCENE3D = (function () {
       var r = vilRoomBuild(key, g); r.cuts.forEach(function (c) { if (c.nx > 0 || c.nz > 0) { c.full.visible = false; c.low.visible = true; } });
       dither.still = 0; return true;
     }
+    var CAVE3D = {
+      built: false, g: null, t: 0,
+      targetG: null, tgtEnemy: null, tgtBoss: null, tgtCrystal: null, tgtRest: null, tgtPortal: null,
+      allyG: null, allyMesh: null, allyKey: '',
+      anvilG: null, forgeEmbers: null, forgeSparks: null, crystals: [],
+      enemyHitT: 0, enemyAtkT: 0, mineT: 0, forgeT: 0, allyFxT: 0,
+      state: { open: false, tab: 'play', floor: 1, active: false, type: 'enemy', kind: 'enemy', name: '', hp: 0, maxHp: 0, allyId: '', allyColor: '#e86a4c', allyHat: 'none', allyBody: 'basic', allyName: '' }
+    };
+    function caveApplyState() {
+      if (!CAVE3D.built || !CAVE3D.targetG) return;
+      var s = CAVE3D.state || {};
+      var ty = s.tab === 'forge' ? 'forge' : (s.kind || s.type || (s.active ? 'enemy' : 'portal'));
+      if (CAVE3D.tgtEnemy) CAVE3D.tgtEnemy.visible = (ty === 'enemy');
+      if (CAVE3D.tgtBoss) CAVE3D.tgtBoss.visible = (ty === 'boss');
+      if (CAVE3D.tgtCrystal) CAVE3D.tgtCrystal.visible = (ty === 'crystal' || ty === 'mine');
+      if (CAVE3D.tgtRest) CAVE3D.tgtRest.visible = (ty === 'rest');
+      if (CAVE3D.tgtPortal) CAVE3D.tgtPortal.visible = (ty === 'portal' || ty === 'forge' || ty === 'idle' || !ty);
+      if (CAVE3D.allyG) {
+        var ak = (s.allyId || '') + '|' + (s.allyColor || '') + '|' + (s.allyHat || 'none') + '|' + (s.allyBody || 'basic');
+        CAVE3D.allyG.visible = !!s.allyId;
+        if (s.allyId && ak !== CAVE3D.allyKey && typeof vilOctGeo === 'function') {
+          if (CAVE3D.allyMesh) {
+            CAVE3D.allyG.remove(CAVE3D.allyMesh);
+            CAVE3D.allyMesh.geometry.dispose();
+            CAVE3D.allyMesh = null;
+          }
+          var col = /^#[0-9a-f]{6}$/i.test(s.allyColor || '') ? s.allyColor : '#e86a4c';
+          var hat = s.allyHat && VILLAGE && VILLAGE.HATS && VILLAGE.HATS.indexOf(s.allyHat) >= 0 ? s.allyHat : 'none';
+          var body = s.allyBody || 'basic';
+          var am = new T.Mesh(vilOctGeo(col, hat, false, body), lambert);
+          var sc = (VIL && VIL.R) || 0.46;
+          am.castShadow = true; am.receiveShadow = true;
+          am.scale.set(sc, sc, sc);
+          am.name = 'cave-ally';
+          CAVE3D.allyG.add(am);
+          CAVE3D.allyMesh = am;
+          CAVE3D.allyKey = ak;
+        }
+      }
+      dither.still = 0;
+    }
+    function setCaveScene(state) {
+      if (!state || typeof state !== 'object') return false;
+      var prev = CAVE3D.state || {};
+      var hpDrop = (state.hp != null && prev.hp != null && state.hp < prev.hp && state.kind === prev.kind && state.floor === prev.floor);
+      CAVE3D.state = Object.assign({}, prev, state);
+      if (state.hitT || hpDrop) CAVE3D.enemyHitT = 0.48;
+      if (state.atkT) CAVE3D.enemyAtkT = 0.46;
+      if (state.mineT) CAVE3D.mineT = 0.58;
+      if (state.forgeT) CAVE3D.forgeT = 0.72;
+      if (state.allyFxT) CAVE3D.allyFxT = 0.65;
+      caveApplyState();
+      return true;
+    }
+    function vilRoomCaveBuild(g) {
+      CAVE3D.built = true; CAVE3D.g = g; CAVE3D.crystals = [];
+      CAVE3D.allyKey = '';
+      function mkC(parts, mat, sh) {
+        var m = new T.Mesh(mergeParts(parts), mat || lambert);
+        m.castShadow = sh !== false; m.receiveShadow = true;
+        return m;
+      }
+      var flPs = [
+        { g: box(6.6, 0.24, 5.8), m: M(0, -0.12, 0), c: '#262d3d' },
+        { g: box(5.8, 0.04, 5.0), m: M(0, 0.01, 0), c: '#313a4e' },
+        { g: new T.CylinderGeometry(1.15, 1.25, 0.03, 12), m: M(0.4, 0.022, 0.2), c: '#3a4660' },
+        { g: new T.CylinderGeometry(0.95, 1.0, 0.032, 12), m: M(0.4, 0.024, 0.2), c: '#283248' },
+        { g: new T.CylinderGeometry(1.3, 1.35, 0.02, 10), m: M(1.6, 0.016, 1.35), c: '#214c6b' },
+        { g: new T.CylinderGeometry(0.85, 0.9, 0.024, 8), m: M(1.65, 0.020, 1.4), c: '#367598' }
+      ];
+      g.add(mkC(flPs, lambert, false));
+      var wPs = [
+        { g: box(6.6, 2.75, 0.45), m: M(0, 1.36, -2.78), c: '#2b3347' },
+        { g: box(0.45, 2.75, 5.8), m: M(-3.18, 1.36, 0), c: '#252c3f' },
+        { g: box(1.8, 2.25, 0.55), m: M(-2.1, 1.12, -2.42), c: '#353e56' },
+        { g: box(2.1, 2.45, 0.58), m: M(0.3, 1.22, -2.45), c: '#303950' },
+        { g: box(1.9, 2.15, 0.55), m: M(2.25, 1.07, -2.38), c: '#39445c' },
+        { g: box(0.6, 2.05, 1.8), m: M(-2.82, 1.02, -1.3), c: '#323b52' },
+        { g: box(0.65, 1.75, 1.7), m: M(-2.78, 0.87, 0.9), c: '#2c3449' },
+        { g: box(0.85, 1.05, 0.65), m: M(-2.55, 0.52, 2.2), c: '#38425a' },
+        { g: box(0.95, 0.72, 0.75), m: M(2.55, 0.36, -1.75), c: '#374159' },
+        { g: box(0.75, 0.52, 0.65), m: M(2.65, 0.26, 0.45), c: '#303950' },
+        { g: box(0.42, 0.78, 0.36), m: M(-0.62, 0.39, 2.68), c: '#39445e' },
+        { g: box(0.42, 0.78, 0.36), m: M(0.62, 0.39, 2.68), c: '#39445e' }
+      ];
+      g.add(mkC(wPs, lambert, true));
+      [[-2.25, -2.05, 1.15, '#73bed3'], [2.25, -1.95, 1.0, '#b584e2'], [-2.35, -0.55, 0.85, '#73bed3']].forEach(function (cr) {
+        var cg = new T.Group();
+        cg.position.set(cr[0], 0, cr[1]);
+        cg.add(mkC([
+          { g: new T.CylinderGeometry(0.16, 0.24, cr[2] * 0.6, 5), m: M(0, cr[2] * 0.3, 0, 0.1, 0.2, -0.1), c: '#2e4d69' },
+          { g: new T.OctahedronGeometry(0.18, 0), m: M(0, cr[2] * 0.65, 0, 0, 0.3, 0, 0.8, 1.8, 0.8), c: cr[3] }
+        ], basicV, false));
+        g.add(cg);
+        CAVE3D.crystals.push(cg);
+      });
+      var anvilG = new T.Group();
+      anvilG.position.set(-1.65, 0, 0.45);
+      anvilG.add(mkC([
+        { g: new T.CylinderGeometry(0.28, 0.32, 0.32, 8), m: M(0, 0.16, 0), c: '#6e4532' },
+        { g: box(0.46, 0.12, 0.24), m: M(0, 0.38, 0), c: '#485064' },
+        { g: box(0.58, 0.14, 0.28), m: M(0.04, 0.50, 0), c: '#606b82' },
+        { g: box(0.22, 0.08, 0.14), m: M(0.36, 0.51, 0), c: '#7a879e' },
+        { g: new T.CylinderGeometry(0.24, 0.28, 0.26, 8), m: M(-0.42, 0.13, -0.45), c: '#384052' }
+      ], lambert, true));
+      var embM = mkC([
+        { g: new T.OctahedronGeometry(0.15, 0), m: M(-0.42, 0.30, -0.45, 0, 0.3, 0, 1.1, 0.8, 1.1), c: '#ff7d3b' },
+        { g: new T.OctahedronGeometry(0.09, 0), m: M(-0.40, 0.36, -0.43), c: '#ffe078' }
+      ], basicV, false);
+      anvilG.add(embM);
+      var spPs = [];
+      for (var fi = 0; fi < 4; fi++) spPs.push({ g: new T.OctahedronGeometry(0.045, 0), m: M((fi - 1.5) * 0.12, 0.62 + (fi % 2) * 0.08, (fi % 2 - 0.5) * 0.14), c: '#ffe078' });
+      var fSpkM = mkC(spPs, basicV, false);
+      fSpkM.visible = false;
+      anvilG.add(fSpkM);
+      CAVE3D.anvilG = anvilG; CAVE3D.forgeEmbers = embM; CAVE3D.forgeSparks = fSpkM;
+      g.add(anvilG);
+      var allyG = new T.Group();
+      allyG.position.set(-0.90, 0, -0.25);
+      allyG.rotation.y = Math.atan2(0.95 - (-0.90), -0.95 - (-0.25));
+      allyG.visible = false;
+      CAVE3D.allyG = allyG;
+      g.add(allyG);
+      var targetG = new T.Group();
+      targetG.position.set(0.95, 0, -0.95);
+      targetG.rotation.y = Math.atan2(0.55 - 0.95, 0.55 - (-0.95));
+      var tgtEnemy = new T.Group();
+      tgtEnemy.add(mkC([
+        { g: box(0.68, 0.58, 0.54), m: M(0, 0.44, 0), c: '#c85848' },
+        { g: box(0.54, 0.24, 0.46), m: M(0, 0.80, 0), c: '#485268' },
+        { g: box(0.18, 0.34, 0.22), m: M(-0.44, 0.48, 0.14, -0.2, 0, 0.15), c: '#e0725c' },
+        { g: box(0.18, 0.34, 0.22), m: M(0.44, 0.48, 0.14, -0.2, 0, -0.15), c: '#e0725c' },
+        { g: box(0.18, 0.16, 0.18), m: M(-0.20, 0.08, 0), c: '#384054' },
+        { g: box(0.18, 0.16, 0.18), m: M(0.20, 0.08, 0), c: '#384054' },
+        { g: box(0.10, 0.08, 0.04), m: M(-0.14, 0.54, 0.28), c: '#1b1522' },
+        { g: box(0.10, 0.08, 0.04), m: M(0.14, 0.54, 0.28), c: '#1b1522' }
+      ], lambert, true));
+      tgtEnemy.add(mkC([
+        { g: box(0.16, 0.16, 0.06), m: M(0, 0.34, 0.28), c: '#73bed3' },
+        { g: box(0.05, 0.05, 0.05), m: M(-0.14, 0.55, 0.29), c: '#ffe078' },
+        { g: box(0.05, 0.05, 0.05), m: M(0.14, 0.55, 0.29), c: '#ffe078' }
+      ], basicV, false));
+      var tgtBoss = new T.Group();
+      tgtBoss.add(mkC([
+        { g: box(0.88, 0.78, 0.72), m: M(0, 0.56, 0), c: '#8e2d38' },
+        { g: box(0.70, 0.30, 0.58), m: M(0, 1.06, 0), c: '#363c54' },
+        { g: box(0.20, 0.26, 0.20), m: M(-0.26, 1.28, 0.10, 0, 0, 0.2), c: '#e8a93a' },
+        { g: box(0.20, 0.26, 0.20), m: M(0.26, 1.28, 0.10, 0, 0, -0.2), c: '#e8a93a' },
+        { g: box(0.14, 0.34, 0.14), m: M(0, 1.32, 0.12), c: '#ffe078' },
+        { g: box(0.24, 0.44, 0.28), m: M(-0.58, 0.62, 0.18, -0.25, 0, 0.2), c: '#b8424a' },
+        { g: box(0.24, 0.44, 0.28), m: M(0.58, 0.62, 0.18, -0.25, 0, -0.2), c: '#b8424a' },
+        { g: box(0.24, 0.20, 0.24), m: M(-0.26, 0.10, 0), c: '#2b3244' },
+        { g: box(0.24, 0.20, 0.24), m: M(0.26, 0.10, 0), c: '#2b3244' }
+      ], lambert, true));
+      tgtBoss.add(mkC([
+        { g: box(0.12, 0.10, 0.05), m: M(-0.18, 0.70, 0.37), c: '#73bed3' },
+        { g: box(0.12, 0.10, 0.05), m: M(0.18, 0.70, 0.37), c: '#73bed3' },
+        { g: new T.OctahedronGeometry(0.18, 0), m: M(0, 0.44, 0.38), c: '#ffe078' }
+      ], basicV, false));
+      var tgtCrystal = new T.Group();
+      tgtCrystal.add(mkC([
+        { g: new T.CylinderGeometry(0.52, 0.64, 0.34, 7), m: M(0, 0.17, 0), c: '#384158' }
+      ], lambert, true));
+      tgtCrystal.add(mkC([
+        { g: new T.OctahedronGeometry(0.26, 0), m: M(0, 0.68, 0, 0, 0.4, 0, 0.85, 2.0, 0.85), c: '#73bed3' },
+        { g: new T.OctahedronGeometry(0.20, 0), m: M(-0.26, 0.48, 0.14, 0.2, 0, 0.4, 0.8, 1.7, 0.8), c: '#9fe6fa' },
+        { g: new T.OctahedronGeometry(0.18, 0), m: M(0.28, 0.44, -0.08, -0.2, 0, -0.35, 0.8, 1.6, 0.8), c: '#c48de8' }
+      ], basicV, true));
+      var tgtRest = new T.Group();
+      tgtRest.add(mkC([
+        { g: new T.CylinderGeometry(0.68, 0.76, 0.18, 10), m: M(0, 0.09, 0), c: '#48546e' }
+      ], lambert, true));
+      tgtRest.add(mkC([
+        { g: new T.CylinderGeometry(0.56, 0.56, 0.05, 10), m: M(0, 0.19, 0), c: '#4fa8d2' },
+        { g: new T.OctahedronGeometry(0.15, 0), m: M(0, 0.42, 0), c: '#ffe078' }
+      ], basicV, false));
+      var tgtPortal = new T.Group();
+      tgtPortal.add(mkC([
+        { g: box(0.22, 1.25, 0.22), m: M(-0.48, 0.62, 0), c: '#404b64' },
+        { g: box(0.22, 1.25, 0.22), m: M(0.48, 0.62, 0), c: '#404b64' },
+        { g: box(1.22, 0.20, 0.26), m: M(0, 1.30, 0), c: '#4e5b78' }
+      ], lambert, true));
+      tgtPortal.add(mkC([
+        { g: box(0.68, 1.05, 0.06), m: M(0, 0.64, 0), c: '#5cc8ec' },
+        { g: new T.OctahedronGeometry(0.14, 0), m: M(0, 0.64, 0.05), c: '#ffffff' }
+      ], basicV, false));
+      CAVE3D.targetG = targetG;
+      CAVE3D.tgtEnemy = tgtEnemy; CAVE3D.tgtBoss = tgtBoss; CAVE3D.tgtCrystal = tgtCrystal; CAVE3D.tgtRest = tgtRest; CAVE3D.tgtPortal = tgtPortal;
+      targetG.add(tgtEnemy, tgtBoss, tgtCrystal, tgtRest, tgtPortal);
+      g.add(targetG);
+      caveApplyState();
+    }
+    function vilRoomCaveFrame(dt) {
+      if (!CAVE3D.built) return;
+      CAVE3D.t += dt;
+      var t = CAVE3D.t, red = !!st.reduced;
+      var anyFx = CAVE3D.enemyHitT > 0 || CAVE3D.enemyAtkT > 0 || CAVE3D.mineT > 0 || CAVE3D.forgeT > 0 || CAVE3D.allyFxT > 0;
+      if (CAVE3D.enemyHitT > 0) CAVE3D.enemyHitT = Math.max(0, CAVE3D.enemyHitT - dt);
+      if (CAVE3D.enemyAtkT > 0) CAVE3D.enemyAtkT = Math.max(0, CAVE3D.enemyAtkT - dt);
+      if (CAVE3D.mineT > 0) CAVE3D.mineT = Math.max(0, CAVE3D.mineT - dt);
+      if (CAVE3D.forgeT > 0) CAVE3D.forgeT = Math.max(0, CAVE3D.forgeT - dt);
+      if (CAVE3D.allyFxT > 0) CAVE3D.allyFxT = Math.max(0, CAVE3D.allyFxT - dt);
+      if (CAVE3D.forgeEmbers && !red) {
+        var es = 1 + Math.sin(t * 7) * 0.08 + (CAVE3D.forgeT > 0 ? 0.35 : 0);
+        CAVE3D.forgeEmbers.scale.set(1, es, 1);
+      }
+      if (CAVE3D.forgeSparks) {
+        CAVE3D.forgeSparks.visible = CAVE3D.forgeT > 0;
+        if (CAVE3D.forgeSparks.visible) {
+          var fk = 1 - CAVE3D.forgeT / 0.72;
+          CAVE3D.forgeSparks.position.y = Math.sin(fk * Math.PI) * 0.35;
+          CAVE3D.forgeSparks.rotation.y = fk * 6;
+        }
+      }
+      if (CAVE3D.targetG) {
+        var s = CAVE3D.state || {}, dead = (s.kind === 'enemy' || s.kind === 'boss') && s.hp != null && s.hp <= 0;
+        var tx = 0.95, ty = 0, tz = -0.95, sx = 1, sy = 1, sz = 1, rz = 0;
+        if (dead) { sy = 0.28; sx = 1.18; sz = 1.18; }
+        else if (!red) {
+          var bob = Math.sin(t * 2.5);
+          ty = bob * 0.03;
+          if (CAVE3D.enemyHitT > 0) {
+            var hk = CAVE3D.enemyHitT / 0.48;
+            tx += Math.sin(hk * Math.PI) * 0.18;
+            tz -= Math.sin(hk * Math.PI) * 0.18;
+            rz = Math.sin(hk * 24) * 0.22 * hk;
+            sx = 1.12; sy = 0.88;
+          } else if (CAVE3D.enemyAtkT > 0) {
+            var ak = Math.sin((1 - CAVE3D.enemyAtkT / 0.46) * Math.PI);
+            tx -= ak * 0.32; tz += ak * 0.52; ty += ak * 0.14;
+          } else if (CAVE3D.mineT > 0) {
+            var mk2 = CAVE3D.mineT / 0.58;
+            rz = Math.sin(mk2 * 28) * 0.14 * mk2;
+            sy = 1 - Math.abs(Math.sin(mk2 * 14)) * 0.08;
+          }
+        }
+        CAVE3D.targetG.position.set(tx, ty, tz);
+        CAVE3D.targetG.rotation.z = rz;
+        CAVE3D.targetG.scale.set(sx, sy, sz);
+      }
+      if (CAVE3D.allyG && CAVE3D.allyG.visible) {
+        var ay = red ? 0 : Math.abs(Math.sin(t * 3.1)) * 0.035;
+        var ax = -0.90, az = -0.25;
+        if (CAVE3D.allyFxT > 0 && !red) {
+          var al = Math.sin((1 - CAVE3D.allyFxT / 0.65) * Math.PI);
+          ax += al * 0.55; az -= al * 0.25; ay += al * 0.24;
+        }
+        CAVE3D.allyG.position.set(ax, ay, az);
+      }
+      if (anyFx) dither.still = 0;
+    }
     function vilRoomReg() {   /* 갈래 W 의 ROOM_REG 가 있으면 방 셋을 올린다 (없으면 아무 일도 없다 — 방은 vilRoomDebug 로만 볼 수 있다) */
       if (typeof ROOM_REG === 'undefined' || !ROOM_REG) return false;
       Object.keys(VILLAGE.ROOMS).forEach(function (key) {
@@ -9218,6 +9932,25 @@ var SCENE3D = (function () {
           spots: R.spots.map(function (sp) { var o = { key: key + '.' + sp.key, btn: sp.btn, x: sp.x, y: sp.y, z: sp.z, r: sp.r, stand: sp.stand.slice() }; if (sp.key === 'roomResident') { o.on = false; (VR.resSpot || (VR.resSpot = {}))[key] = o; } if (sp.key === 'roomKeeper') { o.on = false; (VR.keepSpot || (VR.keepSpot = {}))[key] = o; } return o; }),   /* 사는 문어 단추는 vilRoomGuests 가 옮기고 켠다 */
           build: function (g) { return vilRoomBuild(key, g); }, frame: function (dt) { vilRoomFrame(key, dt); } };
       });
+      ROOM_REG.cave = {
+        shell: false,
+        half: [3.2, 2.8],
+        wallH: 2.8,
+        door: [0, 2.55],
+        face: Math.PI,
+        outside: [52.2, -9.8],
+        slots: {},
+        lights: [[-1.6, 1.8, -1.6], [1.6, 1.4, -0.6]],
+        boxes: [[-2.15, 0.15, -1.25, 0.75], [0.45, -1.45, 1.45, -0.55]],
+        circles: [[-0.90, -0.25, 0.35]],
+        spots: [
+          { key: 'cave.exit', btn: 'btn-room-exit', x: 0, y: 0.85, z: 2.55, r: 0.72, stand: [0, 2.0] },
+          { key: 'cave.anvil', btn: 'btn-cave-forge', x: -1.65, y: 0.75, z: 0.45, r: 0.65, stand: [-0.85, 0.45] },
+          { key: 'cave.target', btn: 'btn-cave-interact', x: 0.95, y: 0.85, z: -0.95, r: 0.75, stand: [0.45, -0.35] }
+        ],
+        build: vilRoomCaveBuild,
+        frame: vilRoomCaveFrame
+      };
       return true;
     }
     if (VIL.on) {   /* 등록 (init 때 — 마당은 처음 나갈 때 지어지므로 그 전에) */
@@ -10745,7 +11478,7 @@ var SCENE3D = (function () {
       debugDishSprite: function () { var o = TB.sprObj; if (!o || !o.visible || !TB.sprOn) return null; o.updateMatrixWorld(true); var pa = o.geometry.attributes.position.array, pts = []; for (var i = 0; i < (TB.sprN || 0); i++) { _tbw.set(pa[i * 3], pa[i * 3 + 1], pa[i * 3 + 2]).applyMatrix4(o.matrixWorld).project(camera); pts.push([(_tbw.x * 0.5 + 0.5) * S.rw, (1 - (_tbw.y * 0.5 + 0.5)) * S.rh]); } return { n: TB.sprN || 0, pts: pts, rw: S.rw, rh: S.rh, eaten: TB.eaten.slice() }; },
 
       /* [7-P] */
-      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace, setFishing: setFishing,
+      playerSpeeds: playerSpeeds, itemTags: itemTags, debugItemColour: function (cat, id, look) { var h = plMainHex(cat, id, look); return { hex: h, family: plFamilyOf(cat, id, h), varies: plTagVaries(cat, id), table: !!PL_ITEM_FAMILY[cat + ':' + id] }; }, mannequins: mannequins, mannequinInfo: mannequinInfo, playerPose: playerPose, playerCloseup: playerCloseup, playerWalkPath: playerWalkPath, playerPlace: playerPlace, setFishing: setFishing, setFishingLive: setFishingLive, setPlayerAction: setPlayerAction, setCaveScene: setCaveScene,
 
       /* [7-W] */
       area: wideArea, goPlace: wideGo, beachShells: wideShells, beachShellNear: wideShellNear, beachShellGo: wideShellGo, groundY: function (x, z) { return YARD_WIDE ? wideGroundY(+x || 0, +z || 0) : 0; },   /* 11-21 7차 바깥 한 장: 선 곳 · 빠른 이동 · 조개 · 땅 높이 */

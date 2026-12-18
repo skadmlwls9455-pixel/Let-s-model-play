@@ -5845,6 +5845,27 @@ var APP = (function () {
     }
     var fs = $('farm-sheet'); if (fs && fs.open) renderFarm();
   }
+  function travelToFarm3D(plotIdx, actionKind) {
+    if (!scene) return;
+    var goFarm = function () {
+      if (scene.view && scene.view() !== 'yard' && scene.goRoom) scene.goRoom('yard', { instant: true });
+      var xs = [0.75, 1.95, 3.15], zs = [1.45, 3.05];
+      var px = plotIdx != null && plotIdx >= 0 ? xs[plotIdx % 3] : 1.95;
+      var pz = plotIdx != null && plotIdx >= 0 ? (zs[Math.floor(plotIdx / 3)] + 0.55) : 2.25;
+      if (scene.debugPlayerAt) scene.debugPlayerAt(px, pz);
+      if (scene.zoomStep) scene.zoomStep(2);
+      if (scene.wideFocus) scene.wideFocus();
+      if (scene.roomFocus) scene.roomFocus(1.95, 2.1, 0.25);
+      if (typeof scene.setPlayerAction === 'function') {
+        scene.setPlayerAction(actionKind || 'farm_idle', { face: Math.PI });
+      }
+    };
+    if (scene.inRoom && scene.inRoom() && scene.leaveRoom) {
+      Promise.resolve(scene.leaveRoom()).then(goFarm);
+    } else {
+      goFarm();
+    }
+  }
   function gardenAct(i, seedOpt) {
     if (!(i >= 0 && i < gardenOpen())) return;   /* 11-15: 아직 안 생긴 칸은 없다 */
     var u = userState(), g = u.garden[i], dk = todayKey(), v = plotView(g, dk);
@@ -5860,7 +5881,7 @@ var APP = (function () {
         u.garden[i] = { color: DYES[Math.floor(rng() * DYES.length)][0], water: 0, wateredDay: '' };
         toast('씨앗을 심었어');
       }
-      questMark('plant'); villFx('plant', '', 'tick');
+      questMark('plant'); villFx('plant', '', 'tick'); travelToFarm3D(i, 'farm_plant');
     } else if (v.ready) {
       if (v.kind === 'crop' && GD) {
         var hr = GD.harvestCrop(S, g.crop);
@@ -5871,16 +5892,16 @@ var APP = (function () {
         u.garden[i] = null;
         toast(v.name ? v.name + ' 염료 1개를 얻었어' : '꽃을 거뒀어');
       }
-      questMark('harvest'); villFx('harvest', '', 'harvest');
+      questMark('harvest'); villFx('harvest', '', 'harvest'); travelToFarm3D(i, 'farm_harvest');
     } else if (g.wateredDay === dk) {
       toast('오늘은 물을 줬어. 내일 또 줄 수 있어'); return;
     } else {
       g.water = v.w + 1; g.wateredDay = dk;
       var doneNow = g.water >= (v.need || 2);
       toast(doneNow ? (v.kind === 'crop' ? v.name + ' 수확할 때가 됐어!' : '꽃이 피었어') : '물을 줬어');
-      questMark('water'); friendMark('water'); villFx('water', '', 'water');
+      questMark('water'); friendMark('water'); villFx('water', '', 'water'); travelToFarm3D(i, 'farm_water');
     }
-    save(); renderBag(); applyGarden();
+    save(); renderBag(); applyGarden(); renderFarmHud();
   }
   function farmWaterAll() {
     var u = userState(), dk = todayKey(), n = gardenOpen(), count = 0, readyN = 0;
@@ -5895,7 +5916,7 @@ var APP = (function () {
     if (!count) { toast('오늘 물 줄 칸이 없어'); return 0; }
     save(); renderBag(); applyGarden();
     toast('텃밭 ' + count + '칸에 물을 줬어' + (readyN ? ' · ' + readyN + '칸 수확 가능!' : ''));
-    villFx('water', '', 'water');
+    villFx('water', '', 'water'); travelToFarm3D(0, 'farm_water');
     return count;
   }
   function farmHarvestAll() {
@@ -5911,14 +5932,64 @@ var APP = (function () {
     if (!count) { toast('아직 거둘 작물이 없어'); return 0; }
     save(); renderBag(); applyGarden();
     toast('텃밭 ' + count + '칸을 한꺼번에 거뒀어');
-    villFx('harvest', '', 'harvest');
+    villFx('harvest', '', 'harvest'); travelToFarm3D(0, 'farm_harvest');
     return count;
   }
-  function openFarm() {
+  function closeFarmHud() {
+    var hud = $('farm-hud');
+    if (hud) { hud.hidden = true; hud.textContent = ''; }
+    document.documentElement.classList.remove('farm-live');
+    if (scene && typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+    if (scene && typeof scene.roomHome === 'function') scene.roomHome();
+  }
+  function renderFarmHud() {
+    var hud = $('farm-hud'); if (!hud || hud.hidden || !GD) return;
+    var u = userState(), sea = gSeason(), sCrops = GD.cropsForSeason(sea);
+    if (farmSeed !== 'flower' && !sCrops.some(function (c) { return c.id === farmSeed; })) farmSeed = sCrops[0].id;
+    var bar = h('div', { class: 'fh-bar' });
+    var top = h('div', { class: 'fh-row' });
+    var seeds = h('div', { class: 'fh-seeds', role: 'group', 'aria-label': '심을 씨앗' });
+    [{ id: 'flower', name: '꽃 씨앗' }].concat(sCrops.map(function (c) { return { id: c.id, name: c.name }; })).forEach(function (opt) {
+      var b = h('button', { type: 'button', class: 'fh-chip pressable' + (farmSeed === opt.id ? ' on' : ''), text: opt.name });
+      b.addEventListener('click', function () { farmSeed = opt.id; renderFarmHud(); });
+      seeds.appendChild(b);
+    });
+    top.appendChild(seeds);
+    top.appendChild(h('span', { class: 'fh-tip', text: '씨앗 ' + (u.seeds | 0) + ' · 조개 ' + (u.shells | 0) }));
+    bar.appendChild(top);
+    var bot = h('div', { class: 'fh-row' });
+    var bW = h('button', { type: 'button', class: 'fh-act pri pressable', id: 'fh-water-all', text: '전체 물주기' });
+    bW.addEventListener('click', function () { farmWaterAll(); renderFarmHud(); });
+    var bH = h('button', { type: 'button', class: 'fh-act gold pressable', id: 'fh-harvest-all', text: '전체 수확' });
+    bH.addEventListener('click', function () { farmHarvestAll(); renderFarmHud(); });
+    var bSh = h('button', { type: 'button', class: 'fh-act pressable', id: 'fh-shop', text: '상점·확장' });
+    bSh.addEventListener('click', function () { openFarm(true); });
+    var bEx = h('button', { type: 'button', class: 'fh-act exit pressable', id: 'fh-exit', text: '나가기' });
+    bEx.addEventListener('click', closeFarmHud);
+    bot.appendChild(bW); bot.appendChild(bH); bot.appendChild(bSh); bot.appendChild(bEx);
+    bar.appendChild(bot);
+    bar.appendChild(h('p', { class: 'fh-tip', text: '바닥의 텃밭 칸을 직접 눌러 심고 물을 줄 수 있어.' }));
+    hud.textContent = ''; hud.appendChild(bar);
+  }
+  function openFarm(forceSheet) {
     if (!GD || !S.octopus.name) return false;
     var sh = $('farm-sheet'); if (!sh) return false;
     npcEnd(false);
+    if (typeof closeKnapsack === 'function') closeKnapsack(false);
+    if (typeof closeGatherHud === 'function') closeGatherHud();
+    if (window.CAVE_UI && typeof CAVE_UI.closeHud === 'function') CAVE_UI.closeHud();
     [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('cal-sheet'), $('cave-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    travelToFarm3D(null, 'farm_idle');
+    if (sceneMode === '3d' && scene && !forceSheet) {
+      if (sh.open) sh.close();
+      var hud = $('farm-hud');
+      if (hud) {
+        hud.hidden = false;
+        document.documentElement.classList.add('farm-live');
+        renderFarmHud();
+        return true;
+      }
+    }
     renderFarm(); showDialog(sh); return true;
   }
   function renderFarm() {
@@ -6065,6 +6136,7 @@ var APP = (function () {
     var sh = $('farm-sheet'); if (!sh) return;
     var cl = $('farm-close'); if (cl) cl.addEventListener('click', function () { sh.close(); });
     sh.addEventListener('click', function (e) { if (clickedOutside(e.currentTarget, e)) e.currentTarget.close(); });
+    sh.addEventListener('close', function () { if (scene && typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null); });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', farmInit); else farmInit();
   function wornOf(cat) { var c = S.settings && S.settings.player; return (isObj(c) && typeof c[cat] === 'string' && c[cat]) || (cat === 'outfit' ? 'dress' : null); }   /* 지금 입은 것 (옷은 기본 원피스) */
@@ -7147,8 +7219,17 @@ var APP = (function () {
     var job = insideJob = Promise.resolve(scene.leaveRoom()).then(function (r) { if (insideJob === job) insideJob = null; syncRoomUI(); return !!(r && r.ok); }, function (e) { console.warn('[app] goOutside', e); if (insideJob === job) insideJob = null; return false; });
     return job;
   }
-  var INSIDE_NAME = { clothes: '옷가게', goods: '잡화점', cafe: '카페', hall: '공연장' }, insideWalkT = 0;
-  document.addEventListener('ppol:room', function (e) { var k = e && e.detail ? e.detail.key : null, sc = $('scene'); syncRoomUI(); if (sc && k) sc.setAttribute('aria-label', INSIDE_NAME[k] || '가게 안'); });
+  var INSIDE_NAME = { clothes: '옷가게', goods: '잡화점', cafe: '카페', hall: '공연장', cave: '해식동굴 안' }, insideWalkT = 0;
+  document.addEventListener('ppol:room', function (e) {
+    var k = e && e.detail ? e.detail.key : null, sc = $('scene');
+    syncRoomUI();
+    if (sc && k) sc.setAttribute('aria-label', INSIDE_NAME[k] || '가게 안');
+    if (k !== 'cave' && window.CAVE_UI && typeof CAVE_UI.closeHud === 'function') CAVE_UI.closeHud(true);
+    if (!k && scene) {
+      if (typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+      if (typeof scene.setCaveScene === 'function') scene.setCaveScene({ open: false });
+    }
+  });
   document.addEventListener('click', function (e) {   /* 방 안의 단추를 바로 누른 때 (키보드 · 화면 낭독기): 설 자리에서 멀면 누름을 삼키고 걸어간 뒤 장면이 다시 누른다. 장면이 보낸 누름 (isTrusted false) 은 그대로 */
     var t = e.target; if (!e.isTrusted || !t || !t.id || !scene || typeof scene.roomSpotGo !== 'function' || !insideNow() || !t.classList || !t.classList.contains('scene-spot')) return;
     if (Date.now() - insideWalkT < 300) return;
@@ -10238,22 +10319,80 @@ var APP = (function () {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', friendInit); else friendInit();
 
   /* ───────────────────────── [Phase 4] 바닷가 해식동굴 탐험 (js/cave.js · js/cave-ui.js) ───────────────────────── */
+  function travelToCave3D(tab) {
+    if (!scene || typeof scene.enterRoom !== 'function') return;
+    var walkAndPose = function (freshEnter) {
+      var toForge = tab === 'forge';
+      var wx = toForge ? -0.85 : -0.18, wz = toForge ? 0.45 : 0.52;
+      var yaw = toForge ? Math.atan2(-0.80, 0) : Math.atan2(0.95 - wx, -0.95 - wz);
+      if (freshEnter && typeof scene.debugPlayerAt === 'function') {
+        scene.debugPlayerAt(wx, wz);
+        if (typeof scene.debugPlayerYaw === 'function') scene.debugPlayerYaw(yaw * 180 / Math.PI);
+      } else if (typeof scene.playerWalkTo === 'function') {
+        scene.playerWalkTo(wx, wz, yaw);
+      }
+      if (typeof scene.roomFocus === 'function') scene.roomFocus(toForge ? -1.05 : 0.12, toForge ? 0.15 : -0.25, 0.45);
+      if (window.CAVE_UI && typeof CAVE_UI.render === 'function' && $('cave-sheet') && $('cave-sheet').open) {
+        CAVE_UI.render();
+      }
+      if (window.CAVE_UI && typeof CAVE_UI.renderHud === 'function') {
+        CAVE_UI.renderHud();
+      }
+      if (typeof scene.setPlayerAction === 'function') {
+        if (toForge) scene.setPlayerAction(null);
+        else scene.setPlayerAction('sword_idle', { face: yaw });
+      }
+    };
+    if (scene.inRoom && scene.inRoom() === 'cave') {
+      walkAndPose(false);
+      return;
+    }
+    var enterNow = function () {
+      if (scene.place && scene.place() !== 'yard' && scene.goRoom) scene.goRoom('yard', { instant: true });
+      if (typeof scene.debugPlayerAt === 'function') {
+        var x = (52.2 - 9.8) * Math.SQRT1_2, z = (52.2 + 9.8) * Math.SQRT1_2;
+        scene.debugPlayerAt(x, z, Math.PI / 4);
+      }
+      Promise.resolve(scene.enterRoom('cave')).then(function () { walkAndPose(true); });
+    };
+    if (scene.inRoom && scene.inRoom() && scene.leaveRoom) {
+      Promise.resolve(scene.leaveRoom()).then(enterNow);
+    } else {
+      enterNow();
+    }
+  }
   function openCave(tab) {
     if (!window.CAVE || !window.CAVE_UI || !S.octopus.name) return false;
     var sh = $('cave-sheet'); if (!sh) return false;
+    var wantTab = tab || 'play';
     npcEnd(false);
+    if (typeof closeKnapsack === 'function') closeKnapsack(false);
+    if (typeof closeGatherHud === 'function') closeGatherHud();
+    if (typeof closeFarmHud === 'function') closeFarmHud();
     [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet'), $('cal-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    travelToCave3D(wantTab);
+    var inWorld = sceneMode === '3d' && !!scene && typeof scene.setCaveScene === 'function';
     CAVE_UI.open({
       getState: function () { return S; },
       onSave: function () { save(); renderBagChip(); syncKnapsack(); },
       onToast: toast,
-      tab: tab || 'play'
+      onOpenDrawer: function () { if (!sh.open) showDialog(sh); },
+      onCloseDrawer: function () { if (sh.open) sh.close(); },
+      onExit: function () { goOutside(); },
+      tab: wantTab,
+      inWorld: inWorld
     });
-    showDialog(sh);
+    if (!inWorld || wantTab !== 'play') {
+      if (!sh.open) showDialog(sh);
+    } else if (sh.open) {
+      sh.close();
+    }
     return true;
   }
   function caveInit() {
     var ca = $('btn-cave-arch'); if (ca) ca.addEventListener('click', function () { openCave('play'); });
+    var cf = $('btn-cave-forge'); if (cf) cf.addEventListener('click', function () { openCave('forge'); });
+    var ci = $('btn-cave-interact'); if (ci) ci.addEventListener('click', function () { openCave('play'); });
     var ss = $('btn-sunday-stall'); if (ss) ss.addEventListener('click', openCal);
     var sc = $('story-cal-open'); if (sc) sc.addEventListener('click', function () { var st = $('story-sheet'); if (st && st.open) st.close(); openCal(); });
     var sh = $('cave-sheet'); if (!sh) return;
@@ -10271,7 +10410,43 @@ var APP = (function () {
      · 저장: S.user.gather — 채우는 것은 js/gathering.js, 이 칸은 그리고 부르기만 한다.
      · 그림: 부두 · 숲길 · 광장의 보이는 것 (js/scene3d.js vilGatherParts) 을 누른다. 살림 시트에도 남은 횟수 · 도감 칸. */
   var gAct = 'fish', gStep = 'main', gRes = null, gTimer = 0, gHoldWin = 0;
+  var gAutoFrom = null, gPrevZoom = null;
+  var GATHER_3D_SPOT = {
+    fish: [64.35, 7.0, Math.PI / 4],
+    bug: [9.3, -1.9, -2.02],
+    fruit: [40.2, -5.8, -2.18],
+    wood: [12.0, -2.5, -1.75]
+  };
+  function useGatherHud() {
+    return sceneMode === '3d' && !!scene && !gFast && gStep !== 'codex';
+  }
+  function travelToGather3D(act) {
+    if (!scene || gFast) return;
+    var goSpot = function () {
+      if (scene.place && scene.place() !== 'yard' && scene.goRoom) scene.goRoom('yard', { instant: true });
+      var pt = GATHER_3D_SPOT[act] || GATHER_3D_SPOT.fish;
+      var x = (pt[0] + pt[1]) * Math.SQRT1_2, z = (pt[0] - pt[1]) * Math.SQRT1_2;
+      if (gPrevZoom == null && scene.pan) {
+        var pInfo = scene.pan();
+        if (pInfo && typeof pInfo.k === 'number') gPrevZoom = pInfo.k;
+      }
+      if (scene.debugPlayerAt) scene.debugPlayerAt(x, z);
+      if (scene.debugPlayerYaw) scene.debugPlayerYaw(pt[2] * 180 / Math.PI);
+      if (scene.wideFocus) scene.wideFocus();
+      if (scene.zoomStep) scene.zoomStep(3);
+      var fx = x + (act === 'fish' ? 1.05 : 0.25), fz = z + (act === 'fish' ? 1.05 : 0.25);
+      if (scene.roomFocus) scene.roomFocus(fx, fz, 0.35);
+      gSyncScene();
+    };
+    if (scene.inRoom && scene.inRoom() && scene.leaveRoom) {
+      Promise.resolve(scene.leaveRoom()).then(goSpot);
+    } else {
+      goSpot();
+    }
+  }
   var gBarRaf = 0, gBarPos = 14, gBarDir = 1, gBarAt = 0, gBarSweet = [32, 68];
+  var gFishRaf = 0, gFishAt = 0, gFishHolding = false, gFishCharging = false, gChargeRaf = 0, gChargeAt = 0;
+  var gFishPower = 0.72, gFishBarY = 26, gFishBarV = 0, gFishBarH = 34, gFishY = 48, gFishTarget = 64, gFishSwitchT = 0.7, gFishProg = 34, gFishHitT = 0, gFishAllT = 0;
   function gatherHold(ms) { gHoldWin = Math.max(0, ms | 0); return gHoldWin; }   /* 시험 · 도구: 다음 한 번의 입질 창을 길게 (그림을 찍는 사이에 지나지 않게) */
   var gFast = /[?&]gather=fast(?:&|$)/.test(String((typeof location !== 'undefined' && location.search) || ''));   /* 시험 · 느린 기계: 기다림을 줄인다 */
   function gDay() { return todayKey(); }
@@ -10294,12 +10469,33 @@ var APP = (function () {
   }
   function gSyncScene() {
     try {
-      if (!scene || typeof scene.setFishing !== 'function') return;
-      if (!gDialogOpen || gAct !== 'fish' || gStep === 'codex') { scene.setFishing(null); return; }
-      if (gStep === 'cast') scene.setFishing('cast');
-      else if (gStep === 'bite') scene.setFishing('bite');
-      else if (gStep === 'result') scene.setFishing(gRes && gRes.ok ? 'catch' : 'miss');
-      else scene.setFishing('ready');
+      if (!scene || gFast) return;
+      if (!gDialogOpen || gStep === 'codex') {
+        if (typeof scene.setFishing === 'function') scene.setFishing(null);
+        if (typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+        return;
+      }
+      if (gAct === 'fish') {
+        if (typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+        if (typeof scene.setFishing === 'function') {
+          if (gFishCharging && gStep === 'main') scene.setFishing('charge');
+          else if (gStep === 'cast') scene.setFishing('cast');
+          else if (gStep === 'bite') scene.setFishing('bite');
+          else if (gStep === 'result') scene.setFishing(gRes && gRes.ok ? 'catch' : 'miss');
+          else scene.setFishing('ready');
+        }
+        if (typeof scene.setFishingLive === 'function') {
+          scene.setFishingLive({ power: gFishPower, progress: gFishProg / 100, reeling: gFishHolding });
+        }
+      } else {
+        if (typeof scene.setFishing === 'function') scene.setFishing(null);
+        if (typeof scene.setPlayerAction === 'function') {
+          var pt = GATHER_3D_SPOT[gAct];
+          var mode = gStep === 'cast' ? 'wait' : (gStep === 'bite' ? 'bite' : (gStep === 'result' ? (gAct === 'bug' ? 'pull' : (gAct === 'fruit' ? 'shake' : 'chop')) : 'wait'));
+          if (gStep === 'result' && !(gRes && gRes.ok)) scene.setPlayerAction(null);
+          else scene.setPlayerAction(gAct + '_' + mode, pt ? { face: pt[2] } : undefined);
+        }
+      }
     } catch (e) {}
   }
   function gStageStop() { if (gStageRaf) { cancelAnimationFrame(gStageRaf); gStageRaf = 0; } }
@@ -10530,7 +10726,7 @@ var APP = (function () {
       g.strokeStyle = '#6c4226'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(180, 52); g.lineTo(gStep === 'result' ? 210 : 162, gStep === 'result' ? 50 : 28); g.stroke();
       if (gStep === 'bite') { g.fillStyle = '#d8453a'; g.fillRect(218, 22, 3, 9); g.fillRect(218, 33, 3, 3); }
     }
-    if (gDialogOpen && gStep !== 'codex' && !reduced()) gStageRaf = requestAnimationFrame(gStageDraw);
+    if (gDialogOpen && gStep !== 'codex' && !reduced() && !gFast) gStageRaf = requestAnimationFrame(gStageDraw);
   }
   function gStageStart() {
     gStageStop();
@@ -10538,6 +10734,248 @@ var APP = (function () {
   }
   function gClearTimer() { if (gTimer) { clearTimeout(gTimer); gTimer = 0; } }
   function gBarStop() { if (gBarRaf) { cancelAnimationFrame(gBarRaf); gBarRaf = 0; } }
+  function gFishStop() {
+    if (gFishRaf) { cancelAnimationFrame(gFishRaf); gFishRaf = 0; }
+    gFishHolding = false;
+  }
+  function gChargeStop() {
+    if (gChargeRaf) { cancelAnimationFrame(gChargeRaf); gChargeRaf = 0; }
+    gFishCharging = false;
+  }
+  function gFishSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('width', '24'); svg.setAttribute('height', '24'); svg.setAttribute('aria-hidden', 'true');
+    var p1 = document.createElementNS(ns, 'path');
+    p1.setAttribute('d', 'M4 12C6 7.5 12 6.5 16.5 10.5L21 7.5V16.5L16.5 13.5C12 17.5 6 16.5 4 12Z');
+    p1.setAttribute('fill', '#ffe278'); p1.setAttribute('stroke', '#1d2b3a'); p1.setAttribute('stroke-width', '1.6'); p1.setAttribute('stroke-linejoin', 'round');
+    var c1 = document.createElementNS(ns, 'circle');
+    c1.setAttribute('cx', '8.5'); c1.setAttribute('cy', '11'); c1.setAttribute('r', '1.4'); c1.setAttribute('fill', '#1d2b3a');
+    svg.appendChild(p1); svg.appendChild(c1);
+    return svg;
+  }
+  function gFishStart() {
+    gFishStop();
+    gFishBarH = reduced() ? 46 : 34;
+    gFishBarY = 26; gFishBarV = 0;
+    gFishY = 46; gFishTarget = 66; gFishSwitchT = 0.7;
+    gFishProg = 34; gFishHitT = 0; gFishAllT = 0;
+    gFishAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+    function step(now) {
+      if (!gDialogOpen || gStep !== 'bite' || gAct !== 'fish' || !useGatherHud()) { gFishRaf = 0; return; }
+      var dt = Math.min(0.05, Math.max(0.004, (now - gFishAt) / 1000));
+      gFishAt = now;
+      var acc = gFishHolding ? 205 : -152;
+      gFishBarV = Math.max(-95, Math.min(108, gFishBarV + acc * dt));
+      gFishBarY += gFishBarV * dt;
+      var maxY = 100 - gFishBarH;
+      if (gFishBarY <= 0) { gFishBarY = 0; gFishBarV = Math.abs(gFishBarV) * 0.24; }
+      else if (gFishBarY >= maxY) { gFishBarY = maxY; gFishBarV = Math.min(0, gFishBarV); }
+      gFishSwitchT -= dt;
+      if (gFishSwitchT <= 0) {
+        gFishSwitchT = (reduced() ? 1.15 : 0.75) + ((GA ? GA.hash('ft|' + gDay() + '|' + Math.floor(now / 130)) : 40) % 60) / 100;
+        gFishTarget = 12 + ((GA ? GA.hash('fy|' + gDay() + '|' + Math.floor(now / 170)) : 50) % 74);
+      }
+      var fSpd = reduced() ? 2.1 : 3.2;
+      gFishY += (gFishTarget - gFishY) * Math.min(1, dt * fSpd) + Math.sin(now * 0.005) * (reduced() ? 4 : 9) * dt;
+      gFishY = Math.max(6, Math.min(92, gFishY));
+      var hit = gFishY >= gFishBarY - 3 && gFishY <= gFishBarY + gFishBarH + 3;
+      gFishAllT += dt;
+      if (hit) { gFishProg = Math.min(100, gFishProg + (reduced() ? 38 : 31) * dt); gFishHitT += dt; }
+      else { gFishProg = Math.max(0, gFishProg - (reduced() ? 9 : 15) * dt); }
+      var zEl = $('gh-zone'), fEl = $('gh-fish-ico'), pEl = $('gh-prog-fill'), rBtn = $('gh-reel-btn');
+      if (zEl) { zEl.style.bottom = gFishBarY.toFixed(1) + '%'; zEl.style.height = gFishBarH + '%'; zEl.classList.toggle('hit', hit); }
+      if (fEl) fEl.style.bottom = gFishY.toFixed(1) + '%';
+      if (pEl) { pEl.style.height = gFishProg.toFixed(1) + '%'; pEl.classList.toggle('hit', hit); }
+      if (rBtn) rBtn.classList.toggle('holding', gFishHolding);
+      if (scene && typeof scene.setFishingLive === 'function') {
+        scene.setFishingLive({ reeling: gFishHolding, hit: hit, progress: gFishProg / 100, tension: gFishHolding ? (hit ? 0.92 : 0.68) : 0.22, power: gFishPower });
+      }
+      if (gFishProg >= 100) {
+        gFishStop();
+        gBarPos = (gFishHitT / Math.max(0.1, gFishAllT)) >= 0.7 ? 50 : 12;
+        gatherTake(true);
+        return;
+      }
+      if (gFishProg <= 0) {
+        gFishStop();
+        gatherTake(false);
+        return;
+      }
+      gFishRaf = requestAnimationFrame(step);
+    }
+    gFishRaf = requestAnimationFrame(step);
+  }
+  function gChargeStart() {
+    if (gStep !== 'main' || gAct !== 'fish' || gActLeft('fish') <= 0 || gFishCharging) return;
+    gFishCharging = true; gFishPower = 0.36;
+    gChargeAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
+    if (scene && typeof scene.setFishing === 'function') scene.setFishing('charge');
+    function cStep(now) {
+      if (!gFishCharging || gStep !== 'main') { gChargeRaf = 0; return; }
+      var dt = Math.min(0.05, Math.max(0.004, (now - gChargeAt) / 1000));
+      gChargeAt = now;
+      gFishPower = Math.min(1, gFishPower + dt * 0.85);
+      var pf = $('gh-power-fill'); if (pf) pf.style.height = Math.round(gFishPower * 100) + '%';
+      if (scene && typeof scene.setFishingLive === 'function') scene.setFishingLive({ power: gFishPower });
+      gChargeRaf = requestAnimationFrame(cStep);
+    }
+    gChargeRaf = requestAnimationFrame(cStep);
+  }
+  function gChargeRelease() {
+    if (!gFishCharging) return;
+    gChargeStop();
+    gatherCast();
+  }
+  function closeGatherHud() {
+    gDialogOpen = false; gClearTimer(); gBarStop(); gFishStop(); gChargeStop(); gStageStop();
+    gStep = 'main'; gRes = null;
+    var hud = $('gather-hud');
+    if (hud) { hud.hidden = true; hud.textContent = ''; }
+    document.documentElement.classList.remove('gather-live');
+    if (scene) {
+      if (typeof scene.setFishing === 'function') scene.setFishing(null);
+      if (typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+      if (typeof scene.roomHome === 'function') scene.roomHome();
+      if (gPrevZoom != null && typeof scene.zoomStep === 'function') scene.zoomStep(gPrevZoom);
+    }
+    gPrevZoom = null; gAutoFrom = null;
+  }
+  function renderGatherHud() {
+    var hud = $('gather-hud'); if (!hud || !GA) return;
+    var T = GA.TEXT, info = gActInfo(gAct), left = gActLeft(gAct);
+    var frag = document.createDocumentFragment();
+    /* 상단 플로팅 띠: 놀이 전환 · 남은 횟수 · 도감 · 나가기 */
+    var top = h('div', { class: 'gh-top' });
+    var tabs = h('div', { class: 'gh-tabs', role: 'group', 'aria-label': T.head });
+    var actList = GA.IDS.concat(GA.WOOD ? ['wood'] : []);
+    actList.forEach(function (a) {
+      var nm = a === 'wood' ? GA.WOOD.name : GA.ACT[a].name;
+      var b = h('button', { type: 'button', class: 'gh-tab pressable' + (a === gAct ? ' on' : ''), text: nm });
+      if (gStep === 'cast' || gStep === 'bite') b.disabled = true;
+      b.addEventListener('click', function () {
+        gAct = a; gRes = null; gStep = 'main'; gClearTimer(); gBarStop(); gFishStop(); gChargeStop();
+        travelToGather3D(gAct); renderGather();
+      });
+      tabs.appendChild(b);
+    });
+    var meta = h('div', { class: 'gh-meta' });
+    meta.appendChild(h('span', { class: 'gh-left', text: GA.TEXT.left(left) }));
+    var bCdx = h('button', { type: 'button', class: 'gh-mini-btn pressable', id: 'gh-codex', text: '도감' });
+    if (gStep === 'cast' || gStep === 'bite') bCdx.disabled = true;
+    bCdx.addEventListener('click', function () {
+      gStep = 'codex'; gRes = null; gClearTimer(); gBarStop(); gFishStop(); gChargeStop();
+      var sh = $('gather-sheet');
+      if (hud) hud.hidden = true;
+      document.documentElement.classList.remove('gather-live');
+      renderGather();
+      if (sh && !sh.open) showDialog(sh);
+    });
+    var bEx = h('button', { type: 'button', class: 'gh-mini-btn exit pressable', id: 'gh-exit', text: '나가기' });
+    bEx.addEventListener('click', closeGatherHud);
+    meta.appendChild(bCdx); meta.appendChild(bEx);
+    top.appendChild(tabs); top.appendChild(meta);
+    frag.appendChild(top);
+
+    /* 오른쪽 세로형 낚시 / 채집 조작 HUD */
+    if (gStep !== 'result') {
+      var side = h('div', { class: 'gh-side', id: 'gh-side', 'data-act': gAct, 'data-step': gStep });
+      if (gAct === 'fish') {
+        if (gStep === 'main') {
+          side.appendChild(h('span', { class: 'gh-side-lbl', text: '찌 힘 조절' }));
+          var pWrap = h('div', { class: 'gh-power' }, [h('div', { class: 'gh-power-fill', id: 'gh-power-fill', style: 'height:' + Math.round(gFishPower * 100) + '%' })]);
+          side.appendChild(pWrap);
+          var castBtn = h('button', { type: 'button', class: 'gh-btn pressable', id: 'gh-cast-btn', text: left > 0 ? '던지기' : '다 씀' });
+          if (left <= 0) castBtn.disabled = true;
+          castBtn.addEventListener('pointerdown', function (e) { e.preventDefault(); gChargeStart(); });
+          castBtn.addEventListener('pointerup', function (e) { e.preventDefault(); gChargeRelease(); });
+          castBtn.addEventListener('pointercancel', function () { gChargeRelease(); });
+          castBtn.addEventListener('click', function () { if (!gFishCharging && gStep === 'main') gatherCast(); });
+          side.appendChild(castBtn);
+          side.appendChild(h('span', { class: 'gh-hint', text: '길게 눌러\n멀리 던지기' }));
+        } else if (gStep === 'cast') {
+          side.appendChild(h('span', { class: 'gh-side-lbl', text: '입질 대기' }));
+          side.appendChild(h('div', { class: 'gh-wave-box' }, [h('div', { class: 'gh-bob-dot' }), h('span', { class: 'gh-hint', text: '물결 보는 중' })]));
+          var cancelBtn = h('button', { type: 'button', class: 'gh-mini-btn pressable', id: 'gh-cancel-btn', text: '걷어들이기' });
+          cancelBtn.addEventListener('click', function () { gClearTimer(); gStep = 'main'; renderGather(); });
+          side.appendChild(cancelBtn);
+        } else if (gStep === 'bite') {
+          side.appendChild(h('span', { class: 'gh-alert', text: '! 입질' }));
+          var rig = h('div', { class: 'gh-fish-rig', id: 'gh-fish-rig' });
+          var wCol = h('div', { class: 'gh-water-col', id: 'gh-water-col' });
+          var zEl = h('div', { class: 'gh-zone', id: 'gh-zone', style: 'bottom:' + gFishBarY + '%;height:' + gFishBarH + '%' });
+          var fEl = h('div', { class: 'gh-fish-ico', id: 'gh-fish-ico', style: 'bottom:' + gFishY + '%' }, [gFishSvg()]);
+          wCol.appendChild(zEl); wCol.appendChild(fEl);
+          var pCol = h('div', { class: 'gh-prog-col' }, [h('div', { class: 'gh-prog-fill', id: 'gh-prog-fill', style: 'height:' + gFishProg + '%' })]);
+          rig.appendChild(wCol); rig.appendChild(pCol);
+          side.appendChild(rig);
+          var reelBtn = h('button', { type: 'button', class: 'gh-btn reel pressable', id: 'gh-reel-btn', text: '감기' });
+          function bindHold(el) {
+            el.addEventListener('pointerdown', function (e) { e.preventDefault(); gFishHolding = true; reelBtn.classList.add('holding'); });
+            el.addEventListener('pointerup', function () { gFishHolding = false; reelBtn.classList.remove('holding'); });
+            el.addEventListener('pointercancel', function () { gFishHolding = false; reelBtn.classList.remove('holding'); });
+            el.addEventListener('pointerleave', function () { gFishHolding = false; reelBtn.classList.remove('holding'); });
+          }
+          bindHold(reelBtn); bindHold(wCol);
+          side.appendChild(reelBtn);
+          side.appendChild(h('span', { class: 'gh-hint', text: '눌러서 올리고\n떼서 내리기' }));
+        }
+      } else {
+        if (gStep === 'main') {
+          side.appendChild(h('span', { class: 'gh-side-lbl', text: info.name }));
+          var goBtn = h('button', { type: 'button', class: 'gh-btn pressable', id: 'gh-cast-btn', text: left > 0 ? (info.verb || '시작') : '다 씀' });
+          if (left <= 0) goBtn.disabled = true;
+          goBtn.addEventListener('click', function () { gatherCast(); });
+          side.appendChild(goBtn);
+          side.appendChild(h('span', { class: 'gh-hint', text: info.at }));
+        } else if (gStep === 'cast') {
+          side.appendChild(h('span', { class: 'gh-side-lbl', text: '신호 대기' }));
+          side.appendChild(h('div', { class: 'gh-wave-box' }, [h('span', { class: 'gh-hint', text: info.wait })]));
+        } else if (gStep === 'bite') {
+          side.appendChild(h('span', { class: 'gh-alert', text: gAct === 'wood' ? '찍어!' : '지금!' }));
+          var vt = h('div', { class: 'gh-vtiming', id: 'gh-vtiming' }, [
+            h('div', { class: 'gh-vsweet', style: 'bottom:' + gBarSweet[0] + '%;height:' + (gBarSweet[1] - gBarSweet[0]) + '%' }),
+            h('div', { class: 'gh-vpin', id: 'gh-vpin', style: 'bottom:' + gBarPos.toFixed(1) + '%' })
+          ]);
+          side.appendChild(vt);
+          var tapBtn = h('button', { type: 'button', class: 'gh-btn reel pressable', id: 'gh-tap-btn', text: gAct === 'wood' ? '찍기!' : T.tap });
+          tapBtn.addEventListener('click', function () { gatherTake(true); });
+          side.appendChild(tapBtn);
+          side.appendChild(h('span', { class: 'gh-hint', text: '금빛 칸에\n맞춰 누르기' }));
+        }
+      }
+      frag.appendChild(side);
+    } else {
+      var r = gRes || {};
+      var resCard = h('div', { class: 'gh-result', id: 'gh-result' });
+      var headTxt = r.ok ? (gAct === 'wood' ? r.name + ' ×' + r.gain : r.name) : (r.miss ? T.missed : T.nothing);
+      resCard.appendChild(h('div', { class: 'gh-res-head' }, [gatherArt(gAct), h('span', { text: headTxt })]));
+      if (r.ok && r.perfect) {
+        resCard.appendChild(h('p', { class: 'gh-res-tag', text: gAct === 'wood' ? ('완벽한 도끼질! 장작 ×' + r.gain) : (r.released ? '완벽한 손맛! · 바다유리 조개 +1' : '완벽한 타이밍! · 보너스 조개 +1') }));
+      }
+      if (r.ok && r.released) {
+        resCard.appendChild(h('p', { class: 'gh-res-sub', text: '도감에 기록하고 물고기는 바다로 살며시 놓아줬어.' }));
+      } else if (r.ok && r.say) {
+        resCard.appendChild(h('p', { class: 'gh-res-sub', text: r.say }));
+      } else if (r.miss) {
+        resCard.appendChild(h('p', { class: 'gh-res-sub', text: T.left(r.left) }));
+      }
+      var acts = h('div', { class: 'gh-res-acts' });
+      if (r.left > 0) {
+        var ag = h('button', { type: 'button', class: 'pri pressable', id: 'gh-again', text: gAct === 'fish' ? '다시 던지기' : T.again });
+        ag.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
+        acts.appendChild(ag);
+      }
+      var dn = h('button', { type: 'button', class: 'pressable', id: 'gh-done', text: '끝내기' });
+      dn.addEventListener('click', closeGatherHud);
+      acts.appendChild(dn);
+      resCard.appendChild(acts);
+      frag.appendChild(resCard);
+    }
+    hud.textContent = ''; hud.appendChild(frag);
+    hud.hidden = false;
+    document.documentElement.classList.add('gather-live');
+  }
   function gActInfo(act) { return act === 'wood' ? (GA && GA.WOOD) : (GA && GA.ACT[act]); }
   function gActLeft(act) { return !GA ? 0 : (act === 'wood' ? GA.woodLeft(S, gDay()) : GA.left(S, act, gDay())); }
   function gBarStart() {
@@ -10551,17 +10989,22 @@ var APP = (function () {
       gBarPos += gBarDir * speed * dt;
       if (gBarPos >= 96) { gBarPos = 96; gBarDir = -1; }
       else if (gBarPos <= 4) { gBarPos = 4; gBarDir = 1; }
+      var inSweet = gBarPos >= gBarSweet[0] && gBarPos <= gBarSweet[1];
       var pin = $('gather-pin');
       if (pin) {
         pin.style.left = gBarPos.toFixed(1) + '%';
-        var inSweet = gBarPos >= gBarSweet[0] && gBarPos <= gBarSweet[1];
         pin.classList.toggle('in-sweet', inSweet);
         var wrap = $('gather-bar-wrap');
         if (wrap) wrap.classList.toggle('in-sweet', inSweet);
       }
-      gBarRaf = requestAnimationFrame(tick);
+      var vpin = $('gh-vpin');
+      if (vpin) {
+        vpin.style.bottom = gBarPos.toFixed(1) + '%';
+        vpin.classList.toggle('in-sweet', inSweet);
+      }
+      if (!gFast) gBarRaf = requestAnimationFrame(tick);
     }
-    gBarRaf = requestAnimationFrame(tick);
+    if (gFast) tick(gBarAt); else gBarRaf = requestAnimationFrame(tick);
   }
   function gatherArt(act) {   /* 16×16 픽셀 그림 (이모지 · 기호 없이) — 낚시 · 곤충 · 열매 · 나무 */
     var cv = h('canvas', { class: 'gather-cv', width: 16, height: 16, 'aria-hidden': 'true' });
@@ -10576,18 +11019,35 @@ var APP = (function () {
   function openGather(act, step) {
     if (!GA || !S.octopus.name) return false;
     var sh = $('gather-sheet'); if (!sh) return false;
+    if (!gDialogOpen) gAutoFrom = (scene && scene.inRoom && scene.inRoom()) ? 'inside:' + scene.inRoom() : (scene && scene.place ? scene.place() : 'attic');
     if (act === 'wood' || (act && GA.ACT[act])) gAct = act;
-    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gDialogOpen = true; gClearTimer(); gBarStop();
-    var bag = $('bag-sheet'), fr = $('friend-sheet'), fm = $('farm-sheet'), cs = $('cal-sheet');
+    gStep = step === 'codex' ? 'codex' : 'main'; gRes = null; gDialogOpen = true;
+    gClearTimer(); gBarStop(); gFishStop(); gChargeStop();
+    if (typeof closeKnapsack === 'function') closeKnapsack(false);
+    if (typeof closeFarmHud === 'function') closeFarmHud();
+    if (window.CAVE_UI && typeof CAVE_UI.closeHud === 'function') CAVE_UI.closeHud();
+    var bag = $('bag-sheet'), fr = $('friend-sheet'), fm = $('farm-sheet'), cs = $('cal-sheet'), cv = $('cave-sheet');
     if (bag && bag.open) bag.close();
     if (fr && fr.open) fr.close();
     if (fm && fm.open) fm.close();
     if (cs && cs.open) cs.close();
+    if (cv && cv.open) cv.close();
+    if (useGatherHud()) {
+      if (sh.open) sh.close();
+      gDialogOpen = true;
+      travelToGather3D(gAct);
+      renderGather();
+      return true;
+    }
+    var hud = $('gather-hud');
+    if (hud) { hud.hidden = true; hud.textContent = ''; }
+    document.documentElement.classList.remove('gather-live');
+    if (gStep !== 'codex') travelToGather3D(gAct);
     renderGather(); showDialog(sh); return true;
   }
   function gatherCast() {
     if (!GA || gStep !== 'main' || gActLeft(gAct) <= 0) return false;
-    gStep = 'cast'; gRes = null; gClearTimer(); gBarStop(); renderGather();
+    gStep = 'cast'; gRes = null; gClearTimer(); gBarStop(); gFishStop(); gChargeStop(); renderGather();
     var wait = gFastOn() ? 40 : (gAct === 'wood' ? 520 + (GA.hash('wood|' + gDay() + '|' + gActLeft('wood')) % 280) : 880 + (GA.hash('cast|' + gDay() + '|' + gAct) % 520));
     gTimer = setTimeout(function () { gTimer = 0; gatherBite(); }, wait);
     return true;
@@ -10599,17 +11059,22 @@ var APP = (function () {
     gBarPos = 14;
     gBarDir = 1;
     renderGather();
-    gBarStart();
-    var win = gHoldWin || (gFast ? 1500 : reduced() ? 3400 : 2500);   /* 입질 창 — 동작 줄이기면 길게, 일반 코지 모드에선 타이밍 바를 노릴 여유 */
-    gHoldWin = 0;
-    gTimer = setTimeout(function () { gTimer = 0; if (gStep === 'bite') gatherTake(false); }, win);
-    var b = $('gather-tap'); if (b && b.focus) b.focus();
+    if (useGatherHud() && gAct === 'fish') {
+      gFishStart();
+      var rb = $('gh-reel-btn'); if (rb && rb.focus) rb.focus();
+    } else {
+      gBarStart();
+      var win = gHoldWin || (gFast ? 3600 : useGatherHud() ? 4600 : reduced() ? 3400 : 2500);
+      gHoldWin = 0;
+      gTimer = setTimeout(function () { gTimer = 0; if (gStep === 'bite') gatherTake(false); }, win);
+      var b = useGatherHud() ? $('gh-tap-btn') : $('gather-tap'); if (b && b.focus) b.focus();
+    }
     villFx('bite', gAct, 'bite');   /* 12-16 입질 — 낚시 뽀글 · 숲길 톡톡 · 그 밖 바스락 */
     return true;
   }
   function gatherTake(got) {
     if (!GA || gStep !== 'bite') return false;
-    gClearTimer(); gBarStop();
+    gClearTimer(); gBarStop(); gFishStop(); gChargeStop();
     var isPerfect = !!got && !gFast && gBarPos >= gBarSweet[0] && gBarPos <= gBarSweet[1];
     if (gAct === 'wood') {
       gRes = GA.chop(S, { day: gDay(), got: !!got, perfect: isPerfect });
@@ -10686,21 +11151,31 @@ var APP = (function () {
     frag.appendChild(box);
   }
   function renderGather() {
-    var body = $('gather-body'); if (!body || !GA) return;
+    if (!GA) return;
+    if (useGatherHud()) {
+      var shHud = $('gather-sheet');
+      if (shHud && shHud.open) shHud.close();
+      gStageStop();
+      renderGatherHud();
+      gSyncScene();
+      gLive(gSay());
+      return;
+    }
+    var body = $('gather-body'); if (!body) return;
     var T = GA.TEXT, frag = document.createDocumentFragment(), info = gActInfo(gAct), left = gActLeft(gAct);
     gStepAt = (typeof performance !== 'undefined' && performance.now) ? performance.now() : 0;
     var tabs = h('div', { class: 'gather-tabs', role: 'group', 'aria-label': T.head });
     GA.IDS.forEach(function (a) {
       var on = a === gAct, b = h('button', { type: 'button', class: 'fchip gather-tab pressable' + (on ? ' on' : ''), 'aria-pressed': on ? 'true' : 'false', text: GA.ACT[a].name });
       if (gStep === 'cast' || gStep === 'bite') b.disabled = true;   /* 기다리는 동안 놀이를 바꾸지 않는다 */
-      b.addEventListener('click', function () { gAct = a; gRes = null; gStep = gStep === 'codex' ? 'codex' : 'main'; gClearTimer(); gBarStop(); renderGather(); });
+      b.addEventListener('click', function () { gAct = a; gRes = null; gStep = gStep === 'codex' ? 'codex' : 'main'; gClearTimer(); gBarStop(); if (gStep !== 'codex') travelToGather3D(gAct); renderGather(); });
       tabs.appendChild(b);
     });
     /* 4번째 탭: 숲길 나무 베기 (기존 .gather-tab 셋 계약을 지키기 위해 .gather-wood-tab 사용) */
     if (GA.WOOD) {
       var wOn = gAct === 'wood', wb = h('button', { type: 'button', class: 'fchip gather-wood-tab pressable' + (wOn ? ' on' : ''), id: 'gather-tab-wood', 'aria-pressed': wOn ? 'true' : 'false', text: GA.WOOD.name });
       if (gStep === 'cast' || gStep === 'bite') wb.disabled = true;
-      wb.addEventListener('click', function () { gAct = 'wood'; gRes = null; gStep = 'main'; gClearTimer(); gBarStop(); renderGather(); });
+      wb.addEventListener('click', function () { gAct = 'wood'; gRes = null; gStep = 'main'; gClearTimer(); gBarStop(); travelToGather3D('wood'); renderGather(); });
       tabs.appendChild(wb);
     }
     frag.appendChild(tabs);
@@ -10708,7 +11183,10 @@ var APP = (function () {
       gStageStop(); gSyncScene();
       renderCodex(frag);
       var back = h('button', { type: 'button', class: 'btn wide pressable', id: 'gather-back', text: T.codexClose });
-      back.addEventListener('click', function () { gStep = 'main'; gRes = null; renderGather(); });
+      back.addEventListener('click', function () {
+        if (sceneMode === '3d' && scene && !gFast) { openGather(gAct, 'main'); return; }
+        gStep = 'main'; gRes = null; travelToGather3D(gAct); renderGather();
+      });
       frag.appendChild(back);
       body.textContent = ''; body.appendChild(frag); return;
     }
@@ -10817,7 +11295,39 @@ var APP = (function () {
         e.preventDefault(); gatherTake(true);
       }
     });
-    sh.addEventListener('close', function () { gDialogOpen = false; gClearTimer(); gBarStop(); gStageStop(); gSyncScene(); gStep = 'main'; gRes = null; });
+    sh.addEventListener('close', function () {
+      if (document.documentElement.classList.contains('gather-live')) return;
+      gDialogOpen = false; gClearTimer(); gBarStop(); gFishStop(); gChargeStop(); gStageStop(); gSyncScene(); gStep = 'main'; gRes = null;
+      if (scene && typeof scene.setPlayerAction === 'function') scene.setPlayerAction(null);
+      if (gFast && gAutoFrom === 'attic' && scene && typeof scene.goRoom === 'function' && (!scene.place || scene.place() !== 'attic')) {
+        scene.goRoom('attic', { instant: true });
+      }
+      gAutoFrom = null;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (!document.documentElement.classList.contains('gather-live')) return;
+      if (e.key === 'Escape') { e.preventDefault(); closeGatherHud(); return; }
+      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        if (gAct === 'fish' && gStep === 'bite') {
+          e.preventDefault(); gFishHolding = true;
+        } else if (gAct === 'fish' && gStep === 'main' && !e.repeat) {
+          e.preventDefault(); gChargeStart();
+        } else if (gAct !== 'fish' && gStep === 'bite' && !e.repeat) {
+          e.preventDefault(); gatherTake(true);
+        } else if (gAct !== 'fish' && gStep === 'main' && !e.repeat) {
+          e.preventDefault(); gatherCast();
+        }
+      } else if (e.key === 'Enter' && gStep === 'bite' && gAct !== 'fish') {
+        e.preventDefault(); gatherTake(true);
+      }
+    });
+    document.addEventListener('keyup', function (e) {
+      if (!document.documentElement.classList.contains('gather-live')) return;
+      if (e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+        if (gFishHolding) gFishHolding = false;
+        if (gFishCharging) gChargeRelease();
+      }
+    });
     [['btn-gather-fish', 'fish'], ['btn-gather-bug', 'bug'], ['btn-gather-fruit', 'fruit']].forEach(function (q) {
       var b = $(q[0]); if (b) b.addEventListener('click', function () { openGather(q[1], 'main'); });
     });
