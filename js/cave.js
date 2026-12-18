@@ -1119,6 +1119,7 @@ var CAVE = (function () {
     selectCompanion: selectCompanion,
     gearStats: gearStats,
     heroStats: heroStats,
+    grantXp: grantXp,
     startRun: startRun,
     curNode: curNode,
     actAttack: actAttack,

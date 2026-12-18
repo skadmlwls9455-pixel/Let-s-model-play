@@ -596,6 +596,7 @@ var APP = (function () {
       posters: [], souvenirs: [], reducedMotion: reduced(), speed: speed(), assetPath: assetPath, octEl: $('oct'), look: lookNow(), palette: paletteNow(), season: seasonPref(), player: S.settings.player,
       on: {
         posterTap: function (id) { openPoster(id); },
+        mine: function (ev) { if (window.CAVE_UI && CAVE_UI.onMine) CAVE_UI.onMine(ev); },   /* 실시간 광산 이벤트 (js/scene3d.js MINE3D → js/cave-ui.js) */
         souvenirTap: function (sv) { if (sv.tripId && tripById(sv.tripId)) { if (!salonActive) say((sv.name || sv.id) + ' — 이거 가져온 날', 'idle', 1800, { icon: souvenirIcon(sv.id) }); openPoster(sv.tripId, true); } },   /* 이름 + 말풍선에 기념품 픽셀 그림 (미용실 연출 중엔 말풍선 없이 — 문어가 고른 대답을 덮지 않는다) */
         albumTap: function () { openAlbum(); },   /* 2D 벽의 '+N' (앨범으로) */
         pet: pet,
@@ -10370,6 +10371,40 @@ var APP = (function () {
     if (typeof closeGatherHud === 'function') closeGatherHud();
     if (typeof closeFarmHud === 'function') closeFarmHud();
     [$('bag-sheet'), $('friend-sheet'), $('gather-sheet'), $('farm-sheet'), $('cal-sheet')].forEach(function (d) { if (d && d.open) d.close(); });
+    var caveCbs = {
+      getState: function () { return S; },
+      onSave: function () { save(); renderBagChip(); syncKnapsack(); },
+      onToast: toast,
+      onOpenDrawer: function () { if (!sh.open) showDialog(sh); },
+      onCloseDrawer: function () { if (sh.open) sh.close(); },
+      onExit: function () { goOutside(); }
+    };
+    /* 실시간 광산 (3D): 층을 먼저 만들고 (방 문 = 그 층 입구 사다리) 걸어 들어간다 */
+    if (sceneMode === '3d' && scene && typeof CAVE_UI.canMine === 'function' && CAVE_UI.canMine()) {
+      if (CAVE_UI.mining && CAVE_UI.mining()) {
+        if (wantTab !== 'play' && CAVE_UI.openTab) CAVE_UI.openTab(wantTab);
+        return true;
+      }
+      if (wantTab !== 'play') {   /* 공방 · 도감만 보려면 시트로 */
+        CAVE_UI.open(Object.assign({ tab: wantTab, inWorld: false }, caveCbs));
+        if (!sh.open) showDialog(sh);
+        return true;
+      }
+      if (sh.open) sh.close();
+      var goMine = function () {
+        if (!CAVE_UI.openMine(caveCbs)) return;
+        if (scene.inRoom && scene.inRoom() === 'cave') return;
+        if (scene.place && scene.place() !== 'yard' && scene.goRoom) scene.goRoom('yard', { instant: true });
+        if (typeof scene.debugPlayerAt === 'function') {
+          var mx = (52.2 - 9.8) * Math.SQRT1_2, mz = (52.2 + 9.8) * Math.SQRT1_2;
+          scene.debugPlayerAt(mx, mz, Math.PI / 4);
+        }
+        scene.enterRoom('cave');
+      };
+      if (scene.inRoom && scene.inRoom() && scene.inRoom() !== 'cave' && scene.leaveRoom) Promise.resolve(scene.leaveRoom()).then(goMine);
+      else goMine();
+      return true;
+    }
     travelToCave3D(wantTab);
     var inWorld = sceneMode === '3d' && !!scene && typeof scene.setCaveScene === 'function';
     CAVE_UI.open({
